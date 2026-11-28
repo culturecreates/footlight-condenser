@@ -37,6 +37,10 @@ module ResourceLists
             page[:cards].is_a?(Array) && page[:problems].to_a.empty? ? page[:cards] : []
         end]
       end
+      # An all-empty language is not evidence of a successfully empty calendar.
+      # It may be a broken XPath, a fallback page, or an incomplete capture.
+      empty_languages = streams.filter_map { |language, cards| language if cards.empty? }
+      complete_capture &&= empty_languages.empty?
       review = KeyedCalendarReview.call(streams: streams)
       # Never promote pair candidates if any input page is missing, unverified,
       # malformed or extraneous. Page completeness and pair trust are distinct.
@@ -60,6 +64,7 @@ module ResourceLists
           review.status == "all_candidates" ? "candidate_alignment" : "requires_review",
         read_only: true, inventory_authoritative: false, import_authorized: false,
         missing_pages: missing, extra_pages: extra, unverified_pages: unverified,
+        empty_languages: empty_languages,
         groups: review.groups, unkeyed: review.unkeyed, errors: review.errors,
         candidate_count: complete_capture && review.errors.empty? ? review.candidates.size : 0,
         audited_pairs: audits,
