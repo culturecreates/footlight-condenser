@@ -726,3 +726,56 @@ bin/condenser --db footlight_condenser_keyed_qa_test --rails-env test test \
   test/services/resource_lists/keyed_calendar_review_test.rb \
   test/services/resource_lists/paired_event_link_audit_test.rb
 ```
+
+## Integration gate: audit before import
+
+The existing `AddWebpagesJob` consumes **positional URL and RDF URI
+arrays**. It checks array lengths and the QA-copy namespace, but does
+not consume keyed bilingual alignment evidence. Therefore none of
+the new candidate/review/audit results may be directly sent to this
+job. Changing that boundary requires separate migration evidence and
+Artsdata export parity validation.
+
+`ResourceLists::KeyedPairingValidation` is a pure, read-only
+integration report combining:
+1. explicit expected EN/FR pagination coverage and observed page gates,
+2. `KeyedCalendarReview` per-key candidate/ambiguity/unmatched results,
+3. optional `PairedEventLinkAudit` for existing candidate pairs whose
+   event-page HTML has already been supplied.
+
+It **never** writes, imports, mints URIs or authorizes import; both
+`inventory_authoritative` and `import_authorized` are always false.
+Missing, unverified or extra pages suppress candidate promotion and
+post-pair audits even when some individual page cards are valid.
+Audited pages provide *independent translation verification* only
+when the reciprocal event-page links are valid; an absent/blocked
+page is unverified.
+
+Run focused integration tests:
+
+```bash
+bin/condenser --db footlight_condenser_keyed_qa_test --rails-env test test \
+  test/services/resource_lists/keyed_pairing_validation_test.rb
+```
+
+Replay the already-saved eight-page Cogeco report without refetching
+or reading the application DB:
+
+```bash
+bin/condenser --db footlight_condenser_dansedanse_qa --rails-env development \
+  runner script/cogeco_integrated_keyed_validation.rb \
+  --captures /tmp/cogeco-keyed-audit-v2.json \
+  --json /tmp/cogeco-integrated-review.json
+```
+
+Expected from the operator's earlier report: `requires_review`,
+**42 `candidate_pair`** groups and **one `ambiguous`** group,
+containing four festival-day URLs. Event-page verification is 0
+because this replay intentionally supplies no event page HTML.
+Do not represent these 42 as independently verified or authorized
+Webpage/RDF imports. The reviewed-date Cogeco fixture remains an
+optional separate diagnostic, not an import strategy.
+
+Acceptance of actual production integration remains contingent on
+a site-specific trustworthy stable key contract, complete page
+evidence, and verified *existing* RDF identity preservation.
