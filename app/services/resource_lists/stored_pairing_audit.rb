@@ -1,0 +1,161 @@
+# frozen_string_literal: true
+
+require "json"
+
+module ResourceLists
+  # Compare saved, selected ResourceList outputs before or after AddWebpages.
+  # Does not refresh Sources, create Webpages, or change any RDF identity.
+  # The caller selects the *destination* Website, not an arbitrary public URL.
+  class StoredPairingAudit
+    MAX_PAGES = 250
+    Result = Struct.new(:status, :natural, :keyed, :sources, :warnings,
+      :destination_website_id, keyword_init: true)
+
+    def self.call(website:)
+      new(website: website).call
+    end
+
+    def initialize(website:)
+      @website = website
+    end
+
+    def call
+      raise ArgumentError, "Website must be persisted" unless @website&.persisted?
+
+      lists = Distillator::TransitionEventInventory.list_pages([@website.id])
+        .where(language: %w[en fr]).includes(:website).order(:id).to_a
+      warnings = []
+      return Result.new(status: "no_lists", sources: [], warnings: ["No EN/FR ResourceLists for destination"],
+        destination_website_id: @website.id) if lists.empty?
+      raise ArgumentError, "Too many ResourceList inputs" if lists.size > MAX_PAGES
+
+      statements = Statement.joins(source: :property)
+        .where(webpage_id: lists.map(&:id), selected_individual: true, sources: { selected: true })
+        .where(properties: { label: %w[Webpage\ URL\ List URI\ List RDF\ Class] })
+        .includes(source: :property).to_a.group_by(&:webpage_id)
+
+      inputs = lists.map do |list|
+        extract_list(list, statements.fetch(list.id, []), warnings)
+      end
+      # The order here is deterministic but not proof of *live calendar* page
+      # traversal order. Within each individual saved list the order is exact.
+      ordered = inputs.sort_by { |entry| [entry[:language], entry[:page_url]] }
+      warnings << "ResourceList page order is sorted by configured URL, not verified live traversal" if lists.size > 2
+      pages = {}
+      expected = []
+      ordered.each do |entry|
+        tuple = [entry[:language], entry[:id].to_s]
+        expected << tuple
+        pages[tuple] = { status: entry[:valid] ? "observed" : "unverified",
+          problems: entry[:errors], cards: entry[:cards] }
+      end
+      languages = expected.map(&:first).uniq.sort
+      if languages != %w[en fr]
+        return Result.new(status: "missing_language", sources: ordered, warnings: warnings + ["Both EN and FR selected ResourceLists are required"],
+          destination_website_id: @website.id)
+      end
+
+      urls = ordered.flat_map { |entry| entry[:cards].map { |card| card[:url] } }.uniq
+      metadata = selected_event_metadata(urls)
+      natural = PairingComparison.call(pages: pages, expected_pages: expected,
+        mode: :natural, metadata_by_url: metadata)
+      keyed = if ordered.all? { |entry| entry[:keyed] && entry[:valid] }
+        PairingComparison.call(pages: pages, expected_pages: expected,
+          mode: :keyed, metadata_by_url: metadata)
+      else
+        warnings << "Key alignment needs selected URI Lists with matching URL counts; natural comparison remains available"
+        nil
+      end
+      if keyed
+        keyed.rows.each do |row|
+          next unless row[:status] == "candidate_pair"
+          uris = (row[:en] + row[:fr]).filter_map { |item| item.dig(:metadata, :rdf_uri) }.uniq
+          if uris.size > 1
+            row[:status] = "existing_rdf_uri_conflict"
+            warnings << "Stored RDF identity conflict for key #{row[:key]}"
+          end
+        end
+      end
+
+      Result.new(status: natural.status == "comparison_ready" ? "ready_for_visual_check" : natural.status,
+        natural: natural, keyed: keyed, sources: ordered, warnings: warnings.uniq,
+        destination_website_id: @website.id)
+    end
+
+    private
+
+    def extract_list(page, statements, warnings)
+      entry = { id: page.id, language: page.language, page_url: page.url, owner: page.website.seedurl,
+        valid: false, keyed: false, cards: [], errors: [] }
+      if page.website_id != @website.id && page.discovery_target_website_id != @website.id
+        entry[:errors] << "wrong_destination_website"
+        return entry
+      end
+      by_label = statements.group_by { |statement| statement.source.property.label }
+      selected_url = selected_one(by_label["Webpage URL List"], page, entry)
+      selected_uri = selected_one(by_label["URI List"], page, entry, optional: true)
+      return entry unless selected_url
+
+      urls = read_list(selected_url, entry, "Webpage URL List")
+      return entry unless urls
+
+      uris = selected_uri && read_list(selected_uri, entry, "URI List")
+      if uris && uris.size != urls.size
+        entry[:errors] << "URI List and URL List lengths differ"
+        uris = nil
+      end
+      entry[:keyed] = !!uris
+      entry[:cards] = urls.each_with_index.map do |url, index|
+        { url: url, key: uris ? uris[index] : "" }
+      end
+      entry[:valid] = entry[:errors].empty?
+      entry[:refreshed_at] = selected_url.cache_refreshed
+      entry[:uri_refreshed_at] = selected_uri&.cache_refreshed
+      warnings << "Selected Webpage URL List has no refresh timestamp (#{page.id})" unless selected_url.cache_refreshed
+      entry
+    end
+
+    def selected_one(rows, page, entry, optional: false)
+      all = Array(rows).select { |row| row.source.website_id == page.website_id }
+      if all.empty?
+        entry[:errors] << "Missing selected #{optional ? 'URI List (keyed mode unavailable)' : 'Webpage URL List'}" unless optional
+        return nil
+      end
+      if all.size != 1
+        entry[:errors] << "Ambiguous selected #{optional ? 'URI List' : 'Webpage URL List'}"
+        return nil
+      end
+      row = all.first
+      unless Webpage::PUBLISHABLE_STATUSES.include?(row.status)
+        entry[:errors] << "Invalid status for #{row.source.property.label}"
+        return nil
+      end
+      row
+    end
+
+    def read_list(statement, entry, label)
+      data = JSON.parse(statement.cache.to_s)
+      unless data.is_a?(Array) && data.all? { |item| item.is_a?(String) && item.present? }
+        entry[:errors] << "Invalid #{label} payload"
+        return nil
+      end
+      data
+    rescue JSON::ParserError
+      entry[:errors] << "Malformed #{label} JSON"
+      nil
+    end
+
+    def selected_event_metadata(urls)
+      rows = @website.webpages.event_pages.where(url: urls).pluck(:id, :url, :language, :rdf_uri)
+      titles = Statement.joins(source: :property)
+        .where(webpage_id: rows.map(&:first), selected_individual: true,
+          sources: { selected: true, website_id: @website.id },
+          properties: { label: "Title" }, status: %w[ok updated])
+        .pluck(:webpage_id, :cache).group_by(&:first)
+      rows.to_h do |id, url, _language, rdf_uri|
+        candidates = Array(titles[id]).map(&:last).reject(&:blank?).uniq
+        [url, { rdf_uri: rdf_uri, title: candidates.one? ? candidates.first : nil }]
+      end
+    end
+  end
+end
