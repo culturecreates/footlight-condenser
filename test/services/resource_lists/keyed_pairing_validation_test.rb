@@ -84,4 +84,23 @@ class ResourceLists::KeyedPairingValidationTest < ActiveSupport::TestCase
     assert_equal 1, result[:candidate_count]
     refute result[:import_authorized]
   end
+
+  test "all-observed empty pages cannot count as authoritative candidate alignment" do
+    empty = pages.transform_values { |item| item.merge(cards: []) }
+    result = ResourceLists::KeyedPairingValidation.call(pages: empty, expected_pages: EXPECTED)
+    assert_equal "unverified_inventory", result[:status]
+    assert_equal %w[en fr], result[:empty_languages]
+    assert_equal 0, result[:candidate_count]
+    refute result[:import_authorized]
+  end
+
+  test "one completely empty language is unverified even when the other contains valid cards" do
+    partial = pages
+    partial[%w[fr 1]][:cards] = []
+    partial[%w[fr 2]][:cards] = []
+    result = ResourceLists::KeyedPairingValidation.call(pages: partial, expected_pages: EXPECTED)
+    assert_equal "unverified_inventory", result[:status]
+    assert_equal ["fr"], result[:empty_languages]
+    assert_equal 0, result[:candidate_count]
+  end
 end
