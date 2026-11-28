@@ -49,6 +49,19 @@ class ResourceLists::PairedEventLinkAuditTest < ActiveSupport::TestCase
     assert_includes result.reasons, "fr:untrusted_page_content"
   end
 
+  test "missing HTML language does not crash and reciprocal metadata can still be evaluated" do
+    without_lang = html("fr").sub(' lang="fr"', "")
+    result = audit(fr: without_lang)
+    assert_equal "verified_reciprocal_links", result.status, result.reasons.inspect
+  end
+
+  test "challenge without HTML language remains unverified instead of crashing" do
+    challenge = '<!doctype html><html><head><title>Pardon Our Interruption</title><meta name="robots" content="noindex"></head><body>We thought you were a bot. Enable cookies and Javascript.</body></html>'
+    result = audit(fr: challenge)
+    assert_equal "unverified", result.status
+    assert_includes result.reasons, "fr:untrusted_page_content"
+  end
+
   test "wrong canonical prevents false positive" do
     result = audit(fr: html("fr", canonical: "https://example.org/fr/other"))
     assert_equal "unverified", result.status
