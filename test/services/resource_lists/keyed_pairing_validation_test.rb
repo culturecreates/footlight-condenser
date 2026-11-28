@@ -103,4 +103,13 @@ class ResourceLists::KeyedPairingValidationTest < ActiveSupport::TestCase
     assert_equal ["fr"], result[:empty_languages]
     assert_equal 0, result[:candidate_count]
   end
+
+  test "observed page missing its validation-problems field is not trusted" do
+    incomplete = pages
+    incomplete[%w[fr 1]].delete(:problems)
+    result = ResourceLists::KeyedPairingValidation.call(pages: incomplete, expected_pages: EXPECTED)
+    assert_equal "unverified_inventory", result[:status]
+    assert_includes result[:unverified_pages], %w[fr 1]
+    assert_equal 0, result[:candidate_count]
+  end
 end
