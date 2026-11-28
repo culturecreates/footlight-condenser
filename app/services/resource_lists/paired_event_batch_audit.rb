@@ -44,7 +44,9 @@ module ResourceLists
           end
         end
       end
-      status = if report.any? { |item| item[:status] == "conflict" }
+      status = if report.empty?
+        "incomplete"
+      elsif report.any? { |item| item[:status] == "conflict" }
         "conflict"
       elsif report.any? { |item| item[:status] != "verified_reciprocal_links" }
         "incomplete"
