@@ -37,6 +37,16 @@ class WebsitesController < ApplicationController
     redirect_to website_path(@website), alert: "Pairing preview unavailable: #{error.message}", status: :see_other
   end
 
+  # GET /websites/:id/check_pairing — uses saved selected ResourceList caches.
+  # Available before and after AddWebpages. No fetching, import or persistence.
+  def check_pairing
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+
+    @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
+  end
+
   def test_api
     @websites = Website.all.order(:name)
   end
