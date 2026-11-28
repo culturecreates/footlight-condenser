@@ -93,17 +93,23 @@ module ResourceLists
       end
       by_label = statements.group_by { |statement| statement.source.property.label }
       selected_url = selected_one(by_label["Webpage URL List"], page, entry)
-      selected_uri = selected_one(by_label["URI List"], page, entry, optional: true)
+      # URI List is optional for a URL-only audit. Malformed or stale URI
+      # evidence disables key grouping, but must never hide valid URL rows.
+      key_issues = { errors: [] }
+      selected_uri = selected_one(by_label["URI List"], page, key_issues, optional: true)
       return entry unless selected_url
 
       urls = read_list(selected_url, entry, "Webpage URL List")
       return entry unless urls
 
-      uris = selected_uri && read_list(selected_uri, entry, "URI List")
-      if uris && uris.size != urls.size
-        entry[:errors] << "URI List and URL List lengths differ"
-        uris = nil
+      uris = selected_uri && read_list(selected_uri, key_issues, "URI List")
+      key_issues[:errors] << "URI List and URL List lengths differ" if uris && uris.size != urls.size
+      if uris && selected_url.cache_refreshed && selected_uri.cache_refreshed &&
+          (selected_url.cache_refreshed - selected_uri.cache_refreshed).abs > 10.minutes
+        key_issues[:errors] << "URI List refresh is not aligned with URL List"
       end
+      uris = nil if key_issues[:errors].any?
+      warnings.concat(key_issues[:errors].map { |error| "List #{page.id}: #{error}" })
       entry[:keyed] = !!uris
       entry[:cards] = urls.each_with_index.map do |url, index|
         { url: url, key: uris ? uris[index] : "" }
