@@ -156,6 +156,13 @@ module ResourceLists
         assert_equal %w[alpha beta], result.rows.map { |row| row[:key] }
         assert_equal %w[new_or_missing_webpage new_or_missing_webpage], result.rows.map { |row| row[:condition] }
         assert_equal({ "en" => 2, "fr" => 2 }, result.counts)
+        natural = result.comparisons.fetch("natural")
+        keyed = result.comparisons.fetch("keyed")
+        assert_equal "comparison_ready", natural.status
+        assert_equal %w[alpha beta], natural.rows.map { |r| URI.parse(r[:en].first[:url]).path.split("/").last }
+        assert_equal %w[beta alpha], natural.rows.map { |r| URI.parse(r[:fr].first[:url]).path.split("/").last }
+        assert_equal %w[alpha beta], keyed.rows.map { |r| r[:key] }
+        assert_equal %w[alpha beta], keyed.rows.map { |r| URI.parse(r[:fr].first[:url]).path.split("/").last }
         assert_empty result.errors
       end
     end
