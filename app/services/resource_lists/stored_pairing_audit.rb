@@ -80,6 +80,9 @@ module ResourceLists
           if uris.size > 1
             row[:status] = "existing_rdf_uri_conflict"
             warnings << "Stored RDF identity conflict for key #{row[:key]}"
+          elsif uris.any? && uris.first != row[:key]
+            row[:status] = "stored_identity_disagrees_with_uri_list"
+            warnings << "Stored RDF identity differs from cached URI List key #{row[:key]}"
           end
         end
       end
