@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "uri"
 
 module ResourceLists
   # Compare saved, selected ResourceList outputs before or after AddWebpages.
@@ -37,10 +38,10 @@ module ResourceLists
       inputs = lists.map do |list|
         extract_list(list, statements.fetch(list.id, []), warnings)
       end
-      # The order here is deterministic but not proof of *live calendar* page
-      # traversal order. Within each individual saved list the order is exact.
-      ordered = inputs.sort_by { |entry| [entry[:language], entry[:page_url]] }
-      warnings << "ResourceList page order is sorted by configured URL, not verified live traversal" if lists.size > 2
+      # Order conventional numbered pages numerically; fallback is stable URL
+      # ordering for other site-specific schemes. None proves complete discovery.
+      ordered = inputs.sort_by { |entry| [entry[:language], *page_order(entry[:page_url])] }
+      warnings << "Configured ResourceList page order is heuristic, not verified live traversal" if lists.size > 2
       pages = {}
       expected = []
       ordered.each do |entry|
@@ -83,6 +84,19 @@ module ResourceLists
     end
 
     private
+
+    def page_order(value)
+      uri = URI.parse(value)
+      query = URI.decode_www_form(uri.query.to_s)
+      page_param = query.size == 1 && query.first[0] == "page" ? query.first[1] : nil
+      path_match = %r{(/page/)(\\d+)/?\\z}i.match(uri.path)
+      number = page_param || path_match&.[](2)
+      page_number = number&.match?(/\\A(?:0|[1-9]\\d*)\\z/) ? number.to_i : 1
+      base_path = path_match ? uri.path[0...path_match.begin(0)] : uri.path
+      [uri.host.to_s, base_path, page_number, value]
+    rescue URI::InvalidURIError, ArgumentError
+      ["", value, 0, value]
+    end
 
     def extract_list(page, statements, warnings)
       entry = { id: page.id, language: page.language, page_url: page.url, owner: page.website.seedurl,
