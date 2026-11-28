@@ -613,3 +613,56 @@ diagnostic blocker; inspect and adapt the explicit active-page
 selector only if genuine page identity evidence exists.
 Keep this investigation short; avoid website-specific scraping changes
 if the gate fails.
+
+## Cogeco eight-page QA result and collision resolution (2026-11-28)
+
+The operator validated all eight pages (EN 12/12/12/8 cards and FR
+12/12/12/8), with no missing captures or page-content problems.
+`KeyedCalendarAlignment` correctly returned **invalid** because two
+separate Rebel Sound Festival days share the *same* image URL in both
+languages. There were 43 candidate image-key groups, 42 noncolliding
+candidates, and **zero accepted** results; no data was imported.
+
+Page 4 collisions:
+- EN `/en/shows/festival-rebel-sound-1` and
+  `/en/shows/rebel-sound-festival-day-2`
+- FR `/spectacles/festival-rebel-sound-1` and
+  `/spectacles/festival-rebel-sound-1-2`
+
+Site event pages identify Day 1 as 2027-11-12, and French Day 2 as
+2027-11-13. The reviewed EN Day 2 to FR Day 2 association is a **QA
+fixture hypothesis** until independently confirmed through reliable
+source metadata; don't represent it as automatic translation proof.
+
+`KeyedCalendarCollisionEvidence` now reports exact colliding
+URL/page pairs. `ReviewedKeyCollisionResolution` can then apply a
+complete, explicitly supplied date+URL review to an **offline QA
+fixture** without weakening the generic fail-closed algorithm. It
+requires all conflicting URLs to be accounted for, rejects repeated
+dates for distinct events, and never uses the override in production
+discovery. The review manifest is
+`test/fixtures/resource_lists/cogeco_rebel_sound_review.json`.
+
+Run focused regression (new, not yet executed locally):
+
+```bash
+bin/condenser --db footlight_condenser_keyed_qa_test --rails-env test test \
+  test/services/resource_lists/reviewed_key_collision_resolution_test.rb
+```
+
+Reconcile the existing saved eight-page JSON (no refetch, no Rails DB):
+
+```bash
+bin/condenser --db footlight_condenser_dansedanse_qa --rails-env development \
+  runner script/cogeco_reviewed_collision_audit.rb \
+  --captures /tmp/cogeco-keyed-audit-v2.json \
+  --review test/fixtures/resource_lists/cogeco_rebel_sound_review.json \
+  --json /tmp/cogeco-reviewed-alignment.json
+```
+
+Expected *if* the reviewed fixture is accepted: 44 aligned candidate
+entries (42 unambiguous image keys + 2 date-qualified festival events),
+but **not 44 proven real-world translations** or an authorized
+production import. The algorithm must continue to reject raw image-only
+collisions. Migration/export parity and ingestion safeguards remain
+unchanged.
