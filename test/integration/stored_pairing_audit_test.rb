@@ -1,0 +1,91 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class StoredPairingAuditTest < ActionDispatch::IntegrationTest
+  self.fixture_table_names = []
+
+  setup do
+    @site = Website.create!(name: "Bilingual QA", seedurl: "paired-qa", graph_name: "https://example.org/graph", default_language: "en")
+    @event_class = RdfsClass.find_or_create_by!(name: "Event")
+    @list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    @urls = { "en" => %w[https://example.org/en/b https://example.org/en/a],
+      "fr" => %w[https://example.org/fr/a https://example.org/fr/b] }
+    @rdf = { "en" => %w[urn:event:b urn:event:a], "fr" => %w[urn:event:a urn:event:b] }
+    %w[en fr].each do |language|
+      page = Webpage.create!(website: @site, rdfs_class: @list_class, language: language,
+        url: "https://example.org/#{language}/calendar", rdf_uri: "urn:list:#{language}")
+      [["Webpage URL List", @urls.fetch(language)], ["URI List", @rdf.fetch(language)]].each do |label, values|
+        property = Property.create!(rdfs_class: @list_class, label: label, uri: "https://example.org/#{label.parameterize}")
+        source = Source.create!(website: @site, property: property, selected: true, language: language, label: label)
+        Statement.create!(webpage: page, source: source, status: "ok", selected_individual: true,
+          cache: JSON.generate(values), cache_refreshed: Time.current)
+      end
+    end
+  end
+
+  test "before AddWebpages: both URL lists render and no title or event records are needed" do
+    assert_equal 0, @site.webpages.event_pages.count
+    assert_no_difference ["Website.count", "Webpage.count", "Statement.count", "Source.count"] do
+      result = ResourceLists::StoredPairingAudit.call(website: @site)
+      assert_equal "ready_for_visual_check", result.status
+      assert_equal %w[b a], result.natural.rows.map { |r| r[:en].first[:url].split("/").last }
+      assert_equal %w[a b], result.natural.rows.map { |r| r[:fr].first[:url].split("/").last }
+      assert_equal ["urn:event:a", "urn:event:b"], result.keyed.rows.map { |r| r[:key] }
+      assert_nil result.natural.rows.first[:en].first.dig(:metadata, :title)
+      refute result.natural.import_authorized
+      refute result.keyed.import_authorized
+      get check_pairing_website_path(@site)
+      assert_response :success
+      assert_select "#check-pairing-natural td", text: /https:\/\/example.org\/en\/b/
+      assert_select "#check-pairing-keyed", count: 1
+    end
+  end
+
+  test "after AddWebpages: existing titles and RDF identifiers appear without shifting the URL comparison" do
+    title_property = Property.create!(rdfs_class: @event_class, label: "Title", uri: "https://schema.org/name")
+    title_source = Source.create!(website: @site, property: title_property, selected: true, language: "en")
+    page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
+      url: @urls.fetch("en").last, rdf_uri: "urn:event:a")
+    Statement.create!(webpage: page, source: title_source, status: "ok", selected_individual: true,
+      cache: "An English event", cache_refreshed: Time.current)
+    assert_no_difference ["Website.count", "Webpage.count", "Statement.count"] do
+      result = ResourceLists::StoredPairingAudit.call(website: @site)
+      row = result.keyed.rows.find { |r| r[:key] == "urn:event:a" }
+      assert_equal "An English event", row[:en].first.dig(:metadata, :title)
+      assert_equal "urn:event:a", row[:en].first.dig(:metadata, :rdf_uri)
+      assert_nil row[:fr].first.dig(:metadata, :title)
+      assert_equal 2, result.natural.rows.size
+      get check_pairing_website_path(@site)
+      assert_response :success
+      assert_select "strong", text: "An English event"
+      assert_select "small", text: /Stored RDF URI: urn:event:a/
+    end
+  end
+
+  test "unselected or missing URI List yields natural-only comparison, never inferred key pairing" do
+    statement = Statement.joins(source: :property).where(webpages: { id: -1 }) if false
+    Statement.joins(source: :property).where(properties: { label: "URI List" }).each do |row|
+      row.update!(selected_individual: false)
+    end
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_nil result.keyed
+    assert_equal "ready_for_visual_check", result.status
+    assert_equal 2, result.natural.rows.size
+  end
+
+  test "foreign site's same event URL must not enrich this site's audit" do
+    foreign = Website.create!(name: "Different QA", seedurl: "foreign-qa", graph_name: "https://example.org/other", default_language: "fr")
+    Webpage.create!(website: foreign, rdfs_class: @event_class, language: "en",
+      url: @urls["en"].first, rdf_uri: "urn:foreign")
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_nil result.natural.rows.first[:en].first.dig(:metadata, :rdf_uri)
+  end
+
+  test "missing a language fails visibly rather than presenting a complete audit" do
+    @site.webpages.where(language: "fr", rdfs_class: @list_class).destroy_all
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal "missing_language", result.status
+    assert_nil result.natural
+  end
+end
