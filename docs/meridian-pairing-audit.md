@@ -666,3 +666,63 @@ but **not 44 proven real-world translations** or an authorized
 production import. The algorithm must continue to reject raw image-only
 collisions. Migration/export parity and ingestion safeguards remain
 unchanged.
+
+## Group-level review and post-pair verification (2026-11-28)
+
+A single key collision must **not hide unambiguous pairs** in the
+diagnostic view. `ResourceLists::KeyedCalendarReview` now classifies
+individual keys as `candidate_pair`, `ambiguous`, `unmatched`, or
+`conflicting_url`, plus unkeyed items as separate audit targets.
+Repeated identical URL/key observations across paginated pages are
+deduplicated. **Candidate** means only structurally 1:1 for the
+provided evidence; it does not prove the two pages represent the same
+event. In Cogeco's 44-card-per-language snapshot, the expected result
+is 42 noncolliding candidate groups and one ambiguous image group
+covering four URLs.
+
+`ResourceLists::KeyedCalendarAlignment` retains its existing
+all-or-nothing `complete?/paired_urls_for` contract for downstream
+consumers. The per-group review output is NOT wired to import.
+A single collision therefore does not conceal unaffected candidates
+from audits, but cannot authorize a partial export or a destructive
+update. Completeness of all pagination documents is still an
+independent prerequisite for an authoritative inventory.
+
+For sources without a trustworthy key, the server must not pair by
+position, translated title, same image, or elimination. Those URLs
+remain `unkeyed` audit targets. Operators may propose a match on
+additional evidence, but it is not verified by construction.
+
+**Post-pair audit, independent of matching:** For existing,
+low-confidence EN/FR assignments, collect each event's cached or
+legitimately fetched HTML and run
+`ResourceLists::PairedEventLinkAudit.call(urls:, html_by_language:)`.
+The generic, read-only audit validates page evidence and language,
+checks canonical page identity when supplied, and requires that
+both documents explicitly and reciprocally advertise the exact
+opposite URL through `head link[rel=alternate][hreflang]`. Results:
+
+- `verified_reciprocal_links`: reciprocal explicit links from
+  two valid documents support the *existing* pairing
+- `unverified`: insufficient evidence, absent links, blocked
+  document, inconsistent canonical; **not** a demonstrated mismatch
+- `conflict`: explicit page metadata points to another
+  counterpart (or advertises incompatible counterparts); requires review
+
+This is a **verification feature after pairing**, not an automatic
+pairing engine or a reason to fetch every event page in normal
+discovery. Audit ambiguous, keyless, newly changed, or otherwise
+low-confidence assignments first; cache outcomes with source
+timestamps and invalidate when relevant URLs or source evidence
+change. Sites without `hreflang` require another *independently
+validated* relationship signal before upgrading a candidate to
+verified. No replacement of existing RDF identities, silent repair,
+cross-site redirects, or changed Artsdata export contracts.
+
+New focused tests (operator environment required):
+
+```bash
+bin/condenser --db footlight_condenser_keyed_qa_test --rails-env test test \
+  test/services/resource_lists/keyed_calendar_review_test.rb \
+  test/services/resource_lists/paired_event_link_audit_test.rb
+```
