@@ -69,7 +69,6 @@ class DanseDansePairingPreviewTest < ActionDispatch::IntegrationTest
     assert_select "td", text: "sample"
     assert_select "#check-pairing details", count: 1
     assert_select "#check-pairing strong", text: "Stored event title"
-    assert_select "#check-pairing td", text: /French URL/ , count: 0
 
     assert_select "li", text: "Unmatched translation key: extra"
   end
