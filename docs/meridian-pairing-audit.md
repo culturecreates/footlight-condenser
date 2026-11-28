@@ -513,3 +513,44 @@ bin/condenser --db footlight_condenser_keyed_qa_test --rails-env test test \
 Do not import until cached URI/URL associations are reconciled
 against stable existing QA identities, page inventories are fully
 validated, and missing-event keys are verified.
+
+## QA identity reconciliation result (operator-run, 2026-11-28)
+
+The read-only baseline `/tmp/meridian-qa-baseline-existing-ids.json`
+and offline card audit `/tmp/meridian-enfr-card-comparison.json`
+were reconciled locally by the operator, producing
+`/tmp/meridian-qa-reconciliation.json`:
+
+- **12** Drupal-node groups with a verified bilingual EN/FR card match
+  and the **same existing hashed QA Webpage RDF identity** in both
+  languages.
+- **0** conflicting existing QA identities among those pairs.
+- **0** QA RDF identities reused across different Drupal nodes.
+- **1** French-only captured node, `node/2862`, at
+  `https://meridiancentrepointe.com/fr/scaramouche-hommage-queen`.
+  It has no captured English node counterpart and no matching
+  existing QA Webpage identity in this audit.
+
+**Do not equate** the French-only `/fr/scaramouche-hommage-queen`
+with the distinct URL
+`/fr/scaramouche-hommage-queen-REPORTE` in the historical selected
+ResourceList until URL aliases/redirects, Drupal node IDs or reciprocal
+translations establish their relationship. Previously verified
+reciprocal EN/FR links concern the `-REPORTE` variant, not the
+unsuffixed page-2 capture.
+
+The QA baseline retains **60** cached positional entries, **47**
+raw cached-vs-existing RDF mismatch rows, **15** original-namespace
+entries isolated to FR RL #233318, and **3** duplicated URL
+original-vs-QA-namespace conflicts. These are *separate* from
+Webpage identity consistency; the 12 verified QA bilingual pairs
+must not be reminted or changed to make cached slugs agree.
+
+**Gate for proceeding with writes:** a complete, URL-bound,
+challenge-free EN/FR page inventory; consistent node IDs across each
+language; exact linkage of node IDs to the existing QA RDF URI when
+a Webpage exists; a reviewed policy for new node IDs; and integration
+tests showing import is fail-closed on a missing page, namespace
+contamination, ambiguous event URL, or node-ID conflict. Keep
+the cloned site unscheduled and in shadow mode. No change to
+production original-site data or Artsdata export contracts.
