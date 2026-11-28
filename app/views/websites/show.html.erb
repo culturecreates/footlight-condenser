@@ -34,6 +34,14 @@
       <% end %>
     </section>
   <% end %>
+  <% if Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging? %>
+    <section class="website-show-section" id="read-only-check-pairing">
+      <h2>Check pairing — saved ResourceLists</h2>
+      <p>Compare selected EN/FR event URLs before or after AddWebpages; show stored Titles when available.
+        Read-only, no refresh or import. Live calendar completeness remains unverified.</p>
+      <%= link_to "Check pairing (read-only)", check_pairing_website_path(@website) %>
+    </section>
+  <% end %>
   <% if (Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?) &&
         ResourceLists::DanseDanseKeyedPreview.eligible?(@website) %>
     <section class="website-show-section" id="qa-multilingual-pairing">
