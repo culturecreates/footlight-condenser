@@ -21,6 +21,9 @@ module ResourceLists
       return Result.new(status: "inconclusive", errors:, next_offset: nil) if errors.any?
 
       end_index = offset + record_count
+      # A total is a count, not an offset. Observing more records than the
+      # claimed total is contradictory even if has_more is explicitly false.
+      errors << "observed_records_exceed_reported_total" if !reported_total.nil? && end_index > reported_total
       if has_more == true && (record_count.zero? || (!reported_total.nil? && end_index >= reported_total))
         errors << "contradictory_forward_metadata"
       elsif has_more == false && !reported_total.nil? && end_index < reported_total
