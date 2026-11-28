@@ -33,7 +33,7 @@ class ResourceLists::PairingComparisonTest < ActiveSupport::TestCase
     assert_equal ["visual_only", "visual_only"], result.rows.map { |r| r[:status] }
     assert_equal [EN_A, EN_B], result.rows.map { |r| r[:en].first[:url] }
     assert_equal [FR_B, FR_A], result.rows.map { |r| r[:fr].first[:url] }
-    assert_equal [1, 2], result.rows.map { |r| r[:en].first[:page] }
+    assert_equal %w[1 2], result.rows.map { |r| r[:en].first[:page] }
     refute result.inventory_authoritative
     refute result.import_authorized
   end
