@@ -47,4 +47,15 @@ class ResourceLists::KeyedCalendarReviewTest < ActiveSupport::TestCase
     assert_equal ["c"], result.candidates.map(&:key)
     assert_equal %w[conflicting_url conflicting_url], result.groups.select { |group| group.key != "c" }.map(&:status)
   end
+
+  test "same observed URL with and without key blocks only that group" do
+    result = ResourceLists::KeyedCalendarReview.call(streams: {
+      en: [{ key: "unstable", url: "/en/one" }, { url: "/en/one" }, { key: "stable", url: "/en/two" }],
+      fr: [{ key: "unstable", url: "/fr/un" }, { key: "stable", url: "/fr/deux" }]
+    })
+    assert_equal "invalid_inputs", result.status
+    assert_equal ["stable"], result.candidates.map(&:key)
+    assert_equal "conflicting_url", result.groups.find { |group| group.key == "unstable" }.status
+    assert_includes result.errors, "mixed_keyed_and_unkeyed_url: en:/en/one"
+  end
 end
