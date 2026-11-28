@@ -87,4 +87,23 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal "missing_language", result.status
     assert_nil result.natural
   end
+
+  test "malformed optional URI List must not suppress usable URL-only comparison" do
+    uri = Statement.joins(source: :property).where(properties: { label: "URI List" }).first
+    uri.update!(cache: "{broken")
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal "ready_for_visual_check", result.status
+    assert_nil result.keyed
+    assert_equal 2, result.natural.rows.size
+    assert result.warnings.any? { |warning| warning.include?("Malformed URI List JSON") }
+  end
+
+  test "keyed comparison does not accept URI lists from different refresh epochs" do
+    uri = Statement.joins(source: :property).where(properties: { label: "URI List" }).first
+    uri.update!(cache_refreshed: 2.days.ago)
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal "ready_for_visual_check", result.status
+    assert_nil result.keyed
+    assert result.warnings.any? { |warning| warning.include?("not aligned") }
+  end
 end
