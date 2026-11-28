@@ -29,7 +29,7 @@ class DashboardMetricsController < ApplicationController
   def compute_all_metrics
     as_of = Time.current
     websites = Website.where(monitorable: true)
-      .select(:id, :seedurl, :schedule_every_days, :schedule_time, :last_refresh).to_a
+      .select(:id, :seedurl, :schedule_every_days, :schedule_time, :last_refresh, :test_copy_of_website_id).to_a
     days_overdue = Monitoring::ResourceListAudit.days_overdue_by_website(websites, as_of: as_of)
     timestamp = as_of.iso8601
 
