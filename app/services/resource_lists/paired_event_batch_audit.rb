@@ -38,9 +38,14 @@ module ResourceLists
           if en_html.nil? && fr_html.nil?
             { index: entry[:index], urls: urls, status: "not_audited", reasons: ["no_event_html"] }
           else
-            result = PairedEventLinkAudit.call(
-              urls: urls, html_by_language: { "en" => en_html, "fr" => fr_html })
-            { index: entry[:index], urls: urls, status: result.status, reasons: result.reasons }
+            begin
+              result = PairedEventLinkAudit.call(
+                urls: urls, html_by_language: { "en" => en_html, "fr" => fr_html })
+              { index: entry[:index], urls: urls, status: result.status, reasons: result.reasons }
+            rescue ArgumentError
+              # An unsupported URL is not evidence against other, valid rows.
+              { index: entry[:index], urls: urls, status: "unverified", reasons: ["invalid_pair_urls"] }
+            end
           end
         end
       end
