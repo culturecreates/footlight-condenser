@@ -62,4 +62,16 @@ class ResourceLists::PairedEventBatchAuditTest < ActiveSupport::TestCase
     assert_equal "incomplete", result.status
     assert_empty result.pairs
   end
+
+  test "one malformed URL does not discard other pair audits" do
+    result = ResourceLists::PairedEventBatchAudit.call(pairs: [
+      pair("javascript:alert(1)", FR1), pair(EN2, FR2)
+    ], html_by_url: {
+      FR1 => html("fr", EN1), EN2 => html("en", FR2), FR2 => html("fr", EN2)
+    })
+    assert_equal "incomplete", result.status
+    assert_equal "unverified", result.pairs.first[:status]
+    assert_includes result.pairs.first[:reasons], "invalid_pair_urls"
+    assert_equal "verified_reciprocal_links", result.pairs.last[:status]
+  end
 end
