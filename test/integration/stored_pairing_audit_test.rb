@@ -106,4 +106,19 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_nil result.keyed
     assert result.warnings.any? { |warning| warning.include?("not aligned") }
   end
+
+  test "numbered ResourceList pages are compared 2 before 10 while preserving card order" do
+    [10, 2].each do |number|
+      page = Webpage.create!(website: @site, rdfs_class: @list_class, language: "en",
+        url: "https://example.org/en/calendar?page=#{number}", rdf_uri: "urn:list:en:#{number}")
+      property = Property.create!(rdfs_class: @list_class, label: "Webpage URL List", uri: "urn:test:list:#{number}")
+      source = Source.create!(website: @site, property: property, selected: true, language: "en")
+      Statement.create!(webpage: page, source: source, status: "ok", selected_individual: true,
+        cache: JSON.generate(["https://example.org/en/page-#{number}"]), cache_refreshed: Time.current)
+    end
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal %w[b a page-2 page-10],
+      result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
+    assert result.warnings.any? { |w| w.include?("not verified live traversal") }
+  end
 end
