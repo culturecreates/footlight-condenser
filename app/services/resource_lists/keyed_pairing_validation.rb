@@ -28,13 +28,13 @@ module ResourceLists
       extra = @pages.keys - @expected_pages
       unverified = @pages.filter_map do |key, page|
         key if !page.is_a?(Hash) || page[:status] != "observed" ||
-          !page[:cards].is_a?(Array) || page[:problems].to_a.any?
+          !page[:cards].is_a?(Array) || !page[:problems].is_a?(Array) || page[:problems].any?
       end
       complete_capture = missing.empty? && extra.empty? && unverified.empty?
       streams = %w[en fr].to_h do |language|
         [language, @pages.flat_map do |(lang, _), page|
           lang.to_s == language && page.is_a?(Hash) && page[:status] == "observed" &&
-            page[:cards].is_a?(Array) && page[:problems].to_a.empty? ? page[:cards] : []
+            page[:cards].is_a?(Array) && page[:problems].is_a?(Array) && page[:problems].empty? ? page[:cards] : []
         end]
       end
       # An all-empty language is not evidence of a successfully empty calendar.
