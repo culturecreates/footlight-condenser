@@ -15,7 +15,7 @@ module ResourceLists
     LANGUAGES = DanseDanseKeyedQaRefresh::LANGUAGES
 
     Result = Struct.new(:status, :rows, :errors, :counts, :digest, :unmatched_keys, :fetch_paths,
-      :page_counts, :page_details, keyword_init: true)
+      :page_counts, :page_details, :comparisons, keyword_init: true)
 
     def self.eligible?(website)
       website&.persisted? && website.seedurl == "dansedansetest-ca" &&
@@ -35,6 +35,7 @@ module ResourceLists
       raise Invalid, "Only the unscheduled Danse Danse QA copy may run this preview" unless self.class.eligible?(@website)
 
       streams, errors, counts, fetch_paths, page_counts, page_details = {}, [], {}, {}, {}, {}
+      observed_pages = {}
       resource_list_class = RdfsClass.find_by(name: "ResourceList")
       raise Invalid, "ResourceList class not found" unless resource_list_class
 
@@ -87,6 +88,9 @@ module ResourceLists
             errors.concat(extracted.errors.map { |error| "#{language} page #{page.number}: #{error}" })
             break
           end
+          observed_pages[[language, page.number.to_s]] = {
+            status: "observed", problems: [], cards: extracted.records
+          }
           records.concat(extracted.records)
           fetch_paths_for_language << fetched[:fetch_path].to_s
           page_details[language] << { number: page.number, url: page.url, count: extracted.records.size }
@@ -113,8 +117,26 @@ module ResourceLists
           alignment.unmatched.map(&:key), fetch_paths, page_counts, page_details)
       end
       urls = alignment.pairs.flat_map { |pair| pair.urls.values.compact }.uniq
-      existing = @website.webpages.event_pages.where(url: urls).pluck(:url, :language, :rdf_uri)
-        .to_h { |url, language, rdf_uri| [url, { language: language, rdf_uri: rdf_uri }] }
+      existing_rows = @website.webpages.event_pages.where(url: urls).pluck(:id, :url, :language, :rdf_uri)
+      existing = existing_rows.to_h { |_id, url, language, rdf_uri| [url, { language: language, rdf_uri: rdf_uri }] }
+      # Selected event Titles are optional display evidence. No refresh, fetch or
+      # source selection is changed to populate a comparison.
+      title_rows = Statement.joins(source: :property)
+        .where(webpage_id: existing_rows.map(&:first), selected_individual: true)
+        .where(sources: { selected: true, website_id: @website.id }, properties: { label: "Title" })
+        .where(status: %w[ok updated]).pluck(:webpage_id, :cache)
+      titles = title_rows.group_by(&:first).transform_values { |values| values.map(&:last).reject(&:blank?).uniq }
+      metadata = existing_rows.to_h do |id, url, _language, rdf_uri|
+        selected_titles = titles[id] || []
+        [url, { rdf_uri: rdf_uri, title: selected_titles.one? ? selected_titles.first : nil }]
+      end
+      expected = LANGUAGES.keys.flat_map do |language|
+        configured_by_language.fetch(language).map { |page| [language, page.number.to_s] }
+      end
+      comparisons = %w[natural keyed].to_h do |mode|
+        [mode, PairingComparison.call(pages: observed_pages, expected_pages: expected,
+          mode: mode, metadata_by_url: metadata)]
+      end
       rows = alignment.pairs.map do |pair|
         present = pair.urls.filter_map do |language, url|
           next unless url
@@ -139,7 +161,7 @@ module ResourceLists
       errors.concat(alignment.unmatched.map { |pair| "Unmatched translation key: #{pair.key}" })
       errors.concat(rows.select { |row| row[:condition] == "rdf_uri_conflict" }.map { |row| "RDF URI conflict: #{row[:key]}" })
       status = errors.empty? && rows.all? { |row| row[:condition] == "existing_pair" } ? "preview_only" : "needs_review"
-      result(status, rows, errors, counts, alignment.digest, alignment.unmatched.map(&:key), fetch_paths, page_counts, page_details)
+      result(status, rows, errors, counts, alignment.digest, alignment.unmatched.map(&:key), fetch_paths, page_counts, page_details, comparisons: comparisons)
     end
 
     private
@@ -155,10 +177,10 @@ module ResourceLists
       false
     end
 
-    def result(status, rows, errors, counts, digest, unmatched, fetch_paths, page_counts, page_details)
+    def result(status, rows, errors, counts, digest, unmatched, fetch_paths, page_counts, page_details, comparisons: nil)
       Result.new(status: status, rows: rows, errors: errors, counts: counts, digest: digest,
         unmatched_keys: unmatched, fetch_paths: fetch_paths,
-        page_counts: page_counts, page_details: page_details)
+        page_counts: page_counts, page_details: page_details, comparisons: comparisons)
     end
   end
 end
