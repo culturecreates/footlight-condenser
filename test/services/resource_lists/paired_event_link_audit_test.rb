@@ -72,4 +72,29 @@ class ResourceLists::PairedEventLinkAuditTest < ActiveSupport::TestCase
     result = audit(en: html("en", no_alternate: true), fr: html("fr", no_alternate: true))
     assert_equal "unverified", result.status
   end
+
+  test "reciprocal query-bearing URLs are valid evidence and retain event-identifying parameters" do
+    en = "https://example.org/event?id=7&lang=en"
+    fr = "https://example.org/event?id=7&lang=fr"
+    en_html = html("en", counterpart: fr, canonical: en)
+      .gsub(EN, en)
+    fr_html = html("fr", counterpart: en, canonical: fr)
+      .gsub(FR, fr)
+    result = ResourceLists::PairedEventLinkAudit.call(
+      urls: { "en" => en, "fr" => fr },
+      html_by_language: { "en" => en_html, "fr" => fr_html })
+    assert_equal "verified_reciprocal_links", result.status, result.reasons.inspect
+  end
+
+  test "different event-identifying query parameters cannot verify counterpart" do
+    en = "https://example.org/event?id=7&lang=en"
+    fr = "https://example.org/event?id=7&lang=fr"
+    wrong = "https://example.org/event?id=8&lang=fr"
+    en_html = html("en", counterpart: wrong, canonical: en)
+    fr_html = html("fr", counterpart: en, canonical: fr)
+    result = ResourceLists::PairedEventLinkAudit.call(
+      urls: { "en" => en, "fr" => fr }, html_by_language: { "en" => en_html, "fr" => fr_html })
+    assert_equal "conflict", result.status
+    assert_includes result.reasons, "en:counterpart_mismatch"
+  end
 end
