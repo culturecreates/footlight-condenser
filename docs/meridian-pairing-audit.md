@@ -417,3 +417,51 @@ bin/condenser --db footlight_condenser_dansedanse_qa --rails-env development \
 **Not yet verified locally:** updated test and live node evidence. No
 discovery import or RDF minting is performed; existing QA RDF identities
 remain untouched.
+
+## Evidence state after second live event audit
+
+The 2026-11-28 rerun passed 6 focused tests (17 assertions), but
+Imperva blocked FR Solitary Man and both Scaramouche pages. The one
+accepted EN Solitary Man response lacked an extractable
+`drupalSettings.path.currentPath`; the absence of a value is NOT a
+mismatched identity. Earlier independent live captures verified
+reciprocal `hreflang` for both pairs, and this evidence is retained.
+
+The supplied raw cached **English calendar page** shows main event card
+heading IDs `node-<id>-title`. For example, Hotel California is 326,
+Cinderella is 2819 and ABBAMANIA is 1331. The three repeats occur
+only under `featured-node-<id>-title` in a separate Featured section.
+Thus a stable key can potentially be extracted from the same article
+card as its event URL, without a per-event-page HTTP request.
+
+`ResourceLists::MeridianCalendarCardEvidence` and
+`script/meridian_calendar_cards_audit.rb` implement a read-only,
+offline card parser. They reject missing/mismatched active-page
+information, malformed content, and conflicting node/URL assignments.
+The script groups matching EN/FR node IDs across *provided* saved
+captures; it cannot certify an absent page or complete live inventory.
+
+Focused tests (new; not yet run in operator's WSL):
+
+```bash
+bin/condenser --db footlight_condenser_keyed_qa_test --rails-env test test \
+  test/services/resource_lists/meridian_calendar_card_evidence_test.rb
+```
+
+Example with real saved page-0 French HTML (`meridian-fr1.html`)
+and an operator-exported raw cached English page-0 HTML:
+
+```bash
+bin/condenser --db footlight_condenser_dansedanse_qa --rails-env development \
+  runner script/meridian_calendar_cards_audit.rb \
+  --html en:0:/tmp/meridian-en0-cached.html \
+  --html fr:0:/mnt/r/Downloads/meridian-fr1.html \
+  --json /tmp/meridian-card-identities.json
+```
+
+The English `/tmp/meridian-en0-cached.html` must **actually exist**;
+the example does not generate it. Browser-saved French page-1 snapshots
+were previously found to contain page-0 or page-2 documents and are
+rejected when the active page disagrees.
+
+No imports or RDF reminting are authorized by this diagnostic.
