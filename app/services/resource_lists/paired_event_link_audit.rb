@@ -69,7 +69,7 @@ module ResourceLists
       return nil unless value.is_a?(String) && !value.empty?
       uri = base ? URI.join(base, value) : URI.parse(value)
       return nil unless %w[http https].include?(uri.scheme) && uri.host && uri.userinfo.nil? &&
-        uri.fragment.nil? && uri.query.nil?
+        uri.fragment.nil?
       uri.normalize.to_s
     rescue URI::InvalidURIError
       nil
