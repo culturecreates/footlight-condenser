@@ -1,0 +1,62 @@
+require "test_helper"
+
+class ResourceLists::PairedEventLinkAuditTest < ActiveSupport::TestCase
+  self.fixture_table_names = []
+
+  EN = "https://example.org/en/day-one"
+  FR = "https://example.org/fr/jour-un"
+
+  def html(lang, counterpart: nil, canonical: nil, no_alternate: false)
+    self_url = lang == "en" ? EN : FR
+    other = lang == "en" ? "fr" : "en"
+    counterpart ||= lang == "en" ? FR : EN
+    <<~HTML
+      <!doctype html><html lang="#{lang}"><head><title>Event</title>
+      <link rel="canonical" href="#{canonical || self_url}">
+      #{no_alternate ? "" : %(<link rel="alternate" hreflang="#{other}" href="#{counterpart}">)}
+      </head><body><nav><a href="/events">Events</a></nav>
+      <main><h1>Event</h1><a href="/tickets">Tickets</a></main>
+      <footer><a href="/contact">Contact</a></footer></body></html>
+    HTML
+  end
+
+  def audit(en: html("en"), fr: html("fr"))
+    ResourceLists::PairedEventLinkAudit.call(
+      urls: { "en" => EN, "fr" => FR }, html_by_language: { "en" => en, "fr" => fr })
+  end
+
+  test "reciprocal explicit links confirm an existing pairing" do
+    result = audit
+    assert_equal "verified_reciprocal_links", result.status, result.reasons.inspect
+    assert_empty result.reasons
+  end
+
+  test "one-way link does not prove a reciprocal pairing" do
+    result = audit(fr: html("fr", no_alternate: true))
+    assert_equal "unverified", result.status
+  end
+
+  test "explicit contradictory counterpart is a conflict, not an absent link" do
+    result = audit(fr: html("fr", counterpart: "https://example.org/en/other"))
+    assert_equal "conflict", result.status
+    assert_includes result.reasons, "fr:counterpart_mismatch"
+  end
+
+  test "challenge response cannot verify the pairing" do
+    challenge = '<!doctype html><html><head><title>Pardon Our Interruption</title><meta name="robots" content="noindex"></head><body>We thought you were a bot. Enable cookies and Javascript.</body></html>'
+    result = audit(fr: challenge)
+    assert_equal "unverified", result.status
+    assert_includes result.reasons, "fr:untrusted_page_content"
+  end
+
+  test "wrong canonical prevents false positive" do
+    result = audit(fr: html("fr", canonical: "https://example.org/fr/other"))
+    assert_equal "unverified", result.status
+    assert_includes result.reasons, "fr:canonical_identity_mismatch"
+  end
+
+  test "invalid or missing language counterpart is not guessed from title or URL" do
+    result = audit(en: html("en", no_alternate: true), fr: html("fr", no_alternate: true))
+    assert_equal "unverified", result.status
+  end
+end
