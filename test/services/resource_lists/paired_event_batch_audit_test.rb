@@ -56,4 +56,10 @@ class ResourceLists::PairedEventBatchAuditTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { ResourceLists::PairedEventBatchAudit.call(pairs: [{ urls: { en: EN1 } }]) }
     assert_raises(ArgumentError) { ResourceLists::PairedEventBatchAudit.call(pairs: [{ urls: { en: EN1, fr: "" } }]) }
   end
+
+  test "empty batch is not verified" do
+    result = ResourceLists::PairedEventBatchAudit.call(pairs: [])
+    assert_equal "incomplete", result.status
+    assert_empty result.pairs
+  end
 end
