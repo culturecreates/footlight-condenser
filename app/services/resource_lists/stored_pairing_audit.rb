@@ -35,8 +35,14 @@ module ResourceLists
         .where(properties: { label: %w[Webpage\ URL\ List URI\ List RDF\ Class] })
         .includes(source: :property).to_a.group_by(&:webpage_id)
 
-      inputs = lists.map do |list|
-        extract_list(list, statements.fetch(list.id, []), warnings)
+      inputs = lists.filter_map do |list|
+        entry = extract_list(list, statements.fetch(list.id, []), warnings)
+        entry unless entry[:skip]
+      end
+      if inputs.empty?
+        return Result.new(status: "no_event_lists", sources: [],
+          warnings: warnings + ["No event ResourceLists among the selected inputs"],
+          destination_website_id: @website.id)
       end
       # Order conventional numbered pages numerically; fallback is stable URL
       # ordering for other site-specific schemes. None proves complete discovery.
@@ -106,6 +112,13 @@ module ResourceLists
         return entry
       end
       by_label = statements.group_by { |statement| statement.source.property.label }
+      classes = Array(by_label["RDF Class"]).select { |row| row.source.website_id == page.website_id }
+        .map { |row| row.cache.to_s.strip }.uniq
+      if classes.one? && classes.first.present? && classes.first != "Event"
+        entry[:skip] = true
+        return entry
+      end
+      warnings << "List #{page.id}: RDF Class not confirmed as Event" unless classes == ["Event"]
       selected_url = selected_one(by_label["Webpage URL List"], page, entry)
       # URI List is optional for a URL-only audit. Malformed or stale URI
       # evidence disables key grouping, but must never hide valid URL rows.
