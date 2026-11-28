@@ -465,3 +465,51 @@ were previously found to contain page-0 or page-2 documents and are
 rejected when the active page disagrees.
 
 No imports or RDF reminting are authorized by this diagnostic.
+
+## Offline EN/FR card proof and QA identity reconciliation
+
+The operator's offline capture report verified:
+- EN page 0: 12 main cards, 3 featured duplicates excluded
+- FR page 0: 12 main cards, 3 featured duplicates excluded
+- FR page 2: 1 main card, 3 featured duplicates excluded
+- EN/FR shared Drupal node IDs among supplied captures: **12**
+- No card extraction or page-identity errors
+
+An attempt to repeat the audit against the same output path correctly
+failed without overwriting the prior report. The 12 verified card
+pairs are source-identity evidence; they are NOT complete inventory
+evidence for all pages.
+
+The new baseline report field
+`existing_event_webpage_identities` exports exact existing QA
+Webpage IDs and RDF URIs for cached discovery URLs. A pure offline
+reconciliation class and CLI then classify each Drupal-node group
+as an existing consistent bilingual identity, conflicting identities,
+partial existing identity, new unapproved identity or unverified
+language coverage. This neither rewrites QA IDs nor imports or archives
+events. Duplicate QA RDF identity across separate Drupal nodes is
+also reported.
+
+Regenerate the baseline because older JSON files lack that field:
+
+```bash
+bin/condenser --db footlight_condenser_dansedanse_qa --rails-env development \
+  runner script/meridian_resource_list_baseline_audit.rb --qa-copy \
+  --json /tmp/meridian-qa-baseline-existing-ids.json
+
+ruby script/meridian_qa_identity_reconciliation.rb \
+  --cards /tmp/meridian-enfr-card-comparison.json \
+  --baseline /tmp/meridian-qa-baseline-existing-ids.json \
+  --json /tmp/meridian-qa-reconciliation.json
+```
+
+Focused test (new, not yet locally executed):
+
+```bash
+bin/condenser --db footlight_condenser_keyed_qa_test --rails-env test test \
+  test/services/resource_lists/meridian_qa_identity_reconciliation_test.rb
+```
+
+Do not import until cached URI/URL associations are reconciled
+against stable existing QA identities, page inventories are fully
+validated, and missing-event keys are verified.
