@@ -57,7 +57,13 @@ module ResourceLists
       conflicting = by_url.flat_map do |lang, urls|
         urls.filter_map { |url, keys| [lang, url] if keys.uniq.size > 1 }
       end
-      conflicting_keys = conflicting.flat_map { |lang, url| by_url.fetch(lang).fetch(url) }.uniq
+      # An event seen once without a key and elsewhere with a key is not
+      # safely a candidate until the missing-key evidence is reconciled.
+      unkeyed_urls = unkeyed.map { |row| [row[:language], row[:url]] }
+      mixed = by_url.flat_map do |lang, urls|
+        urls.keys.filter_map { |url| [lang, url] if unkeyed_urls.include?([lang, url]) }
+      end
+      conflicting_keys = (conflicting + mixed).flat_map { |lang, url| by_url.fetch(lang).fetch(url) }.uniq
       groups = by_key.keys.sort.map do |key|
         urls = by_key.fetch(key).transform_values { |values| values.uniq.sort }
         status = if conflicting_keys.include?(key)
@@ -73,6 +79,7 @@ module ResourceLists
       end
       unkeyed.uniq!
       errors.concat(conflicting.map { |lang, url| "conflicting_keys_for_url: #{lang}:#{url}" })
+      errors.concat(mixed.map { |lang, url| "mixed_keyed_and_unkeyed_url: #{lang}:#{url}" })
       overall = if errors.any?
         "invalid_inputs"
       elsif groups.all? { |group| group.status == "candidate_pair" } && unkeyed.empty?
