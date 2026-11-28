@@ -215,5 +215,38 @@ module ResourceLists
       assert result.errors.any? { |error| error.include?("Unmatched translation key: beta") }
       assert_equal "missing_translation", result.rows.find { |row| row[:key] == "beta" }[:condition]
     end
+  en
+    test "existing selected Title enriches only its own language while new URLs remain URL-only" do
+      copy = qa_site
+      event_class = RdfsClass.find_or_create_by!(name: "Event")
+      title_property = Property.create!(rdfs_class: event_class, label: "Title",
+        uri: "https://schema.org/name", value_datatype: "xsd:string")
+      title_source = Source.create!(website: copy, property: title_property, selected: true,
+        language: "en", label: "QA title", algorithm_value: "manual=Event")
+      url = "https://www.dansedanse.ca/en/shows/alpha"
+      page = Webpage.create!(website: copy, rdfs_class: event_class, language: "en", url: url,
+        rdf_uri: "urn:qa:event:alpha")
+      Statement.create!(webpage: page, source: title_source, cache: "A stored title",
+        status: "ok", selected_individual: true)
+
+      Distillator::FetchService.stubs(:fetch_result).with(
+        url: "https://www.dansedanse.ca/en/shows", render_js: false,
+        scrape_options: {}, mode: :internal
+      ).returns(response("en", "alpha"))
+      Distillator::FetchService.stubs(:fetch_result).with(
+        url: "https://www.dansedanse.ca/fr/spectacles", render_js: false,
+        scrape_options: {}, mode: :internal
+      ).returns(response("fr", "alpha"))
+
+      assert_no_difference ["Website.count", "Webpage.count", "Statement.count"] do
+        result = DanseDanseKeyedPreview.call(website: copy)
+        row = result.comparisons.fetch("keyed").rows.first
+        assert_equal "A stored title", row[:en].first.dig(:metadata, :title)
+        assert_equal "urn:qa:event:alpha", row[:en].first.dig(:metadata, :rdf_uri)
+        assert_nil row[:fr].first.dig(:metadata, :title)
+        assert_nil row[:fr].first.dig(:metadata, :rdf_uri)
+        refute result.comparisons.fetch("keyed").import_authorized
+      end
+    end
   end
 end
