@@ -133,4 +133,14 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal "missing_language", result.status
     assert_equal ["en"], result.sources.map { |item| item[:language] }
   end
+
+  test "post-import RDF identity disagreement is flagged without changing the Webpage" do
+    page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
+      url: @urls.fetch("en").last, rdf_uri: "urn:unexpected:identity")
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    row = result.keyed.rows.find { |entry| entry[:key] == "urn:event:a" }
+    assert_equal "stored_identity_disagrees_with_uri_list", row[:status]
+    assert_equal "urn:unexpected:identity", page.reload.rdf_uri
+    assert result.warnings.any? { |message| message.include?("Stored RDF identity differs") }
+  end
 end
