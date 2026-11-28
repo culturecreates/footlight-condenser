@@ -9,7 +9,7 @@ usage() {
 Usage: bash script/run_local_tests.sh [--db NAME] [--pgport PORT] [--status|--reset] [--] [test paths...]
 
 Defaults to an isolated *_test database derived from the current Git branch.
---status  Check the database without making changes or running tests.
+--status  Check the database without making changes or running tests (exit 1 if not ready).
 --reset   DESTRUCTIVE: recreate ONLY the named local *_test database, install
           pg_stat_statements as postgres, load schema, then run the tests.
 Without --reset, refuse any schema mismatch instead of letting Rails purge it.
@@ -30,8 +30,9 @@ while (($#)); do
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $1" >&2; exit 2; }
       if [[ "$1" == --db ]]; then DB="$2"; else PORT="$2"; fi
       shift 2;;
-    --reset) MODE=reset; shift;;
-    --status) MODE=status; shift;;
+    --reset|--status)
+      [[ "$MODE" == run ]] || { echo 'Choose only one of --reset and --status.' >&2; exit 2; }
+      MODE="${1#--}"; shift;;
     --) shift; break;;
     -h|--help) usage; exit 0;;
     -*) echo "Unknown option: $1" >&2; usage >&2; exit 2;;
@@ -43,7 +44,7 @@ done
 [[ "$DB" =~ ^footlight_condenser_[A-Za-z0-9_]+_test$ && ${#DB} -le 63 ]] || {
   echo "Refusing unsafe test database name: $DB" >&2; exit 2;
 }
-[[ "$PORT" =~ ^[0-9]+$ && $((10#$PORT)) -ge 1 && $((10#$PORT)) -le 65535 ]] || {
+[[ "$PORT" =~ ^[0-9]+$ && ${#PORT} -le 5 && $((10#$PORT)) -ge 1 && $((10#$PORT)) -le 65535 ]] || {
   echo "Invalid PostgreSQL port: $PORT" >&2; exit 2;
 }
 [[ -z "${PGHOST:-}" || "$PGHOST" == "$SOCKET" ]] || {
@@ -61,21 +62,23 @@ done
 [[ -f db/schema.rb && -f config/database.yml ]] || { echo 'Not a Condenser Rails root.' >&2; exit 2; }
 OWNER="$(id -un)"
 SCHEMA_SHA="$(sha256sum db/schema.rb | awk '{print $1}')"
+RAILS_SCHEMA_SHA="$(sha1sum db/schema.rb | awk '{print $1}')"
 SCHEMA_VERSION="$(sed -nE 's/^ActiveRecord::Schema\[[^]]+\]\.define\(version: ([0-9_]+)\).*/\1/p' db/schema.rb | tr -d '_')"
 [[ "$SCHEMA_VERSION" =~ ^[0-9]{14}$ ]] || { echo 'Cannot read schema version.' >&2; exit 2; }
 
 psql_test() {
-  env -u PGDATABASE -u PGOPTIONS psql -X -v ON_ERROR_STOP=1 \
+  env -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE psql -X -v ON_ERROR_STOP=1 \
     -h "$SOCKET" -p "$PORT" -U "$OWNER" -d "$DB" "$@"
 }
 psql_admin() {
   sudo -u postgres psql -X -v ON_ERROR_STOP=1 \
-    -h "$SOCKET" -p "$PORT" -d postgres "$@"
+    -h "$SOCKET" -p "$PORT" -U postgres -d postgres "$@"
 }
 rails_test_env() {
-  env -u DATABASE_URL -u TEST_DATABASE_URL -u PGDATABASE -u PGOPTIONS \
-    RAILS_ENV=test DISABLE_SPRING=1 PGHOST="$SOCKET" PGPORT="$PORT" \
-    "FOOTLIGHT-CONDENSER-DB_TEST=$DB" bin/rails "$@"
+  env -u DATABASE_URL -u TEST_DATABASE_URL -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
+    RAILS_ENV=test DISABLE_SPRING=1 PGHOST="$SOCKET" PGPORT="$PORT" PGUSER="$OWNER" \
+    SCHEMA="$PWD/db/schema.rb" CONDENSER_LOCAL_TEST_DB="$DB" \
+    "FOOTLIGHT-CONDENSER-DB_TEST=$DB" "FOOTLIGHT_CONDENSER_DB_TEST=$DB" "$@"
 }
 ready() {
   local state version current_sha
@@ -85,29 +88,38 @@ ready() {
       to_regclass('public.ar_internal_metadata') IS NOT NULL AND
       EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_stat_statements')
     THEN 'ready' ELSE 'missing' END;" 2>/dev/null)" || return 1
-  [[ "$state" == ready ]] || return 1
+  [[ "$state" == ready ]] || { echo 'Missing schema tables or pg_stat_statements.' >&2; return 1; }
   version="$(psql_test -At -c 'SELECT MAX(version) FROM schema_migrations;' 2>/dev/null)" || return 1
-  [[ "$version" == "$SCHEMA_VERSION" ]] || return 1
+  [[ "$version" == "$SCHEMA_VERSION" ]] || { echo 'Migration version does not match this branch.' >&2; return 1; }
   [[ "$(psql_test -At -c "SELECT value FROM ar_internal_metadata WHERE key='environment';" 2>/dev/null)" == test ]] || return 1
   current_sha="$(psql_test -At -c "SELECT value FROM ar_internal_metadata WHERE key='condenser_test_schema_sha';" 2>/dev/null)" || return 1
-  [[ "$current_sha" == "$SCHEMA_SHA" ]]
+  [[ "$current_sha" == "$SCHEMA_SHA" ]] || { echo 'Branch schema checksum does not match.' >&2; return 1; }
+  current_sha="$(psql_test -At -c "SELECT value FROM ar_internal_metadata WHERE key='schema_sha1';" 2>/dev/null)" || return 1
+  [[ "$current_sha" == "$RAILS_SCHEMA_SHA" ]] || { echo 'Rails schema checksum does not match; automatic preparation refused.' >&2; return 1; }
 }
 
 printf 'Condenser tests: branch=%s db=%s PostgreSQL=%s:%s schema=%s\n' \
   "$branch" "$DB" "$SOCKET" "$PORT" "$SCHEMA_VERSION" >&2
 
 if [[ "$MODE" == status ]]; then
-  if ready; then echo 'READY'; else echo 'NOT READY (no changes made)'; fi
-  exit 0
+  if ready; then echo 'READY'; exit 0; else echo 'NOT READY (no changes made)'; exit 1; fi
 fi
+
+# Serialize cooperating runners, including resets. Do not disconnect existing clients.
+command -v flock >/dev/null || { echo 'flock is required to protect this test database.' >&2; exit 2; }
+lock_dir="${TMPDIR:-/tmp}/condenser-local-tests-$(id -u)"
+mkdir -p -m 700 "$lock_dir"
+exec {lock_fd}>"$lock_dir/${PORT}-${DB}.lock"
+flock -n "$lock_fd" || { echo 'Another local test run/reset is using this database.' >&2; exit 1; }
+
 if [[ "$MODE" == reset ]]; then
   command -v sudo >/dev/null || { echo 'sudo required for explicit test DB reset.' >&2; exit 2; }
   echo "DESTRUCTIVE --reset explicitly requested: deleting ONLY $DB on port $PORT" >&2
   psql_admin -c "DROP DATABASE IF EXISTS \"$DB\";"
   psql_admin -c "CREATE DATABASE \"$DB\" OWNER \"$OWNER\" TEMPLATE template0;"
-  sudo -u postgres psql -X -v ON_ERROR_STOP=1 -h "$SOCKET" -p "$PORT" -d "$DB" \
+  sudo -u postgres psql -X -v ON_ERROR_STOP=1 -h "$SOCKET" -p "$PORT" -U postgres -d "$DB" \
     -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;'
-  rails_test_env db:schema:load
+  rails_test_env bin/rails db:schema:load
   psql_test -c \
     "INSERT INTO ar_internal_metadata (key, value, created_at, updated_at)
        VALUES ('condenser_test_schema_sha', '$SCHEMA_SHA', NOW(), NOW())
@@ -120,4 +132,7 @@ if ! ready; then
   exit 1
 fi
 
-rails_test_env test "$@"
+# Use Rails' native test runner, but never its automatic db:test:prepare path.
+# The Ruby entrypoint checks actual Rails configuration and pending migrations,
+# then disables only automatic test-schema maintenance for this process.
+rails_test_env bundle exec ruby script/support/run_local_tests.rb "$@"

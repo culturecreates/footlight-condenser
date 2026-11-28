@@ -15,9 +15,23 @@ To setup for local development clone this repo.
 
 # Tests
 
-To run tests use:
+When switching branches with different schemas on local PostgreSQL, use the
+[branch-isolated test runner](docs/local_test_runner.md). It refuses stale
+databases without letting Rails automatically purge them:
 
-> `Rails test`
+```bash
+bash script/run_local_tests.sh --status
+# First initialization of this branch's disposable test DB only:
+bash script/run_local_tests.sh --reset -- test/services/distillator/fresh_wringer_snapshot_test.rb
+# Subsequent runs, without a reset:
+bash script/run_local_tests.sh -- test/services/distillator/fresh_wringer_snapshot_test.rb
+bash script/run_local_tests.sh
+```
+
+Each branch gets a stable, separate database name. `--reset` deletes that database;
+it never means repair an existing staging snapshot. Read the printed database
+name before using it. The traditional commands below retain Rails' automatic
+schema preparation and should not target a database shared across branches.
 
 ## Fast Distillator/Wringer unit preflight
 

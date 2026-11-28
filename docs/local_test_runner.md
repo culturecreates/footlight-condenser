@@ -1,0 +1,79 @@
+# Branch-isolated local tests
+
+`script/run_local_tests.sh` supports local Linux/WSL PostgreSQL installations
+with the `/var/run/postgresql` socket (default port 5433). It never connects to
+staging or production. Requirements: the project's Ruby/Bundler dependencies,
+`psql`, `flock`, Git and checksum utilities. Explicit initialization also needs
+`sudo -u postgres` access. Build assets with `yarn build` before view tests.
+
+## Usage
+
+```bash
+bash script/run_local_tests.sh --status
+# Explicitly destroy/recreate ONLY the printed disposable branch test DB:
+bash script/run_local_tests.sh --reset -- test/services/distillator/fresh_wringer_snapshot_test.rb
+bash script/run_local_tests.sh -- test/services/distillator/fresh_wringer_snapshot_test.rb:12
+bash script/run_local_tests.sh -- test/services/distillator --seed 1234
+bash script/run_local_tests.sh
+```
+
+`--status` is read-only: exit 0 means ready; exit 1 means not ready. The normal
+run refuses a missing extension, mismatched branch/schema checksum, mismatched
+Rails schema fingerprint, wrong environment or pending migrations. It does not
+repair any of these conditions. Tests may update fixtures/data as usual; this
+tool prevents **automatic database reconstruction**, not ordinary test writes.
+
+Database names include a branch slug and hash, staying within PostgreSQL's
+63-byte limit. Switching to another branch chooses a different database. A
+changed schema on the same branch requires a deliberate reset of that disposable
+database. Two worktrees on the same branch share the default name: a database
+lock prevents concurrent runs/resets through this tool. It cannot coordinate
+with older launchers, direct Rails commands or manual SQL.
+
+For another local PostgreSQL cluster or a separate explicitly disposable DB:
+
+```bash
+bash script/run_local_tests.sh --pgport 5432 --status
+bash script/run_local_tests.sh --db footlight_condenser_my_fix_test --status
+```
+
+Do not point a different branch at `footlight_condenser_keyed_qa_test` merely
+because a previous command used that name. Do not use a restored snapshot as
+a disposable test database. The wrapper rejects remote hosts, unexpected users,
+non-test environments and connection URL overrides. Both supported test-DB
+environment-variable spellings are pinned to the same selected database.
+
+## Why reinstalling the extension did not fix the recurring failure
+
+Rails uses `ar_internal_metadata.schema_sha1` to decide whether it must rebuild
+the test database. A database reused by a branch with another schema can be
+purged by `db:test:load_schema`, removing the extension installed moments before.
+An unprivileged application role then cannot reinstall `pg_stat_statements`.
+A separate custom checksum alone cannot prevent this Rails decision.
+
+The wrapper checks both fingerprints. Its Ruby entrypoint uses Rails' native
+test discovery, filters and reporters, but omits TestCommand's `test:prepare`
+task. Before loading tests, it checks the actual Rails connection, extension,
+Rails fingerprint and pending migrations, with automatic test-schema maintenance
+disabled **only in this process**. Normal Rails commands, fixtures, database
+constraints, application behavior and export contracts are unchanged.
+
+`--reset` alone authorizes dropping/recreating the chosen database. The admin
+connection installs the extension; schema loading and tests run as the local
+user. There are no forced client disconnections, superuser grants or disabled
+constraints. Existing fixture privilege/uniqueness problems are separate test
+failures; this tool does not suppress them. Mocha teardown errors following a
+fixture setup failure should be diagnosed from the first setup error.
+
+## Wrapper regression tests
+
+```bash
+bundle exec ruby test/scripts/run_local_tests_test.rb
+```
+
+These tests use fake subprocesses and disposable files, without connecting to
+PostgreSQL. They cover read-only status, stale fingerprints, branch isolation,
+argument forwarding, explicit reset, unsafe inputs, locking and failure exits.
+Real PostgreSQL verification should additionally exercise explicit initialization,
+repeat runs, refusal after schema/fingerprint drift, pending migrations, and
+last-good database contents surviving each refused run.
