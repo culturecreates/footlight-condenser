@@ -97,14 +97,20 @@ module ResourceLists
     def page_order(value)
       uri = URI.parse(value)
       query = URI.decode_www_form(uri.query.to_s)
-      page_param = query.size == 1 && query.first[0] == "page" ? query.first[1] : nil
-      path_match = %r{(/page/)(\\d+)/?\\z}i.match(uri.path)
+      page_params = query.select { |key, _| key == "page" }
+      path = uri.path.sub(%r{/+\z}, "")
+      path_match = %r{(/page/)(\d+)\z}i.match(path)
+      # Ambiguous page addresses keep stable URL order, never guessed traversal.
+      if page_params.size > 1 || (path_match && page_params.any?)
+        return [uri.host.to_s, path, query.sort, 1, value]
+      end
+      page_param = page_params.first&.last
       number = page_param || path_match&.[](2)
-      page_number = number&.match?(/\\A(?:0|[1-9]\\d*)\\z/) ? number.to_i : 1
-      base_path = path_match ? uri.path[0...path_match.begin(0)] : uri.path
-      [uri.host.to_s, base_path, page_number, value]
+      page_number = number&.match?(/\A(?:0|[1-9]\d*)\z/) ? number.to_i : 1
+      base_path = path_match ? path[0...path_match.begin(0)] : path
+      [uri.host.to_s, base_path, query.reject { |key, _| key == "page" }.sort, page_number, value]
     rescue URI::InvalidURIError, ArgumentError
-      ["", value, 0, value]
+      ["", value, [], 0, value]
     end
 
     def extract_list(page, statements, warnings)
@@ -134,9 +140,12 @@ module ResourceLists
 
       uris = selected_uri && read_list(selected_uri, key_issues, "URI List")
       key_issues[:errors] << "URI List and URL List lengths differ" if uris && uris.size != urls.size
-      if uris && selected_url.cache_refreshed && selected_uri.cache_refreshed &&
-          (selected_url.cache_refreshed - selected_uri.cache_refreshed).abs > 10.minutes
-        key_issues[:errors] << "URI List refresh is not aligned with URL List"
+      if uris
+        if selected_url.cache_refreshed.nil? || selected_uri.cache_refreshed.nil?
+          key_issues[:errors] << "URI List and URL List need refresh timestamps for key alignment"
+        elsif (selected_url.cache_refreshed - selected_uri.cache_refreshed).abs > 10.minutes
+          key_issues[:errors] << "URI List refresh is not aligned with URL List"
+        end
       end
       uris = nil if key_issues[:errors].any?
       warnings.concat(key_issues[:errors].map { |error| "List #{page.id}: #{error}" })

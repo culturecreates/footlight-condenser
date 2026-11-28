@@ -134,6 +134,47 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal ["en"], result.sources.map { |item| item[:language] }
   end
 
+  test "path-numbered ResourceLists preserve numerical order" do
+    root = @site.webpages.where(language: "en", rdfs_class: @list_class).first
+    root.update!(url: root.url + "/")
+    [10, 2].each do |number|
+      page = Webpage.create!(website: @site, rdfs_class: @list_class, language: "en",
+        url: "https://example.org/en/calendar/page/#{number}/", rdf_uri: "urn:list:en:path:#{number}")
+      property = Property.create!(rdfs_class: @list_class, label: "Webpage URL List", uri: "urn:test:path:#{number}")
+      source = Source.create!(website: @site, property: property, selected: true, language: "en")
+      Statement.create!(webpage: page, source: source, status: "ok", selected_individual: true,
+        cache: JSON.generate(["https://example.org/en/path-#{number}"]), cache_refreshed: Time.current)
+    end
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal %w[b a path-2 path-10], result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
+  end
+
+  test "query-numbered ResourceLists retain filter grouping and numerical order" do
+    [10, 2].each do |number|
+      page = Webpage.create!(website: @site, rdfs_class: @list_class, language: "en",
+        url: "https://example.org/en/calendar?category=dance&page=#{number}", rdf_uri: "urn:list:filtered:#{number}")
+      property = Property.create!(rdfs_class: @list_class, label: "Webpage URL List", uri: "urn:test:filtered:#{number}")
+      source = Source.create!(website: @site, property: property, selected: true, language: "en")
+      Statement.create!(webpage: page, source: source, status: "ok", selected_individual: true,
+        cache: JSON.generate(["https://example.org/en/filtered-#{number}"]), cache_refreshed: Time.current)
+    end
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal %w[b a filtered-2 filtered-10], result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
+  end
+
+  test "missing paired refresh timestamps disables keys while preserving URL-only comparison" do
+    ["URI List", "Webpage URL List"].each do |label|
+      row = Statement.joins(source: :property).where(properties: { label: label }).first
+      row.update!(cache_refreshed: nil)
+      result = ResourceLists::StoredPairingAudit.call(website: @site)
+      assert_equal "ready_for_visual_check", result.status
+      assert_nil result.keyed
+      assert_equal 2, result.natural.rows.size
+      assert result.warnings.any? { |warning| warning.include?("need refresh timestamps") }
+      refute result.natural.import_authorized
+    end
+  end
+
   test "post-import RDF identity disagreement is flagged without changing the Webpage" do
     page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
       url: @urls.fetch("en").last, rdf_uri: "urn:unexpected:identity")
