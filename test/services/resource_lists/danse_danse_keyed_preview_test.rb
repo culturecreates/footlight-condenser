@@ -215,7 +215,7 @@ module ResourceLists
       assert result.errors.any? { |error| error.include?("Unmatched translation key: beta") }
       assert_equal "missing_translation", result.rows.find { |row| row[:key] == "beta" }[:condition]
     end
-  en
+
     test "existing selected Title enriches only its own language while new URLs remain URL-only" do
       copy = qa_site
       event_class = RdfsClass.find_or_create_by!(name: "Event")
