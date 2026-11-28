@@ -84,7 +84,7 @@ module ResourceLists
       reasons << "untrusted_page_content" if page_evidence.flagged?
       title = doc.at_css("head title")&.text.to_s.strip
       reasons << "missing_document_title" if title.empty?
-      document_lang = doc.at_css("html")&.[]("lang").to_s.downcase.split("-").first
+      document_lang = doc.at_css("html")&.[]("lang").to_s.downcase.split("-").first.to_s
       reasons << "wrong_html_language" if !document_lang.empty? && document_lang != lang
       canonical = doc.at_css('head link[rel~="canonical"][href]')
       if canonical
