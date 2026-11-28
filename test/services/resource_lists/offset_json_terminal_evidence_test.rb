@@ -69,4 +69,17 @@ class OffsetJsonTerminalEvidenceTest < Minitest::Test
     assert_includes evaluate(has_more: "false").errors, "invalid_has_more"
     assert_includes evaluate(reported_total: "100").errors, "invalid_reported_total"
   end
+
+  def test_observed_record_count_exceeding_reported_total_is_inconclusive
+    result = evaluate(offset: 20, page_size: 10, record_count: 10, reported_total: 25, has_more: false)
+    assert_equal "inconclusive", result.status
+    assert_includes result.errors, "observed_records_exceed_reported_total"
+    assert_nil result.next_offset
+  end
+
+  def test_exact_end_offset_can_be_a_terminal_candidate
+    result = evaluate(offset: 20, page_size: 10, record_count: 5, reported_total: 25, has_more: false)
+    assert_equal "terminal_candidate_explicit", result.status
+    assert_empty result.errors
+  end
 end
