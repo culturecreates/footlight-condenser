@@ -37,6 +37,9 @@ streams = %w[en fr].to_h do |lang|
   [lang, pages.filter_map { |(l, _), page| page[:cards] if l == lang && page[:status] == "observed" }.flatten]
 end
 alignment = ResourceLists::KeyedCalendarAlignment.call(streams: streams)
+collisions = ResourceLists::KeyedCalendarCollisionEvidence.call(pages: pages)
+unsafe_keys = collisions.fetch(:unsafe_keys)
+noncolliding_pairs = alignment.pairs.select { |pair| pair.urls.values.none?(&:nil?) && !unsafe_keys.include?(pair.key) }
 status = if !observed
   "unverified_incomplete_capture"
 elsif alignment.status == "invalid"
@@ -52,14 +55,21 @@ report = { read_only: true, status: status, input_mode: "operator_saved_html",
   inventory_authoritative: false, expected_pages_per_language: 4,
   missing_captures: missing.map { |lang, number| { language: lang, page: number } },
   pages: pages.map { |(lang, number), item| item.merge(language: lang, page: number) },
+  collision_evidence: collisions,
   alignment: { status: alignment.status, digest: alignment.digest,
+    noncolliding_candidates: noncolliding_pairs.map { |pair| { key: pair.key, urls: pair.urls } },
+    accepted_pairs: [], accepted_pair_count: 0,
     errors: alignment.errors, paired: alignment.pairs.select { |pair| pair.urls.values.none?(&:nil?) }
       .map { |pair| { key: pair.key, urls: pair.urls } },
     unmatched: alignment.unmatched.map { |pair| { key: pair.key, urls: pair.urls } } },
   rdf_minted: 0, imported: 0,
   note: "Image keys are candidates; inspect collision and translation evidence before treating paired URLs as identical events." }
 puts "Capture gate: #{status}; observed pages=#{pages.values.count { |row| row[:status] == 'observed' }}/8; missing=#{missing.size}"
-puts "Keyed candidates: #{report[:alignment][:paired].size}; unmatched=#{report[:alignment][:unmatched].size}; alignment=#{alignment.status}"
+puts "Candidate key groups: #{report[:alignment][:paired].size}; noncolliding=#{noncolliding_pairs.size}; accepted=0; unmatched=#{report[:alignment][:unmatched].size}; alignment=#{alignment.status}"
+collisions[:key_collisions].each do |collision|
+  puts "  KEY COLLISION #{collision[:language]} #{collision[:key]}"
+  collision[:entries].each { |entry| puts "    page=#{entry[:page]} #{entry[:url]}" }
+end
 if out
   File.write(out, JSON.pretty_generate(report) + "\n")
   puts "Saved #{out}"
