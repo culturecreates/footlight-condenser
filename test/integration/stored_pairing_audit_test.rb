@@ -64,7 +64,6 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
   end
 
   test "unselected or missing URI List yields natural-only comparison, never inferred key pairing" do
-    statement = Statement.joins(source: :property).where(webpages: { id: -1 }) if false
     Statement.joins(source: :property).where(properties: { label: "URI List" }).each do |row|
       row.update!(selected_individual: false)
     end
