@@ -779,3 +779,45 @@ optional separate diagnostic, not an import strategy.
 Acceptance of actual production integration remains contingent on
 a site-specific trustworthy stable key contract, complete page
 evidence, and verified *existing* RDF identity preservation.
+
+
+## Reliability hardening — sparse post-pair audit (2026-11-28)
+
+The read-only pairing validator now treats missing validation problem metadata
+and all-empty or one-language-empty capture inventories as
+`unverified_inventory`, not as a successful empty candidate alignment.
+A knowingly legitimate empty site needs a separate, positive
+empty-inventory proof in a future collector, not a blanket exemption.
+`KeyedCalendarReview` flags an identical event URL observed both with a key
+and without one; unrelated key groups remain visible, but invalid inputs
+still block candidate promotion by the integrated validator.
+
+`ResourceLists::PairedEventBatchAudit` audits **explicit existing EN/FR
+assignments** without depending on a ResourceList key. It requires an
+array of `{ urls: { en: ..., fr: ... } }` records and optional
+`html_by_url` from an authorized, independent capture. Results
+distinguish `verified_reciprocal_links`, `unverified`, `not_audited`,
+and `conflict`; a duplicated EN or FR counterpart across two proposed
+pairs is a conflict even if one pair has apparently matching
+`hreflang` links. No documents means **not audited**, not verified.
+An empty batch is incomplete, not a verified success.
+
+The batch audit does **not** read production Webpages or fetch URLs on
+its own; the caller must provide the candidate assignments and
+validated HTML. This is evidence for a future Console review queue,
+not an importer, write endpoint, or automated correction workflow.
+Neither these statuses nor a successful snapshot can authorize RDF
+merging, new URI minting, or archival.
+
+Focused regression commands:
+
+```bash
+bin/condenser --db footlight_condenser_keyed_qa_test --rails-env test test \
+  test/services/resource_lists/keyed_calendar_review_test.rb \
+  test/services/resource_lists/keyed_pairing_validation_test.rb \
+  test/services/resource_lists/paired_event_link_audit_test.rb \
+  test/services/resource_lists/paired_event_batch_audit_test.rb
+```
+
+These new tests require an operator run; passing older pairing tests
+does not imply this hardening tranche has been verified.
