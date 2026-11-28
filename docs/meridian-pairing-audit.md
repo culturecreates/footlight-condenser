@@ -554,3 +554,62 @@ tests showing import is fail-closed on a missing page, namespace
 contamination, ambiguous event URL, or node-ID conflict. Keep
 the cloned site unscheduled and in shadow mode. No change to
 production original-site data or Artsdata export contracts.
+
+## Return to scope: Cogeco multi-page bilingual test
+
+Meridian is frozen as a verified **12-pair EN/FR identity fixture**,
+plus anti-bot and incomplete-page regressions. Do not pursue
+site-specific Meridian issues just to validate a generic pairing
+algorithm.
+
+The public Cogeco calendars have four numbered pages:
+`https://www.amphitheatrecogeco.com/spectacles` and
+`https://www.amphitheatrecogeco.com/en/shows`.
+Cogeco's prior bilingual source desynchronization makes it a
+useful *read-only* pairing test. Do not re-enable bilingualism or
+change its Condenser configuration.
+
+The new offline `script/cogeco_offline_pairing_audit.rb` and
+`ResourceLists::CogecoSnapshotValidation` use the existing
+generic `KeyedCalendarExtractor` (card-relative image source and
+URL extraction) and `KeyedCalendarAlignment`. The image path is
+**only a candidate key**; duplicates, collisions and translation
+discrepancies must be reviewed. All eight saved pages are required
+to mark the capture inventory complete, with a matching *active*
+page marker in every HTML document. Captures are never considered
+an authoritative live inventory or an import authorization.
+No network, DB reads/writes or RDF creation occurs in this script.
+
+Run focused tests:
+
+```bash
+bin/condenser --db footlight_condenser_keyed_qa_test --rails-env test test \
+  test/services/resource_lists/cogeco_snapshot_validation_test.rb
+```
+
+Use separately saved **raw HTML** for each of the four pages in each
+language. Cogeco uses query `?p=1` through `?p=4`, not Meridian's
+zero-based `?page=` format. Run the audit with eight
+`--html LANG:PAGE:PATH` flags, for example:
+
+```bash
+bin/condenser --db footlight_condenser_dansedanse_qa --rails-env development \
+  runner script/cogeco_offline_pairing_audit.rb \
+  --html fr:1:/mnt/r/Downloads/cogeco-fr1.html \
+  --html fr:2:/mnt/r/Downloads/cogeco-fr2.html \
+  --html fr:3:/mnt/r/Downloads/cogeco-fr3.html \
+  --html fr:4:/mnt/r/Downloads/cogeco-fr4.html \
+  --html en:1:/mnt/r/Downloads/cogeco-en1.html \
+  --html en:2:/mnt/r/Downloads/cogeco-en2.html \
+  --html en:3:/mnt/r/Downloads/cogeco-en3.html \
+  --html en:4:/mnt/r/Downloads/cogeco-en4.html \
+  --json /tmp/cogeco-keyed-audit.json
+```
+
+**Unknown until operator run:** exact active-page CSS used by real
+Cogeco HTML, whether image URLs truly remain stable, and complete
+capture accessibility. An `active_page_unverified` result is a
+diagnostic blocker; inspect and adapt the explicit active-page
+selector only if genuine page identity evidence exists.
+Keep this investigation short; avoid website-specific scraping changes
+if the gate fails.
