@@ -125,7 +125,11 @@ ActiveRecord::Base.connection.transaction do
     rl_counts: rl_pages.group_by(&:language).transform_values(&:size),
     selected_sources: sources, rl_entries: entries, rl_errors: errors, url_rdf_conflicts: url_conflicts,
     identity_diagnostics: identity_diagnostics,
-    missing_event_webpage_urls: missing_urls, cache_to_webpage_rdf_mismatches: mismatches,
+    missing_event_webpage_urls: missing_urls,
+    existing_event_webpage_identities: site.webpages.event_pages.where(url: by_url.keys).order(:id)
+      .pluck(:id, :url, :language, :rdf_uri)
+      .map { |id, url, language, rdf_uri| { webpage_id: id, url: url, language: language, rdf_uri: rdf_uri } },
+    cache_to_webpage_rdf_mismatches: mismatches,
     title_rdf_identity_counts: identities,
     note: "Cached RL values are historical. No live page fetched, no terminal evidence, no DB mutation."
   }
