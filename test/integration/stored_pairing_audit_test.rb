@@ -121,4 +121,16 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
       result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
     assert result.warnings.any? { |w| w.include?("not verified live traversal") }
   end
+
+  test "explicit data-only ResourceList is excluded from event pairing audit" do
+    fr_page = @site.webpages.where(language: "fr", rdfs_class: @list_class).first
+    property = Property.create!(rdfs_class: @list_class, label: "RDF Class", uri: "urn:test:rdf-class")
+    source = Source.create!(website: @site, property: property, selected: true,
+      algorithm_value: "manual=None", language: "fr")
+    Statement.create!(webpage: fr_page, source: source, status: "ok",
+      selected_individual: true, cache: "None")
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal "missing_language", result.status
+    assert_equal ["en"], result.sources.map { |item| item[:language] }
+  end
 end
