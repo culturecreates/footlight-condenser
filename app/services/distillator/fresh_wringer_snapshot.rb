@@ -97,7 +97,7 @@ module Distillator
 
       failed = signals["network_status"] == "failed" ||
         %w[transport_success content_success].any? { |key| signals.key?(key) && !Distillator::BooleanParam.parse(signals[key]) } ||
-        signals["blocking_issue_key"].present? || signals["primary_issue_key"].present? ||
+        Distillator::WringerIssueSet.reported_blocking_key(signals).present? ||
         (payload["cache"] || signals["cache"]) == "abort_update"
       return failure("unreachable", "Fresh Wringer scrape failed; cached HTML rejected") if failed
       return failure("body_omitted", "Fresh Wringer scrape returned no HTML") unless payload["html"].is_a?(String) && payload["html"].present?

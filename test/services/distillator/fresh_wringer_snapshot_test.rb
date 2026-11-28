@@ -123,6 +123,32 @@ class Distillator::FreshWringerSnapshotTest < ActiveSupport::TestCase
     end
   end
 
+  test "accepts informational renderer primary issue when transport and content succeeded" do
+    fresh_request.to_return(body: {
+      html: "<html><head><title>Event</title></head><body><main>Event content</main></body></html>",
+      http_code: 200,
+      signals: { network_status: "ok", transport_success: true, content_success: true,
+        primary_issue_key: "legacy_phantomjs", primary_issue_severity: "info",
+        renderer: "legacy_phantomjs" }
+    }.to_json)
+    result = fetch
+    assert_equal "ok", result[:status], result[:error]
+    assert_equal "legacy_phantomjs", result.dig(:payload, "signals", "primary_issue_key")
+  end
+
+  test "rejects unknown explicit blocking issue even with informational primary issue" do
+    fresh_request.to_return(body: {
+      html: "<html><title>Cached HTML</title></html>",
+      http_code: 200,
+      signals: { network_status: "ok", transport_success: true, content_success: true,
+        primary_issue_key: "legacy_phantomjs", primary_issue_severity: "info",
+        blocking_issue_key: "unknown_explicit_blocker" }
+    }.to_json)
+    result = fetch
+    assert_equal "unreachable", result[:status]
+    assert_nil result[:payload]
+  end
+
   test "rejects bilingual browser challenges despite successful legacy HTTP responses" do
     [
       ["One moment, please...", "Please wait while your request is being verified..."],
