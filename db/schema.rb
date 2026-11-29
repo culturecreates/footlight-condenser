@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_29_210000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_29_220000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -352,6 +352,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_29_210000) do
     t.datetime "updated_at", precision: nil, null: false
   end
 
+  create_table "resource_list_test_runs", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "status", default: "queued", null: false
+    t.jsonb "details", default: {}, null: false
+    t.text "error_message"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "id"], name: "index_resource_list_test_runs_latest"
+    t.index ["website_id"], name: "index_resource_list_test_runs_on_website_id"
+  end
+
   create_table "resource_list_monitoring_states", force: :cascade do |t|
     t.bigint "webpage_id", null: false
     t.bigint "website_id", null: false
@@ -510,6 +523,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_29_210000) do
   add_foreign_key "statements", "webpages"
   add_foreign_key "pairing_review_decisions", "websites"
   add_foreign_key "pairing_verification_runs", "websites"
+  add_foreign_key "resource_list_test_runs", "websites"
   add_foreign_key "webpages", "jsonld_outputs"
   add_foreign_key "webpages", "rdfs_classes"
   add_foreign_key "webpages", "websites"
