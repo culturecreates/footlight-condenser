@@ -24,6 +24,59 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Strict independently verifies both languages before Event Webpages exist" do
+    @site.update!(pairing_verification_mode: "strict")
+    property = Property.create!(rdfs_class: @event_class, label: "Dates", uri: "urn:strict:dates",
+      value_datatype: "xsd:dateTime")
+    %w[en fr].each do |language|
+      Source.create!(website: @site, property: property, selected: true, language: language,
+        algorithm_value: "xpath=//time/@datetime")
+    end
+    # Both language URL lists exist; no Event Webpages have yet been imported.
+    assert_equal 0, @site.webpages.event_pages.count
+    extractor = ->(url, _source) do
+      date = url.end_with?("/a") ? "2027-05-12T20:00:00-04:00" : "2027-06-02T20:00:00-04:00"
+      ResourceLists::SavedEventDates.parse(JSON.generate([date]))
+    end
+    success = ResourceLists::StrictPairingVerification.call(website: @site, extractor: extractor)
+    assert_equal "verified", success.status
+    assert_equal 2, success.rows.size
+    assert_equal ["agree"], success.rows.map { |row| row[:status] }.uniq
+    assert_equal 0, @site.webpages.event_pages.count
+
+    mismatch = ->(url, source) do
+      date = if url == "https://example.org/fr/b"
+        "2027-06-03T20:00:00-04:00"
+      else
+        extractor.call(url, source)[:date_display]
+      end
+      ResourceLists::SavedEventDates.parse(JSON.generate([date]))
+    end
+    blocked = ResourceLists::StrictPairingVerification.call(website: @site, extractor: mismatch)
+    assert_equal "blocked", blocked.status
+    assert_equal 1, blocked.rows.count { |row| row[:status] == "disagree" }
+    assert_equal 0, @site.webpages.event_pages.count
+
+    missing = ->(url, source) { url.include?("/en/") ? nil : extractor.call(url, source) }
+    inconclusive = ResourceLists::StrictPairingVerification.call(website: @site, extractor: missing)
+    assert_equal "inconclusive", inconclusive.status
+    assert_equal 0, @site.webpages.event_pages.count
+  end
+
+  test "Strict operator mode is saved and a QA verification job is queued" do
+    @site.update!(pairing_verification_mode: "strict")
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#pairing-verification-mode", text: /Strict/
+    assert_select "form[action='#{run_strict_pairing_website_path(@site)}']"
+
+    assert_enqueued_with(job: StrictPairingVerificationJob, args: [@site.id]) do
+      post run_strict_pairing_website_path(@site)
+    end
+    assert_response :see_other
+    assert_equal "strict", @site.reload.pairing_verification_mode
+  end
+
   test "before AddWebpages: both URL lists render and no title or event records are needed" do
     assert_equal 0, @site.webpages.event_pages.count
     assert_no_difference ["Website.count", "Webpage.count", "Statement.count", "Source.count"] do
