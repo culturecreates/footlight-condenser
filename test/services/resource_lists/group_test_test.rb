@@ -45,6 +45,43 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
     assert_equal before, @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
   end
 
+  test "fixed RDF Class with protected manual cache passes without changing it" do
+    stat = @list.statements.joins(source: :property).find_by!(properties: { label: "RDF Class" })
+    stat.source.update!(algorithm_value: "manual=Event")
+    stat.update_columns(manual: true, cache: "Event", status: "ok")
+    before = @list.statements.order(:id).pluck(:id, :cache, :manual, :cache_refreshed)
+
+    tested = result
+    assert_equal "passed", tested.status
+    assert_equal 3, tested.details.fetch(:sources_passed)
+    assert_equal 1, tested.details.fetch(:discovered_urls)
+    rdf = tested.details.fetch(:pages).first.fetch(:results).fetch("RDF Class")
+    assert_equal "validated_static_configuration", rdf.fetch(:origin)
+    assert_equal ["Event"], rdf.fetch(:values)
+    assert_equal before, @list.statements.order(:id).pluck(:id, :cache, :manual, :cache_refreshed)
+  end
+
+  test "fixed RDF Class conflicting with protected cache fails but retains URL evidence" do
+    stat = @list.statements.joins(source: :property).find_by!(properties: { label: "RDF Class" })
+    stat.source.update!(algorithm_value: "manual=Event")
+    stat.update_columns(manual: true, cache: "Place", status: "ok")
+
+    tested = result
+    assert_equal "failed", tested.status
+    assert_equal 2, tested.details.fetch(:sources_passed)
+    assert_equal 1, tested.details.fetch(:discovered_urls)
+    assert tested.details.fetch(:errors).any? { |e| e.include?("mismatched_manual_discovery_class") }
+  end
+
+  test "manual URL override is still blocked but valid URI list is observed" do
+    stat = @list.statements.joins(source: :property).find_by!(properties: { label: "Webpage URL List" })
+    stat.update_columns(manual: true)
+    tested = result
+    assert_equal "failed", tested.status
+    assert_equal 0, tested.details.fetch(:discovered_urls)
+    assert tested.details.fetch(:errors).any? { |e| e.include?("manual Statement override") }
+  end
+
   test "bilingual missing counterpart requires review without failing valid extraction" do
     french = @website.webpages.create!(url: "https://example.org/fr/spectacles", language: "fr",
       rdfs_class: @list_class, rdf_uri: "urn:qa:fr-list")
