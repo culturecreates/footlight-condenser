@@ -184,4 +184,37 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal "urn:unexpected:identity", page.reload.rdf_uri
     assert result.warnings.any? { |message| message.include?("Stored RDF identity differs") }
   end
+  test "audit UI filters, pages and exports without changing event identity" do
+    source = Statement.joins(source: :property)
+      .where(properties: { label: "Webpage URL List" }, webpage_id: @site.webpages.where(language: "en").select(:id)).first
+    originals = @site.webpages.event_pages.count
+    urls = (1..110).map { |n| "https://example.org/en/event-#{n}" }
+    source.update!(cache: JSON.generate(urls))
+    response_snapshot = [source.reload.cache, source.cache_refreshed]
+    get check_pairing_website_path(@site), params: { q: "event-10", status_filter: "all" }
+    assert_response :success
+    assert_select "input[name=q][value='event-10']"
+    assert_select "#check-pairing-natural tbody tr", minimum: 1
+    assert_select "#check-pairing-natural tbody tr", maximum: 50
+
+    get check_pairing_website_path(@site), params: { page: 2 }
+    assert_response :success
+    assert_select "#check-pairing-natural tbody tr", count: 50
+
+    get check_pairing_website_path(@site, format: :csv),
+      params: { mode: "natural", status_filter: "missing" }
+    assert_response :success
+    assert_match "text/csv", response.media_type
+    assert_equal ResourceLists::PairingAuditTable::CSV_HEADER, CSV.parse(response.body).first
+    assert_equal originals, @site.webpages.event_pages.count
+    assert_equal response_snapshot, [source.reload.cache, source.cache_refreshed]
+  end
+
+  test "audit export rejects unavailable keyed mode rather than exporting natural rows" do
+    Statement.joins(source: :property).where(properties: { label: "URI List" })
+      .update_all(selected_individual: false)
+    get check_pairing_website_path(@site, format: :csv), params: { mode: "keyed" }
+    assert_response :unprocessable_entity
+  end
+
 end
