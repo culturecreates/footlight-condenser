@@ -11,6 +11,7 @@ class SavedEventDatesTest < ActiveSupport::TestCase
     assert_equal "2027-03-13T19:00", dates.fetch(:date_sort)
     assert_equal "2027-03-13T19:00:00-04:00", dates.fetch(:date_display)
     assert_equal 2, dates.fetch(:date_count)
+    assert_equal ["2027-03-13T19:00:00-04:00", "2027-03-14T20:00:00-04:00"], dates.fetch(:date_values)
     assert_equal "2027-03-14", ResourceLists::SavedEventDates.parse("2027-03-14")[:date_display]
   end
 
