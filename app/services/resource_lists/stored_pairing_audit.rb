@@ -9,7 +9,7 @@ module ResourceLists
   # The caller selects the *destination* Website, not an arbitrary public URL.
   class StoredPairingAudit
     MAX_PAGES = 250
-    Result = Struct.new(:status, :natural, :keyed, :sources, :warnings,
+    Result = Struct.new(:status, :natural, :keyed, :observed, :sources, :warnings,
       :destination_website_id, keyword_init: true)
 
     def self.call(website:)
@@ -73,6 +73,7 @@ module ResourceLists
         warnings << "Key alignment needs selected URI Lists with matching URL counts; natural comparison remains available"
         nil
       end
+      observed = observed_comparison(ordered, metadata, warnings)
       if keyed
         keyed.rows.each do |row|
           next unless row[:status] == "candidate_pair"
@@ -88,11 +89,43 @@ module ResourceLists
       end
 
       Result.new(status: natural.status == "comparison_ready" ? "ready_for_visual_check" : natural.status,
-        natural: natural, keyed: keyed, sources: ordered, warnings: warnings.uniq,
+        natural: natural, keyed: keyed, observed: observed, sources: ordered, warnings: warnings.uniq,
         destination_website_id: @website.id)
     end
 
     private
+
+    def observed_comparison(ordered, metadata, warnings)
+      unless ordered.all? { |entry| entry[:valid] && entry[:observed_urls].is_a?(Array) }
+        warnings << "Original website order unavailable: refresh URL Lists with a supported href XPath to capture it"
+        return nil
+      end
+
+      # A single page per language is order-authoritative *within that page*.
+      # Multi-page configured order is heuristic until live traversal is verified.
+      counts = ordered.group_by { |entry| entry[:language] }.transform_values(&:size)
+      if counts.values.any? { |count| count != 1 }
+        warnings << "Original website order unavailable: multiple ResourceList pages lack verified traversal order"
+        return nil
+      end
+
+      timestamps = ordered.map { |entry| entry[:refreshed_at] }
+      if timestamps.any?(&:nil?) || timestamps.max - timestamps.min > 10.minutes
+        warnings << "Original website order unavailable: EN/FR observations are not from aligned refresh epochs"
+        return nil
+      end
+
+      pages = {}
+      expected = []
+      ordered.each do |entry|
+        tuple = [entry[:language], entry[:id].to_s]
+        expected << tuple
+        pages[tuple] = { status: "observed", problems: [],
+          cards: entry[:observed_urls].map { |url| { url: url } } }
+      end
+      PairingComparison.call(pages: pages, expected_pages: expected,
+        mode: :observed, metadata_by_url: metadata)
+    end
 
     def page_order(value)
       uri = URI.parse(value)
@@ -156,6 +189,8 @@ module ResourceLists
       entry[:valid] = entry[:errors].empty?
       entry[:refreshed_at] = selected_url.cache_refreshed
       entry[:uri_refreshed_at] = selected_uri&.cache_refreshed
+      raw_order = ObservedUrlOrder.from_statement(selected_url)
+      entry[:observed_urls] = raw_order["urls"] if raw_order
       warnings << "Selected Webpage URL List has no refresh timestamp (#{page.id})" unless selected_url.cache_refreshed
       entry
     end
