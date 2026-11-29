@@ -264,6 +264,22 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "QA copies appear under Test sites and are excluded from bulk transition selection" do
+    original = Website.create!(name: "Amphithéâtre COGECO", seedurl: "amphitheatrecogeco-com",
+      graph_name: "https://example.org/amphitheatre", default_language: "fr", schedule_every_days: 1)
+    copy = Website.create!(name: "Amphithéâtre COGECO [QA copy]",
+      seedurl: "amphitheatrecogecotest-com", graph_name: "https://example.org/amphitheatre-qa",
+      default_language: "fr", test_copy_of_website: original, distillator_mode: "shadow")
+    get websites_url
+
+    assert_response :success
+    assert_select "#website-list-tests .website-index-row[data-website-id='#{copy.id}']", count: 1
+    assert_select "#website-list-unscheduled .website-index-row[data-website-id='#{copy.id}']", count: 0
+    assert_select "#website-transition-#{copy.id}", count: 0
+    assert_equal "shadow", copy.reload.distillator_mode
+    assert_nil copy.schedule_every_days
+  end
+
   test "Resource List websites are listed separately and excluded from event transition selection" do
     site = Website.create!(name: "Gatineau preprocessing", seedurl: "gatineau-cloud-RList", graph_name: "https://example.org/lists", default_language: "fr", schedule_every_days: 1)
     get websites_url
