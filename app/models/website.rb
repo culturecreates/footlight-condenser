@@ -2,6 +2,7 @@ class Website < ApplicationRecord
   # Rollout modes are website-level production states.
   # They intentionally do not expose Distillator's internal execution naming.
   DISTILLATOR_MODES = %w[legacy shadow active].freeze
+  PAIRING_VERIFICATION_MODES = %w[fast strict].freeze
 
   belongs_to :test_copy_of_website, class_name: "Website", optional: true
   validates :seedurl, presence: true, uniqueness: { case_sensitive: false }
@@ -9,6 +10,7 @@ class Website < ApplicationRecord
   # Keep explicit decisions immutable while this website exists; an explicitly
   # deleted website also removes its scoped QA/operator review journal.
   has_many :pairing_review_decisions, dependent: :delete_all
+  has_many :pairing_verification_runs, dependent: :delete_all
   has_many :transition_exclusions, class_name: "Distillator::TransitionExclusion", dependent: :destroy
   has_many :transition_runs, class_name: "Distillator::TransitionRun", dependent: :destroy
   has_many :webpages, dependent: :destroy
@@ -25,6 +27,7 @@ class Website < ApplicationRecord
   validates :graph_name, presence: true, format: { with: /\Ahttp.*\..*\w\z/ } # must start with http, contain a "." and not end with "/"
   validates :default_language, inclusion: { in: %w(en fr) }
   validates :distillator_mode, inclusion: { in: DISTILLATOR_MODES }
+  validates :pairing_verification_mode, inclusion: { in: PAIRING_VERIFICATION_MODES }
 
   before_save :default_values
   before_validation :auto_set_monitorable
@@ -32,6 +35,10 @@ class Website < ApplicationRecord
   def default_values
     self.default_language ||= 'en'
     self.distillator_mode ||= "legacy"
+  end
+
+  def strict_pairing_verification?
+    pairing_verification_mode == "strict"
   end
 
   def distillator_fetch_mode
