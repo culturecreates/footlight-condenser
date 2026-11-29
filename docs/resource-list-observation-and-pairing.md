@@ -74,6 +74,35 @@ trace remain important. A mismatch is strong conflicting evidence, not
 absolute proof: performance revisions and timezone/precision differences
 must be checked before splitting identities.
 
+## Strict bilingual corroboration (PR #29)
+
+Strict verifies candidate EN/FR pages through their own selected Event Dates DSLs using
+normal FetchService/cache behavior. The paired URI List key is a hypothesis,
+not sufficient evidence by itself. Do not rewrite Event Statements, mutate stored
+RDF identities, or substitute a counterpart's date into either extraction.
+
+Evidence and data quality are recorded separately:
+- **agree**: complete normalized timestamps match.
+- **calendar_agree**: the full multisets of local calendar days match (including
+  performance counts), and no other candidate in either language shares that
+  calendar-day multiset. Differences in time or precision are retained verbatim
+  as data-quality findings. This is corroboration, not timestamp repair.
+- **inconclusive**: extraction unavailable, or date-only correspondence is
+  ambiguous because multiple events share the same days.
+- **disagree**: both extracted sets exist but calendar-day multisets differ.
+
+If every other candidate is independently corroborated, the sole remaining
+one-to-one keyed pair is labeled **residual_unique** as a useful diagnostic.
+The current saved inventories do not independently prove full website
+pagination/traversal completeness, so residual inference **does not authorize
+import** yet. A future completeness contract may change that decision.
+
+The current importer is ResourceList-wide: it does not safely quarantine
+individual ambiguous pairs. Strict therefore continues to block imports while
+any row is inconclusive, disagreeing, or residual-only. Separate per-pair
+importing requires an explicitly scoped manifest, identity-preserving URL/URI
+mapping, and transactional authorization.
+
 ## Exact Dates Statement provenance in pairing review
 
 A saved date used directly or inherited through shared RDF identity retains its
