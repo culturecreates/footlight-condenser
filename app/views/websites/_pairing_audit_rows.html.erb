@@ -1,0 +1,99 @@
+<% table.rows.each do |row| %>
+  <% detail_id = "pairing-#{mode}-detail-#{table.page}-#{row[:index]}" %>
+  <% en_item = row[:en].one? ? row[:en].first : nil %>
+  <% decision = en_item && @pairing_decisions[en_item[:url]] %>
+  <% reviewed = decision && decision.action != "automatic" %>
+  <% review_status = reviewed && @pairing_review_statuses[decision.en_url] %>
+  <% flagged = row[:review_flags].any? || review_status&.status == "needs_revalidation" %>
+  <tr class="website-index-row pairing-review-row" data-review-flagged="<%= flagged %>">
+    <td class="website-index-number"><%= row[:index] %></td>
+    <% %i[en fr].each do |language| %>
+      <td class="pairing-review-title">
+        <% entries = row.fetch(language) %>
+        <% if entries.empty? %>
+          <span class="operator-status operator-status--review">Missing</span>
+        <% elsif entries.one? %>
+          <% item = entries.first %>
+          <%= link_to item.dig(:metadata, :title).presence || item.fetch(:url).to_s.split("/").last,
+            item.fetch(:url), class: "pairing-review-title-link", title: item.fetch(:url),
+            target: "_blank", rel: "noopener noreferrer" %>
+        <% else %>
+          <span class="operator-status operator-status--review"><%= entries.size %> URLs — inspect</span>
+        <% end %>
+      </td>
+    <% end %>
+    <td>
+      <span class="<%= flagged ? "operator-status operator-status--review" : "pairing-review-muted" %>"><%= row[:status].humanize %></span>
+      <% if flagged %><span class="pairing-review-flag"><%= row[:review_flags].size %> issue(s)</span><% end %>
+    </td>
+    <td>
+      <% if reviewed %>
+        <span class="<%= review_status&.status == "needs_revalidation" ? "operator-status operator-status--review" : "pairing-review-muted" %>">
+          <%= decision.action.humanize %> · <%= review_status&.status&.humanize %>
+        </span>
+      <% else %>
+        <span class="pairing-review-muted">Not reviewed</span>
+      <% end %>
+    </td>
+    <td class="website-index-actions">
+      <button type="button" data-website-details aria-expanded="false" aria-controls="<%= detail_id %>"
+        aria-label="Details and review for pairing <%= row[:index] %>" hidden>Details</button>
+      <noscript><span>Review requires JavaScript</span></noscript>
+    </td>
+  </tr>
+  <tr id="<%= detail_id %>" class="website-index-detail-row pairing-review-detail-row" hidden>
+    <td colspan="6">
+      <div class="website-index-detail-grid pairing-review-detail-grid">
+        <% %i[en fr].each do |language| %>
+          <section aria-label="<%= language.to_s.upcase %> pairing evidence">
+            <h2><%= language.to_s == "en" ? "English" : "French" %> evidence</h2>
+            <% row.fetch(language).each do |item| %>
+              <dl>
+                <dt>Title</dt><dd><%= item.dig(:metadata, :title).presence || "Not stored" %></dd>
+                <dt>URL</dt><dd><%= link_to item.fetch(:url), item.fetch(:url), target: "_blank", rel: "noopener noreferrer" %></dd>
+                <dt>RDF URI</dt><dd><code><%= item.dig(:metadata, :rdf_uri).presence || "Not stored" %></code></dd>
+                <dt>Source</dt><dd>List #<%= item[:page] %> · position <%= item[:position] %></dd>
+              </dl>
+            <% end %>
+            <% if row.fetch(language).empty? %><p>No URL in this saved list.</p><% end %>
+          </section>
+        <% end %>
+        <section aria-label="Pairing review">
+          <h2>Review and operations</h2>
+          <p><strong><%= row[:status].humanize %></strong></p>
+          <% if row[:key].present? %><p>Candidate key: <code class="pairing-review-long"><%= row[:key] %></code></p><% end %>
+          <% if row[:review_flags].any? %>
+            <p><strong>Review flags:</strong> <%= row[:review_flags].join(", ").humanize %></p>
+          <% end %>
+          <% if reviewed %>
+            <p>Previous decision: <strong><%= decision.action.humanize %></strong> by <%= decision.reviewer %>
+              · <%= review_status&.status&.humanize %></p>
+            <% Array(review_status&.issues).each do |issue| %>
+              <p class="operator-status operator-status--review"><%= issue %></p>
+            <% end %>
+          <% end %>
+          <% if en_item %>
+            <%= form_with url: review_pairing_website_path(@website), method: :post, class: "pairing-review-operation" do |form| %>
+              <%= form.hidden_field :en_url, value: en_item[:url] %>
+              <%= form.hidden_field :inventory_digest, value: @pairing_digest %>
+              <div><%= form.label :fr_url, "French counterpart", for: "pairing-fr-#{detail_id}" %>
+                <%= form.text_field :fr_url,
+                  value: decision&.action == "pair" ? decision.fr_url : (mode == "keyed" && row[:fr].one? ? row[:fr].first[:url] : nil),
+                  list: "pairing-fr-candidates", id: "pairing-fr-#{detail_id}" %></div>
+              <div><%= form.label :reviewer, "Reviewer", for: "pairing-reviewer-#{detail_id}" %>
+                <%= form.text_field :reviewer, value: @pairing_reviewer || decision&.reviewer,
+                  required: true, maxlength: 120, id: "pairing-reviewer-#{detail_id}" %></div>
+              <div><%= form.label :review_action, "Decision", for: "pairing-action-#{detail_id}" %>
+                <%= form.select :review_action,
+                  [["Choose action", ""], ["Review pair", "pair"], ["Mark unpaired", "unpair"], ["Restore automatic", "automatic"]],
+                  {}, required: true, id: "pairing-action-#{detail_id}" %></div>
+              <%= form.submit "Save review note" %>
+            <% end %>
+          <% else %>
+            <p>Manual review requires exactly one English candidate.</p>
+          <% end %>
+        </section>
+      </div>
+    </td>
+  </tr>
+<% end %>
