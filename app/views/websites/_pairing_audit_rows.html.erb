@@ -24,7 +24,7 @@
     <% end %>
     <td>
       <span class="<%= flagged ? "operator-status operator-status--review" : "pairing-review-muted" %>"><%= row[:status].humanize %></span>
-      <% if flagged %><span class="pairing-review-flag"><%= row[:review_flags].size %> issue(s)</span><% end %>
+      <% if flagged %><span class="pairing-review-flag">Needs attention</span><% end %>
     </td>
     <td>
       <% if reviewed %>
