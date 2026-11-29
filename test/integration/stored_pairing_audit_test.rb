@@ -97,8 +97,9 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
       observed = lang == "en" ? %w[/en/a /en/b] : %w[/fr/b /fr/a]
       statement.update!(cache_refreshed: now, fetch_provenance: {
         "saved" => { "recorded_at" => now.utc.iso8601(6) },
-        "raw_url_order" => { "version" => 1, "page_url" => page.url, "xpath" => "//a/@href",
-          "urls" => observed.map { |href| "https://example.org#{href}" } }
+        "raw_url_order" => { "version" => 2, "observations" => [
+          { "page_url" => page.url, "xpath" => "//a/@href",
+            "urls" => observed.map { |href| "https://example.org#{href}" } } ] }
       })
     end
 
@@ -123,8 +124,9 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     now = Time.current
     statement.update!(cache_refreshed: now, fetch_provenance: {
       "saved" => { "recorded_at" => now.utc.iso8601(6) },
-      "raw_url_order" => { "version" => 1, "page_url" => page.url, "xpath" => "//a/@href",
-        "urls" => ["https://example.org/en/b"] }
+      "raw_url_order" => { "version" => 2, "observations" => [
+        { "page_url" => page.url, "xpath" => "//a/@href",
+          "urls" => ["https://example.org/en/b"] } ] }
     })
     audit = ResourceLists::StoredPairingAudit.call(website: @site)
     assert_nil audit.observed
