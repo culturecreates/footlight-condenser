@@ -328,6 +328,10 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     get check_pairing_website_path(@site), params: { density: "tight", q: "event", status_filter: "all" }
     assert_response :success
     assert_select ".pairing-review-page--tight", count: 1
+    assert_select "#website-check-pairing[data-pairing-website-id='#{@site.id}']", count: 1
+    assert_select "#check-pairing-keyed[data-pairing-section='keyed']", count: 1
+    assert_select "#check-pairing-natural[data-pairing-section='natural']", count: 1
+
     assert_select ".pairing-review-page--tight .pairing-review-row", minimum: 2
     assert_select ".pairing-review-page--tight .pairing-review-detail-row[hidden]", minimum: 2
     assert_select ".pairing-review-page--tight button[data-website-details]", minimum: 2
