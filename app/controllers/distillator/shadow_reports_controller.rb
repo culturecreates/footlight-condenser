@@ -65,6 +65,8 @@ module Distillator
       else
         []
       end
+    rescue ActiveRecord::RecordNotFound
+      head :not_found
     end
 
     private
