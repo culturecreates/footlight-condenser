@@ -73,6 +73,39 @@
     </datalist>
   </section>
 
+  <section id="pairing-import-manifest">
+    <h2>Reviewed pre-import manifest — read-only</h2>
+    <p><strong>Import authorized: No.</strong> This is an identity and impact preview only. Independent
+      pagination completeness has not been established, and no Webpage is created or changed.</p>
+    <p><strong>Manifest:</strong> <%= @pairing_import_manifest.status.humanize %> ·
+      <%= @pairing_import_manifest.entries.size %> reviewed decisions ·
+      <%= @pairing_import_manifest.unreviewed_en_count %> EN and
+      <%= @pairing_import_manifest.unreviewed_fr_count %> FR URLs not in reviewed pairs.
+      <small>Digest: <%= @pairing_import_manifest.digest %></small></p>
+    <% if @pairing_import_manifest.blockers.any? %>
+      <p><strong>Import blockers:</strong> <%= @pairing_import_manifest.blockers.join("; ") %></p>
+    <% end %>
+    <% if @pairing_import_manifest.entries.any? %>
+      <table>
+        <thead><tr><th>EN URL</th><th>FR URL</th><th>Proposed disposition</th><th>Preserved RDF URI</th><th>Issues / review</th></tr></thead>
+        <tbody>
+          <% @pairing_import_manifest.entries.each do |entry| %>
+            <tr>
+              <td><%= entry.en_url %></td>
+              <td><%= entry.fr_url || "Explicitly unpaired" %></td>
+              <td><strong><%= entry.state.humanize %></strong></td>
+              <td><%= entry.rdf_uri || "Unresolved" %></td>
+              <td>
+                <% entry.blockers.each do |issue| %><div><small><%= issue %></small></div><% end %>
+                <small>Decision #<%= entry.decision_id %> · <%= entry.reviewer %></small>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </section>
+
   <form action="<%= check_pairing_website_path(@website) %>" method="get" class="pairing-audit-filters" role="search">
     <label for="pairing-q">Search URL, title, key or RDF URI</label>
     <input id="pairing-q" name="q" type="search" maxlength="160" value="<%= params[:q].to_s %>">
