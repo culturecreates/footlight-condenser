@@ -33,3 +33,14 @@
   .pairing-review-page .pairing-review-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .pairing-review-page .pairing-review-detail-grid section:last-child { grid-column: auto; }
 }
+
+/* Optional high-density scan view: the existing full-row Details behavior is unchanged. */
+.pairing-review-page--tight .pairing-review-row > td { padding: .12rem .5rem; height: auto; line-height: 1.25; }
+.pairing-review-page--tight .pairing-review-row .operator-status { padding: .03rem .3rem; line-height: 1.2; }
+.pairing-review-page--tight .pairing-review-row .website-index-actions button {
+  background: transparent; border: 0; border-radius: 0; padding: 0;
+  color: var(--operator-primary); text-decoration: underline;
+  text-underline-offset: .15em; font: inherit;
+}
+.pairing-review-page--tight .pairing-review-row .website-index-actions button:hover { background: transparent; }
+.pairing-review-page .pairing-density-switch { white-space: nowrap; }
