@@ -114,6 +114,8 @@ module ResourceLists
 
       { title: value && (value[:title] || value["title"]),
         rdf_uri: value && (value[:rdf_uri] || value["rdf_uri"]),
+        event_webpage_id: value && (value[:event_webpage_id] || value["event_webpage_id"]),
+        date_values: value && (value[:date_values] || value["date_values"]),
         date_sort: value && (value[:date_sort] || value["date_sort"]),
         date_display: value && (value[:date_display] || value["date_display"]),
         date_count: value && (value[:date_count] || value["date_count"]),
