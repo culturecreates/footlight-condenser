@@ -94,6 +94,23 @@ class Sources::IndexQueryTest < ActiveSupport::TestCase
     assert_equal [@source_a.id], records.map(&:id)
   end
 
+  test "filters ResourceList sources by the property class rather than DSL text" do
+    klass = RdfsClass.find_or_create_by!(name: "ResourceList")
+    url_property = Property.create!(label: "Webpage URL List", uri: "urn:test:rl-urls", rdfs_class: klass)
+    uri_property = Property.create!(label: "URI List", uri: "urn:test:rl-uris", rdfs_class: klass)
+    list_urls = Source.create!(website: websites(:one), property: url_property, selected: true,
+      language: "en", algorithm_value: "xpath=//a/@href")
+    list_uris = Source.create!(website: websites(:one), property: uri_property, selected: true,
+      language: "fr", algorithm_value: "ruby=$array.map(&:to_s)")
+    Source.create!(website: websites(:two), property: properties(:one), selected: true,
+      language: "en", algorithm_value: "xpath=//ResourceList")
+
+    records = Sources::IndexQuery.call(filters: { website_id: websites(:one).id, rdfs_class: "ResourceList",
+      selected: "true" }, sort: "property_id", direction: "asc", page: 1, per_page: 100)
+
+    assert_equal [list_urls.id, list_uris.id].sort, records.map(&:id).sort
+  end
+
   test "defaults to property language and selected ordering" do
     records = Sources::IndexQuery.call(filters: { term: "query" }, sort: "property_id", direction: "asc", page: 1, per_page: 50)
 
