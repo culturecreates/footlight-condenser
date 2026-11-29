@@ -6,9 +6,15 @@ class StrictPairingVerificationJobTest < ActiveJob::TestCase
   self.fixture_table_names = []
 
   setup do
+    @original_queue_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
     @site = Website.create!(name: "Automatic bilingual verification", seedurl: "strict-job-qa",
       graph_name: "https://example.org/strict-job", default_language: "en",
       pairing_verification_mode: "strict")
+  end
+
+  teardown do
+    ActiveJob::Base.queue_adapter = @original_queue_adapter
   end
 
   test "verified snapshot records evidence and enqueues imports for both languages" do
