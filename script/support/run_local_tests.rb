@@ -11,6 +11,12 @@ Rails::TestUnit::Runner.parse_options(ARGV)
 abort "Only the test environment is permitted" unless ENV["RAILS_ENV"] == "test"
 
 require_relative "../../config/application"
+# Verify the ERB-resolved test target before Rails initializers can connect.
+# This also diagnoses missing test DB environment propagation without ever
+# falling through to the legacy footlight-condenser_test database.
+configured_test_db = Rails.application.config.database_configuration.fetch("test").fetch("database")
+abort "Refusing mismatched preboot test database: #{configured_test_db}; expected #{ENV.fetch("CONDENSER_LOCAL_TEST_DB")}" unless
+  configured_test_db == ENV.fetch("CONDENSER_LOCAL_TEST_DB")
 Rails.application.config.active_record.maintain_test_schema = false
 
 # Run before rails/test_help installs autorun or loads fixtures. Check again in
