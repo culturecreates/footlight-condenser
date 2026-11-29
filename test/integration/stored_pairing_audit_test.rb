@@ -247,6 +247,10 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     url_statement = Statement.joins(source: :property).where(properties: { label: "Webpage URL List" }).first
     url_statement.update!(cache_refreshed: 2.seconds.from_now)
     assert_equal "pair", PairingReviewDecision.latest_for(@site).fetch(en).action
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#pairing-reviewed-decisions", text: /Needs revalidation/
+    assert_select "#pairing-reviewed-decisions", text: /Selected-list snapshot changed since review/
     new_digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
     assert_difference "PairingReviewDecision.count", 1 do
       post review_pairing_website_path(@site), params: {
@@ -302,6 +306,41 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     end
     assert_equal "urn:existing:en", @site.webpages.event_pages.find_by!(url: @urls["en"].first).rdf_uri
     assert_equal "urn:existing:fr", @site.webpages.event_pages.find_by!(url: @urls["fr"].first).rdf_uri
+  end
+
+  test "previously reviewed pair is flagged when the stored RDF identities diverge" do
+    en, fr = @urls["en"].first, @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
+      url: en, rdf_uri: "urn:existing:en")
+    Webpage.create!(website: @site, rdfs_class: @event_class, language: "fr",
+      url: fr, rdf_uri: "urn:existing:fr")
+    assert_equal "needs_revalidation", ResourceLists::PairingReviewStatus.call(
+      website: @site, audit: ResourceLists::StoredPairingAudit.call(website: @site),
+      decisions: PairingReviewDecision.latest_for(@site)).fetch(en).status
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#pairing-reviewed-decisions", text: /Existing RDF identities conflict/
+    assert_equal 1, PairingReviewDecision.where(website: @site).count
+  end
+
+  test "previously reviewed pair remains recorded when its French URL disappears" do
+    en, fr = @urls["en"].first, @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    fr_list = Statement.joins(source: :property)
+      .where(webpage_id: @site.webpages.where(language: "fr").select(:id),
+        properties: { label: "Webpage URL List" }).first
+    fr_list.update!(cache: JSON.generate([@urls["fr"].last]))
+    statuses = ResourceLists::PairingReviewStatus.call(website: @site,
+      audit: ResourceLists::StoredPairingAudit.call(website: @site),
+      decisions: PairingReviewDecision.latest_for(@site))
+    assert_equal "needs_revalidation", statuses.fetch(en).status
+    assert_includes statuses.fetch(en).issues, "FR URL missing from current selected inventory"
+    assert_equal fr, PairingReviewDecision.latest_for(@site).fetch(en).fr_url
   end
 
   test "append-only decision journal refuses mutation and deletion" do
