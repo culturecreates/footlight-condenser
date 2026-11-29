@@ -55,30 +55,47 @@
                 <dt>RDF URI</dt><dd><code><%= item.dig(:metadata, :rdf_uri).presence || "Not stored" %></code></dd>
                 <% if item.dig(:metadata, :date_display).present? %>
                   <% provenance = item.dig(:metadata, :date_provenance).to_s %>
-                  <dt><%= provenance.start_with?("shared_from_") ? "Shared event date" : "Saved date" %></dt>
-                  <dd><%= item.dig(:metadata, :date_display) %> (<%= item.dig(:metadata, :date_count) %> date values)
-                    <% if provenance == "shared_from_fr" %> · From French Event Dates Statement, via the shared RDF identity; not independently extracted from English<% end %>
-                    <% if provenance == "shared_from_en" %> · From English Event Dates Statement, via the shared RDF identity; not independently extracted from French<% end %>
-                  </dd>
-                  <% if item.dig(:metadata, :date_statement_id).present? %>
-                    <dt>Dates evidence</dt>
-                    <dd>
-                      <%= link_to "Statement ##{item.dig(:metadata, :date_statement_id)}",
-                        statement_path(item.dig(:metadata, :date_statement_id)) %>
-                      · <%= link_to "Source ##{item.dig(:metadata, :date_source_id)}",
-                        source_path(item.dig(:metadata, :date_source_id)) %>
-                      · <%= link_to "Event page ##{item.dig(:metadata, :date_webpage_id)}",
-                        webpage_path(item.dig(:metadata, :date_webpage_id)) %>
-                      <% if item.dig(:metadata, :date_refreshed_at).present? %>
-                        · refreshed <%= item.dig(:metadata, :date_refreshed_at) %>
+                  <% if provenance.start_with?("shared_from_") %>
+                    <dt>Date relationship</dt>
+                    <dd>Shares the <%= provenance.delete_prefix("shared_from_").upcase %> event date through the existing RDF identity;
+                      <strong>not independently extracted from this <%= language.to_s.upcase %> page</strong>.
+                      <% if item.dig(:metadata, :date_statement_id).present? %>
+                        <%= link_to "View originating Dates Statement ##{item.dig(:metadata, :date_statement_id)}",
+                          statement_path(item.dig(:metadata, :date_statement_id)) %>.
                       <% end %>
                     </dd>
-                    <dt>Dates statement page URL</dt>
-                    <dd><%= link_to item.dig(:metadata, :date_statement_page_url),
-                      item.dig(:metadata, :date_statement_page_url),
-                      target: "_blank", rel: "noopener noreferrer" %>
-                      <small>(Statement owner; DSL may have fetched a different document)</small>
-                    </dd>
+                    <% if item.dig(:metadata, :event_webpage_id).present? && mode == "keyed" %>
+                      <dd>
+                        <%= form_with url: verify_pairing_date_website_path(@website), method: :post do |form| %>
+                          <%= form.hidden_field :event_url, value: item.fetch(:url) %>
+                          <%= form.hidden_field :language, value: language %>
+                          <%= form.submit "Extract #{language.to_s.upcase} dates independently" %>
+                        <% end %>
+                      </dd>
+                    <% end %>
+                  <% else %>
+                    <dt>Saved date</dt>
+                    <dd><%= item.dig(:metadata, :date_display) %> (<%= item.dig(:metadata, :date_count) %> date values)</dd>
+                    <% if item.dig(:metadata, :date_statement_id).present? %>
+                      <dt>Dates evidence</dt>
+                      <dd>
+                        <%= link_to "Statement ##{item.dig(:metadata, :date_statement_id)}",
+                          statement_path(item.dig(:metadata, :date_statement_id)) %>
+                        · <%= link_to "Source ##{item.dig(:metadata, :date_source_id)}",
+                          source_path(item.dig(:metadata, :date_source_id)) %>
+                        · <%= link_to "Event page ##{item.dig(:metadata, :date_webpage_id)}",
+                          webpage_path(item.dig(:metadata, :date_webpage_id)) %>
+                        <% if item.dig(:metadata, :date_refreshed_at).present? %>
+                          · refreshed <%= item.dig(:metadata, :date_refreshed_at) %>
+                        <% end %>
+                      </dd>
+                      <dt>Dates statement page URL</dt>
+                      <dd><%= link_to item.dig(:metadata, :date_statement_page_url),
+                        item.dig(:metadata, :date_statement_page_url),
+                        target: "_blank", rel: "noopener noreferrer" %>
+                        <small>(Statement owner; DSL may have fetched a different document)</small>
+                      </dd>
+                    <% end %>
                   <% end %>
                 <% end %>
                 <% if item.dig(:metadata, :date_conflict) %>
