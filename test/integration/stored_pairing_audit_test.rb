@@ -249,6 +249,33 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "two stored bilingual identities agreeing with each other are not pairing conflicts when candidate URI differs" do
+    preserved = "http://kg.footlight.io/resource/paired-qa_existing-stable-id"
+    en_url = @urls.fetch("en").first
+    fr_url = @urls.fetch("fr").last
+    [ ["en", en_url], ["fr", fr_url] ].each do |language, url|
+      Webpage.create!(website: @site, rdfs_class: @event_class,
+        language: language, url: url, rdf_uri: preserved)
+    end
+
+    audit = ResourceLists::StoredPairingAudit.call(website: @site)
+    row = audit.keyed.rows.find { |record| record[:key] == "urn:event:b" }
+    assert_equal "candidate_pair", row[:status]
+    assert_match(/preserved RDF identity/, row[:identity_note])
+    assert audit.warnings.any? { |warning| warning.include?("share RDF identity") }
+    table = ResourceLists::PairingAuditTable.call(comparison: audit.keyed)
+    assert_equal 0, table.issue_counts.fetch("needs_review")
+    assert_equal 0, table.issue_counts.fetch("identity_conflicts")
+
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#check-pairing-keyed", text: /Identity preservation/
+    assert_match(/proposed-minting mismatch/, response.body)
+    assert_equal preserved, @site.webpages.event_pages.find_by!(url: en_url).rdf_uri
+    assert_equal preserved, @site.webpages.event_pages.find_by!(url: fr_url).rdf_uri
+    assert_select "#pairing-import-manifest", text: /Import authorized: No/
+  end
+
   test "post-import RDF identity disagreement is flagged without changing the Webpage" do
     page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
       url: @urls.fetch("en").last, rdf_uri: "urn:unexpected:identity")
