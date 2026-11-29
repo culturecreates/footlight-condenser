@@ -14,9 +14,9 @@
           <span class="operator-status operator-status--review">Missing</span>
         <% elsif entries.one? %>
           <% item = entries.first %>
-          <%= link_to item.dig(:metadata, :title).presence || item.fetch(:url).to_s.split("/").last,
+          <strong><%= link_to item.dig(:metadata, :title).presence || item.fetch(:url).to_s.split("/").last,
             item.fetch(:url), class: "pairing-review-title-link", title: item.fetch(:url),
-            target: "_blank", rel: "noopener noreferrer" %>
+            target: "_blank", rel: "noopener noreferrer" %></strong>
         <% else %>
           <span class="operator-status operator-status--review"><%= entries.size %> URLs — inspect</span>
         <% end %>
