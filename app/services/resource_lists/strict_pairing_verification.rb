@@ -82,18 +82,18 @@ module ResourceLists
         diagnostics << { key: row[:key], status: verdict, pairing_basis: pairing_basis,
           data_consistency: data_consistency, en: evidence["en"], fr: evidence["fr"] }
       end
-      # All other unique keyed pairs corroborate one another. A single
-      # remaining date conflict does not create a second possible counterpart
-      # *within this aligned snapshot*. Preserve the conflict for data QA.
-      # Missing extractions are not promoted: absence of evidence is different
-      # from two independently observed but conflicting date sets.
+      # One remaining EN/FR candidate can be identified by exclusion within
+      # a bounded, unique keyed snapshot. This is a *diagnostic inference*:
+      # saved ResourceLists do not prove complete website traversal. Keep the
+      # import gate closed until independent completeness is established.
+      # Missing extractions are not promoted to an inferred match.
       unresolved = diagnostics.select { |row| row[:status] == "disagree" }
       confirmed = diagnostics.count { |row| %w[agree calendar_agree].include?(row[:status]) }
       if diagnostics.size > 1 && unresolved.one? && confirmed == diagnostics.size - 1
         unresolved.first[:status] = "residual_unique"
         unresolved.first[:pairing_basis] = "sole_remaining_keyed_candidate"
       end
-      status = if diagnostics.any? { |row| row[:status] == "disagree" }
+      status = if diagnostics.any? { |row| %w[disagree residual_unique].include?(row[:status]) }
         "blocked"
       elsif diagnostics.any? { |row| row[:status] == "inconclusive" }
         "inconclusive"
@@ -101,7 +101,7 @@ module ResourceLists
         "verified"
       end
       Result.new(status: status, digest: digest, rows: diagnostics,
-        reason: (status == "verified" ? nil : "Independent bilingual Dates did not all agree"),
+        reason: (status == "verified" ? nil : "Pairing requires further evidence: conflicting, missing, or residual-only Dates"),
         list_ids: lists.map { |item| item[:id] })
     end
 
