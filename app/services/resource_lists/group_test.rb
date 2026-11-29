@@ -90,6 +90,22 @@ module ResourceLists
           results: results, status: (results.values.all? { |v| v[:status] == "passed" } ? "passed" : "failed") }
       end
 
+      # Cross-language keys are candidates, not proof of translation. Still
+      # reject unpaired keys so an all-green extraction cannot hide a broken
+      # bilingual inventory.
+      languages = output.map { |page| page[:language] }.uniq
+      if languages.include?("en") && languages.include?("fr")
+        keys_by_language = %w[en fr].to_h do |language|
+          [language, output.select { |page| page[:language] == language }.flat_map do |page|
+            page.dig(:results, "URI List", :values) || []
+          end]
+        end
+        en_keys, fr_keys = keys_by_language.values_at("en", "fr")
+        if en_keys.any? && fr_keys.any? && en_keys.sort != fr_keys.sort
+          errors << "EN/FR URI key sets differ; inspect the actual extracted values below"
+        end
+      end
+
       status = errors.empty? ? "passed" : "failed"
       Result.new(status: status, details: {
         pages: output, errors: errors.uniq, page_count: pages.size,
