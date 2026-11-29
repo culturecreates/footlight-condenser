@@ -155,3 +155,21 @@
   margin: 0;
   padding-bottom: 0.05rem;
 }
+
+/* A single compact group-test control for filtered ResourceList Sources. */
+.resource-list-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+  margin: 0.65rem 0;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--operator-line);
+}
+.resource-list-group-actions form { display: inline; margin: 0; }
+.resource-list-group-actions small { color: var(--operator-muted); }
+.resource-list-test-errors { border-left: 3px solid var(--operator-line); padding-left: 0.75rem; }
+.resource-list-test-page { margin-top: 1rem; }
+.resource-list-test-page td { vertical-align: top; }
+.resource-list-test-page pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28rem; overflow-y: auto; }
+.resource-list-test-page code { overflow-wrap: anywhere; }
