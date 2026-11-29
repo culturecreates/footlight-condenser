@@ -17,9 +17,13 @@ Rails.application.config.active_record.maintain_test_schema = false
 # the actual Rails process, including its own schema fingerprint and migrations.
 Rails.application.config.after_initialize do
   expected = ENV.fetch("CONDENSER_LOCAL_TEST_DB")
-  configs = ActiveRecord::Base.configurations.configs_for(env_name: "test")
-  abort "Expected one PostgreSQL test database" unless configs.one? &&
-    configs.first.adapter == "postgresql" && configs.first.database == expected
+  require_relative "active_database_config"
+  begin
+    CondenserLocalTest::ActiveDatabaseConfig.validate!(
+      config: ActiveRecord::Base.connection_db_config, expected: expected)
+  rescue ArgumentError => error
+    abort error.message
+  end
 
   actual = ActiveRecord::Base.connection.select_one(<<~SQL)
     SELECT current_database() AS database, current_user AS owner,
