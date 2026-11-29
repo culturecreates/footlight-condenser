@@ -16,6 +16,7 @@ Rails.application.routes.draw do
       post :copy_for_qa
       post :preview_multilingual_pairing
       get :check_pairing
+      post :run_strict_pairing
       post :verify_pairing_date
       post :review_pairing
       patch :preference
