@@ -230,6 +230,24 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_select "#check-pairing-natural:not([open])"
   end
 
+  test "tight density preserves filter, pagination and row disclosure controls" do
+    get check_pairing_website_path(@site), params: { density: "tight", q: "event", status_filter: "all" }
+    assert_response :success
+    assert_select ".pairing-review-page--tight", count: 1
+    assert_select ".pairing-review-page--tight .pairing-review-row", minimum: 2
+    assert_select ".pairing-review-page--tight .pairing-review-detail-row[hidden]", minimum: 2
+    assert_select ".pairing-review-page--tight button[data-website-details]", minimum: 2
+    assert_select "form.pairing-audit-filters input[name='density'][value='tight']", count: 1
+    assert_select "a.pairing-density-switch[href*='q=event']", minimum: 1
+    assert_select "a.pairing-density-switch[href*='status_filter=all']", minimum: 1
+    assert_select "a.pairing-density-switch[href*='density']", minimum: 1
+
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select ".pairing-review-page--tight", count: 0
+    assert_select "form.pairing-audit-filters input[name='density']", count: 0
+  end
+
   test "CSV download has Excel-compatible UTF-8 marker and preserves accented titles" do
     title_property = Property.create!(rdfs_class: @event_class, label: "Title", uri: "https://schema.org/name")
     title_source = Source.create!(website: @site, property: title_property, selected: true, language: "en")
