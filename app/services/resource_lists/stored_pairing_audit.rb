@@ -280,7 +280,7 @@ module ResourceLists
       metadata = rows.to_h do |id, url, _language, rdf_uri|
         candidates = Array(titles[id]).map(&:last).reject(&:blank?).uniq
         date = dates.fetch(url, {})
-        [url, { rdf_uri: rdf_uri, title: candidates.one? ? candidates.first : nil }
+        [url, { rdf_uri: rdf_uri, event_webpage_id: id, title: candidates.one? ? candidates.first : nil }
           .merge(date).merge(date.empty? ? {} : { date_provenance: "direct" })]
       end
 
