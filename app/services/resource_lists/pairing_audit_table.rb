@@ -48,12 +48,18 @@ module ResourceLists
     def call
       raise ArgumentError, "Comparison is required" unless @comparison&.rows.is_a?(Array)
 
-      annotated = @comparison.rows.map { |row| row.merge(review_flags: flags_for(row)) }
+      annotated = @comparison.rows.map do |row|
+        row.merge(review_flags: flags_for(row),
+          position_comparable: position_comparable?(row),
+          position_difference: position_difference?(row))
+      end
       issue_counts = {
         "needs_review" => annotated.count { |row| row[:review_flags].any? },
         "missing" => annotated.count { |row| row[:review_flags].include?("missing_counterpart") },
         "ambiguous" => annotated.count { |row| row[:review_flags].include?("ambiguous_or_unkeyed") },
-        "identity_conflicts" => annotated.count { |row| row[:review_flags].any? { |flag| flag.include?("identity") } }
+        "identity_conflicts" => annotated.count { |row| row[:review_flags].any? { |flag| flag.include?("identity") } },
+        "positions_compared" => annotated.count { |row| row[:position_comparable] },
+        "position_differences" => annotated.count { |row| row[:position_difference] }
       }
       filtered = annotated.select { |row| matches_filter?(row) && matches_query?(row) }
       pages = [(filtered.size.to_f / PAGE_SIZE).ceil, 1].max
@@ -68,6 +74,11 @@ module ResourceLists
     private
 
     def flags_for(row)
+      # Natural rows are unrelated EN/FR positions, not proposed pairs. Never
+      # interpret missing positions or different stored identities as review
+      # failures; only keyed pair groups can establish pairing-level issues.
+      return [] if @comparison.mode.to_s == "natural"
+
       flags = []
       en, fr = row.fetch(:en), row.fetch(:fr)
       flags << "missing_counterpart" if en.empty? || fr.empty?
@@ -77,12 +88,25 @@ module ResourceLists
         en_uri = en.first.dig(:metadata, :rdf_uri).presence
         fr_uri = fr.first.dig(:metadata, :rdf_uri).presence
         if en_uri && fr_uri && en_uri != fr_uri
-          flags << (@comparison.mode.to_s == "natural" ? "positional_identity_mismatch_unverified" : "existing_identity_conflict")
+          flags << "existing_identity_conflict"
         elsif en_uri.present? != fr_uri.present?
           flags << "one_existing_identity"
         end
       end
       flags.uniq
+    end
+
+    def position_comparable?(row)
+      return false unless @comparison.mode.to_s == "natural"
+      return false unless row.fetch(:en).one? && row.fetch(:fr).one?
+
+      row.fetch(:en).first.dig(:metadata, :rdf_uri).present? &&
+        row.fetch(:fr).first.dig(:metadata, :rdf_uri).present?
+    end
+
+    def position_difference?(row)
+      position_comparable?(row) &&
+        row.fetch(:en).first.dig(:metadata, :rdf_uri) != row.fetch(:fr).first.dig(:metadata, :rdf_uri)
     end
 
     def matches_filter?(row)
