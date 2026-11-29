@@ -216,8 +216,9 @@ module ResourceLists
       entry[:valid] = entry[:errors].empty?
       entry[:refreshed_at] = selected_url.cache_refreshed
       entry[:uri_refreshed_at] = selected_uri&.cache_refreshed
-      raw_order = ObservedUrlOrder.from_statement(selected_url)
-      entry[:observed_urls] = raw_order["urls"] if raw_order
+      # The same DSL can visit several calendars before transforming the
+      # final array. Select the original output for this specific page.
+      entry[:observed_urls] = ObservedUrlOrder.urls_for(selected_url, page_url: page.url)
       warnings << "Selected Webpage URL List has no refresh timestamp (#{page.id})" unless selected_url.cache_refreshed
       entry
     end
