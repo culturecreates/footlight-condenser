@@ -471,6 +471,25 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_match "Raw extraction DSL", @response.body
   end
 
+  test "editing without seedurl keeps persisted website selected and DSL save does not move source" do
+    other = websites(:two)
+    original = websites(:one)
+    @source.update!(website: original)
+    get edit_source_url(@source)
+    assert_response :success
+    assert_select "#source_website_id option[value='#{original.id}'][selected]", 1
+    assert_select "#source_website_id option[value='#{other.id}'][selected]", 0
+
+    get edit_source_url(@source), params: { seedurl: other.seedurl }
+    assert_response :success
+    assert_select "#source_website_id option[value='#{original.id}'][selected]", 1
+
+    patch source_url(@source), params: { source: { algorithm_value: "xpath=//a/@href" } }
+    assert_redirected_to source_url(@source)
+    assert_equal original.id, @source.reload.website_id
+    assert_equal "xpath=//a/@href", @source.algorithm_value
+  end
+
   test "should update source" do
     draft = "xpath=//h1;\nruby=\n  $array.map { |item| item.strip }\n;\n$$META_TITLE$$"
     patch source_url(@source), params: { source: { algorithm_value: draft, property_id: @source.property_id, render_js: @source.render_js, selected: @source.selected, selected_by: @source.selected_by, website_id: @source.website_id } }
