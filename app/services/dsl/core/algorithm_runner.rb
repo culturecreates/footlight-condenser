@@ -27,6 +27,7 @@ module Dsl
       @render_js   = ctx[:render_js]
       @scrape_opts = ctx[:scrape_options] || {}
       @page_fetch  = @scrape_opts[:page_fetch]
+      @raw_url_order_capture = @scrape_opts[:raw_url_order_capture]
       @scrape_opts = @scrape_opts.except(:page_fetch) if @page_fetch
       @tracer      = ctx[:tracer]
       @mode        = ctx[:mode] || @scrape_opts[:mode] || @scrape_opts["mode"]
@@ -326,6 +327,7 @@ module Dsl
         return matches if abort_structure?(matches)
 
         @current_xpath_matches = matches
+        capture_raw_url_order(code, matches)
         append_results(arr, matches)
 
       when 'xpath_sanitize'
@@ -516,6 +518,22 @@ module Dsl
 
       apply_html_result(result)
       arr
+    end
+
+    # Observation-only side channel: it does not alter XPath results or the DSL
+    # array. Capture only an href XPath on the Statement's *own* calendar
+    # page, before Ruby can sort/filter/reconcile URLs.
+    def capture_raw_url_order(code, matches)
+      capture = @raw_url_order_capture
+      return unless capture.is_a?(Hash)
+      return unless @url == @initial_url && code.to_s.strip.match?(%r{/@href\s*\z})
+      capture[:candidate_count] = capture.fetch(:candidate_count, 0) + 1
+      return unless capture[:candidate_count] == 1
+      return unless matches.is_a?(Array) && matches.size.between?(1, 2000)
+
+      capture[:source_url] = @url
+      capture[:xpath] = code.to_s
+      capture[:hrefs] = matches.map(&:to_s)
     end
 
     def execute_xpath(code)
