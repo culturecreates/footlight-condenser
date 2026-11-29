@@ -4,6 +4,42 @@
 <section class="website-index operator-workspace pairing-review-page <%= "pairing-review-page--tight" if pairing_density == "tight" %>" id="website-check-pairing" data-pairing-website-id="<%= @website.id %>">
   <h1>Check pairing — <%= @website.name %></h1>
   <p><%= link_to "Back to website", website_path(@website) %></p>
+  <section id="pairing-verification-mode">
+    <h2>Date verification · <%= @website.pairing_verification_mode.to_s.capitalize %></h2>
+    <p><%= @website.strict_pairing_verification? ?
+      "Strict automatically executes separate EN and FR Dates DSLs after ResourceList refresh. All candidate dates must agree before Event imports." :
+      "Fast uses saved pairing evidence, with independent date checks on demand." %>
+      <%= link_to "Change mode", edit_website_path(@website) %></p>
+    <% if @website.strict_pairing_verification? %>
+      <%= button_to "Run strict verification now", run_strict_pairing_website_path(@website),
+        method: :post %>
+    <% end %>
+    <% if @latest_pairing_verification %>
+      <p><strong>Last strict result:</strong>
+        <%= @pairing_verification_current ? @latest_pairing_verification.status.humanize : "Stale — inventory or Dates Source changed" %>
+        · <%= @latest_pairing_verification.created_at %></p>
+      <% if @pairing_verification_current && @latest_pairing_verification.status != "verified" %>
+        <p><strong>Reason:</strong> <%= @latest_pairing_verification.details["reason"] %></p>
+      <% end %>
+      <details id="strict-pairing-results">
+        <summary>Independent Dates evidence (<%= Array(@latest_pairing_verification.details["rows"]).size %> pairs)</summary>
+        <table>
+          <thead><tr><th>Candidate key</th><th>Verdict</th><th>English extracted Dates</th><th>French extracted Dates</th></tr></thead>
+          <tbody>
+            <% Array(@latest_pairing_verification.details["rows"]).each do |item| %>
+              <tr>
+                <td><%= item["key"] %></td>
+                <td><%= item["status"].to_s.humanize %></td>
+                <td><%= Array(item.dig("en", "dates")).join(", ") %></td>
+                <td><%= Array(item.dig("fr", "dates")).join(", ") %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </details>
+    <% end %>
+  </section>
+
   <% if @pairing_date_check %>
     <section id="pairing-independent-date-result" class="cache-detail-card" aria-live="polite">
       <h2>Independent <%= @pairing_date_check.language.upcase %> date extraction — <%= @pairing_date_check.status.humanize %></h2>
