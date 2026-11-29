@@ -520,20 +520,22 @@ module Dsl
       arr
     end
 
-    # Observation-only side channel: it does not alter XPath results or the DSL
-    # array. Capture only an href XPath on the Statement's *own* calendar
-    # page, before Ruby can sort/filter/reconcile URLs.
+    # An observation-only side channel: Nokogiri preserves the document order
+    # of the href nodes, before the next Ruby step can sort/filter/reconcile
+    # them. A DSL may visit several calendar pages (Danse Danse: EN then FR).
+    # Keep the page URL of each XPath; the Statement refresh selects the
+    # observation for its own ResourceList page without changing DSL results.
     def capture_raw_url_order(code, matches)
       capture = @raw_url_order_capture
       return unless capture.is_a?(Hash)
-      return unless @url == @initial_url && code.to_s.strip.match?(%r{/@href\s*\z})
-      capture[:candidate_count] = capture.fetch(:candidate_count, 0) + 1
-      return unless capture[:candidate_count] == 1
-      return unless matches.is_a?(Array) && matches.size.between?(1, 2000)
+      return unless code.to_s.strip.match?(%r{/@href\s*\z})
+      return unless matches.is_a?(Array)
 
-      capture[:source_url] = @url
-      capture[:xpath] = code.to_s
-      capture[:hrefs] = matches.map(&:to_s)
+      observations = (capture[:observations] ||= [])
+      return if observations.size >= 100
+
+      observations << { source_url: @url, xpath: code.to_s,
+        hrefs: matches.map(&:to_s) }
     end
 
     def execute_xpath(code)
