@@ -6,8 +6,18 @@ class RefreshWebpageJob < ApplicationJob
 
   after_perform do |job|
     if job.arguments[1] == "resource_list"
-      page = Webpage.includes(:website).find_by(id: job.arguments.first) if job.arguments.first.is_a?(Integer)
+      identifier = job.arguments.first
+      page = if identifier.is_a?(Integer)
+        Webpage.includes(:website).find_by(id: identifier)
+      else
+        matches = Webpage.includes(:website).where(url: identifier).limit(2).to_a
+        matches.one? ? matches.first : nil
+      end
       target = page&.discovery_target_website || page&.website
+      if !identifier.is_a?(Integer) && target.nil? &&
+          Webpage.where(url: identifier).joins(:website).where(websites: { pairing_verification_mode: "strict" }).exists?
+        raise AmbiguousWebpageUrlError, "Strict ResourceList refresh needs an unambiguous Webpage ID"
+      end
       if target&.strict_pairing_verification?
         # Strict verification waits for both language lists and imports the
         # complete aligned snapshot, not whichever list finishes first.
