@@ -39,6 +39,10 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "#check-pairing-natural td", text: /https:\/\/example.org\/en\/b/
       assert_select "#check-pairing-keyed", count: 1
+      assert_select "#check-pairing-keyed[open]", count: 1
+      assert_select "#check-pairing-natural:not([open])", count: 1
+      assert_select "#pairing-source-details:not([open])", count: 1
+      assert_select "#pairing-import-manifest details:not([open])", count: 1
     end
   end
 
@@ -205,7 +209,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
       params: { mode: "natural", status_filter: "missing" }
     assert_response :success
     assert_match "text/csv", response.media_type
-    assert_equal ResourceLists::PairingAuditTable::CSV_HEADER, CSV.parse(response.body).first
+    assert_equal ResourceLists::PairingAuditTable::CSV_HEADER, CSV.parse(response.body.delete_prefix("\uFEFF")).first
     assert_equal originals, @site.webpages.event_pages.count
     assert_equal response_snapshot, [source.reload.cache, source.cache_refreshed]
   end
