@@ -15,15 +15,17 @@ Never silently replace or relabel post-DSL positions as original website positio
 
 Key evidence may annotate a visual row, but should not silently rearrange or confirm it. Conversely, a visually suggested pair does not change a key or RDF identity. One append-only, website-scoped pairing review journal is the common decision record; explicit confirm is separate from rearrangement. A snapshot change makes prior decisions require revalidation. Existing conflicting RDF identities block manual review.
 
-## Capturing original order safely
+## Capturing original order without re-fetching or re-running XPath
 
-A source-level, opt-in and **non-semantic** XPath observation hook is appropriate: when a selected ResourceList `Webpage URL List` Statement is explicitly refreshed, record the ordered `@href` values returned by the XPath **before any Ruby transformation**, along with the actual page URL, selector and timestamp. Do not run additional network requests, mutate DSL output or depend on the trace-UI cookie.
+**Chosen design:** capture Nokogiri's ordered `@href` XPath results **as they are produced by the normal ResourceList URL List refresh, before downstream Ruby transformations**. This uses the existing DSL run and the HTML it already fetched. The primary URL and URI caches remain unchanged; URL[i] still corresponds to URI[i] after final DSL transformations. The original XPath order is separate observation evidence.
 
-Only claim a complete source-page observation if there is one unambiguous raw href-producing XPath step for the Statement's own page, the payload validates and is bounded. Multiple candidate steps, empty/invalid output, or a mismatched source URL mean observation is unavailable, not an inferred substitute. The original URL sequence and post-DSL URL sequence may have different lengths.
+A single DSL can visit multiple pages, including EN and FR calendars (Danse Danse). Each observed XPath output therefore carries the **actual page URL at that step**, the XPath itself and its raw ordered URL sequence. Preserve duplicate links and distinguish original page position from the eventual display position. Do not assume the selected Statement's ResourceList page URL is the only page it visited.
 
-Store observation as versioned sidecar evidence on the existing Statement's `fetch_provenance` at the same successful refresh as the saved value. Failed refreshes must **not overwrite last-good observations**. Retain raw/page positions regardless of subsequent display sorting. No schema change is required for this limited instrumentation. Other mechanisms (JS-rendered extraction, cards without `@href`, pagination traversal) will need explicit provenance support rather than automatic guesses.
+Store the bounded, versioned observations in the existing Statement's `fetch_provenance` **only when the normal refresh successfully saves the output**, at the same timestamp. A failed refresh does not overwrite last-good observations. Do not depend on the trace-UI cookie, perform additional fetches, re-run XPath from cache, or introduce new scraper operations.
 
-The read-only audit consumes observations scoped to the destination Website and to the selected Source/Statement. Require complete valid EN and FR observed evidence, with compatible refresh epochs. If not met, disable **Website order** mode and say why. A source-page position is not a global position unless the order of multiple pages has itself been proven; configured page ordering is currently heuristic.
+Safeguards: ambiguous repeated URL-producing XPath steps for the same page, invalid source URLs, non-HTTP URLs, external-domain targets or empty/oversized results do **not** produce an asserted original-order observation. Do not silently fall back to the *post-DSL* URL List and call that website order. For current implementation, the visual table requires one verified ResourceList source page per language and aligned saved refreshes; multiple-page traversal remains a separate explicit completeness problem, though the DSL's visit to both language pages can now be recorded.
+
+When inspecting a site that has not yet undergone this instrumented refresh, the key table and legacy post-DSL diagnostic remain available; native order has not been recorded. **The operator should not need to refresh Wringer or inspect cache freshness just to view previously captured order.**
 
 ## Date evidence
 
