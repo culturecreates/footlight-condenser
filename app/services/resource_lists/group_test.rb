@@ -68,47 +68,64 @@ module ResourceLists
           end
         end
 
+        page_errors = []
         if results.values.all? { |item| item[:status] == "passed" }
           urls = results.fetch("Webpage URL List").fetch(:values)
           uris = results.fetch("URI List").fetch(:values)
           if urls.size != uris.size
-            errors << "Page ##{page.id}: URL List has #{urls.size}, URI List has #{uris.size} items"
+            page_errors << "Page ##{page.id}: URL List has #{urls.size}, URI List has #{uris.size} items"
           else
             urls.zip(uris).each do |url, uri|
-              errors << "Duplicate URL in different positions/pages: #{url}" if seen_urls.key?(url)
+              page_errors << "Duplicate URL in different positions/pages: #{url}" if seen_urls.key?(url)
               language_key = [page.language, uri]
-              errors << "Repeated URI within #{page.language} inventory: #{uri}" if seen_keys_by_language.key?(language_key)
+              page_errors << "Repeated URI within #{page.language} inventory: #{uri}" if seen_keys_by_language.key?(language_key)
               seen_urls[url] = uri
               seen_keys_by_language[language_key] = url
             end
           end
           if results.fetch("RDF Class").fetch(:values) != ["Event"]
-            errors << "Page ##{page.id}: RDF Class must identify Event for Event discovery"
+            page_errors << "Page ##{page.id}: RDF Class must identify Event for Event discovery"
           end
         end
+        errors.concat(page_errors)
         output << { webpage_id: page.id, language: page.language, url: page.url,
-          results: results, status: (results.values.all? { |v| v[:status] == "passed" } ? "passed" : "failed") }
+          results: results, errors: page_errors,
+          status: (results.values.all? { |v| v[:status] == "passed" } && page_errors.empty? ? "passed" : "failed") }
       end
 
-      # Cross-language keys are candidates, not proof of translation. Still
-      # reject unpaired keys so an all-green extraction cannot hide a broken
-      # bilingual inventory.
+      # Pairing is a separate verdict. Different EN/FR inventories do not
+      # invalidate extraction; they require pairing review instead.
       languages = output.map { |page| page[:language] }.uniq
+      pairing = { status: "not_applicable", issues: [] }
       if languages.include?("en") && languages.include?("fr")
-        keys_by_language = %w[en fr].to_h do |language|
+        keys = %w[en fr].to_h do |language|
           [language, output.select { |page| page[:language] == language }.flat_map do |page|
             page.dig(:results, "URI List", :values) || []
           end]
         end
-        en_keys, fr_keys = keys_by_language.values_at("en", "fr")
-        if en_keys.any? && fr_keys.any? && en_keys.sort != fr_keys.sort
-          errors << "EN/FR URI key sets differ; inspect the actual extracted values below"
+        en_keys, fr_keys = keys.values_at("en", "fr")
+        pairing[:status] = "inconclusive"
+        if en_keys.any? && fr_keys.any?
+          en_only = (en_keys - fr_keys).uniq.sort
+          fr_only = (fr_keys - en_keys).uniq.sort
+          pairing[:candidate_pairs] = (en_keys & fr_keys).uniq.size
+          pairing[:en_unmatched_count] = en_only.size
+          pairing[:fr_unmatched_count] = fr_only.size
+          pairing[:en_unmatched_sample] = en_only.first(10)
+          pairing[:fr_unmatched_sample] = fr_only.first(10)
+          pairing[:issues] << "EN/FR keys differ; inspect unmatched items in Check pairing" if
+            en_only.any? || fr_only.any?
+          pairing[:status] = "candidate_alignment" if pairing[:issues].empty? && errors.empty?
+        else
+          pairing[:issues] << "Missing EN or FR URI extraction"
         end
       end
 
       status = errors.empty? ? "passed" : "failed"
+      verdicts = { extraction: status, discovery: "unverified",
+        pairing: pairing[:status], vetting: "pending", import: "not_authorized" }
       Result.new(status: status, details: {
-        pages: output, errors: errors.uniq, page_count: pages.size,
+        pages: output, errors: errors.uniq, pairing: pairing, verdicts: verdicts, page_count: pages.size,
         sources_passed: output.sum { |p| p[:results].values.count { |v| v[:status] == "passed" } },
         sources_total: output.sum { |p| p[:results].size },
         discovered_urls: seen_urls.size,
@@ -121,6 +138,9 @@ module ResourceLists
 
     def failed(message)
       Result.new(status: "failed", details: { pages: [], errors: [message],
+        pairing: { status: "inconclusive", issues: [] }, verdicts: {
+          extraction: "failed", discovery: "unverified", pairing: "inconclusive",
+          vetting: "pending", import: "not_authorized" },
         page_count: 0, sources_passed: 0, sources_total: 0, discovered_urls: 0,
         import_authorized: false })
     end
