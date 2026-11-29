@@ -6,9 +6,9 @@ module ResourceLists
   # Read-only diagnostic of configured ResourceList Sources. Extraction happens
   # in memory; no Statement refresh, pairing approval or AddWebpages is called.
   class GroupTest
-    MAX_LISTS = 50
-    MAX_ITEMS = 2_000
-    MAX_VALUE_BYTES = 2_048
+    MAX_LISTS = 25
+    MAX_ITEMS = 500
+    MAX_VALUE_BYTES = 1_024
     REQUIRED_LABELS = ["Webpage URL List", "URI List", "RDF Class"].freeze
     Result = Struct.new(:status, :details, keyword_init: true)
 
@@ -34,7 +34,7 @@ module ResourceLists
       output = []
       errors = []
       seen_urls = {}
-      seen_keys = {}
+      seen_keys_by_language = {}
       pages.each do |page|
         grouped = statements.fetch(page.id, []).group_by { |stat| stat.source.property.label }
         results = {}
@@ -76,10 +76,10 @@ module ResourceLists
           else
             urls.zip(uris).each do |url, uri|
               errors << "Duplicate URL in different positions/pages: #{url}" if seen_urls.key?(url)
-              errors << "One URI maps to different URLs: #{uri}" if seen_keys.key?(uri) &&
-                seen_keys.fetch(uri) != url && seen_urls[seen_keys.fetch(uri)] != uri
+              language_key = [page.language, uri]
+              errors << "Repeated URI within #{page.language} inventory: #{uri}" if seen_keys_by_language.key?(language_key)
               seen_urls[url] = uri
-              seen_keys[uri] ||= url
+              seen_keys_by_language[language_key] = url
             end
           end
           if results.fetch("RDF Class").fetch(:values) != ["Event"]
