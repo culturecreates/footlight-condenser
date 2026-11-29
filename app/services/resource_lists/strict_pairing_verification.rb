@@ -82,6 +82,19 @@ module ResourceLists
         diagnostics << { key: row[:key], status: verdict, pairing_basis: pairing_basis,
           data_consistency: data_consistency, en: evidence["en"], fr: evidence["fr"] }
       end
+      # A calendar-only agreement cannot establish a unique pairing if
+      # another candidate has the same performance-day multiset. Key equality
+      # alone is not independent translation evidence.
+      diagnostics.each do |row|
+        next unless row[:status] == "calendar_agree"
+        days = calendar_days(row.dig(:en, :dates))
+        competing_en = diagnostics.count { |other| calendar_days(other.dig(:en, :dates)) == days }
+        competing_fr = diagnostics.count { |other| calendar_days(other.dig(:fr, :dates)) == days }
+        next if competing_en == 1 && competing_fr == 1
+
+        row[:status] = "inconclusive"
+        row[:pairing_basis] = "ambiguous_calendar_dates"
+      end
       # One remaining EN/FR candidate can be identified by exclusion within
       # a bounded, unique keyed snapshot. This is a *diagnostic inference*:
       # saved ResourceLists do not prove complete website traversal. Keep the
@@ -119,13 +132,18 @@ module ResourceLists
       return ["inconclusive", nil, "unavailable"] if en_dates.blank? || fr_dates.blank?
       return ["agree", "exact_datetimes", "exact"] if en_dates == fr_dates
 
-      en_days = en_dates.map { |date| date.to_s[0, 10] }.sort
-      fr_days = fr_dates.map { |date| date.to_s[0, 10] }.sort
+      en_days = calendar_days(en_dates)
+      fr_days = calendar_days(fr_dates)
       if en_days == fr_days
         ["calendar_agree", "calendar_dates", "time_disagreement"]
       else
         ["disagree", nil, "calendar_disagreement"]
       end
+    end
+
+    def calendar_days(values)
+      return nil if values.blank?
+      values.map { |date| date.to_s[0, 10] }.sort
     end
 
     def extract(url:, source:)
