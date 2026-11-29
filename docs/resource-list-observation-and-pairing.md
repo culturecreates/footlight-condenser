@@ -27,6 +27,29 @@ Safeguards: ambiguous repeated URL-producing XPath steps for the same page, inva
 
 When inspecting a site that has not yet undergone this instrumented refresh, the key table and legacy post-DSL diagnostic remain available; native order has not been recorded. **The operator should not need to refresh Wringer or inspect cache freshness just to view previously captured order.**
 
+## Live preflight versus saved pairing review
+
+The Danse Danse-specific Preview multilingual pairing action historically fetched configured
+calendar pages and showed its own natural and keyed tables. That created two overlapping
+operator interfaces with different evidence and statuses. Keep that fetch-based capability
+only as **Live calendar preflight**: page counts, fetch path, errors and snapshot digest.
+Use the common **Check pairing** screen for reviewing the selected saved Statements,
+original ordered XPath observations and by-date sorting. Never conflate the live preflight
+snapshot with the saved URL/URI inventories or implicitly transfer decisions between them.
+
+## Pairing versus RDF URI minting
+
+A matching selected URI key is candidate correspondence evidence. A pair of existing EN
+and FR Webpages with **the same stored RDF URI** independently corroborates the pair.
+If the newly proposed URI List key differs from that common stored identity (for example,
+QA-copy UUID identity versus a slug-generated URI), report a distinct **identity-preservation
+warning**, not a failed bilingual pairing. Do not silently remint or relink the Webpages.
+
+If EN and FR have **different** existing RDF identities, that remains a blocking conflict.
+If only one side exists with a different proposed URI, flag the unresolved identity
+compatibility. The existing ReviewedImportManifest continues to block proposals that
+would conflict with preserved identity, and no import or RDF rewrite occurs from an audit.
+
 ## Date evidence
 
 Use only already-saved, selected, website-scoped Event `Dates` outputs. Preserve original date strings and the extracted calendar date/time rather than silently inventing timezone conversions. Date evidence may be absent, ambiguous, stale or multi-valued. Sort within each independent language by the earliest interpretable date, and place unknown dates last; include count/coverage and preserve original website position in details. Same-date/time shows remain separate; date equality is weak candidate evidence, not a uniqueness constraint.
