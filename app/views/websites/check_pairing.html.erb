@@ -33,13 +33,13 @@
 
   <section id="pairing-reviewed-decisions">
     <h2>Reviewed pairing decisions (<%= @pairing_decisions.values.count { |decision| decision.action != "automatic" } %> active)</h2>
-    <p>These website-scoped notes <strong>survive ResourceList refreshes</strong>, but do not change or approve
+    <p>These website-scoped notes <strong>survive ResourceList refreshes</strong>, but become <strong>Needs revalidation</strong> if the saved inventory changes; they do not change or approve
       imported RDF URI identities. The review form refuses a stale selected-list snapshot, duplicate counterpart
       assignments, and existing EN/FR RDF identity conflicts. Restore automatic to discard a manual decision.</p>
     <p>The reviewer field is supplied by the operator; the record is not a cryptographically authenticated signature.</p>
     <% if @pairing_decisions.any? %>
       <table>
-        <thead><tr><th>EN URL</th><th>Decision</th><th>FR URL</th><th>Reviewer / time</th><th>Action</th></tr></thead>
+        <thead><tr><th>EN URL</th><th>Decision</th><th>FR URL</th><th>Current status</th><th>Reviewer / time</th><th>Action</th></tr></thead>
         <tbody>
           <% @pairing_decisions.each_value do |decision| %>
             <% next if decision.action == "automatic" %>
@@ -47,6 +47,10 @@
               <td><%= decision.en_url %></td>
               <td><%= decision.action.humanize %></td>
               <td><%= decision.fr_url || "Unpaired by reviewer" %></td>
+              <% current = @pairing_review_statuses.fetch(decision.en_url) %>
+              <td><strong><%= current.status.humanize %></strong>
+                <% current.issues.each do |issue| %><div><small><%= issue %></small></div><% end %>
+              </td>
               <td><%= decision.reviewer %> · <%= decision.created_at %></td>
               <td>
                 <%= form_with url: review_pairing_website_path(@website), method: :post do |form| %>
@@ -142,7 +146,9 @@
                   <% en_url = row[:en].first[:url] %>
                   <% decision = @pairing_decisions[en_url] %>
                   <% if decision && decision.action != "automatic" %>
-                    <p><strong>Reviewed <%= decision.action %></strong><%= ": #{decision.fr_url}" if decision.fr_url.present? %></p>
+                    <% current = @pairing_review_statuses.fetch(en_url) %>
+                    <p><strong>Reviewed <%= decision.action %> — <%= current.status.humanize %></strong><%= ": #{decision.fr_url}" if decision.fr_url.present? %></p>
+                    <% current.issues.each do |issue| %><div><small><%= issue %></small></div><% end %>
                   <% end %>
                   <%= form_with url: review_pairing_website_path(@website), method: :post do |form| %>
                     <%= form.hidden_field :en_url, value: en_url %>
