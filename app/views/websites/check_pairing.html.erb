@@ -1,7 +1,7 @@
 <% content_for :compact_operator_context, "true" %>
 <% pairing_density = params[:density] == "tight" ? "tight" : "comfortable" %>
 <% visual_order = params[:visual_order] == "date" && @pairing_audit.observed_date ? "date" : "website" %>
-<section class="website-index operator-workspace pairing-review-page <%= "pairing-review-page--tight" if pairing_density == "tight" %>" id="website-check-pairing">
+<section class="website-index operator-workspace pairing-review-page <%= "pairing-review-page--tight" if pairing_density == "tight" %>" id="website-check-pairing" data-pairing-website-id="<%= @website.id %>">
   <h1>Check pairing — <%= @website.name %></h1>
   <p><%= link_to "Back to website", website_path(@website) %></p>
   <% primary_mode = @pairing_audit.keyed ? "keyed" : "natural" %>
@@ -62,7 +62,7 @@
     <% comparison = @pairing_audit.public_send(mode) %>
     <% next unless comparison %>
     <% table = @pairing_tables.fetch(mode) %>
-    <details <%= "open" if mode == primary_mode %> id="check-pairing-<%= mode %>">
+    <details <%= "open" if mode == primary_mode %> id="check-pairing-<%= mode %>" data-pairing-section="<%= mode == "observed_date" ? "observed" : mode %>">
       <summary><strong><%= label %></strong> · EN <%= comparison.counts.fetch("en", 0) %> /
         FR <%= comparison.counts.fetch("fr", 0) %> · <%= comparison.rows.size %> rows ·
         <%= comparison.status.humanize %></summary>
