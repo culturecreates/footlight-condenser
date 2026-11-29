@@ -18,9 +18,27 @@ module ResourceLists
       new(website: website, audit: audit, extractor: extractor).call
     end
 
+    def self.date_sources(website)
+      Source.joins(:property).where(website_id: website.id, selected: true,
+        properties: { label: "Dates", rdfs_class_id: RdfsClass.find_by(name: "Event")&.id })
+        .where(language: ["en", "fr", ""]).includes(:property).order(:id).to_a
+    end
+
+    def self.current_digest(website, audit: StoredPairingAudit.call(website: website))
+      snapshot_digest(website: website, audit: audit, sources: date_sources(website))
+    end
+
+    def self.current?(run:, website:, audit:)
+      timestamps = audit.sources.flat_map { |entry| [entry[:refreshed_at], entry[:uri_refreshed_at]] }
+      run.created_at >= Time.current - MAX_LIST_AGE && timestamps.any? && timestamps.none?(&:nil?) &&
+        timestamps.min >= Time.current - MAX_LIST_AGE && timestamps.max - timestamps.min <= MAX_LIST_SKEW &&
+        audit.sources.all? { |entry| entry[:valid] && entry[:keyed] } &&
+        run.snapshot_digest == current_digest(website, audit: audit)
+    end
+
     def self.snapshot_digest(website:, audit:, sources:)
       lists = audit.sources.map do |entry|
-        [entry[:id], entry[:language], entry[:refreshed_at]&.iso8601(6),
+        [entry[:id], entry[:language], entry[:valid], entry[:keyed], entry[:errors], entry[:refreshed_at]&.iso8601(6),
           entry[:uri_refreshed_at]&.iso8601(6),
           entry[:cards].map { |card| [card[:url], card[:key]] }]
       end
@@ -28,7 +46,13 @@ module ResourceLists
         [source.id, source.language, source.updated_at&.iso8601(6),
           source.property_id, source.algorithm_value, source.render_js, source.json_post?]
       end
-      Digest::SHA256.hexdigest(JSON.generate([website.id, lists, configs]))
+      # Reuse the authoritative extraction configuration/library fingerprint.
+      # Approval and stored identity drift must not leave old evidence current.
+      pairing = audit.keyed&.rows&.map do |row|
+        [row[:key], row[:status], %i[en fr].map { |lang| row.fetch(lang).map { |item| item.dig(:metadata, :rdf_uri) } }]
+      end
+      Digest::SHA256.hexdigest(JSON.generate(["strict_pairing_v2", website.id,
+        Distillator::TransitionFingerprint.configuration(website), lists, configs, pairing]))
     end
 
     def initialize(website:, audit:, extractor:)
@@ -39,9 +63,7 @@ module ResourceLists
 
     def call
       audit = @audit || StoredPairingAudit.call(website: @website)
-      sources = Source.joins(:property).where(website_id: @website.id, selected: true,
-        properties: { label: "Dates", rdfs_class_id: RdfsClass.find_by(name: "Event")&.id })
-        .where(language: ["en", "fr", ""]).includes(:property).order(:id).to_a
+      sources = self.class.date_sources(@website)
       digest = self.class.snapshot_digest(website: @website, audit: audit, sources: sources)
       lists = audit.sources
       return result("inconclusive", digest, "Both selected EN/FR ResourceLists are required") unless
@@ -61,8 +83,11 @@ module ResourceLists
         candidates = specific.any? ? specific : sources.select { |s| s.language.blank? }
         return result("inconclusive", digest, "Exactly one selected #{language.upcase} Dates DSL is required") unless candidates.one?
         src = candidates.first
-        return result("inconclusive", digest, "Manual/POST Dates source cannot be automatically verified") if
-          src.json_post? || src.algorithm_value.blank? || src.algorithm_value.split(";").any? { |step| step.strip.start_with?("manual=") }
+        begin
+          DiagnosticExtraction.validate!(src, allow_manual: false)
+        rescue DiagnosticExtraction::Invalid => error
+          return result("inconclusive", digest, error.message)
+        end
         configured[language] = src
       end
 
@@ -153,10 +178,7 @@ module ResourceLists
       helper = StatementsHelper.build_refresh_proxy(cookies: {})
       webpage = Webpage.new(url: url, website: @website, language: source.language,
         rdfs_class: source.property.rdfs_class, rdf_uri: "urn:pairing:verification")
-      raw = helper.run_dsl(algorithm: source.algorithm_value, render_js: source.render_js,
-        language: source.language, url: url,
-        scrape_options: { website: @website, website_id: @website.id, mode: :internal,
-          json_post: source.json_post? })
+      raw = DiagnosticExtraction.call(webpage: webpage, source: source, allow_manual: false, helper: helper)
       return nil if raw.is_a?(Array) && raw.first == "abort_update"
       converted = helper.format_datatype(raw, source.property, webpage)
       parsed = SavedEventDates.parse(JSON.generate(converted))

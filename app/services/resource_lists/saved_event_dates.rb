@@ -37,18 +37,32 @@ module ResourceLists
       end
     end
 
+    def self.validate_iso!(value)
+      if value.include?("T")
+        DateTime.iso8601(value)
+        # DateTime can normalize out-of-range offsets; do not accept them as
+        # independently verified clock evidence.
+        if (offset = value.match(/([+-])(\d{2}):(\d{2})\z/))
+          raise Date::Error, "Invalid UTC offset" if offset[2].to_i > 23 || offset[3].to_i > 59
+        end
+      else
+        Date.iso8601(value)
+      end
+    end
+    private_class_method :validate_iso!
+
     def self.parse(cache)
       return nil unless cache.is_a?(String) && cache.bytesize.between?(1, MAX_CACHE_BYTES)
       value = JSON.parse(cache)
       values = value.is_a?(String) ? [value] : value
       return nil unless values.is_a?(Array) && values.any? && values.all? { |v| v.is_a?(String) && v.match?(ISO_DATE) }
-      values.each { |v| Date.iso8601(v) }
-      dates = values.uniq.sort
+      values.each { |v| validate_iso!(v) }
+      dates = values.sort
       { date_sort: dates.first[0, 16], date_display: dates.first, date_count: dates.size, date_values: dates }
     rescue JSON::ParserError
       begin
         return nil unless cache.match?(ISO_DATE)
-        Date.iso8601(cache)
+        validate_iso!(cache)
         { date_sort: cache[0, 16], date_display: cache, date_count: 1, date_values: [cache] }
       rescue Date::Error
         nil

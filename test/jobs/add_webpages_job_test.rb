@@ -36,6 +36,23 @@ class AddWebpagesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "an unselected old Event class does not reroute a non-Event list into Strict verification" do
+    @resource_list_page.website.update!(pairing_verification_mode: "strict")
+    @rdf_class_statement.source.update!(algorithm_value: "manual=Place")
+    @rdf_class_statement.update!(cache: "Place")
+    RdfsClass.find_or_create_by!(name: "Place")
+    old_source = @rdf_class_statement.source.dup
+    old_source.selected = false
+    old_source.algorithm_value = "manual=Event"
+    old_source.save!
+    @resource_list_page.statements.create!(source: old_source, status: "ok", cache: "Event", selected_individual: false)
+    Distillator::RefreshRunner.expects(:call)
+    Distillator::WebpageRemovalCandidate.stubs(:call).returns(stub(delete?: false))
+    StrictPairingVerificationJob.expects(:perform_later).never
+    AddWebpagesJob.expects(:perform_later).with(@resource_list_page.id)
+    RefreshWebpageJob.perform_now(@resource_list_page.id, "resource_list")
+  end
+
   test "valid list creates webpages and enqueues refreshes" do
     assert_difference("Webpage.count", 2) do
       AddWebpagesJob.perform_now(@resource_list_page.url)

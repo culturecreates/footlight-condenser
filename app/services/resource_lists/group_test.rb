@@ -38,8 +38,7 @@ module ResourceLists
       pages.each do |page|
         grouped = statements.fetch(page.id, []).group_by { |stat| stat.source.property.label }
         results = {}
-        shared_fetch = Statements::PageFetch.new(render_js: grouped.values.flatten.any? { |s| s.source.render_js? },
-          scrape_options: {})
+        shared_fetch = DiagnosticExtraction.page_fetch(page)
         REQUIRED_LABELS.each do |label|
           matches = grouped.fetch(label, [])
           if matches.size != 1
@@ -61,7 +60,7 @@ module ResourceLists
             results[label] = { source_id: stat.source_id, statement_id: stat.id,
               status: "passed", count: values.size, values: values }
           rescue StandardError => error
-            message = error.message.to_s.first(400)
+            message = Distillator::PhantomjsRedaction.new(nil).call(error.message.to_s).first(400)
             errors << "Page ##{page.id} #{label}: #{message}"
             results[label] = { source_id: stat.source_id, statement_id: stat.id, status: "failed",
               errors: [message] }
@@ -182,12 +181,7 @@ module ResourceLists
     end
 
     def extract_live(page, source, shared_fetch)
-      helper = StatementsHelper.build_refresh_proxy(cookies: {})
-      helper.run_dsl(algorithm: source.algorithm_value, render_js: source.render_js,
-        language: source.language, url: page.url, scrape_options: {
-          website: @website, website_id: @website.id, mode: :internal,
-          json_post: source.json_post?, page_fetch: shared_fetch
-        })
+      DiagnosticExtraction.call(webpage: page, source: source, page_fetch: shared_fetch)
     end
   end
 end

@@ -2,7 +2,10 @@
 // Keys are scoped to the website, not the browser history URL: density and
 // date-order switches must not unexpectedly close the user's open sections.
 // This controls only presentation; it never affects pairing evidence or data.
-export function configurePairingSections(root = document, storage = window.sessionStorage) {
+export function configurePairingSections(root = document, storage) {
+  if (storage === undefined) {
+    try { storage = window.sessionStorage; } catch (_error) { return; }
+  }
   const panel = root.getElementById("website-check-pairing");
   if (!panel || panel.dataset.pairingSectionsBound === "true") return;
   panel.dataset.pairingSectionsBound = "true";

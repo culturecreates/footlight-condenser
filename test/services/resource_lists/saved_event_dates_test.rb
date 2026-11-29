@@ -22,4 +22,18 @@ class SavedEventDatesTest < ActiveSupport::TestCase
     assert_nil ResourceLists::SavedEventDates.parse("[[\"2027-03-01\"]]")
     assert_nil ResourceLists::SavedEventDates.parse(nil)
   end
+
+  test "invalid clock and offset values cannot supply pairing evidence" do
+    %w[2027-03-14T99:00 2027-03-14T20:99:00 2027-03-14T20:00:99 2027-03-14T20:00:00+25:00].each do |value|
+      assert_nil ResourceLists::SavedEventDates.parse(JSON.generate([value])), value
+      assert_nil ResourceLists::SavedEventDates.parse(value), value
+    end
+  end
+
+  test "complete performance multisets retain repeated date occurrences" do
+    value = "2027-03-14T20:00:00-04:00"
+    parsed = ResourceLists::SavedEventDates.parse(JSON.generate([value, value]))
+    assert_equal [value, value], parsed.fetch(:date_values)
+    assert_equal 2, parsed.fetch(:date_count)
+  end
 end

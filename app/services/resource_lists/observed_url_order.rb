@@ -13,6 +13,7 @@ module ResourceLists
     MAX_PAGES = 100
 
     def self.capture(raw:, webpage:)
+      return nil if raw.is_a?(Hash) && raw[:overflow]
       items = raw.is_a?(Hash) ? raw[:observations] : nil
       return nil unless items.is_a?(Array) && items.any? && items.size <= MAX_PAGES
       observations = items.filter_map { |item| normalize(item) }
@@ -54,7 +55,7 @@ module ResourceLists
       return nil unless statement.cache_refreshed && saved.dig("saved", "recorded_at").present?
       return nil unless (Time.iso8601(saved.dig("saved", "recorded_at")) - statement.cache_refreshed).abs <= 1.second
       observations = raw["observations"]
-      return nil unless observations.is_a?(Array) && observations.size.between?(1, MAX_PAGES)
+      return nil unless observations.is_a?(Array) && observations.size.between?(1, MAX_PAGES) && observations.all? { |item| item.is_a?(Hash) }
       rebuilt = capture(raw: { observations: observations.map { |item|
         { source_url: item["page_url"], xpath: item["xpath"], hrefs: item["urls"] } } },
         webpage: statement.webpage)

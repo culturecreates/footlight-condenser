@@ -39,8 +39,9 @@ snapshot with the saved URL/URI inventories or implicitly transfer decisions bet
 
 ## Pairing versus RDF URI minting
 
-A matching selected URI key is candidate correspondence evidence. A pair of existing EN
-and FR Webpages with **the same stored RDF URI** independently corroborates the pair.
+A matching selected URI key is candidate correspondence evidence. Existing EN
+and FR Webpages with **the same stored RDF URI** record a previous association;
+they are not independent evidence that the translations are correct.
 If the newly proposed URI List key differs from that common stored identity (for example,
 QA-copy UUID identity versus a slug-generated URI), report a distinct **identity-preservation
 warning**, not a failed bilingual pairing. Do not silently remint or relink the Webpages.
@@ -98,10 +99,23 @@ pagination/traversal completeness, so residual inference **does not authorize
 import** yet. A future completeness contract may change that decision.
 
 The current importer is ResourceList-wide: it does not safely quarantine
-individual ambiguous pairs. Strict therefore continues to block imports while
-any row is inconclusive, disagreeing, or residual-only. Separate per-pair
-importing requires an explicitly scoped manifest, identity-preserving URL/URI
-mapping, and transactional authorization.
+individual ambiguous pairs. Strict Event imports are therefore disabled even
+when all Dates agree. Passing a diagnostic run ID to AddWebpages does not grant
+permission. Separate importing requires an explicitly scoped manifest, independent
+completeness evidence, identity-preserving mapping and transactional authorization.
+
+The diagnostic execution wrapper expands and pins library instructions before
+execution, rejects known POST instructions and manual Dates after expansion,
+and applies the normal page-wide JavaScript requirement. It is not an OS/network
+sandbox for trusted `ruby=` instructions. It does not modify normal refresh DSL
+semantics. Full ISO clock/offset validation and duplicate performance occurrences
+are retained when comparing schedules; invalid clock values cannot corroborate a pair.
+
+Strict evidence fingerprints include the authoritative extraction configuration,
+DSL library revisions, selected-list validity and stored identity state. Completion
+against changed evidence is discarded; expiration is displayed separately from
+the append-only historical result. These are pairing diagnostic records, not
+migration baseline records. Existing migration history is untouched.
 
 ## Exact Dates Statement provenance in pairing review
 

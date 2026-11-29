@@ -102,6 +102,36 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal 0, @site.webpages.event_pages.count
   end
 
+  test "a diagnostic verified run is not permission to import a bilingual inventory" do
+    @site.update!(pairing_verification_mode: "strict")
+    @site.webpages.each do |page|
+      property = Property.create!(rdfs_class: @list_class, label: "RDF Class", uri: "urn:import:class:#{page.id}")
+      source = Source.create!(website: @site, property: property, language: page.language, selected: true, algorithm_value: "manual=Event")
+      Statement.create!(webpage: page, source: source, status: "ok", cache: "Event", selected_individual: true)
+    end
+    audit = ResourceLists::StoredPairingAudit.call(website: @site)
+    digest = ResourceLists::StrictPairingVerification.snapshot_digest(website: @site, audit: audit, sources: [])
+    run = PairingVerificationRun.create!(website: @site, status: "verified", snapshot_digest: digest,
+      details: { list_ids: @site.webpages.pluck(:id) })
+    assert_no_difference("Webpage.count") do
+      assert_raises(AddWebpagesJob::InvalidResourceListError) do
+        AddWebpagesJob.perform_now(@site.webpages.first.id, selected_only: true, refresh_new: false,
+          verified_pairing_run_id: run.id)
+      end
+    end
+  end
+
+  test "Strict snapshot changes with library configuration and invalid list approval" do
+    audit = ResourceLists::StoredPairingAudit.call(website: @site)
+    before = ResourceLists::StrictPairingVerification.snapshot_digest(website: @site, audit: audit, sources: [])
+    DslLibraryEntry.create!(name: "PAIRING_SNAPSHOT_TEST", body: "xpath=//time/@datetime")
+    after = ResourceLists::StrictPairingVerification.snapshot_digest(website: @site, audit: audit, sources: [])
+    assert_not_equal before, after
+    Statement.joins(source: :property).where(webpage_id: @site.webpages.select(:id), properties: { label: "URI List" }).first.update!(status: "problem")
+    invalid = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_not_equal after, ResourceLists::StrictPairingVerification.snapshot_digest(website: @site, audit: invalid, sources: [])
+  end
+
   test "Strict operator mode is saved and a QA verification job is queued" do
     @site.update!(pairing_verification_mode: "strict")
     get check_pairing_website_path(@site)
@@ -120,6 +150,17 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     end
     assert_response :see_other
     assert_equal "strict", @site.reload.pairing_verification_mode
+  end
+
+  test "expired list evidence is not displayed as current even with an unchanged digest" do
+    audit = ResourceLists::StoredPairingAudit.call(website: @site)
+    run = PairingVerificationRun.create!(website: @site, status: "verified",
+      snapshot_digest: ResourceLists::StrictPairingVerification.current_digest(@site, audit: audit))
+    assert ResourceLists::StrictPairingVerification.current?(run: run, website: @site, audit: audit)
+    travel 49.hours do
+      refute ResourceLists::StrictPairingVerification.current?(run: run, website: @site, audit: audit)
+    end
+    assert_equal "verified", run.reload.status, "historical evidence is preserved"
   end
 
   test "before AddWebpages: both URL lists render and no title or event records are needed" do

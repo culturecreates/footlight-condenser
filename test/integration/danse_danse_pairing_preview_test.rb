@@ -27,7 +27,7 @@ class DanseDansePairingPreviewTest < ActionDispatch::IntegrationTest
     get website_path(copy)
     assert_response :success
     assert_select "#qa-multilingual-pairing form[action='#{preview_multilingual_pairing_website_path(copy)}']", count: 1
-    assert_select "#qa-multilingual-pairing form[method='post'] input[type='submit'][value='Preview multilingual pairing']", count: 1
+    assert_select "#qa-multilingual-pairing form[method='post'] input[type='submit'][value='Run live calendar preflight']", count: 1
   end
 
   test "original website cannot execute pairing preview" do
@@ -48,27 +48,17 @@ class DanseDansePairingPreviewTest < ActionDispatch::IntegrationTest
       digest: "sample-digest", unmatched_keys: ["extra"],
       fetch_paths: { "en" => "native", "fr" => "native" }
     )
-    comparison = ResourceLists::PairingComparison.call(
-      pages: {
-        %w[en 1] => { status: "observed", problems: [], cards: [
-          { key: "sample", url: "https://www.dansedanse.ca/en/shows/sample" }] },
-        %w[fr 1] => { status: "observed", problems: [], cards: [
-          { key: "sample", url: "https://www.dansedanse.ca/fr/spectacles/sample" }] }
-      },
-      expected_pages: [%w[en 1], %w[fr 1]], mode: "natural",
-      metadata_by_url: { "https://www.dansedanse.ca/en/shows/sample" => { title: "Stored event title" } })
-    preview.comparisons = { "natural" => comparison }
     ResourceLists::DanseDanseKeyedPreview.expects(:call).with(website: copy).returns(preview)
 
     assert_no_difference ["Website.count", "Webpage.count", "Statement.count"] do
       post preview_multilingual_pairing_website_path(copy)
     end
     assert_response :success
-    assert_select "h1", text: /multilingual pairing preview/i
-    assert_select "strong", text: /UNVERIFIED/
-    assert_select "td", text: "sample"
-    assert_select "#check-pairing details", count: 1
-    assert_select "#check-pairing strong", text: "Stored event title"
+    assert_select "h1", text: /live calendar preflight/i
+    assert_select "strong", text: "Import disabled."
+    assert_select "#live-pairing-coverage", count: 1
+    assert_select "#live-pairing-next-step a[href='#{check_pairing_website_path(copy)}']", count: 1
+    assert_select "#check-pairing", count: 0
 
     assert_select "li", text: "Unmatched translation key: extra"
   end

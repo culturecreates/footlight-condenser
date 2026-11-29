@@ -7,6 +7,61 @@ The integration is a QA/review candidate, not production authorization.
 No deployed website, migration evidence, Source, Statement or schedule was
 changed while consolidating the code.
 
+## Follow-up reliability review — November 29, 2026
+
+Reviewed the changes from initial integration `81a959f` through `6f2d1ad`:
+original-order capture, saved date provenance, independent Dates diagnostics,
+Strict evidence and background ResourceList group tests. These additions remain
+on PR #29; the initial verification results below describe the earlier tree.
+
+Corrected in the follow-up review:
+
+- **Import authorization:** a verified diagnostic ID could still unlock the
+  legacy importer. Strict Event import now refuses that bypass. Fast imports
+  and non-Event list behavior retain their existing contracts. No separate
+  manifest admission/creation path is implemented or authorized here.
+- **Date evidence:** invalid clocks could pass date-only validation and duplicate
+  performances were silently collapsed. Full ISO validation and complete date
+  multisets now apply to diagnostics without rewriting saved Event values.
+- **Execution consistency:** `DiagnosticExtraction` is shared by group, targeted
+  date and Strict checks; it pins expanded instructions, refuses library-hidden
+  POST/manual Dates and honors the normal page-wide rendered-fetch requirement.
+- **Evidence currency:** reuse the existing extraction configuration/library
+  fingerprint, include list validity/identity state, recheck before recording,
+  expire the currentness display and preserve append-only history.
+- **Background diagnostics:** atomic run claiming and serialized enqueue
+  selection prevent duplicate delivery from repeating extraction. Failure
+  evidence redacts renderer credentials and tolerates deleted QA sites.
+- **Consistency:** canonical DiscoveryClass resolution replaces an unselected
+  stale-class shortcut in refresh dispatch; observation overflow is unavailable
+  instead of silently truncated; denied browser storage cannot interrupt the UI.
+- **Tests:** update retired live-preview UI assertions and correct the French
+  ResourceList fixture language; retain importer language/class mismatch checks.
+
+Five new regression failures were reproduced before correcting the evidence/import
+issues. The existing focused baseline passed 601 tests / 2,893 assertions and did
+not cover those gaps. The corrected focused suite passes 618 tests / 2,951 assertions
+and all 35 JavaScript tests. A further transition/UI regression run passes
+205 tests / 1,607 assertions. Final full verification passes **2,999 Rails tests,
+19,161 assertions, zero failures/errors, one existing ticket-extraction sentinel
+skip**, all **35 JavaScript tests**, `yarn build` and `git diff --check`.
+The first full run exposed two retired-preview assertions and the incorrectly
+English-labeled French list fixture; both were corrected and the full suite rerun.
+
+Executed against a new isolated PostgreSQL 17 database with the same guarded
+Ruby entrypoint and non-superuser application role described below. Focused
+commands used `test/services/resource_lists`, the stored audit and live preflight
+integration files, the new diagnostic/Strict job tests, importer/controller tests
+and `test/services/distillator/transition_check_runner_test.rb`; the final run
+used `bundle exec ruby script/support/run_local_tests.rb` without a test filter.
+These are local results; no browser/live-site acceptance or CI pass is implied.
+
+Remaining release gaps include the dynamic collector/complete coherent inventory,
+identity-safe transactional import/repair, live-site acceptance and recovery of
+diagnostic jobs interrupted by worker termination. Atomic claiming prevents duplicate
+work but is not a cancellation/watchdog mechanism. No migration gate, serving mode,
+Artsdata export contract or deployed data was changed by the review.
+
 ## Included revisions
 
 | Work | Source head | Scope |
@@ -88,8 +143,9 @@ Inspect `bash script/run_local_tests.sh --status` before running anything. The
 runner refuses stale schema metadata; `--reset` is destructive and is only for
 an explicitly selected disposable database. Never reset an existing staging,
 production or valued QA database. Build assets with `yarn build` in a new
-worktree. The combined schema adds QA-copy origin/seedurl uniqueness and the
-pairing review journal.
+worktree. The combined schema adds QA-copy origin/seedurl uniqueness, the pairing review
+journal, website Fast/Strict mode and its verification runs, and ResourceList
+diagnostic runs. This review adds no migrations.
 
 Normal supported local verification:
 

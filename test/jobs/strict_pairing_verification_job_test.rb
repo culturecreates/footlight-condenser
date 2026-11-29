@@ -19,7 +19,7 @@ class StrictPairingVerificationJobTest < ActiveJob::TestCase
 
   test "verified snapshot records evidence without authorizing imports" do
     result = ResourceLists::StrictPairingVerification::Result.new(status: "verified",
-      digest: "a" * 64, list_ids: [111, 222], reason: nil,
+      digest: ResourceLists::StrictPairingVerification.current_digest(@site), list_ids: [111, 222], reason: nil,
       rows: [{ key: "urn:event:1", status: "agree",
         en: { url: "https://example.org/en/1", dates: ["2027-05-12"] },
         fr: { url: "https://example.org/fr/1", dates: ["2027-05-12"] } }])
@@ -37,7 +37,7 @@ class StrictPairingVerificationJobTest < ActiveJob::TestCase
 
   test "conflicting dates record blocker without enqueuing imports" do
     result = ResourceLists::StrictPairingVerification::Result.new(status: "blocked",
-      digest: "b" * 64, list_ids: [], reason: "Different dates",
+      digest: ResourceLists::StrictPairingVerification.current_digest(@site), list_ids: [], reason: "Different dates",
       rows: [{ key: "urn:event:1", status: "disagree" }])
     ResourceLists::StrictPairingVerification.expects(:call).with(website: @site).returns(result)
     assert_no_enqueued_jobs(only: AddWebpagesJob) do
@@ -52,5 +52,22 @@ class StrictPairingVerificationJobTest < ActiveJob::TestCase
     assert_no_difference("PairingVerificationRun.count") do
       StrictPairingVerificationJob.perform_now(@site.id)
     end
+  end
+
+  test "work completed against an obsolete configuration cannot supersede current evidence" do
+    digest = ResourceLists::StrictPairingVerification.current_digest(@site)
+    result = ResourceLists::StrictPairingVerification::Result.new(status: "verified", digest: digest, rows: [], list_ids: [])
+    @site.update!(default_language: "fr")
+    ResourceLists::StrictPairingVerification.expects(:call).returns(result)
+    assert_no_difference("PairingVerificationRun.count") { StrictPairingVerificationJob.perform_now(@site.id) }
+  end
+
+  test "verification records are append-only while their website exists" do
+    run = PairingVerificationRun.create!(website: @site, status: "verified", snapshot_digest: "a" * 64)
+    refute run.update(status: "blocked")
+    refute run.destroy
+    assert_equal "verified", run.reload.status
+    @site.destroy!
+    refute PairingVerificationRun.exists?(run.id)
   end
 end

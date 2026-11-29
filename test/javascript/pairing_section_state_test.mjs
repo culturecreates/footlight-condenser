@@ -59,3 +59,13 @@ test("unavailable sessionStorage leaves native default disclosure working", () =
   result.sections[1].toggle();
   assert.equal(result.sections[1].open, true);
 });
+
+test("a denied sessionStorage getter does not interrupt page initialization", () => {
+  const original = globalThis.window;
+  globalThis.window = Object.defineProperty({}, "sessionStorage", { get() { throw new Error("SecurityError"); } });
+  try { assert.doesNotThrow(() => fixture()); }
+  finally {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  }
+});

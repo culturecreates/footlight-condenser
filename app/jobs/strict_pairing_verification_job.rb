@@ -14,10 +14,15 @@ class StrictPairingVerificationJob < ApplicationJob
     run = nil
     website.with_lock do
       return unless website.reload.strict_pairing_verification?
+      if result.digest != ResourceLists::StrictPairingVerification.current_digest(website)
+        Rails.logger.info(event: "resource_list.strict_pairing_obsolete", website_id: website.id)
+        return
+      end
       previous = PairingVerificationRun.latest_for(website)
       # No need to record the same passing evidence after every list refresh;
       # transient failures remain retryable.
-      return if previous&.status == "verified" && previous.snapshot_digest == result.digest
+      return if previous&.status == "verified" && previous.snapshot_digest == result.digest &&
+        previous.created_at >= 48.hours.ago
 
       run = PairingVerificationRun.create!(website: website, snapshot_digest: result.digest,
         status: result.status, details: { reason: result.reason, rows: result.rows, list_ids: result.list_ids })

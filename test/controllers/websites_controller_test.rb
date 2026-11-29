@@ -328,6 +328,14 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "queued", ResourceListTestRun.latest_for(site).status
   end
 
+  test "repeated diagnostic requests reuse the in-progress run" do
+    run = ResourceListTestRun.create!(website: @website, status: "queued")
+    ResourceListGroupTestJob.expects(:perform_later).never
+    assert_no_difference("ResourceListTestRun.count") { post run_resource_list_test_website_url(@website) }
+    assert_redirected_to resource_list_test_website_path(@website)
+    assert_equal "queued", run.reload.status
+  end
+
   test "Resource List websites are listed separately and excluded from event transition selection" do
     site = Website.create!(name: "Gatineau preprocessing", seedurl: "gatineau-cloud-RList", graph_name: "https://example.org/lists", default_language: "fr", schedule_every_days: 1)
     get websites_url

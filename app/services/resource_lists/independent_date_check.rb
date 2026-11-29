@@ -42,17 +42,12 @@ module ResourceLists
       eligible = exact.any? ? exact : sources.select { |source| source.language.blank? }
       raise Invalid, "No selected #{@language.upcase} Dates DSL is configured" unless eligible.one?
       source = eligible.first
-      raise Invalid, "POST-based Dates DSL is not eligible for read-only verification" if source.json_post?
-      raise Invalid, "Manual Dates sources cannot be independently extracted" if source.algorithm_value.to_s.blank? ||
-        source.algorithm_value.to_s.split(";").any? { |step| step.strip.start_with?("manual=") }
+      DiagnosticExtraction.validate!(source, allow_manual: false)
 
       # The existing DSL may fetch according to its standard cache policy.
       # No Statement is instantiated or written, and result is strictly ephemeral.
       helper = StatementsHelper.build_refresh_proxy(cookies: {})
-      raw = helper.run_dsl(algorithm: source.algorithm_value, render_js: source.render_js,
-        language: source.language, url: page.url, scrape_options: {
-          website: @website, website_id: @website.id, mode: :internal
-        })
+      raw = DiagnosticExtraction.call(webpage: page, source: source, allow_manual: false, helper: helper)
       return outcome("inconclusive", page, source, other, reference, nil, "Dates extraction aborted") if
         raw.is_a?(Array) && raw.first == "abort_update"
       formatted = helper.format_datatype(raw, source.property, page)
@@ -67,6 +62,8 @@ module ResourceLists
       outcome(status, page, source, other, reference, parsed, message)
     rescue ActiveRecord::RecordNotFound
       raise Invalid, "The selected Event Webpage is no longer available"
+    rescue DiagnosticExtraction::Invalid => error
+      raise Invalid, error.message
     end
 
     private

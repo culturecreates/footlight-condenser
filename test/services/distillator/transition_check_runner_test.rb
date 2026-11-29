@@ -1134,7 +1134,7 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
 
   def discovery_list_for(event, owner: event.website)
     resource_list = RdfsClass.find_or_create_by!(name: "ResourceList")
-    list = owner.webpages.create!(url: "#{event.url}/list", rdf_uri: "rdf:runner-list", rdfs_class: resource_list, language: "en",
+    list = owner.webpages.create!(url: "#{event.url}/list", rdf_uri: "rdf:runner-list", rdfs_class: resource_list, language: event.language,
       discovery_target_website: event.website == owner ? nil : event.website)
     values = {
       AddWebpagesJob::RDF_CLASS_LABEL => "Event",

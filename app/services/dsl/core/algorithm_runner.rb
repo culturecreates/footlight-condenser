@@ -532,7 +532,11 @@ module Dsl
       return unless matches.is_a?(Array)
 
       observations = (capture[:observations] ||= [])
-      return if observations.size >= 100
+      if observations.size >= ResourceLists::ObservedUrlOrder::MAX_PAGES ||
+          matches.size > ResourceLists::ObservedUrlOrder::MAX_URLS
+        capture[:overflow] = true
+        return
+      end
 
       observations << { source_url: @url, xpath: code.to_s,
         hrefs: matches.map(&:to_s) }

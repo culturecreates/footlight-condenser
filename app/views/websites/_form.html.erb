@@ -72,8 +72,9 @@
     <%= form.label :pairing_verification_mode, "Bilingual pairing date verification" %>
     <%= form.select :pairing_verification_mode, [["Fast — on-demand independent Dates", "fast"],
       ["Strict — automatic independent EN/FR Dates", "strict"]] %>
-    <p>Strict runs both selected Event Dates DSLs during normal ResourceList discovery and blocks
-      automated Event imports until all independently extracted date sets agree.
+    <p>Strict records independent EN/FR Dates diagnostics during ResourceList refresh.
+      Event imports remain disabled in Strict mode, including after a passing diagnostic,
+      until a separate completeness and identity-safe import gate is implemented.
       Fast retains the existing import behavior and offers on-demand checks.</p>
   </div>
 

@@ -42,12 +42,13 @@ class WebsitesController < ApplicationController
     unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
       return head :forbidden
     end
-    if ResourceListTestRun.where(website: @website, status: %w[queued running]).exists?
-      return redirect_to resource_list_test_website_path(@website),
-        alert: "A ResourceList diagnostic is already in progress.", status: :see_other
+    run = @website.with_lock do
+      unless ResourceListTestRun.where(website: @website, status: %w[queued running]).exists?
+        ResourceListTestRun.create!(website: @website, status: "queued")
+      end
     end
-
-    run = ResourceListTestRun.create!(website: @website, status: "queued")
+    return redirect_to resource_list_test_website_path(@website),
+      alert: "A ResourceList diagnostic is already in progress.", status: :see_other unless run
     ResourceListGroupTestJob.perform_later(run.id)
     redirect_to resource_list_test_website_path(@website), notice: "Read-only ResourceList test queued.",
       status: :see_other
@@ -70,12 +71,8 @@ class WebsitesController < ApplicationController
     @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
     @latest_pairing_verification = PairingVerificationRun.latest_for(@website)
     if @latest_pairing_verification
-      date_sources = Source.joins(:property).where(website_id: @website.id, selected: true,
-        properties: { label: "Dates", rdfs_class_id: RdfsClass.find_by(name: "Event")&.id })
-        .where(language: ["en", "fr", ""]).includes(:property).order(:id).to_a
-      current_digest = ResourceLists::StrictPairingVerification.snapshot_digest(
-        website: @website, audit: @pairing_audit, sources: date_sources)
-      @pairing_verification_current = @latest_pairing_verification.snapshot_digest == current_digest
+      @pairing_verification_current = ResourceLists::StrictPairingVerification.current?(
+        run: @latest_pairing_verification, website: @website, audit: @pairing_audit)
     end
     @pairing_decisions = PairingReviewDecision.latest_for(@website)
     @pairing_review_statuses = ResourceLists::PairingReviewStatus.call(website: @website,
