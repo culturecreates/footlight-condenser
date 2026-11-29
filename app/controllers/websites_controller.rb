@@ -7,7 +7,7 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:copy_for_qa, :preview_multilingual_pairing, :check_pairing, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:copy_for_qa, :preview_multilingual_pairing, :check_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
 
   # POST /websites/:id/copy_for_qa — creates a disabled, unpublished website.
   def copy_for_qa
@@ -68,6 +68,21 @@ class WebsitesController < ApplicationController
       # Add the UTF-8 BOM only at the download boundary; keep Result#csv standard CSV.
       send_data "\uFEFF#{table.csv}", filename: filename, type: "text/csv; charset=utf-8", disposition: "attachment"
     end
+  end
+
+  # POST /websites/:id/verify_pairing_date — independent, ephemeral DSL
+  # evidence. Never calls Statement refresh or persists an extracted date.
+  def verify_pairing_date
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+
+    @pairing_date_check = ResourceLists::IndependentDateCheck.call(website: @website,
+      event_url: params[:event_url], language: params[:language])
+    check_pairing
+    render :check_pairing
+  rescue ResourceLists::IndependentDateCheck::Invalid => error
+    redirect_to check_pairing_website_path(@website), alert: "Date verification unavailable: #{error.message}", status: :see_other
   end
 
   # POST /websites/:id/review_pairing — records reviewer metadata only.
