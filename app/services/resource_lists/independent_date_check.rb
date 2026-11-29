@@ -36,7 +36,7 @@ module ResourceLists
       # Match the selected source resolution for this language. Do not use a
       # French-only source to claim an independent English extraction.
       sources = Source.joins(:property).where(website_id: @website.id,
-        language: [@language, ""], selected: true, properties: { label: "Dates" },
+        language: [@language, ""], selected: true,
         properties: { rdfs_class_id: page.rdfs_class_id, label: "Dates" }).to_a
       exact = sources.select { |source| source.language == @language }
       eligible = exact.any? ? exact : sources.select { |source| source.language.blank? }
