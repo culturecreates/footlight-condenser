@@ -148,9 +148,10 @@ module ResourceLists
         values = ResourceLists::QaCopyUriList.call(website: @website, values: values)
         raise ArgumentError, "Duplicate RDF identities in list" unless values.uniq.size == values.size
         values.each do |uri|
-          raise ArgumentError, "Invalid RDF identity: #{uri.first(100)}" unless
-            uri.start_with?("http://kg.footlight.io/resource/#{@website.seedurl}_") ||
-            (@website.test_copy_of_website_id.nil? && uri.start_with?("footlight:"))
+          expected = "http://kg.footlight.io/resource/#{@website.seedurl}_"
+          allowed = uri.start_with?(expected)
+          allowed ||= @website.test_copy_of_website_id.nil? && uri.start_with?("footlight:#{@website.seedurl}_")
+          raise ArgumentError, "Invalid RDF identity namespace: #{uri.first(100)}" unless allowed
         end
       when "RDF Class"
         raise ArgumentError, "Expected one RDF Class value" unless values.one?
