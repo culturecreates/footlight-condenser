@@ -1,4 +1,5 @@
-<section class="website-show-section" id="website-check-pairing">
+<% content_for :compact_operator_context, "true" %>
+<section class="website-index operator-workspace pairing-review-page" id="website-check-pairing">
   <h1>Check pairing — <%= @website.name %></h1>
   <p><%= link_to "Back to website", website_path(@website) %></p>
   <% primary_mode = @pairing_audit.keyed ? "keyed" : "natural" %>
@@ -76,65 +77,19 @@
           <%= link_to "Next", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page + 1, anchor: "check-pairing-#{mode}") %>
         <% end %>
       </p>
-      <table>
-        <thead><tr><th>#</th><th>English</th><th>French</th><th>Status / review</th></tr></thead>
-        <tbody>
-          <% table.rows.each do |row| %>
-            <tr>
-              <td><%= row[:index] %></td>
-              <% %w[en fr].each do |lang| %>
-                <td>
-                  <% if row.fetch(lang.to_sym).empty? %><em>Missing</em><% end %>
-                  <% row.fetch(lang.to_sym).each do |item| %>
-                    <div>
-                      <strong><%= link_to item.dig(:metadata, :title).presence || item.fetch(:url).to_s.split("/").last, item.fetch(:url),
-                        target: "_blank", rel: "noopener noreferrer" %></strong>
-                      <details><summary>URL and evidence</summary>
-                        <div><small>URL: <%= item.fetch(:url) %></small></div>
-                        <% if item.dig(:metadata, :rdf_uri).present? %>
-                          <div><small>Stored RDF URI: <%= item.dig(:metadata, :rdf_uri) %></small></div>
-                        <% end %>
-                        <div><small>List ID <%= item[:page] %> · position <%= item[:position] %></small></div>
-                      </details>
-                    </div>
-                  <% end %>
-                </td>
-              <% end %>
-              <td><%= row[:status].humanize %>
-                <% if row[:key].present? %>
-                  <details><summary>Pairing key</summary><code><%= row[:key] %></code></details>
-                <% end %>
-                <% if mode == "natural" && row[:en].one? %>
-                  <% en_url = row[:en].first[:url] %>
-                  <% decision = @pairing_decisions[en_url] %>
-                  <% if decision && decision.action != "automatic" %>
-                    <% current = @pairing_review_statuses.fetch(en_url) %>
-                    <p><strong>Reviewed <%= decision.action %> — <%= current.status.humanize %></strong><%= ": #{decision.fr_url}" if decision.fr_url.present? %></p>
-                    <% current.issues.each do |issue| %><div><small><%= issue %></small></div><% end %>
-                  <% end %>
-                  <details><summary>Review this pairing</summary>
-                  <%= form_with url: review_pairing_website_path(@website), method: :post do |form| %>
-                    <%= form.hidden_field :en_url, value: en_url %>
-                    <%= form.hidden_field :inventory_digest, value: @pairing_digest %>
-                    <div><%= form.label :fr_url, "FR counterpart URL" %>
-                      <%= form.text_field :fr_url, value: decision&.action == "pair" ? decision.fr_url : nil,
-                        list: "pairing-fr-candidates", size: 36 %></div>
-                    <div><%= form.label :reviewer, "Reviewer" %>
-                      <%= form.text_field :reviewer, value: @pairing_reviewer, required: true, maxlength: 120, size: 16 %></div>
-                    <div><%= form.label :review_action, "Review decision" %>
-                      <%= form.select :review_action, [["Select a deliberate action", ""], ["Review pair", "pair"], ["Mark unpaired", "unpair"], ["Restore automatic", "automatic"]], {}, required: true %></div>
-                    <%= form.submit "Save review note" %>
-                  <% end %>
-                  </details>
-                <% end %>
-                <% if row[:review_flags].any? %>
-                  <div><small><%= row[:review_flags].join(", ").humanize %></small></div>
-                <% end %>
-              </td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
+      <div class="website-index-table-scroll operator-table-scroll" tabindex="0" role="region" aria-label="<%= label %> table">
+        <table class="cache-table website-index-table pairing-review-table">
+          <thead><tr>
+            <th scope="col" class="website-index-number">#</th>
+            <th scope="col">English</th>
+            <th scope="col">French</th>
+            <th scope="col">Pairing</th>
+            <th scope="col">Review</th>
+            <th scope="col">Details</th>
+          </tr></thead>
+          <tbody><%= render "pairing_audit_rows", table: table, mode: mode %></tbody>
+        </table>
+      </div>
     </details>
   <% end %>
 
