@@ -17,13 +17,23 @@ module ResourceLists
       rows = Statement.joins(source: :property).where(webpage_id: ids,
         selected_individual: true, status: %w[ok updated],
         sources: { selected: true, website_id: website.id },
-        properties: { label: "Dates" }).pluck(:webpage_id, :cache)
-      candidates = rows.group_by(&:first).transform_values do |values|
-        parsed = values.filter_map { |_, cache| parse(cache) }
-        parsed.one? ? parsed.first : nil
-      end
+        properties: { label: "Dates" })
+        .pluck(:id, :webpage_id, :source_id, :cache, :cache_refreshed)
+      candidates = rows.group_by { |_, webpage_id, _source_id, _cache, _refreshed| webpage_id }
+        .transform_values do |values|
+          parsed = values.filter_map do |statement_id, webpage_id, source_id, cache, refreshed|
+            date = parse(cache)
+            next unless date
+
+            date.merge(date_statement_id: statement_id, date_webpage_id: webpage_id,
+              date_source_id: source_id, date_refreshed_at: refreshed)
+          end
+          parsed.one? ? parsed.first : nil
+        end
+      # The Statement owner is definitive even when the DSL fetches another
+      # document internally; do not label the owner as a verified fetch URL.
       webpages.each_with_object({}) do |(id, url), result|
-        result[url] = candidates.fetch(id) if candidates[id]
+        result[url] = candidates.fetch(id).merge(date_statement_page_url: url) if candidates[id]
       end
     end
 
