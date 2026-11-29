@@ -5,7 +5,7 @@
   <p><%= link_to "Back to website", website_path(@website) %></p>
   <% primary_mode = @pairing_audit.keyed ? "keyed" : "natural" %>
   <% primary_table = @pairing_tables[primary_mode] %>
-  <p><strong><%= primary_table ? "#{primary_table.total_rows} pairing rows · #{primary_table.issue_counts.fetch("needs_review")} flagged for review" : @pairing_audit.status.humanize %>.</strong>
+  <p><strong><%= primary_table ? "#{primary_table.total_rows} #{primary_mode == "natural" ? "source positions" : "pairing rows"} · #{primary_table.issue_counts.fetch("needs_review")} flagged for review" : @pairing_audit.status.humanize %>.</strong>
     Saved ResourceLists only. <strong>Discovery completeness unverified · Import disabled.</strong></p>
   <% if @pairing_audit.warnings.any? %>
     <details id="pairing-warnings" <%= "open" unless @pairing_audit.status == "ready_for_visual_check" %>>
@@ -65,10 +65,14 @@
       <% if comparison.errors.any? %>
         <p><strong>Input conflicts:</strong> <%= comparison.errors.join("; ") %></p>
       <% end %>
-      <p><%= mode == "natural" ? "This compares source order, not confirmed translations." :
+      <p><%= mode == "natural" ? "These are independent EN/FR list positions, not pairs. Positional differences do not establish RDF conflicts." :
         "Matching cached URI keys are proposed pairs, not verified translations." %></p>
       <p><%= table.filtered_count %> of <%= table.total_rows %> rows ·
-        <%= table.issue_counts.fetch("needs_review") %> flagged for review ·
+        <% if mode == "natural" %>
+          <%= table.issue_counts.fetch("position_differences") %> of <%= table.issue_counts.fetch("positions_compared") %> comparable positions have different stored RDF URIs (informational) ·
+        <% else %>
+          <%= table.issue_counts.fetch("needs_review") %> flagged for review ·
+        <% end %>
         <%= link_to "Export CSV", check_pairing_website_path(@website, format: :csv, mode: mode, q: table.query, status_filter: table.filter) %> ·
         <%= link_to(pairing_density == "tight" ? "Comfortable rows" : "Tight rows",
           check_pairing_website_path(@website, q: params[:q], status_filter: params[:status_filter],
@@ -90,7 +94,7 @@
             <th scope="col" class="website-index-number">#</th>
             <th scope="col">English</th>
             <th scope="col">French</th>
-            <th scope="col">Pairing</th>
+            <th scope="col"><%= mode == "natural" ? "Position" : "Pairing" %></th>
             <th scope="col">Review</th>
             <th scope="col">Details</th>
           </tr></thead>
