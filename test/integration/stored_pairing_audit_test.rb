@@ -353,4 +353,69 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_nil decision.reload.note
   end
 
+  test "reviewed import manifest lists candidates but never authorizes Webpage creation" do
+    en, fr = @urls["en"].last, @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr, action: "pair",
+      reviewer: "QA", expected_digest: digest)
+
+    assert_no_difference ["Webpage.count", "Statement.count", "Source.count", "PairingReviewDecision.count"] do
+      manifest = ResourceLists::ReviewedImportManifest.call(website: @site)
+      assert_equal false, manifest.import_authorized
+      assert_includes manifest.blockers.join(" "), "completeness"
+      assert_equal 1, manifest.entries.size
+      assert_equal "propose_create_both", manifest.entries.first.state
+      assert_equal "urn:event:a", manifest.entries.first.rdf_uri
+      assert_equal 1, manifest.unreviewed_en_count
+      assert_equal 1, manifest.unreviewed_fr_count
+      get check_pairing_website_path(@site)
+      assert_response :success
+      assert_select "#pairing-import-manifest", text: /Import authorized: No/
+      assert_select "#pairing-import-manifest", text: /Propose create both/
+    end
+  end
+
+  test "reviewed import manifest refuses to repoint existing conflicting graph identities" do
+    en, fr = @urls["en"].last, @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    @site.webpages.create!(url: en, rdf_uri: "urn:existing:en", language: "en", rdfs_class: @event_class)
+    @site.webpages.create!(url: fr, rdf_uri: "urn:existing:fr", language: "fr", rdfs_class: @event_class)
+    manifest = ResourceLists::ReviewedImportManifest.call(website: @site)
+    assert_equal false, manifest.import_authorized
+    assert_equal "blocked", manifest.entries.first.state
+    assert_includes manifest.entries.first.blockers.join(" "), "RDF identities conflict"
+    assert_equal "urn:existing:en", @site.webpages.find_by!(url: en).rdf_uri
+    assert_equal "urn:existing:fr", @site.webpages.find_by!(url: fr).rdf_uri
+  end
+
+  test "manifest preserves explicit unpair without synthesizing a translation" do
+    en = @urls["en"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, action: "unpair",
+      reviewer: "QA", expected_digest: digest)
+    manifest = ResourceLists::ReviewedImportManifest.call(website: @site)
+    assert_equal "excluded_by_review", manifest.entries.first.state
+    assert_nil manifest.entries.first.fr_url
+    assert_nil manifest.entries.first.rdf_uri
+    refute manifest.import_authorized
+  end
+
+  test "reviewed manifest detects missing counterpart after refresh but keeps the journal" do
+    en, fr = @urls["en"].last, @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    fr_list = Statement.joins(source: :property)
+      .where(webpage_id: @site.webpages.where(language: "fr").select(:id),
+        properties: { label: "Webpage URL List" }).first
+    fr_list.update!(cache: JSON.generate([@urls["fr"].last]))
+    manifest = ResourceLists::ReviewedImportManifest.call(website: @site)
+    assert_equal "blocked", manifest.entries.first.state
+    assert_includes manifest.entries.first.blockers.join(" "), "FR URL missing"
+    assert_equal 1, PairingReviewDecision.where(website: @site).count
+  end
+
+
 end
