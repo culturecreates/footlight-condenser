@@ -19,7 +19,7 @@ Rails.application.config.after_initialize do
   expected = ENV.fetch("CONDENSER_LOCAL_TEST_DB")
   require_relative "active_database_config"
   begin
-    CondenserLocalTest::ActiveDatabaseConfig.validate!(
+    active_db_config = CondenserLocalTest::ActiveDatabaseConfig.validate!(
       config: ActiveRecord::Base.connection_db_config, expected: expected)
   rescue ArgumentError => error
     abort error.message
@@ -37,7 +37,7 @@ Rails.application.config.after_initialize do
   abort "pg_stat_statements is missing; use explicit --reset" unless actual["extension"]
 
   tasks = ActiveRecord::Tasks::DatabaseTasks
-  abort "Rails schema differs; automatic preparation refused" unless tasks.schema_up_to_date?(configs.first)
+  abort "Rails schema differs; automatic preparation refused" unless tasks.schema_up_to_date?(active_db_config)
   ActiveRecord::Migration.check_all_pending!
 end
 
