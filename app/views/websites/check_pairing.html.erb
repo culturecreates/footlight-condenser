@@ -7,7 +7,7 @@
   <section id="pairing-verification-mode">
     <h2>Date verification · <%= @website.pairing_verification_mode.to_s.capitalize %></h2>
     <p><%= @website.strict_pairing_verification? ?
-      "Strict automatically executes separate EN and FR Dates DSLs after ResourceList refresh. All candidate dates must agree before Event imports." :
+      "Strict independently extracts EN/FR Dates. Exact datetimes or unambiguous matching calendar-day sets corroborate pairs; time differences remain visible. Unresolved or residual-only matches block import." :
       "Fast uses saved pairing evidence, with independent date checks on demand." %>
       <%= link_to "Change mode", edit_website_path(@website) %></p>
     <% if @website.strict_pairing_verification? %>
@@ -22,14 +22,15 @@
         <p><strong>Reason:</strong> <%= @latest_pairing_verification.details["reason"] %></p>
       <% end %>
       <details id="strict-pairing-results">
-        <summary>Independent Dates evidence (<%= Array(@latest_pairing_verification.details["rows"]).size %> pairs)</summary>
+        <summary>Independent pairing evidence (<%= Array(@latest_pairing_verification.details["rows"]).size %> pairs; <%= Array(@latest_pairing_verification.details["rows"]).count { |row| row["status"] == "calendar_agree" } %> with time differences)</summary>
         <table>
-          <thead><tr><th>Candidate key</th><th>Verdict</th><th>English extracted Dates</th><th>French extracted Dates</th></tr></thead>
+          <thead><tr><th>Candidate key</th><th>Pairing evidence</th><th>Date quality</th><th>English extracted Dates</th><th>French extracted Dates</th></tr></thead>
           <tbody>
             <% Array(@latest_pairing_verification.details["rows"]).each do |item| %>
               <tr>
                 <td><%= item["key"] %></td>
-                <td><%= item["status"].to_s.humanize %></td>
+                <td><%= item["status"].to_s.humanize %><% if item["pairing_basis"].present? %> · <%= item["pairing_basis"].humanize %><% end %></td>
+                <td><%= item["data_consistency"].to_s.humanize %></td>
                 <td><%= Array(item.dig("en", "dates")).join(", ") %></td>
                 <td><%= Array(item.dig("fr", "dates")).join(", ") %></td>
               </tr>
