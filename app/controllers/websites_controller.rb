@@ -64,7 +64,9 @@ class WebsitesController < ApplicationController
       return head :unprocessable_entity unless table
 
       filename = "pairing-#{@website.seedurl.to_s.gsub(/[^a-zA-Z0-9_-]/, "-")}-#{mode}.csv"
-      send_data table.csv, filename: filename, type: "text/csv; charset=utf-8", disposition: "attachment"
+      # Excel on Windows can ignore the HTTP charset when opening CSV files directly.
+      # Add the UTF-8 BOM only at the download boundary; keep Result#csv standard CSV.
+      send_data "\uFEFF#{table.csv}", filename: filename, type: "text/csv; charset=utf-8", disposition: "attachment"
     end
   end
 
