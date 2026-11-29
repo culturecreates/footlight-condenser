@@ -72,7 +72,7 @@ module ResourceLists
       rows.each do |row|
         evidence = {}
         %w[en fr].each do |language|
-          card = row.fetch(language).first
+          card = row.fetch(language.to_sym).first
           source = configured.fetch(language)
           dates = extract(url: card.fetch(:url), source: source)
           evidence[language] = { url: card.fetch(:url), source_id: source.id,
