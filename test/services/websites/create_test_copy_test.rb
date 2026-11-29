@@ -64,6 +64,30 @@ module Websites
       assert_equal [@original_uri, @en.url], JSON.parse(@record.reload.cache)
     end
 
+    test "copy remaps Event URI List caches without rewriting the Source DSL" do
+      list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+      rdf_class_prop = Property.create!(rdfs_class: list_class, label: "RDF Class", uri: "urn:copy:rdf-class")
+      uri_list_prop = Property.create!(rdfs_class: list_class, label: "URI List", uri: "urn:copy:uri-list")
+      list = @original.webpages.create!(url: "https://www.dansedanse.ca/fr/spectacles",
+        rdf_uri: "urn:qa:list", rdfs_class: list_class, language: "fr")
+      class_src = @original.sources.create!(property: rdf_class_prop, selected: true,
+        language: "fr", algorithm_value: "manual=Event")
+      raw_key = "footlight:dansedanse-ca_event-a"
+      uri_src = @original.sources.create!(property: uri_list_prop, selected: true,
+        language: "fr", algorithm_value: %q{ruby=$array.map { |slug| "footlight:dansedanse-ca_#{slug}" }})
+      list.statements.create!(source: class_src, selected_individual: true, status: "ok", cache: "Event")
+      list.statements.create!(source: uri_src, selected_individual: true, status: "ok", cache: [raw_key].to_json)
+
+      result = CreateTestCopy.call(source: @original)
+      cloned_source = Source.find(result.source_map.fetch(uri_src.id))
+      cloned_statement = Statement.find_by!(webpage_id: result.webpage_map.fetch(list.id),
+        source_id: cloned_source.id)
+      assert_equal uri_src.algorithm_value, cloned_source.algorithm_value
+      assert_equal [CreateTestCopy.test_uri(raw_key, seedurl: result.website.seedurl)],
+        JSON.parse(cloned_statement.cache)
+      assert_equal [raw_key], JSON.parse(list.statements.find_by!(source: uri_src).cache)
+    end
+
     test "duplicate seedurl rolls back and never changes the original" do
       CreateTestCopy.call(source: @original)
       count = Website.count
