@@ -481,7 +481,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_29_210000) do
     t.index "lower((seedurl)::text)", name: "index_websites_on_lower_seedurl_unique", unique: true
     t.index ["test_copy_of_website_id"], name: "index_websites_on_test_copy_of_website_id"
     t.index ["distillator_mode"], name: "index_websites_on_distillator_mode"
-    t.check_constraint "pairing_verification_mode::text = ANY (ARRAY[\'fast\'::character varying, \'strict\'::character varying]::text[])", name: "website_pairing_verification_mode_allowed"
+    t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying, 'strict'::character varying]::text[])", name: "website_pairing_verification_mode_allowed"
     t.index ["transition_check_requested_at"], name: "index_websites_on_transition_check_requested_at"
   end
 
