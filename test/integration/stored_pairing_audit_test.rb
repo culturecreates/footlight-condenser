@@ -54,8 +54,37 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     end
     blocked = ResourceLists::StrictPairingVerification.call(website: @site, extractor: mismatch)
     assert_equal "blocked", blocked.status
-    assert_equal 1, blocked.rows.count { |row| row[:status] == "disagree" }
+    assert_equal 1, blocked.rows.count { |row| row[:status] == "residual_unique" }
+    assert_equal "sole_remaining_keyed_candidate", blocked.rows.find { |row| row[:status] == "residual_unique" }[:pairing_basis]
     assert_equal 0, @site.webpages.event_pages.count
+
+    # Matching calendar-day performance multisets corroborate pairing even
+    # when timestamps differ. Both original observations remain available.
+    same_days = ->(url, source) do
+      raw = extractor.call(url, source)[:date_display]
+      raw = "2027-06-02" if url == "https://example.org/fr/b"
+      ResourceLists::SavedEventDates.parse(JSON.generate([raw]))
+    end
+    calendar = ResourceLists::StrictPairingVerification.call(website: @site, extractor: same_days)
+    assert_equal "verified", calendar.status
+    assert_equal 1, calendar.rows.count { |row| row[:status] == "calendar_agree" }
+    difference = calendar.rows.find { |row| row[:status] == "calendar_agree" }
+    assert_equal "calendar_dates", difference[:pairing_basis]
+    assert_equal "time_disagreement", difference[:data_consistency]
+    assert_equal ["2027-06-02T20:00:00-04:00"], difference.dig(:en, :dates)
+    assert_equal ["2027-06-02"], difference.dig(:fr, :dates)
+
+    # Multiple independently conflicting pair dates cannot be resolved by
+    # elimination; no site-wide verification is issued.
+    different_days = ->(url, source) do
+      raw = extractor.call(url, source)[:date_display]
+      raw = "2027-06-03" if url == "https://example.org/fr/b"
+      raw = "2027-05-13" if url == "https://example.org/fr/a"
+      ResourceLists::SavedEventDates.parse(JSON.generate([raw]))
+    end
+    ambiguous = ResourceLists::StrictPairingVerification.call(website: @site, extractor: different_days)
+    assert_equal "blocked", ambiguous.status
+    assert_equal 2, ambiguous.rows.count { |row| row[:status] == "disagree" }
 
     missing = ->(url, source) { url.include?("/en/") ? nil : extractor.call(url, source) }
     inconclusive = ResourceLists::StrictPairingVerification.call(website: @site, extractor: missing)
