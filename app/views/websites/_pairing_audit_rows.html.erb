@@ -5,6 +5,7 @@
   <% reviewed = decision && decision.action != "automatic" %>
   <% review_status = reviewed && @pairing_review_statuses[decision.en_url] %>
   <% flagged = row[:review_flags].any? || review_status&.status == "needs_revalidation" %>
+  <% natural_position = mode == "natural" %>
   <tr class="website-index-row pairing-review-row" data-review-flagged="<%= flagged %>">
     <td class="website-index-number"><%= row[:index] %></td>
     <% %i[en fr].each do |language| %>
@@ -23,7 +24,7 @@
       </td>
     <% end %>
     <td>
-      <span class="<%= flagged ? "operator-status operator-status--review" : "pairing-review-muted" %>"><%= row[:status].humanize %></span>
+      <span class="<%= flagged ? "operator-status operator-status--review" : "pairing-review-muted" %>"><%= natural_position ? "Position only" : row[:status].humanize %></span>
       <% if flagged %><span class="pairing-review-flag">Needs attention</span><% end %>
     </td>
     <td>
@@ -60,7 +61,13 @@
         <% end %>
         <section aria-label="Pairing review">
           <h2>Review and operations</h2>
-          <p><strong><%= row[:status].humanize %></strong></p>
+          <p><strong><%= natural_position ? "Source-list position (not a pairing)" : row[:status].humanize %></strong></p>
+          <% if natural_position %>
+            <p>Both languages are displayed at the same list position. This does not establish a counterpart or RDF identity.</p>
+            <% if row[:position_difference] %>
+              <p>Different stored RDF URIs at this position (informational only).</p>
+            <% end %>
+          <% end %>
           <% if row[:key].present? %><p>Candidate key: <code class="pairing-review-long"><%= row[:key] %></code></p><% end %>
           <% if row[:review_flags].any? %>
             <p><strong>Review flags:</strong> <%= row[:review_flags].join(", ").humanize %></p>
@@ -73,6 +80,7 @@
             <% end %>
           <% end %>
           <% if en_item %>
+            <p>To review a pair, deliberately select its French counterpart; list position is not a suggestion.</p>
             <%= form_with url: review_pairing_website_path(@website), method: :post, class: "pairing-review-operation" do |form| %>
               <%= form.hidden_field :en_url, value: en_item[:url] %>
               <%= form.hidden_field :inventory_digest, value: @pairing_digest %>
