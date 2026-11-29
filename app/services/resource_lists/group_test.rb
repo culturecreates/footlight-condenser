@@ -48,9 +48,25 @@ module ResourceLists
           end
           stat = matches.first
           if stat.manual?
-            errors << "Page ##{page.id} #{label}: manual Statement override prevents a live test"
+            # A fixed RDF Class declaration can legitimately have a protected
+            # Statement. Confirm its selected Source and saved value agree,
+            # using the same contract as the actual ResourceList importer.
+            if label == "RDF Class" && stat.source.algorithm_value.to_s.strip.start_with?("manual=")
+              resolved = DiscoveryClass.resolve([stat], website_id: page.website_id,
+                class_names: RdfsClass.pluck(:name))
+              if resolved.reason.nil?
+                results[label] = { source_id: stat.source_id, statement_id: stat.id,
+                  status: "passed", count: 1, values: [resolved.class_name],
+                  origin: "validated_static_configuration" }
+                next
+              end
+              message = "Invalid fixed RDF Class: #{resolved.reason}"
+            else
+              message = "Manual Statement override prevents a live test"
+            end
+            errors << "Page ##{page.id} #{label}: #{message}"
             results[label] = { source_id: stat.source_id, statement_id: stat.id, status: "failed",
-              errors: ["Manual Statement override"] }
+              errors: [message] }
             next
           end
 
@@ -68,23 +84,29 @@ module ResourceLists
         end
 
         page_errors = []
-        if results.values.all? { |item| item[:status] == "passed" }
-          urls = results.fetch("Webpage URL List").fetch(:values)
-          uris = results.fetch("URI List").fetch(:values)
-          if urls.size != uris.size
-            page_errors << "Page ##{page.id}: URL List has #{urls.size}, URI List has #{uris.size} items"
-          else
-            urls.zip(uris).each do |url, uri|
-              page_errors << "Duplicate URL in different positions/pages: #{url}" if seen_urls.key?(url)
-              language_key = [page.language, uri]
-              page_errors << "Repeated URI within #{page.language} inventory: #{uri}" if seen_keys_by_language.key?(language_key)
-              seen_urls[url] = uri
-              seen_keys_by_language[language_key] = url
-            end
+        # Count and validate URL/URI observations independently of RDF Class.
+        # A failed unrelated Source must not turn eight extracted URLs into zero.
+        urls = results.dig("Webpage URL List", :values)
+        uris = results.dig("URI List", :values)
+        if urls
+          urls.each do |url|
+            page_errors << "Duplicate URL in different positions/pages: #{url}" if seen_urls.key?(url)
+            seen_urls[url] = true
           end
-          if results.fetch("RDF Class").fetch(:values) != ["Event"]
-            page_errors << "Page ##{page.id}: RDF Class must identify Event for Event discovery"
+        end
+        if uris
+          uris.each do |uri|
+            language_key = [page.language, uri]
+            page_errors << "Repeated URI within #{page.language} inventory: #{uri}" if seen_keys_by_language.key?(language_key)
+            seen_keys_by_language[language_key] = true
           end
+        end
+        if urls && uris && urls.size != uris.size
+          page_errors << "Page ##{page.id}: URL List has #{urls.size}, URI List has #{uris.size} items"
+        end
+        rdf_class = results.dig("RDF Class", :values)
+        if rdf_class && rdf_class != ["Event"]
+          page_errors << "Page ##{page.id}: RDF Class must identify Event for Event discovery"
         end
         errors.concat(page_errors)
         output << { webpage_id: page.id, language: page.language, url: page.url,
