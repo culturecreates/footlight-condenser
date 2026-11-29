@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "set"
+
 module ResourceLists
   # Read-only assessment of journal entries against CURRENT saved inventory.
   # Review history survives refreshes, but never implicitly remains verified
