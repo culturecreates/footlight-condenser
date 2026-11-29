@@ -54,7 +54,7 @@
       No discovery completeness, import, or archival action is authorized here.</p>
   </details>
 
-  <% [["keyed", "Pairing by URI key"], ["natural", "Source-order comparison (diagnostic)"]].each do |mode, label| %>
+  <% [["keyed", "Pairing by URI key"], ["observed", "Observed website order (pre-DSL)"], ["natural", "Saved URL List order (post-DSL diagnostic)" ]].each do |mode, label| %>
     <% comparison = @pairing_audit.public_send(mode) %>
     <% next unless comparison %>
     <% table = @pairing_tables.fetch(mode) %>
@@ -65,10 +65,11 @@
       <% if comparison.errors.any? %>
         <p><strong>Input conflicts:</strong> <%= comparison.errors.join("; ") %></p>
       <% end %>
-      <p><%= mode == "natural" ? "These are independent EN/FR list positions, not pairs. Positional differences do not establish RDF conflicts." :
-        "Matching cached URI keys are proposed pairs, not verified translations." %></p>
+      <p><%= mode == "keyed" ? "Matching cached URI keys are proposed pairs, not verified translations." :
+        (mode == "observed" ? "Original href XPath order captured before DSL transformations, independently for each language; positions are not pairings." :
+          "These are saved, post-DSL URL positions, NOT necessarily the website's original order. Positions are not pairings.") %></p>
       <p><%= table.filtered_count %> of <%= table.total_rows %> rows ·
-        <% if mode == "natural" %>
+        <% if mode != "keyed" %>
           <%= table.issue_counts.fetch("position_differences") %> of <%= table.issue_counts.fetch("positions_compared") %> comparable positions have different stored RDF URIs (informational) ·
         <% else %>
           <%= table.issue_counts.fetch("needs_review") %> flagged for review ·
@@ -94,7 +95,7 @@
             <th scope="col" class="website-index-number">#</th>
             <th scope="col">English</th>
             <th scope="col">French</th>
-            <th scope="col"><%= mode == "natural" ? "Position" : "Pairing" %></th>
+            <th scope="col"><%= mode == "keyed" ? "Pairing" : "Position" %></th>
             <th scope="col">Review</th>
             <th scope="col">Details</th>
           </tr></thead>
@@ -102,6 +103,12 @@
         </table>
       </div>
     </details>
+  <% end %>
+
+  <% unless @pairing_audit.observed %>
+    <p><strong>Original website order not recorded for both languages.</strong>
+      The post-DSL list order remains available for diagnostics. Refresh both selected URL Lists to capture
+      supported single-page href XPath observations; existing saved lists cannot reconstruct original order.</p>
   <% end %>
 
   <section id="pairing-reviewed-decisions">
