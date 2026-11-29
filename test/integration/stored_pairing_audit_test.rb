@@ -210,6 +210,25 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal response_snapshot, [source.reload.cache, source.cache_refreshed]
   end
 
+  test "CSV download has Excel-compatible UTF-8 marker and preserves accented titles" do
+    title_property = Property.create!(rdfs_class: @event_class, label: "Title", uri: "https://schema.org/name")
+    title_source = Source.create!(website: @site, property: title_property, selected: true, language: "en")
+    event_page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
+      url: @urls.fetch("en").last, rdf_uri: "urn:event:a")
+    Statement.create!(webpage: event_page, source: title_source, status: "ok", selected_individual: true,
+      cache: "Balé Montréal – São Paulo", cache_refreshed: Time.current)
+
+    assert_no_difference ["Webpage.count", "Source.count", "Statement.count"] do
+      get check_pairing_website_path(@site, format: :csv), params: { mode: "keyed" }
+      assert_response :success
+      assert_equal "text/csv", response.media_type
+      assert_equal [0xEF, 0xBB, 0xBF], response.body.bytes.first(3)
+      parsed = CSV.parse(response.body.sub(/\\A\\uFEFF/, ""))
+      assert_equal ResourceLists::PairingAuditTable::CSV_HEADER, parsed.first
+      assert parsed.any? { |row| row[4] == "Balé Montréal – São Paulo" }
+    end
+  end
+
   test "audit export rejects unavailable keyed mode rather than exporting natural rows" do
     Statement.joins(source: :property).where(properties: { label: "URI List" })
       .update_all(selected_individual: false)
