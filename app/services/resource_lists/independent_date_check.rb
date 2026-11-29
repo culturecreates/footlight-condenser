@@ -42,6 +42,7 @@ module ResourceLists
       eligible = exact.any? ? exact : sources.select { |source| source.language.blank? }
       raise Invalid, "No selected #{@language.upcase} Dates DSL is configured" unless eligible.one?
       source = eligible.first
+      raise Invalid, "POST-based Dates DSL is not eligible for read-only verification" if source.json_post?
       raise Invalid, "Manual Dates sources cannot be independently extracted" if source.algorithm_value.to_s.blank? ||
         source.algorithm_value.to_s.split(";").any? { |step| step.strip.start_with?("manual=") }
 
