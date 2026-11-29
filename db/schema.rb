@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_28_000100) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -413,6 +413,22 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
     t.index ["webpage_id"], name: "index_statements_on_webpage_id"
   end
 
+  create_table "pairing_review_decisions", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "en_url", limit: 2048, null: false
+    t.string "fr_url", limit: 2048
+    t.string "action", limit: 16, null: false
+    t.string "reviewer", limit: 120, null: false
+    t.text "note"
+    t.string "inventory_digest", limit: 64
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "id"], name: "index_pairing_reviews_on_website_and_id"
+    t.index ["website_id"], name: "index_pairing_review_decisions_on_website_id"
+    t.check_constraint "action::text = ANY (ARRAY['pair'::character varying, 'unpair'::character varying, 'automatic'::character varying]::text[])", name: "pairing_review_action_allowed"
+    t.check_constraint "(action::text = 'pair'::text AND fr_url IS NOT NULL OR action::text <> 'pair'::text AND fr_url IS NULL)", name: "pairing_review_counterpart_required_for_pair"
+  end
+
   create_table "webpages", force: :cascade do |t|
     t.string "url"
     t.string "language"
@@ -448,10 +464,14 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
     t.string "distillator_mode", default: "legacy", null: false
     t.datetime "transition_check_requested_at"
     t.boolean "preferred", default: false, null: false
+    t.bigint "test_copy_of_website_id"
+    t.index "lower((seedurl)::text)", name: "index_websites_on_lower_seedurl_unique", unique: true
+    t.index ["test_copy_of_website_id"], name: "index_websites_on_test_copy_of_website_id"
     t.index ["distillator_mode"], name: "index_websites_on_distillator_mode"
     t.index ["transition_check_requested_at"], name: "index_websites_on_transition_check_requested_at"
   end
 
+  add_foreign_key "websites", "websites", column: "test_copy_of_website_id"
   add_foreign_key "distillator_migration_baselines", "websites", on_delete: :cascade
   add_foreign_key "distillator_rollout_events", "websites"
   add_foreign_key "distillator_site_transitions", "distillator_transition_batches", column: "batch_id"
@@ -474,6 +494,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
   add_foreign_key "sources", "websites"
   add_foreign_key "statements", "sources"
   add_foreign_key "statements", "webpages"
+  add_foreign_key "pairing_review_decisions", "websites"
   add_foreign_key "webpages", "jsonld_outputs"
   add_foreign_key "webpages", "rdfs_classes"
   add_foreign_key "webpages", "websites"

@@ -1,0 +1,103 @@
+<section class="website-show-section">
+  <h1>Danse Danse — multilingual pairing preview</h1>
+  <p><%= link_to "Back to QA website", website_path(@website) %></p>
+  <p><strong>Read-only diagnostic.</strong> Every explicitly configured English and French
+    ResourceList page is checked. Site-wide pagination completeness remains <strong>UNVERIFIED</strong>
+    without independent terminal-page evidence. Nothing was imported, scheduled, published or changed.</p>
+
+  <p><strong>Result:</strong> <%= @pairing_preview.status.humanize %> ·
+    English: <%= @pairing_preview.counts.fetch("en", "not fetched") %> ·
+    French: <%= @pairing_preview.counts.fetch("fr", "not fetched") %> ·
+    Keys inspected: <%= @pairing_preview.rows.size %> ·
+    Configured pages: EN <%= @pairing_preview.page_counts&.fetch("en", 0) || 0 %>,
+    FR <%= @pairing_preview.page_counts&.fetch("fr", 0) || 0 %></p>
+  <% if @pairing_preview.page_details.present? %>
+    <h2>Configured page coverage</h2>
+    <% @pairing_preview.page_details.each do |lang, pages| %>
+      <p><strong><%= lang.upcase %></strong>:
+        <% if pages.empty? %>None validated
+        <% else %><%= pages.map { |page| "page #{page.fetch(:number)} (#{page.fetch(:count)} cards)" }.join(", ") %><% end %>
+      </p>
+    <% end %>
+  <% end %>
+  <% if @pairing_preview.digest.present? %>
+    <p>Pairing digest: <code><%= @pairing_preview.digest %></code></p>
+  <% end %>
+  <% if @pairing_preview.errors.any? %>
+    <h2>Issues requiring review</h2>
+    <ul>
+      <% @pairing_preview.errors.each do |error| %><li><%= error %></li><% end %>
+    </ul>
+  <% end %>
+  <% if @pairing_preview.rows.any? %>
+    <h2>Discovered pairs (configured pages only)</h2>
+    <table>
+      <thead><tr><th>Key</th><th>English URL</th><th>French URL</th><th>Existing QA RDF URI</th><th>Assessment</th></tr></thead>
+      <tbody>
+        <% @pairing_preview.rows.each do |row| %>
+          <tr>
+            <td><%= row[:key] %></td>
+            <td><%= row[:en] || "Missing" %></td>
+            <td><%= row[:fr] || "Missing" %></td>
+            <td><%= row[:rdf_uri] || "—" %></td>
+            <td><%= row[:condition].humanize %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+  <% if @pairing_preview.comparisons.present? %>
+    <section id="check-pairing">
+      <h2>Check pairing — URL comparison (read-only)</h2>
+      <p>Natural order is a visual comparison only; a row is <strong>not</strong> a verified translation.
+        Key mode groups independently by the site-supplied calendar key. Existing selected Titles
+        are shown where available; missing Webpages are displayed by URL only. No import is authorized.</p>
+      <% [["natural", "Natural site order"], ["keyed", "Supplied calendar key"]].each do |mode, label| %>
+        <% comparison = @pairing_preview.comparisons[mode] %>
+        <% next unless comparison %>
+        <details <%= "open" if mode == "natural" %>>
+          <summary><strong><%= label %></strong> · <%= comparison.rows.size %> rows ·
+            EN <%= comparison.counts.fetch("en", 0) %> / FR <%= comparison.counts.fetch("fr", 0) %> ·
+            <%= comparison.status.humanize %></summary>
+          <% if comparison.errors.any? || comparison.missing_pages.any? || comparison.unverified_pages.any? %>
+            <p><strong>Input issues:</strong>
+              <%= (comparison.errors + comparison.missing_pages.map { |p| "missing #{p.join(':')}" } +
+                comparison.unverified_pages.map { |p| "unverified #{p.join(':')}" }).join("; ") %></p>
+          <% end %>
+          <table>
+            <thead><tr><th># / Key</th><th>English URL / Title</th><th>French URL / Title</th><th>Assessment</th></tr></thead>
+            <tbody>
+              <% comparison.rows.each do |row| %>
+                <tr>
+                  <td><%= row[:key].presence || row[:index] %></td>
+                  <% %w[en fr].each do |language| %>
+                    <td>
+                      <% entries = row.fetch(language.to_sym) %>
+                      <% if entries.empty? %><em>Missing</em><% end %>
+                      <% entries.each do |item| %>
+                        <div>
+                          <%= link_to item.fetch(:url), item.fetch(:url), target: "_blank", rel: "noopener noreferrer" %>
+                          <% if item.dig(:metadata, :title).present? %>
+                            <div><strong><%= item.dig(:metadata, :title) %></strong></div>
+                          <% end %>
+                          <small>Page <%= item[:page] %> · item <%= item[:position] %>
+                            <% if item[:occurrences]&.size.to_i > 1 %>
+                              · <%= item[:occurrences].size %> sightings
+                            <% end %>
+                          </small>
+                        </div>
+                      <% end %>
+                    </td>
+                  <% end %>
+                  <td><%= row[:status].humanize %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </details>
+      <% end %>
+    </section>
+  <% end %>
+  <p>Even complete alignment of configured pages is not evidence that all live calendar pages have been discovered.
+    The existing ResourceList statements and original website remain authoritative.</p>
+</section>

@@ -1,0 +1,22 @@
+{
+  "resolutions": [
+    {
+      "ambiguous_key": "/cache/725x408/27--festival-rebel-sound-collective_fiche-spectacle.jpg",
+      "event_date": "2027-11-12",
+      "urls": {
+        "en": "https://www.amphitheatrecogeco.com/en/shows/festival-rebel-sound-1",
+        "fr": "https://www.amphitheatrecogeco.com/spectacles/festival-rebel-sound-1"
+      },
+      "evidence": "Cogeco event detail: Rebel Sound Festival Day 1 Nov 12, 2027"
+    },
+    {
+      "ambiguous_key": "/cache/725x408/27--festival-rebel-sound-collective_fiche-spectacle.jpg",
+      "event_date": "2027-11-13",
+      "urls": {
+        "en": "https://www.amphitheatrecogeco.com/en/shows/rebel-sound-festival-day-2",
+        "fr": "https://www.amphitheatrecogeco.com/spectacles/festival-rebel-sound-1-2"
+      },
+      "evidence": "Cogeco French event detail: Rebel Sound Festival Jour 2 Nov 13, 2027; EN counterpart inferred from title/URL and requires independent confirmation before production use"
+    }
+  ]
+}

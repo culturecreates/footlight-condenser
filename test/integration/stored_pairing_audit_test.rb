@@ -1,0 +1,421 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class StoredPairingAuditTest < ActionDispatch::IntegrationTest
+  self.fixture_table_names = []
+
+  setup do
+    @site = Website.create!(name: "Bilingual QA", seedurl: "paired-qa", graph_name: "https://example.org/graph", default_language: "en")
+    @event_class = RdfsClass.find_or_create_by!(name: "Event")
+    @list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    @urls = { "en" => %w[https://example.org/en/b https://example.org/en/a],
+      "fr" => %w[https://example.org/fr/a https://example.org/fr/b] }
+    @rdf = { "en" => %w[urn:event:b urn:event:a], "fr" => %w[urn:event:a urn:event:b] }
+    %w[en fr].each do |language|
+      page = Webpage.create!(website: @site, rdfs_class: @list_class, language: language,
+        url: "https://example.org/#{language}/calendar", rdf_uri: "urn:list:#{language}")
+      [["Webpage URL List", @urls.fetch(language)], ["URI List", @rdf.fetch(language)]].each do |label, values|
+        property = Property.create!(rdfs_class: @list_class, label: label, uri: "https://example.org/#{label.parameterize}")
+        source = Source.create!(website: @site, property: property, selected: true, language: language, label: label)
+        Statement.create!(webpage: page, source: source, status: "ok", selected_individual: true,
+          cache: JSON.generate(values), cache_refreshed: Time.current)
+      end
+    end
+  end
+
+  test "before AddWebpages: both URL lists render and no title or event records are needed" do
+    assert_equal 0, @site.webpages.event_pages.count
+    assert_no_difference ["Website.count", "Webpage.count", "Statement.count", "Source.count"] do
+      result = ResourceLists::StoredPairingAudit.call(website: @site)
+      assert_equal "ready_for_visual_check", result.status
+      assert_equal %w[b a], result.natural.rows.map { |r| r[:en].first[:url].split("/").last }
+      assert_equal %w[a b], result.natural.rows.map { |r| r[:fr].first[:url].split("/").last }
+      assert_equal ["urn:event:a", "urn:event:b"], result.keyed.rows.map { |r| r[:key] }
+      assert_nil result.natural.rows.first[:en].first.dig(:metadata, :title)
+      refute result.natural.import_authorized
+      refute result.keyed.import_authorized
+      get check_pairing_website_path(@site)
+      assert_response :success
+      assert_select "#check-pairing-natural td", text: /https:\/\/example.org\/en\/b/
+      assert_select "#check-pairing-keyed", count: 1
+    end
+  end
+
+  test "after AddWebpages: existing titles and RDF identifiers appear without shifting the URL comparison" do
+    title_property = Property.create!(rdfs_class: @event_class, label: "Title", uri: "https://schema.org/name")
+    title_source = Source.create!(website: @site, property: title_property, selected: true, language: "en")
+    page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
+      url: @urls.fetch("en").last, rdf_uri: "urn:event:a")
+    Statement.create!(webpage: page, source: title_source, status: "ok", selected_individual: true,
+      cache: "An English event", cache_refreshed: Time.current)
+    assert_no_difference ["Website.count", "Webpage.count", "Statement.count"] do
+      result = ResourceLists::StoredPairingAudit.call(website: @site)
+      row = result.keyed.rows.find { |r| r[:key] == "urn:event:a" }
+      assert_equal "An English event", row[:en].first.dig(:metadata, :title)
+      assert_equal "urn:event:a", row[:en].first.dig(:metadata, :rdf_uri)
+      assert_nil row[:fr].first.dig(:metadata, :title)
+      assert_equal 2, result.natural.rows.size
+      get check_pairing_website_path(@site)
+      assert_response :success
+      assert_select "strong", text: "An English event"
+      assert_select "small", text: /Stored RDF URI: urn:event:a/
+    end
+  end
+
+  test "unselected or missing URI List yields natural-only comparison, never inferred key pairing" do
+    Statement.joins(source: :property).where(properties: { label: "URI List" }).each do |row|
+      row.update!(selected_individual: false)
+    end
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_nil result.keyed
+    assert_equal "ready_for_visual_check", result.status
+    assert_equal 2, result.natural.rows.size
+  end
+
+  test "foreign site's same event URL must not enrich this site's audit" do
+    foreign = Website.create!(name: "Different QA", seedurl: "foreign-qa", graph_name: "https://example.org/other", default_language: "fr")
+    Webpage.create!(website: foreign, rdfs_class: @event_class, language: "en",
+      url: @urls["en"].first, rdf_uri: "urn:foreign")
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_nil result.natural.rows.first[:en].first.dig(:metadata, :rdf_uri)
+  end
+
+  test "missing a language fails visibly rather than presenting a complete audit" do
+    @site.webpages.where(language: "fr", rdfs_class: @list_class).destroy_all
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal "missing_language", result.status
+    assert_nil result.natural
+  end
+
+  test "malformed optional URI List must not suppress usable URL-only comparison" do
+    uri = Statement.joins(source: :property).where(properties: { label: "URI List" }).first
+    uri.update!(cache: "{broken")
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal "ready_for_visual_check", result.status
+    assert_nil result.keyed
+    assert_equal 2, result.natural.rows.size
+    assert result.warnings.any? { |warning| warning.include?("Malformed URI List JSON") }
+  end
+
+  test "keyed comparison does not accept URI lists from different refresh epochs" do
+    uri = Statement.joins(source: :property).where(properties: { label: "URI List" }).first
+    uri.update!(cache_refreshed: 2.days.ago)
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal "ready_for_visual_check", result.status
+    assert_nil result.keyed
+    assert result.warnings.any? { |warning| warning.include?("not aligned") }
+  end
+
+  test "numbered ResourceList pages are compared 2 before 10 while preserving card order" do
+    [10, 2].each do |number|
+      page = Webpage.create!(website: @site, rdfs_class: @list_class, language: "en",
+        url: "https://example.org/en/calendar?page=#{number}", rdf_uri: "urn:list:en:#{number}")
+      property = Property.create!(rdfs_class: @list_class, label: "Webpage URL List", uri: "urn:test:list:#{number}")
+      source = Source.create!(website: @site, property: property, selected: true, language: "en")
+      Statement.create!(webpage: page, source: source, status: "ok", selected_individual: true,
+        cache: JSON.generate(["https://example.org/en/page-#{number}"]), cache_refreshed: Time.current)
+    end
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal %w[b a page-2 page-10],
+      result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
+    assert result.warnings.any? { |w| w.include?("not verified live traversal") }
+  end
+
+  test "explicit data-only ResourceList is excluded from event pairing audit" do
+    fr_page = @site.webpages.where(language: "fr", rdfs_class: @list_class).first
+    property = Property.create!(rdfs_class: @list_class, label: "RDF Class", uri: "urn:test:rdf-class")
+    source = Source.create!(website: @site, property: property, selected: true,
+      algorithm_value: "manual=None", language: "fr")
+    Statement.create!(webpage: fr_page, source: source, status: "ok",
+      selected_individual: true, cache: "None")
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal "missing_language", result.status
+    assert_equal ["en"], result.sources.map { |item| item[:language] }
+  end
+
+  test "path-numbered ResourceLists preserve numerical order" do
+    root = @site.webpages.where(language: "en", rdfs_class: @list_class).first
+    root.update!(url: root.url + "/")
+    [10, 2].each do |number|
+      page = Webpage.create!(website: @site, rdfs_class: @list_class, language: "en",
+        url: "https://example.org/en/calendar/page/#{number}/", rdf_uri: "urn:list:en:path:#{number}")
+      property = Property.create!(rdfs_class: @list_class, label: "Webpage URL List", uri: "urn:test:path:#{number}")
+      source = Source.create!(website: @site, property: property, selected: true, language: "en")
+      Statement.create!(webpage: page, source: source, status: "ok", selected_individual: true,
+        cache: JSON.generate(["https://example.org/en/path-#{number}"]), cache_refreshed: Time.current)
+    end
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal %w[b a path-2 path-10], result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
+  end
+
+  test "query-numbered ResourceLists retain filter grouping and numerical order" do
+    [10, 2].each do |number|
+      page = Webpage.create!(website: @site, rdfs_class: @list_class, language: "en",
+        url: "https://example.org/en/calendar?category=dance&page=#{number}", rdf_uri: "urn:list:filtered:#{number}")
+      property = Property.create!(rdfs_class: @list_class, label: "Webpage URL List", uri: "urn:test:filtered:#{number}")
+      source = Source.create!(website: @site, property: property, selected: true, language: "en")
+      Statement.create!(webpage: page, source: source, status: "ok", selected_individual: true,
+        cache: JSON.generate(["https://example.org/en/filtered-#{number}"]), cache_refreshed: Time.current)
+    end
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal %w[b a filtered-2 filtered-10], result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
+  end
+
+  test "missing paired refresh timestamps disables keys while preserving URL-only comparison" do
+    ["URI List", "Webpage URL List"].each do |label|
+      row = Statement.joins(source: :property).where(properties: { label: label }).first
+      row.update!(cache_refreshed: nil)
+      result = ResourceLists::StoredPairingAudit.call(website: @site)
+      assert_equal "ready_for_visual_check", result.status
+      assert_nil result.keyed
+      assert_equal 2, result.natural.rows.size
+      assert result.warnings.any? { |warning| warning.include?("need refresh timestamps") }
+      refute result.natural.import_authorized
+    end
+  end
+
+  test "post-import RDF identity disagreement is flagged without changing the Webpage" do
+    page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
+      url: @urls.fetch("en").last, rdf_uri: "urn:unexpected:identity")
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    row = result.keyed.rows.find { |entry| entry[:key] == "urn:event:a" }
+    assert_equal "stored_identity_disagrees_with_uri_list", row[:status]
+    assert_equal "urn:unexpected:identity", page.reload.rdf_uri
+    assert result.warnings.any? { |message| message.include?("Stored RDF identity differs") }
+  end
+  test "audit UI filters, pages and exports without changing event identity" do
+    source = Statement.joins(source: :property)
+      .where(properties: { label: "Webpage URL List" }, webpage_id: @site.webpages.where(language: "en").select(:id)).first
+    originals = @site.webpages.event_pages.count
+    urls = (1..110).map { |n| "https://example.org/en/event-#{n}" }
+    source.update!(cache: JSON.generate(urls))
+    response_snapshot = [source.reload.cache, source.cache_refreshed]
+    get check_pairing_website_path(@site), params: { q: "event-10", status_filter: "all" }
+    assert_response :success
+    assert_select "input[name=q][value='event-10']"
+    assert_select "#check-pairing-natural tbody tr", minimum: 1
+    assert_select "#check-pairing-natural tbody tr", maximum: 50
+
+    get check_pairing_website_path(@site), params: { page: 2 }
+    assert_response :success
+    assert_select "#check-pairing-natural tbody tr", count: 50
+
+    get check_pairing_website_path(@site, format: :csv),
+      params: { mode: "natural", status_filter: "missing" }
+    assert_response :success
+    assert_match "text/csv", response.media_type
+    assert_equal ResourceLists::PairingAuditTable::CSV_HEADER, CSV.parse(response.body).first
+    assert_equal originals, @site.webpages.event_pages.count
+    assert_equal response_snapshot, [source.reload.cache, source.cache_refreshed]
+  end
+
+  test "audit export rejects unavailable keyed mode rather than exporting natural rows" do
+    Statement.joins(source: :property).where(properties: { label: "URI List" })
+      .update_all(selected_individual: false)
+    get check_pairing_website_path(@site, format: :csv), params: { mode: "keyed" }
+    assert_response :unprocessable_entity
+  end
+
+  test "operator can review a pair without changing event pages or source statements" do
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    baseline = [Webpage.count, Statement.count, Source.count]
+    assert_difference "PairingReviewDecision.count", 1 do
+      post review_pairing_website_path(@site), params: {
+        review_action: "pair", en_url: @urls["en"].first, fr_url: @urls["fr"].last,
+        inventory_digest: digest, reviewer: "QA operator", note: "Confirmed from event pages"
+      }
+    end
+    assert_response :see_other
+    assert_equal baseline, [Webpage.count, Statement.count, Source.count]
+    decision = PairingReviewDecision.latest_for(@site).fetch(@urls["en"].first)
+    assert_equal "pair", decision.action
+    assert_equal @urls["fr"].last, decision.fr_url
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#pairing-reviewed-decisions", text: /Confirmed|QA operator|reviewed pairing decisions/i
+  end
+
+  test "reviewed pairing survives cache refresh and can be undone through the UI" do
+    en = @urls["en"].first
+    fr = @urls["fr"].last
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    # Changing a selected cache timestamp invalidates old form submissions,
+    # but does not discard a previously reviewed decision.
+    url_statement = Statement.joins(source: :property).where(properties: { label: "Webpage URL List" }).first
+    url_statement.update!(cache_refreshed: 2.seconds.from_now)
+    assert_equal "pair", PairingReviewDecision.latest_for(@site).fetch(en).action
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#pairing-reviewed-decisions", text: /Needs revalidation/
+    assert_select "#pairing-reviewed-decisions", text: /Selected-list snapshot changed since review/
+    new_digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    assert_difference "PairingReviewDecision.count", 1 do
+      post review_pairing_website_path(@site), params: {
+        review_action: "automatic", en_url: en, inventory_digest: new_digest, reviewer: "QA"
+      }
+    end
+    assert_response :see_other
+    assert_equal "automatic", PairingReviewDecision.latest_for(@site).fetch(en).action
+    assert_equal 2, PairingReviewDecision.where(website: @site, en_url: en).count
+  end
+
+  test "rejects stale snapshots, outside-site URLs and duplicate FR ownership without writing review rows" do
+    en, second = @urls["en"]
+    fr = @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    assert_no_difference "PairingReviewDecision.count" do
+      post review_pairing_website_path(@site), params: {
+        review_action: "pair", en_url: second, fr_url: fr, inventory_digest: digest, reviewer: "QA"
+      }
+      assert_response :see_other
+    end
+    assert_no_difference "PairingReviewDecision.count" do
+      post review_pairing_website_path(@site), params: {
+        review_action: "pair", en_url: "https://example.org/en/foreign", fr_url: @urls["fr"].last,
+        inventory_digest: digest, reviewer: "QA"
+      }
+      assert_response :see_other
+    end
+    Statement.joins(source: :property).where(properties: { label: "Webpage URL List" }).first.update!(cache_refreshed: 1.minute.from_now)
+    assert_no_difference "PairingReviewDecision.count" do
+      post review_pairing_website_path(@site), params: {
+        review_action: "unpair", en_url: en, inventory_digest: digest, reviewer: "QA"
+      }
+      assert_response :see_other
+    end
+    assert_equal "pair", PairingReviewDecision.latest_for(@site).fetch(en).action
+  end
+
+  test "existing RDF conflicts must not be repaired by a pairing review note" do
+    Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
+      url: @urls["en"].first, rdf_uri: "urn:existing:en")
+    Webpage.create!(website: @site, rdfs_class: @event_class, language: "fr",
+      url: @urls["fr"].first, rdf_uri: "urn:existing:fr")
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    assert_no_difference "PairingReviewDecision.count" do
+      post review_pairing_website_path(@site), params: {
+        review_action: "pair", en_url: @urls["en"].first, fr_url: @urls["fr"].first,
+        inventory_digest: digest, reviewer: "QA"
+      }
+      assert_response :see_other
+    end
+    assert_equal "urn:existing:en", @site.webpages.event_pages.find_by!(url: @urls["en"].first).rdf_uri
+    assert_equal "urn:existing:fr", @site.webpages.event_pages.find_by!(url: @urls["fr"].first).rdf_uri
+  end
+
+  test "previously reviewed pair is flagged when the stored RDF identities diverge" do
+    en, fr = @urls["en"].first, @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
+      url: en, rdf_uri: "urn:existing:en")
+    Webpage.create!(website: @site, rdfs_class: @event_class, language: "fr",
+      url: fr, rdf_uri: "urn:existing:fr")
+    assert_equal "needs_revalidation", ResourceLists::PairingReviewStatus.call(
+      website: @site, audit: ResourceLists::StoredPairingAudit.call(website: @site),
+      decisions: PairingReviewDecision.latest_for(@site)).fetch(en).status
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#pairing-reviewed-decisions", text: /Existing RDF identities conflict/
+    assert_equal 1, PairingReviewDecision.where(website: @site).count
+  end
+
+  test "previously reviewed pair remains recorded when its French URL disappears" do
+    en, fr = @urls["en"].first, @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    fr_list = Statement.joins(source: :property)
+      .where(webpage_id: @site.webpages.where(language: "fr").select(:id),
+        properties: { label: "Webpage URL List" }).first
+    fr_list.update!(cache: JSON.generate([@urls["fr"].last]))
+    statuses = ResourceLists::PairingReviewStatus.call(website: @site,
+      audit: ResourceLists::StoredPairingAudit.call(website: @site),
+      decisions: PairingReviewDecision.latest_for(@site))
+    assert_equal "needs_revalidation", statuses.fetch(en).status
+    assert_includes statuses.fetch(en).issues, "FR URL missing from current selected inventory"
+    assert_equal fr, PairingReviewDecision.latest_for(@site).fetch(en).fr_url
+  end
+
+  test "append-only decision journal refuses mutation and deletion" do
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    decision = ResourceLists::PairingReview.call(website: @site, en_url: @urls["en"].first,
+      fr_url: @urls["fr"].first, action: "pair", reviewer: "QA", expected_digest: digest)
+    assert_equal false, decision.update(note: "rewritten")
+    assert_equal false, decision.destroy
+    assert decision.persisted?
+    assert_nil decision.reload.note
+  end
+
+  test "reviewed import manifest lists candidates but never authorizes Webpage creation" do
+    en, fr = @urls["en"].last, @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr, action: "pair",
+      reviewer: "QA", expected_digest: digest)
+
+    assert_no_difference ["Webpage.count", "Statement.count", "Source.count", "PairingReviewDecision.count"] do
+      manifest = ResourceLists::ReviewedImportManifest.call(website: @site)
+      assert_equal false, manifest.import_authorized
+      assert_includes manifest.blockers.join(" "), "completeness"
+      assert_equal 1, manifest.entries.size
+      assert_equal "propose_create_both", manifest.entries.first.state
+      assert_equal "urn:event:a", manifest.entries.first.rdf_uri
+      assert_equal 1, manifest.unreviewed_en_count
+      assert_equal 1, manifest.unreviewed_fr_count
+      get check_pairing_website_path(@site)
+      assert_response :success
+      assert_select "#pairing-import-manifest", text: /Import authorized: No/
+      assert_select "#pairing-import-manifest", text: /Propose create both/
+    end
+  end
+
+  test "reviewed import manifest refuses to repoint existing conflicting graph identities" do
+    en, fr = @urls["en"].last, @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    @site.webpages.create!(url: en, rdf_uri: "urn:existing:en", language: "en", rdfs_class: @event_class)
+    @site.webpages.create!(url: fr, rdf_uri: "urn:existing:fr", language: "fr", rdfs_class: @event_class)
+    manifest = ResourceLists::ReviewedImportManifest.call(website: @site)
+    assert_equal false, manifest.import_authorized
+    assert_equal "blocked", manifest.entries.first.state
+    assert_includes manifest.entries.first.blockers.join(" "), "RDF identities conflict"
+    assert_equal "urn:existing:en", @site.webpages.find_by!(url: en).rdf_uri
+    assert_equal "urn:existing:fr", @site.webpages.find_by!(url: fr).rdf_uri
+  end
+
+  test "manifest preserves explicit unpair without synthesizing a translation" do
+    en = @urls["en"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, action: "unpair",
+      reviewer: "QA", expected_digest: digest)
+    manifest = ResourceLists::ReviewedImportManifest.call(website: @site)
+    assert_equal "excluded_by_review", manifest.entries.first.state
+    assert_nil manifest.entries.first.fr_url
+    assert_nil manifest.entries.first.rdf_uri
+    refute manifest.import_authorized
+  end
+
+  test "reviewed manifest detects missing counterpart after refresh but keeps the journal" do
+    en, fr = @urls["en"].last, @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    fr_list = Statement.joins(source: :property)
+      .where(webpage_id: @site.webpages.where(language: "fr").select(:id),
+        properties: { label: "Webpage URL List" }).first
+    fr_list.update!(cache: JSON.generate([@urls["fr"].last]))
+    manifest = ResourceLists::ReviewedImportManifest.call(website: @site)
+    assert_equal "blocked", manifest.entries.first.state
+    assert_includes manifest.entries.first.blockers.join(" "), "FR URL missing"
+    assert_equal 1, PairingReviewDecision.where(website: @site).count
+  end
+
+
+end

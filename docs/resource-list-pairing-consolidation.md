@@ -1,0 +1,127 @@
+# ResourceList discovery and bilingual pairing consolidation
+
+This is the current integration guide for
+`integration/resource-list-discovery-pairing`, based on
+`harden-dsl-reliability` at `ebf100a85ac6fb33e52f954f038ce096accb384b`.
+The integration is a QA/review candidate, not production authorization.
+No deployed website, migration evidence, Source, Statement or schedule was
+changed while consolidating the code.
+
+## Included revisions
+
+| Work | Source head | Scope |
+| --- | --- | --- |
+| #22 / #23 | Base `ebf100a` | Fresh Wringer issue severity and guarded local tests |
+| #25 | `4390052de3f01fb491d378b8c1325ba06ac10b88` | Active test DB validation, sentinel precedence and PGHOSTADDR protection |
+| #15 | `bc5a35027c30bceefafae15be097c95bebd5ead5` | Bounded capture diagnostics, evidence validators and saved existing-DSL replay |
+| #14 | `9617977182a709e762ed9955fd5a3247e7207979` | QA cloning, keyed alignment, audits and latest URL/query failure isolation |
+| #20 → #21 → #24 → #26 → #27 → #28 | `e462979d89fa1ef4b6b4d2a5f7b79e3c919df3a9` | General comparison, filters/CSV, review journal, full-suite corrections and import preview |
+
+All source heads are retained as ancestors. The older documentation PR #7,
+release PRs #2/#3, and separate local transition-report/table-sorting work are
+not part of this feature consolidation. Original branches and PRs are retained
+until the integrated revision is accepted; no original history is rewritten.
+
+The only textual merge conflict was test database selection. The resolution
+retains this order: guarded `CONDENSER_LOCAL_TEST_DB`, underscored
+`FOOTLIGHT_CONDENSER_DB_TEST`, hyphenated `FOOTLIGHT-CONDENSER-DB_TEST`, legacy
+default. Regression tests isolate all three variables and verify precedence.
+
+## Current capabilities and boundaries
+
+| Capability | Available now | Still required |
+| --- | --- | --- |
+| Dynamic ResourceLists | Read-only bounded probes, filter/navigation evidence, saved-snapshot URL/URI DSL replay | Production collector, coherent completeness evidence, coordinated refresh and last-good integration |
+| Pairing audit | General destination-scoped EN/FR comparison before/after import; optional stored Titles/identities; search, issue filters, 50-row display pages and CSV | Real-site acceptance; trusted dates for upcoming/past filters; independent counterpart evidence where absent |
+| Pairing decisions | Staging/dev/test append-only pair, unpair and restore-automatic journal; changed inventories require review | Authenticated reviewer identity and applying qualified decisions to imports |
+| Import manifest | Read-only proposed create/keep/exclude rows, identity conflicts, ownership checks, snapshot digest | Whole-manifest transactional creation, provenance, retry/rollback and graph-parity acceptance |
+| Repair | Conflicts and stale reviews are visible | Explicit identity-impact preview and reversible repair of established relationships |
+
+`ReviewedImportManifest` always sets `import_authorized: false`, even when
+individual entries describe a proposed creation. A saved review is not a
+Webpage/RDF repair. Natural row position and cached URI agreement are not
+independent translation proof. A short page, page cap or empty response alone
+does not certify discovery completeness or authorize archival.
+
+The general Check pairing GET uses saved selected data and performs no remote
+fetch or import. The review POST writes only its journal/session metadata.
+Both are denied in production. Copy-for-QA is an explicit separate mutation;
+copies use independent identities and caches and cannot be scheduled or
+published through the ordinary export entrypoint. The Danse Danse offline QA
+apply adapter remains restricted to its existing baseline pairs and refuses
+new Webpages. None of these tools authorizes a cutover.
+
+Existing event extraction remains in configured Source DSL. URI construction
+remains in the URI List DSL. Existing Artsdata/Databus output semantics,
+selected-statement behavior and migration qualification/recovery gates remain
+in force. The renderer request fix preserves the complete filtered target URL
+inside the encoded PhantomJS request JSON; it does not disable rendering.
+
+## Verification
+
+Use a newly dedicated local disposable test database for this combined schema.
+Inspect `bash script/run_local_tests.sh --status` before running anything. The
+runner refuses stale schema metadata; `--reset` is destructive and is only for
+an explicitly selected disposable database. Never reset an existing staging,
+production or valued QA database. Build assets with `yarn build` in a new
+worktree. The combined schema adds QA-copy origin/seedurl uniqueness and the
+pairing review journal.
+
+Normal supported local verification:
+
+```bash
+bundle exec ruby test/scripts/local_test_database_selection_test.rb
+bundle exec ruby test/scripts/active_database_config_test.rb
+bundle exec ruby test/scripts/run_local_tests_test.rb
+yarn build
+bash script/run_local_tests.sh -- test/services/resource_lists \
+  test/integration/stored_pairing_audit_test.rb \
+  test/integration/qa_shared_webpage_url_test.rb \
+  test/services/distillator/export_invariance_test.rb
+bash script/run_local_tests.sh
+node --test test/javascript/*_test.mjs
+```
+
+Consolidation verification uses Ruby 3.4.12 / Rails 8.0.2 and an isolated
+PostgreSQL 17 database with a non-superuser application role. This execution
+environment prohibits Unix-domain sockets, so the Rails tests use the guarded
+Ruby entrypoint with the exact local TCP database/owner/port/schema checks;
+the shell runner's guard behavior is tested separately with its subprocess
+contract suite. No guard was removed or changed for this environment.
+
+Focused integrated run: **522 tests, 2,397 assertions, zero failures/errors/skips**.
+Final integrated Rails run: **2,939 tests, 18,786 assertions, zero failures/errors,
+one existing skip**. The skip is the pre-existing real-world ticket-extraction
+sentinel in `test/services/dsl_contract_test.rb`; it was not introduced or removed
+by this integration. All **30 JavaScript tests** pass and `yarn build` succeeds.
+The standalone local-runner suites pass **21 tests / 75 assertions**; the renderer
+and reciprocal-URL follow-up passes **35 tests / 171 assertions**.
+
+The first full run exposed one old wrapper test that asserted the unencoded
+PhantomJS request string. It now checks the decoded complete payload, repeated
+query filters, renderer options and both iframe modes. Renderer behavior was
+not reverted to satisfy that test. Full verification was repeated after this
+correction. No CI, live-capture or browser acceptance result is implied.
+
+Before any deployment, read-only preflight must check existing blank or
+case-insensitive duplicate Website seedurls before the unique index migration.
+Local schema-load tests do not certify a migration against a deployed database.
+Live rendered/AJAX completeness, a newly discovered bilingual event, interrupted
+refresh recovery and real normalized export replay remain release acceptance
+work. No paid renderer requests or live-site refreshes were made during this
+consolidation.
+
+## Next delivery sequence
+
+1. Accept one reproducible integrated QA baseline; do not copy a subset of files
+   between worktrees and call the resulting branch independently verified.
+2. Complete one monolingual dynamic discovery/refresh/reconciliation cycle using
+   existing DSL, with repeatable failure recovery; then verify rendered/AJAX.
+3. Connect independently verified EN/FR discovery to reviewed/proven pairings
+   and atomic missing-page creation without changing established identities.
+4. Deliver repair as a separately reviewed reversible operation.
+
+The `%%RL-URL%%` convenience (#16), general Event Pre-treatment (#17), and
+three-or-more-language support (#19) are separate backlog items. Preserve
+site-specific preprocessing/context where required; do not build a general
+engine or expand language scope merely to finish this integration.

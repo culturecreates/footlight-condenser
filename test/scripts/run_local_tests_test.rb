@@ -21,14 +21,14 @@ class RunLocalTestsScriptTest < Minitest::Test
     File.write(File.join(@root, "config/database.yml"), "test: {}\n")
     @log = File.join(@root, "commands.jsonl")
     @env = { "PATH" => "#{@root}/commands:#{File.dirname(RbConfig.ruby)}:#{ENV.fetch('PATH')}", "TMPDIR" => @root,
-      "DATABASE_URL" => nil, "TEST_DATABASE_URL" => nil, "PGHOST" => nil, "PGUSER" => nil, "RAILS_ENV" => nil,
+      "DATABASE_URL" => nil, "TEST_DATABASE_URL" => nil, "PGHOST" => nil, "PGHOSTADDR" => nil, "PGUSER" => nil, "RAILS_ENV" => nil,
       "CONDENSER_PGPORT" => nil,
       "FAKE_LOG" => @log, "FAKE_BRANCH" => "fix/runner", "FAKE_READY" => "1", "FAKE_VERSION" => VERSION,
       "FAKE_SHA" => Digest::SHA256.file(File.join(@root, "db/schema.rb")).hexdigest,
       "FAKE_RAILS_SHA" => Digest::SHA1.file(File.join(@root, "db/schema.rb")).hexdigest }
     command("git", 'puts ENV.fetch("FAKE_BRANCH")')
     command("psql", <<~'CODE')
-      File.open(ENV.fetch("FAKE_LOG"), "a") { |f| f.puts JSON.generate(command: "psql", args: ARGV) }
+      File.open(ENV.fetch("FAKE_LOG"), "a") { |f| f.puts JSON.generate(command: "psql", args: ARGV, hostaddr: ENV["PGHOSTADDR"]) }
       query = ARGV[ARGV.index("-c") + 1]
       case query
       when /SELECT CASE/ then puts(ENV["FAKE_READY"] == "1" ? "ready" : "missing")
@@ -45,7 +45,7 @@ class RunLocalTestsScriptTest < Minitest::Test
       File.open(ENV.fetch("FAKE_LOG"), "a") do |f|
         f.puts JSON.generate(command: File.basename($0), args: ARGV,
           database: ENV["FOOTLIGHT-CONDENSER-DB_TEST"], alias: ENV["FOOTLIGHT_CONDENSER_DB_TEST"],
-          rails_env: ENV["RAILS_ENV"], schema: ENV["SCHEMA"], pguser: ENV["PGUSER"])
+          rails_env: ENV["RAILS_ENV"], schema: ENV["SCHEMA"], pguser: ENV["PGUSER"], hostaddr: ENV["PGHOSTADDR"])
       end
       exit Integer(ENV.fetch("FAKE_EXIT", "0"))
     CODE
@@ -135,11 +135,29 @@ class RunLocalTestsScriptTest < Minitest::Test
       assert_equal 2, status.exitstatus, args.inspect
     end
     [{ "DATABASE_URL" => "postgres://remote/db" }, { "PGHOST" => "remote.example" },
-      { "PGUSER" => "not_this_user" }, { "RAILS_ENV" => "production" }].each do |env|
+      { "PGHOSTADDR" => "203.0.113.9" }, { "PGUSER" => "not_this_user" }, { "RAILS_ENV" => "production" }].each do |env|
       _, _, status = run_script(env: env)
       assert_equal 2, status.exitstatus, env.inspect
     end
     assert_empty calls
+  end
+
+  def test_pg_hostaddr_is_rejected_before_any_reset_or_client_invocation
+    %w[--status --reset].each do |mode|
+      _, stderr, status = run_script(mode, env: { "PGHOSTADDR" => "203.0.113.9" })
+      assert_equal 2, status.exitstatus, mode
+      assert_match(/PGHOSTADDR/, stderr)
+    end
+    assert_empty calls
+  end
+
+  def test_empty_pg_hostaddr_is_scrubbed_from_all_database_clients
+    _, _, status = run_script("--reset", "--", "test/example_test.rb",
+      env: { "PGHOSTADDR" => "" })
+    assert status.success?
+    assert calls.any?
+    assert calls.all? { |row| row["hostaddr"].nil? },
+      "PGHOSTADDR must not reach psql or Rails, even when inherited as an empty string"
   end
 
   def test_branch_names_with_same_slug_get_different_databases

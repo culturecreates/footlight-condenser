@@ -11,15 +11,25 @@ Rails::TestUnit::Runner.parse_options(ARGV)
 abort "Only the test environment is permitted" unless ENV["RAILS_ENV"] == "test"
 
 require_relative "../../config/application"
+# Verify the ERB-resolved test target before Rails initializers can connect.
+# This also diagnoses missing test DB environment propagation without ever
+# falling through to the legacy footlight-condenser_test database.
+configured_test_db = Rails.application.config.database_configuration.fetch("test").fetch("database")
+abort "Refusing mismatched preboot test database: #{configured_test_db}; expected #{ENV.fetch("CONDENSER_LOCAL_TEST_DB")}" unless
+  configured_test_db == ENV.fetch("CONDENSER_LOCAL_TEST_DB")
 Rails.application.config.active_record.maintain_test_schema = false
 
 # Run before rails/test_help installs autorun or loads fixtures. Check again in
 # the actual Rails process, including its own schema fingerprint and migrations.
 Rails.application.config.after_initialize do
   expected = ENV.fetch("CONDENSER_LOCAL_TEST_DB")
-  configs = ActiveRecord::Base.configurations.configs_for(env_name: "test")
-  abort "Expected one PostgreSQL test database" unless configs.one? &&
-    configs.first.adapter == "postgresql" && configs.first.database == expected
+  require_relative "active_database_config"
+  begin
+    active_db_config = CondenserLocalTest::ActiveDatabaseConfig.validate!(
+      config: ActiveRecord::Base.connection_db_config, expected: expected)
+  rescue ArgumentError => error
+    abort error.message
+  end
 
   actual = ActiveRecord::Base.connection.select_one(<<~SQL)
     SELECT current_database() AS database, current_user AS owner,
@@ -33,7 +43,7 @@ Rails.application.config.after_initialize do
   abort "pg_stat_statements is missing; use explicit --reset" unless actual["extension"]
 
   tasks = ActiveRecord::Tasks::DatabaseTasks
-  abort "Rails schema differs; automatic preparation refused" unless tasks.schema_up_to_date?(configs.first)
+  abort "Rails schema differs; automatic preparation refused" unless tasks.schema_up_to_date?(active_db_config)
   ActiveRecord::Migration.check_all_pending!
 end
 

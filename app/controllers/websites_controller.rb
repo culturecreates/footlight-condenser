@@ -7,7 +7,84 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:copy_for_qa, :preview_multilingual_pairing, :check_pairing, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+
+  # POST /websites/:id/copy_for_qa — creates a disabled, unpublished website.
+  def copy_for_qa
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+
+    begin
+      copy = Websites::CreateTestCopy.call(source: @website, seedurl: params[:test_copy_seedurl].presence ||
+        Websites::CreateTestCopy.suggest_seedurl(@website.seedurl)).website
+      redirect_to website_path(copy), notice: "QA copy created; scheduling and publishing are disabled.", status: :see_other
+    rescue Websites::CreateTestCopy::InvalidCopy, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => error
+      redirect_to website_path(@website), alert: "Copy failed: #{error.message}", status: :see_other
+    end
+  end
+
+  # POST /websites/:id/preview_multilingual_pairing — no persistence or event import.
+  def preview_multilingual_pairing
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+    return head :forbidden unless ResourceLists::DanseDanseKeyedPreview.eligible?(@website)
+
+    @pairing_preview = ResourceLists::DanseDanseKeyedPreview.call(website: @website)
+    render :preview_multilingual_pairing
+  rescue ResourceLists::DanseDanseKeyedPreview::Invalid => error
+    redirect_to website_path(@website), alert: "Pairing preview unavailable: #{error.message}", status: :see_other
+  end
+
+  # GET /websites/:id/check_pairing — uses saved selected ResourceList caches.
+  # Available before and after AddWebpages. No fetching, import or persistence.
+  def check_pairing
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+
+    @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
+    @pairing_decisions = PairingReviewDecision.latest_for(@website)
+    @pairing_review_statuses = ResourceLists::PairingReviewStatus.call(website: @website,
+      audit: @pairing_audit, decisions: @pairing_decisions)
+    @pairing_import_manifest = ResourceLists::ReviewedImportManifest.call(website: @website,
+      audit: @pairing_audit, decisions: @pairing_decisions, statuses: @pairing_review_statuses)
+    @pairing_digest = ResourceLists::PairingReview.inventory_digest(@pairing_audit)
+    @pairing_reviewer = session[:pairing_reviewer]
+    @pairing_tables = %w[natural keyed].to_h do |mode|
+      comparison = @pairing_audit.public_send(mode)
+      [mode, comparison && ResourceLists::PairingAuditTable.call(comparison: comparison,
+        query: params[:q], filter: params[:status_filter], page: params[:page])]
+    end
+
+    if request.format.csv?
+      mode = params[:mode].presence_in(%w[natural keyed]) || "natural"
+      table = @pairing_tables.fetch(mode)
+      return head :unprocessable_entity unless table
+
+      filename = "pairing-#{@website.seedurl.to_s.gsub(/[^a-zA-Z0-9_-]/, "-")}-#{mode}.csv"
+      send_data table.csv, filename: filename, type: "text/csv; charset=utf-8", disposition: "attachment"
+    end
+  end
+
+  # POST /websites/:id/review_pairing — records reviewer metadata only.
+  # It never changes Webpages, statements, ResourceLists or RDF identity.
+  def review_pairing
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+
+    reviewer = params[:reviewer].to_s.strip
+    ResourceLists::PairingReview.call(website: @website,
+      en_url: params[:en_url], fr_url: params[:review_action] == "pair" ? params[:fr_url] : nil,
+      action: params[:review_action], reviewer: reviewer, note: params[:note],
+      expected_digest: params[:inventory_digest])
+    session[:pairing_reviewer] = reviewer
+    redirect_to check_pairing_website_path(@website), notice: "Pairing review decision saved; RDF identities unchanged.", status: :see_other
+  rescue ResourceLists::PairingReview::Invalid, ActiveRecord::RecordInvalid => error
+    redirect_to check_pairing_website_path(@website), alert: "Review refused: #{error.message}", status: :see_other
+  end
 
   def test_api
     @websites = Website.all.order(:name)
