@@ -21,11 +21,13 @@ class StrictPairingVerificationJob < ApplicationJob
 
       run = PairingVerificationRun.create!(website: website, snapshot_digest: result.digest,
         status: result.status, details: { reason: result.reason, rows: result.rows, list_ids: result.list_ids })
-      if result.status == "verified"
-        result.list_ids.each do |list_id|
-          AddWebpagesJob.perform_later(list_id, selected_only: true,
-            verified_pairing_run_id: run.id)
-        end
+    end
+    # Enqueue only after the verification record is committed, otherwise a
+    # fast worker may observe the import job before its run exists.
+    if run&.status == "verified"
+      run.details.fetch("list_ids").each do |list_id|
+        AddWebpagesJob.perform_later(list_id, selected_only: true,
+          verified_pairing_run_id: run.id)
       end
     end
     Rails.logger.info(event: "resource_list.strict_pairing_verified",
