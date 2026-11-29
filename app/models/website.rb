@@ -6,6 +6,7 @@ class Website < ApplicationRecord
   belongs_to :test_copy_of_website, class_name: "Website", optional: true
   validates :seedurl, presence: true, uniqueness: { case_sensitive: false }
 
+  has_many :pairing_review_decisions, dependent: :destroy
   has_many :transition_exclusions, class_name: "Distillator::TransitionExclusion", dependent: :destroy
   has_many :transition_runs, class_name: "Distillator::TransitionRun", dependent: :destroy
   has_many :webpages, dependent: :destroy
