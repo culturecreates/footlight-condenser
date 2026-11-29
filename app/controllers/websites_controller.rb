@@ -52,14 +52,14 @@ class WebsitesController < ApplicationController
       audit: @pairing_audit, decisions: @pairing_decisions, statuses: @pairing_review_statuses)
     @pairing_digest = ResourceLists::PairingReview.inventory_digest(@pairing_audit)
     @pairing_reviewer = session[:pairing_reviewer]
-    @pairing_tables = %w[natural keyed].to_h do |mode|
+    @pairing_tables = %w[natural keyed observed].to_h do |mode|
       comparison = @pairing_audit.public_send(mode)
       [mode, comparison && ResourceLists::PairingAuditTable.call(comparison: comparison,
         query: params[:q], filter: params[:status_filter], page: params[:page])]
     end
 
     if request.format.csv?
-      mode = params[:mode].presence_in(%w[natural keyed]) || "natural"
+      mode = params[:mode].presence_in(%w[natural keyed observed]) || "natural"
       table = @pairing_tables.fetch(mode)
       return head :unprocessable_entity unless table
 
