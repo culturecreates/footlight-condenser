@@ -26,8 +26,13 @@ class StrictPairingVerificationJob < ApplicationJob
     # fast worker may observe the import job before its run exists.
     if run&.status == "verified"
       run.details.fetch("list_ids").each do |list_id|
+        state = ResourceListMonitoringState.find_by(webpage_id: list_id)
+        observation = if state&.scheduled_at && state&.verified_at
+          { scheduled_at: state.scheduled_at.iso8601(6),
+            verified_at: state.verified_at.iso8601(6) }
+        end
         AddWebpagesJob.perform_later(list_id, selected_only: true,
-          verified_pairing_run_id: run.id)
+          verified_pairing_run_id: run.id, monitoring_observation: observation)
       end
     end
     Rails.logger.info(event: "resource_list.strict_pairing_verified",
