@@ -86,6 +86,16 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal "blocked", ambiguous.status
     assert_equal 2, ambiguous.rows.count { |row| row[:status] == "disagree" }
 
+    # Same-day evidence alone is insufficient when two possible counterparts
+    # share the same schedule, even though URI keys are unique.
+    duplicate_days = ->(url, _source) do
+      value = url.include?("/en/") ? "2027-05-12T20:00:00-04:00" : "2027-05-12"
+      ResourceLists::SavedEventDates.parse(JSON.generate([value]))
+    end
+    ambiguous_dates = ResourceLists::StrictPairingVerification.call(website: @site, extractor: duplicate_days)
+    assert_equal "inconclusive", ambiguous_dates.status
+    assert_equal 2, ambiguous_dates.rows.count { |row| row[:pairing_basis] == "ambiguous_calendar_dates" }
+
     missing = ->(url, source) { url.include?("/en/") ? nil : extractor.call(url, source) }
     inconclusive = ResourceLists::StrictPairingVerification.call(website: @site, extractor: missing)
     assert_equal "inconclusive", inconclusive.status
