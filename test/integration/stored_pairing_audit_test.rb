@@ -311,6 +311,65 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_select "#check-pairing-keyed", text: /Statement owner; DSL may have fetched a different document/
   end
 
+  test "independent date action compares targeted English DSL without changing stored Statements" do
+    en_url, fr_url = @urls["en"].first, @urls["fr"].last
+    en_page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en", url: en_url, rdf_uri: "urn:shared:verification")
+    fr_page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "fr", url: fr_url, rdf_uri: "urn:shared:verification")
+    prop = Property.create!(rdfs_class: @event_class, label: "Dates", uri: "urn:check:dates", value_datatype: "xsd:dateTime")
+    fr_source = Source.create!(website: @site, property: prop, language: "fr", selected: true, algorithm_value: "xpath=//time/@datetime")
+    en_source = Source.create!(website: @site, property: prop, language: "en", selected: true, algorithm_value: "xpath=//time/@datetime")
+    saved = Statement.create!(webpage: fr_page, source: fr_source, status: "updated", selected_individual: true,
+      cache: '["2027-05-12T20:00:00-04:00"]', cache_refreshed: Time.current)
+    before = [Statement.count, Source.count, Webpage.count, saved.reload.cache]
+
+    extraction = mock("ephemeral date DSL")
+    StatementsHelper.expects(:build_refresh_proxy).with(cookies: {}).returns(extraction)
+    extraction.expects(:run_dsl).with(has_entries(url: en_url, language: "en", algorithm: en_source.algorithm_value))
+      .returns(["2027-05-12T20:00:00-04:00"])
+    extraction.expects(:format_datatype).returns(["2027-05-12T20:00:00-04:00"])
+    post verify_pairing_date_website_path(@site), params: { event_url: en_url, language: "en" }
+    assert_response :success
+    assert_select "#pairing-independent-date-result", text: /Independent EN date extraction.*Agree/m
+    assert_select "#pairing-independent-date-result a[href='#{statement_path(saved)}']"
+    assert_equal before, [Statement.count, Source.count, Webpage.count, saved.reload.cache]
+    assert_equal 0, en_page.statements.count
+  end
+
+  test "independent date extraction reports disagreement without changing pairing identity" do
+    en_url, fr_url = @urls["en"].first, @urls["fr"].last
+    en_page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en", url: en_url, rdf_uri: "urn:shared:verification-disagree")
+    fr_page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "fr", url: fr_url, rdf_uri: "urn:shared:verification-disagree")
+    prop = Property.create!(rdfs_class: @event_class, label: "Dates", uri: "urn:check:dates-disagree", value_datatype: "xsd:dateTime")
+    fr_source = Source.create!(website: @site, property: prop, language: "fr", selected: true, algorithm_value: "xpath=//time/@datetime")
+    en_source = Source.create!(website: @site, property: prop, language: "en", selected: true, algorithm_value: "xpath=//time/@datetime")
+    Statement.create!(webpage: fr_page, source: fr_source, status: "ok", selected_individual: true,
+      cache: '["2027-05-12T20:00:00-04:00"]', cache_refreshed: Time.current)
+    extraction = mock("ephemeral date DSL")
+    StatementsHelper.expects(:build_refresh_proxy).with(cookies: {}).returns(extraction)
+    extraction.expects(:run_dsl).returns(["2027-05-13T20:00:00-04:00"])
+    extraction.expects(:format_datatype).returns(["2027-05-13T20:00:00-04:00"])
+    post verify_pairing_date_website_path(@site), params: { event_url: en_url, language: "en" }
+    assert_response :success
+    assert_select "#pairing-independent-date-result", text: /Disagree/
+    assert_equal "urn:shared:verification-disagree", en_page.reload.rdf_uri
+    assert_equal "urn:shared:verification-disagree", fr_page.reload.rdf_uri
+    assert_equal 0, en_page.statements.count
+  end
+
+  test "independent date check requires a configured target-language Source, never executes FR DSL for EN" do
+    en_url, fr_url = @urls["en"].first, @urls["fr"].last
+    Webpage.create!(website: @site, rdfs_class: @event_class, language: "en", url: en_url, rdf_uri: "urn:shared:missing-en-dates")
+    fr_page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "fr", url: fr_url, rdf_uri: "urn:shared:missing-en-dates")
+    prop = Property.create!(rdfs_class: @event_class, label: "Dates", uri: "urn:check:no-en")
+    source = Source.create!(website: @site, property: prop, language: "fr", selected: true, algorithm_value: "ruby=raise 'Must not run'")
+    Statement.create!(webpage: fr_page, source: source, status: "ok", selected_individual: true,
+      cache: '["2027-05-12"]')
+    StatementsHelper.expects(:build_refresh_proxy).never
+    post verify_pairing_date_website_path(@site), params: { event_url: en_url, language: "en" }
+    assert_response :see_other
+    assert_match(/Date verification unavailable/, flash[:alert])
+  end
+
   test "different saved EN FR dates on the same identity remain direct and visibly disagree" do
     en_url, fr_url = @urls["en"].first, @urls["fr"].last
     %w[en fr].zip([en_url, fr_url]).each do |lang, url|
