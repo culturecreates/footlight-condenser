@@ -6,7 +6,9 @@ class Website < ApplicationRecord
   belongs_to :test_copy_of_website, class_name: "Website", optional: true
   validates :seedurl, presence: true, uniqueness: { case_sensitive: false }
 
-  has_many :pairing_review_decisions, dependent: :destroy
+  # Keep explicit decisions immutable while this website exists; an explicitly
+  # deleted website also removes its scoped QA/operator review journal.
+  has_many :pairing_review_decisions, dependent: :delete_all
   has_many :transition_exclusions, class_name: "Distillator::TransitionExclusion", dependent: :destroy
   has_many :transition_runs, class_name: "Distillator::TransitionRun", dependent: :destroy
   has_many :webpages, dependent: :destroy
