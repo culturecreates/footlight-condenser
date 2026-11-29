@@ -118,6 +118,11 @@ module ResourceLists
         date_display: value && (value[:date_display] || value["date_display"]),
         date_count: value && (value[:date_count] || value["date_count"]),
         date_provenance: value && (value[:date_provenance] || value["date_provenance"]),
+        date_statement_id: value && (value[:date_statement_id] || value["date_statement_id"]),
+        date_webpage_id: value && (value[:date_webpage_id] || value["date_webpage_id"]),
+        date_statement_page_url: value && (value[:date_statement_page_url] || value["date_statement_page_url"]),
+        date_source_id: value && (value[:date_source_id] || value["date_source_id"]),
+        date_refreshed_at: value && (value[:date_refreshed_at] || value["date_refreshed_at"]),
         date_conflict: value && (value[:date_conflict] || value["date_conflict"]) }
     end
 
