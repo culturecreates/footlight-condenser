@@ -27,7 +27,7 @@ module ResourceLists
       assert result.complete?, result.errors.inspect
       assert_equal keys.sort, result.pairs.map(&:key)
       result.pairs.each do |pair|
-        assert_equal pair.urls.fetch(:en).sub("/en/", "/fr/"), pair.urls.fetch(:fr)
+        assert_equal pair.urls.fetch("en").sub("/en/", "/fr/"), pair.urls.fetch("fr")
       end
       assert_equal 3, result.pairs.length
     end
