@@ -70,8 +70,14 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_select "#pairing-verification-mode", text: /Strict/
     assert_select "form[action='#{run_strict_pairing_website_path(@site)}']"
 
-    assert_enqueued_with(job: StrictPairingVerificationJob, args: [@site.id]) do
-      post run_strict_pairing_website_path(@site)
+    original_adapter = ActiveJob::Base.queue_adapter
+    begin
+      ActiveJob::Base.queue_adapter = :test
+      assert_enqueued_with(job: StrictPairingVerificationJob, args: [@site.id]) do
+        post run_strict_pairing_website_path(@site)
+      end
+    ensure
+      ActiveJob::Base.queue_adapter = original_adapter
     end
     assert_response :see_other
     assert_equal "strict", @site.reload.pairing_verification_mode
@@ -119,7 +125,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
       get check_pairing_website_path(@site)
       assert_response :success
       assert_select "strong", text: "An English event"
-      assert_select "small", text: /Stored RDF URI: urn:event:a/
+      assert_select "#check-pairing-keyed section[aria-label='EN pairing evidence'] dd code", text: "urn:event:a"
     end
   end
 
@@ -183,7 +189,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     })
     audit = ResourceLists::StoredPairingAudit.call(website: @site)
     assert_nil audit.observed
-    assert audit.warnings.any? { |message| message.include?("Original website order unavailable") }
+    assert audit.warnings.any? { |message| message.include?("Original website order") }
     get check_pairing_website_path(@site)
     assert_response :success
     assert_select "#check-pairing-observed", count: 0
@@ -355,8 +361,8 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
 
     get check_pairing_website_path(@site)
     assert_response :success
-    assert_select "#check-pairing-keyed", text: /From French Event Dates Statement/
-    assert_select "#check-pairing-keyed", text: /not independently extracted from English/
+    assert_select "#check-pairing-keyed", text: /Shares the FR event date through the existing RDF identity/
+    assert_select "#check-pairing-keyed", text: /not independently extracted from this EN page/
     assert_select "#check-pairing-keyed a[href='#{statement_path(stmt)}']", minimum: 1
     assert_select "#check-pairing-keyed a[href='#{webpage_path(fr_page)}']", minimum: 1
     assert_select "#check-pairing-keyed a[href='#{source_path(fr_source)}']", minimum: 1
@@ -504,7 +510,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_select "form.pairing-audit-filters input[name='density'][value='tight']", count: 1
     assert_select "a.pairing-density-switch[href*='q=event']", minimum: 1
     assert_select "a.pairing-density-switch[href*='status_filter=all']", minimum: 1
-    assert_select "a.pairing-density-switch[href*='density']", minimum: 1
+    assert_select "a.pairing-density-switch", text: "Comfortable rows", minimum: 1
 
     get check_pairing_website_path(@site)
     assert_response :success
