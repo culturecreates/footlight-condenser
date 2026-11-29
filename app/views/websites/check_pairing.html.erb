@@ -1,7 +1,7 @@
 <section class="website-show-section" id="website-check-pairing">
   <h1>Check pairing — <%= @website.name %></h1>
   <p><%= link_to "Back to website", website_path(@website) %></p>
-  <p><strong>Read-only diagnostic.</strong> Compares the site's <em>saved selected</em> ResourceList output.
+  <p><strong>Read-only discovery diagnostic and reviewed pairing notes.</strong> Compares the site's <em>saved selected</em> ResourceList output.
     It works before and after AddWebpages, without refreshing or creating event pages.
     Source inventory completeness is <strong>UNVERIFIED</strong>, even when saved lists are parseable.
     Adjacent natural rows and matching URI List keys are visual evidence, not approved translations or new RDF identities.</p>
@@ -30,6 +30,43 @@
       </tbody>
     </table>
   <% end %>
+
+  <section id="pairing-reviewed-decisions">
+    <h2>Reviewed pairing decisions (<%= @pairing_decisions.size %> active)</h2>
+    <p>These website-scoped notes <strong>survive ResourceList refreshes</strong>, but do not change or approve
+      imported RDF URI identities. The review form refuses a stale selected-list snapshot, duplicate counterpart
+      assignments, and existing EN/FR RDF identity conflicts. Restore automatic to discard a manual decision.</p>
+    <% if @pairing_decisions.any? %>
+      <table>
+        <thead><tr><th>EN URL</th><th>Decision</th><th>FR URL</th><th>Reviewer / time</th><th>Action</th></tr></thead>
+        <tbody>
+          <% @pairing_decisions.each_value do |decision| %>
+            <% next if decision.action == "automatic" %>
+            <tr>
+              <td><%= decision.en_url %></td>
+              <td><%= decision.action.humanize %></td>
+              <td><%= decision.fr_url || "Unpaired by reviewer" %></td>
+              <td><%= decision.reviewer %> · <%= decision.created_at %></td>
+              <td>
+                <%= form_with url: review_pairing_website_path(@website), method: :post do |form| %>
+                  <%= form.hidden_field :en_url, value: decision.en_url %>
+                  <%= form.hidden_field :inventory_digest, value: @pairing_digest %>
+                  <%= form.hidden_field :review_action, value: "automatic" %>
+                  <%= form.hidden_field :reviewer, value: @pairing_reviewer || decision.reviewer %>
+                  <%= form.submit "Restore automatic" %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+    <datalist id="pairing-fr-candidates">
+      <% @pairing_audit.sources.select { |source| source[:valid] && source[:language] == "fr" }.flat_map { |source| source[:cards] }.map { |card| card[:url] }.uniq.each do |url| %>
+        <option value="<%= url %>"></option>
+      <% end %>
+    </datalist>
+  </section>
 
   <form action="<%= check_pairing_website_path(@website) %>" method="get" class="pairing-audit-filters" role="search">
     <label for="pairing-q">Search URL, title, key or RDF URI</label>
@@ -100,6 +137,25 @@
                 </td>
               <% end %>
               <td><%= row[:status].humanize %>
+                <% if mode == "natural" && row[:en].one? %>
+                  <% en_url = row[:en].first[:url] %>
+                  <% decision = @pairing_decisions[en_url] %>
+                  <% if decision && decision.action != "automatic" %>
+                    <p><strong>Reviewed <%= decision.action %></strong><%= ": #{decision.fr_url}" if decision.fr_url.present? %></p>
+                  <% end %>
+                  <%= form_with url: review_pairing_website_path(@website), method: :post do |form| %>
+                    <%= form.hidden_field :en_url, value: en_url %>
+                    <%= form.hidden_field :inventory_digest, value: @pairing_digest %>
+                    <div><%= form.label :fr_url, "FR counterpart URL" %>
+                      <%= form.text_field :fr_url, value: decision&.action == "pair" ? decision.fr_url : (row[:fr].one? ? row[:fr].first[:url] : nil),
+                        list: "pairing-fr-candidates", size: 36 %></div>
+                    <div><%= form.label :reviewer, "Reviewer" %>
+                      <%= form.text_field :reviewer, value: @pairing_reviewer, required: true, maxlength: 120, size: 16 %></div>
+                    <div><%= form.label :review_action, "Review decision" %>
+                      <%= form.select :review_action, [["Review pair", "pair"], ["Mark unpaired", "unpair"], ["Restore automatic", "automatic"]] %></div>
+                    <%= form.submit "Save review note" %>
+                  <% end %>
+                <% end %>
                 <% if row[:review_flags].any? %>
                   <div><small><%= row[:review_flags].join(", ").humanize %></small></div>
                 <% end %>
@@ -116,6 +172,6 @@
       The URL-only comparison is still usable.</p>
   <% end %>
 
-  <p>No data was refreshed, imported, archived, published or modified by this check.
+  <p>GET Check pairing does not modify data. POST Save review note changes only the append-only pairing review journal; no data is refreshed, imported, archived or published, and no RDF identity is changed.
     Inventory completeness and identity compatibility still require independent verification.</p>
 </section>
