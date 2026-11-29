@@ -1,5 +1,6 @@
 <% content_for :compact_operator_context, "true" %>
 <% pairing_density = params[:density] == "tight" ? "tight" : "comfortable" %>
+<% visual_order = params[:visual_order] == "date" && @pairing_audit.observed_date ? "date" : "website" %>
 <section class="website-index operator-workspace pairing-review-page <%= "pairing-review-page--tight" if pairing_density == "tight" %>" id="website-check-pairing">
   <h1>Check pairing — <%= @website.name %></h1>
   <p><%= link_to "Back to website", website_path(@website) %></p>
@@ -36,6 +37,7 @@
 
   <form action="<%= check_pairing_website_path(@website) %>" method="get" class="pairing-audit-filters" role="search">
     <% if pairing_density == "tight" %><input type="hidden" name="density" value="tight"><% end %>
+    <% if visual_order == "date" %><input type="hidden" name="visual_order" value="date"><% end %>
     <label for="pairing-q">Search URL, title, key or RDF URI</label>
     <input id="pairing-q" name="q" type="search" maxlength="160" value="<%= params[:q].to_s %>">
     <label for="pairing-status-filter">Show</label>
@@ -54,7 +56,9 @@
       No discovery completeness, import, or archival action is authorized here.</p>
   </details>
 
-  <% [["keyed", "Pairing by URI key"], ["observed", "Observed website order (pre-DSL)"], ["natural", "Saved URL List order (post-DSL diagnostic)" ]].each do |mode, label| %>
+  <% visual_mode = visual_order == "date" ? "observed_date" : "observed" %>
+  <% visual_label = visual_order == "date" ? "Observed events ordered by saved date" : "Observed website order (pre-DSL)" %>
+  <% [["keyed", "Pairing by URI key"], [visual_mode, visual_label], ["natural", "Saved URL List order (post-DSL diagnostic)"]].each do |mode, label| %>
     <% comparison = @pairing_audit.public_send(mode) %>
     <% next unless comparison %>
     <% table = @pairing_tables.fetch(mode) %>
@@ -67,7 +71,22 @@
       <% end %>
       <p><%= mode == "keyed" ? "Matching cached URI keys are proposed pairs, not verified translations." :
         (mode == "observed" ? "Original href XPath order captured before DSL transformations, independently for each language; positions are not pairings." :
-          "These are saved, post-DSL URL positions, NOT necessarily the website's original order. Positions are not pairings.") %></p>
+          (mode == "observed_date" ? "Languages are independently sorted by saved Event Dates; missing dates appear last. Equal dates do not establish identity." :
+          "Saved post-DSL URL positions, NOT necessarily original website order. Positions are not pairings.")) %></p>
+      <% if mode == visual_mode && @pairing_audit.observed %>
+        <p><strong>Order:</strong>
+          <% if visual_order == "date" %>
+            <%= link_to "Website order", check_pairing_website_path(@website, density: (pairing_density == "tight" ? "tight" : nil), q: params[:q], status_filter: params[:status_filter], anchor: "check-pairing-observed") %> · <strong>By date</strong>
+          <% else %>
+            <strong>Website order</strong>
+            <% if @pairing_audit.observed_date %>
+              · <%= link_to "By date", check_pairing_website_path(@website, visual_order: "date", density: (pairing_density == "tight" ? "tight" : nil), q: params[:q], status_filter: params[:status_filter], anchor: "check-pairing-observed_date") %>
+            <% else %>
+              · <span class="pairing-review-muted">By date unavailable (no saved Date Statements)</span>
+            <% end %>
+          <% end %>
+        </p>
+      <% end %>
       <p><%= table.filtered_count %> of <%= table.total_rows %> rows ·
         <% if mode != "keyed" %>
           <%= table.issue_counts.fetch("position_differences") %> of <%= table.issue_counts.fetch("positions_compared") %> comparable positions have different stored RDF URIs (informational) ·
@@ -77,16 +96,16 @@
         <%= link_to "Export CSV", check_pairing_website_path(@website, format: :csv, mode: mode, q: table.query, status_filter: table.filter) %> ·
         <%= link_to(pairing_density == "tight" ? "Comfortable rows" : "Tight rows",
           check_pairing_website_path(@website, q: params[:q], status_filter: params[:status_filter],
-            page: table.page, density: (pairing_density == "tight" ? nil : "tight"),
+            page: table.page, density: (pairing_density == "tight" ? nil : "tight"), visual_order: visual_order,
             anchor: "check-pairing-#{mode}"), class: "pairing-density-switch",
           aria: { label: pairing_density == "tight" ? "Use comfortable pairing rows" : "Use tight pairing rows" }) %>
       </p>
       <p>Page <%= table.page %> of <%= table.total_pages %> (<%= ResourceLists::PairingAuditTable::PAGE_SIZE %> rows per page).
         <% if table.page > 1 %>
-          <%= link_to "Previous", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page - 1, density: (pairing_density == "tight" ? "tight" : nil), anchor: "check-pairing-#{mode}") %>
+          <%= link_to "Previous", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page - 1, density: (pairing_density == "tight" ? "tight" : nil), visual_order: visual_order, anchor: "check-pairing-#{mode}") %>
         <% end %>
         <% if table.page < table.total_pages %>
-          <%= link_to "Next", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page + 1, density: (pairing_density == "tight" ? "tight" : nil), anchor: "check-pairing-#{mode}") %>
+          <%= link_to "Next", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page + 1, density: (pairing_density == "tight" ? "tight" : nil), visual_order: visual_order, anchor: "check-pairing-#{mode}") %>
         <% end %>
       </p>
       <div class="website-index-table-scroll operator-table-scroll" tabindex="0" role="region" aria-label="<%= label %> table">
