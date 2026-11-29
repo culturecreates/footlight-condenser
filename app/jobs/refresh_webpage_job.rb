@@ -6,7 +6,13 @@ class RefreshWebpageJob < ApplicationJob
 
   after_perform do |job|
     if job.arguments[1] == "resource_list"
-      if @resource_list_observation
+      page = Webpage.includes(:website).find_by(id: job.arguments.first) if job.arguments.first.is_a?(Integer)
+      target = page&.discovery_target_website || page&.website
+      if target&.strict_pairing_verification?
+        # Strict verification waits for both language lists and imports the
+        # complete aligned snapshot, not whichever list finishes first.
+        StrictPairingVerificationJob.perform_later(target.id)
+      elsif @resource_list_observation
         AddWebpagesJob.perform_later(job.arguments.first, monitoring_observation: @resource_list_observation)
       else
         AddWebpagesJob.perform_later(job.arguments.first)
