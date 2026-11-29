@@ -68,6 +68,15 @@
     </div>
   </div>
 
+  <div class="field" id="website-pairing-verification">
+    <%= form.label :pairing_verification_mode, "Bilingual pairing date verification" %>
+    <%= form.select :pairing_verification_mode, [["Fast — on-demand independent Dates", "fast"],
+      ["Strict — automatic independent EN/FR Dates", "strict"]] %>
+    <p>Strict runs both selected Event Dates DSLs during normal ResourceList discovery and blocks
+      automated Event imports until all independently extracted date sets agree.
+      Fast retains the existing import behavior and offers on-demand checks.</p>
+  </div>
+
   <div class="actions">
     <%= form.submit %>
   </div>
