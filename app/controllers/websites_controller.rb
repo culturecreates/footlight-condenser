@@ -7,7 +7,7 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:copy_for_qa, :preview_multilingual_pairing, :check_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:copy_for_qa, :preview_multilingual_pairing, :check_pairing, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
 
   # POST /websites/:id/copy_for_qa — creates a disabled, unpublished website.
   def copy_for_qa
@@ -45,6 +45,9 @@ class WebsitesController < ApplicationController
     end
 
     @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
+    @pairing_decisions = PairingReviewDecision.latest_for(@website)
+    @pairing_digest = ResourceLists::PairingReview.inventory_digest(@pairing_audit)
+    @pairing_reviewer = session[:pairing_reviewer]
     @pairing_tables = %w[natural keyed].to_h do |mode|
       comparison = @pairing_audit.public_send(mode)
       [mode, comparison && ResourceLists::PairingAuditTable.call(comparison: comparison,
@@ -59,6 +62,24 @@ class WebsitesController < ApplicationController
       filename = "pairing-#{@website.seedurl.to_s.gsub(/[^a-zA-Z0-9_-]/, "-")}-#{mode}.csv"
       send_data table.csv, filename: filename, type: "text/csv; charset=utf-8", disposition: "attachment"
     end
+  end
+
+  # POST /websites/:id/review_pairing — records reviewer metadata only.
+  # It never changes Webpages, statements, ResourceLists or RDF identity.
+  def review_pairing
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+
+    reviewer = params[:reviewer].to_s.strip
+    ResourceLists::PairingReview.call(website: @website,
+      en_url: params[:en_url], fr_url: params[:fr_url],
+      action: params[:review_action], reviewer: reviewer, note: params[:note],
+      expected_digest: params[:inventory_digest])
+    session[:pairing_reviewer] = reviewer
+    redirect_to check_pairing_website_path(@website), notice: "Pairing review decision saved; RDF identities unchanged.", status: :see_other
+  rescue ResourceLists::PairingReview::Invalid, ActiveRecord::RecordInvalid => error
+    redirect_to check_pairing_website_path(@website), alert: "Review refused: #{error.message}", status: :see_other
   end
 
   def test_api
