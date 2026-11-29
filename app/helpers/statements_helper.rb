@@ -291,6 +291,11 @@ module StatementsHelper
     abort_error_message = nil
 
     settings = statement_refresh_scrape_options(stat, scrape_options)
+    raw_url_order_capture = if stat.source.property.label == "Webpage URL List" &&
+      stat.webpage.rdfs_class.name == "ResourceList"
+      {}
+    end
+    settings[:raw_url_order_capture] = raw_url_order_capture if raw_url_order_capture
     observation = settings.fetch(:page_fetch).observe_statement!
     dsl_result = run_dsl(
       algorithm: stat.source.algorithm_value,
@@ -363,7 +368,12 @@ module StatementsHelper
       stat.cache           = formatted
       stat.cache_refreshed = Time.zone.now
       proof = observation.snapshot(result: (data.present? ? "saved" : "empty"), recorded_at: stat.cache_refreshed)
-      stat.fetch_provenance = { "saved" => proof, "attempt" => proof }
+      provenance = { "saved" => proof, "attempt" => proof }
+      if raw_url_order_capture
+        raw_order = ResourceLists::ObservedUrlOrder.capture(raw: raw_url_order_capture, webpage: stat.webpage)
+        provenance["raw_url_order"] = raw_order if raw_order
+      end
+      stat.fetch_provenance = provenance
       saved = stat.save
       Monitoring::Recorder.success(stat) if saved
     end
