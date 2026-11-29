@@ -87,6 +87,54 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal before, [Webpage.count, Statement.count, Source.count, PairingReviewDecision.count]
   end
 
+  test "observed XPath order remains distinct from DSL-reordered URL list and does not write on audit GET" do
+    now = Time.current
+    %w[en fr].each do |lang|
+      page = @site.webpages.find_by!(language: lang, rdfs_class: @list_class)
+      statement = Statement.joins(source: :property).find_by!(
+        webpage_id: page.id, properties: { label: "Webpage URL List" })
+      # Native HTML order is deliberately different from the saved DSL output.
+      observed = lang == "en" ? %w[/en/a /en/b] : %w[/fr/b /fr/a]
+      statement.update!(cache_refreshed: now, fetch_provenance: {
+        "saved" => { "recorded_at" => now.utc.iso8601(6) },
+        "raw_url_order" => { "version" => 1, "page_url" => page.url, "xpath" => "//a/@href",
+          "urls" => observed.map { |href| "https://example.org#{href}" } }
+      })
+    end
+
+    before = [Website.count, Webpage.count, Statement.count, PairingReviewDecision.count]
+    result = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_equal %w[a b], result.observed.rows.map { |r| r[:en].first[:url].split("/").last }
+    assert_equal %w[b a], result.observed.rows.map { |r| r[:fr].first[:url].split("/").last }
+    assert_equal %w[b a], result.natural.rows.map { |r| r[:en].first[:url].split("/").last }
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#check-pairing-observed .pairing-review-row", count: 2
+    assert_select "#check-pairing-observed .pairing-review-operation", count: 0
+    assert_select "#check-pairing-natural .pairing-review-row", count: 2
+    assert_equal before, [Website.count, Webpage.count, Statement.count, PairingReviewDecision.count]
+  end
+
+  test "native-order view unavailable if one source lacks evidence or source snapshot is stale" do
+    assert_nil ResourceLists::StoredPairingAudit.call(website: @site).observed
+    page = @site.webpages.find_by!(language: "en", rdfs_class: @list_class)
+    statement = Statement.joins(source: :property).find_by!(
+      webpage_id: page.id, properties: { label: "Webpage URL List" })
+    now = Time.current
+    statement.update!(cache_refreshed: now, fetch_provenance: {
+      "saved" => { "recorded_at" => now.utc.iso8601(6) },
+      "raw_url_order" => { "version" => 1, "page_url" => page.url, "xpath" => "//a/@href",
+        "urls" => ["https://example.org/en/b"] }
+    })
+    audit = ResourceLists::StoredPairingAudit.call(website: @site)
+    assert_nil audit.observed
+    assert audit.warnings.any? { |message| message.include?("Original website order unavailable") }
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#check-pairing-observed", count: 0
+    assert_select "#check-pairing-keyed", count: 1
+  end
+
   test "unselected or missing URI List yields natural-only comparison, never inferred key pairing" do
     Statement.joins(source: :property).where(properties: { label: "URI List" }).each do |row|
       row.update!(selected_individual: false)
