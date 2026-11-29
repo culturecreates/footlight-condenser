@@ -22,7 +22,7 @@
       <% if run.status.in?(%w[passed failed]) %>
         <p><strong><%= details["sources_passed"] || 0 %>/<%= details["sources_total"] || 0 %> Sources passed</strong> ·
           <%= details["page_count"] || 0 %> ResourceList pages ·
-          <%= details["discovered_urls"] || 0 %> distinct event URLs</p>
+          <%= details["discovered_urls"] || 0 %> distinct language-specific event URLs</p>
       <% end %>
       <% if verdicts.any? %>
         <p class="resource-list-verdicts">
@@ -53,29 +53,27 @@
         </div>
       <% end %>
       <% if pages.any? %>
-        <p>Actual results remain visible on passing runs. The preview is the first three extracted values;
-          expand each Source to inspect the entire bounded result set.</p>
+        <p>Expand a Source to inspect its extracted values. Passing arrays stay collapsed; failures are displayed above.</p>
         <% pages.each do |page| %>
           <section class="resource-list-test-page">
             <h3><%= page["language"].to_s.upcase %> · Webpage #<%= page["webpage_id"] %> · <%= page["status"].to_s.humanize %></h3>
             <p><%= link_to page["url"], page["url"], target: "_blank", rel: "noopener noreferrer" %></p>
             <table>
-              <thead><tr><th>Source</th><th>Result</th><th>Count</th><th>Extracted values</th><th>Details</th></tr></thead>
+              <thead><tr><th>Source</th><th>Result</th><th>Count</th><th>Evidence / errors</th></tr></thead>
               <tbody>
                 <% page.fetch("results", {}).each do |label, value| %>
                   <tr>
                     <td><strong><%= label %></strong> ·
                       <%= link_to "Source ##{value['source_id']}", source_path(value["source_id"]) if value["source_id"] %></td>
-                    <td><%= value["status"].to_s.humanize %></td>
+                    <td><%= value["status"].to_s.humanize %>
+                      <%= "(fixed configuration)" if value["origin"] == "validated_static_configuration" %></td>
                     <td><%= value["count"] || "—" %></td>
-                    <td><% if value["values"].is_a?(Array) %>
-                      <ol><% value["values"].first(3).each do |item| %><li><code><%= item %></code></li><% end %></ol>
-                      <% end %></td>
                     <td>
-                      <% if value["errors"].present? %><%= Array(value["errors"]).join("; ") %><% end %>
+                      <% if value["errors"].present? %><strong><%= Array(value["errors"]).join("; ") %></strong><% end %>
                       <% if value["values"].is_a?(Array) %>
-                        <details><summary>All <%= value["values"].size %> values</summary>
-                          <pre><%= JSON.pretty_generate(value["values"]) %></pre>
+                        <details><summary>Inspect <%= value["values"].size %> values</summary>
+                          <ol><% value["values"].first(3).each do |item| %><li><code><%= item %></code></li><% end %></ol>
+                          <% if value["values"].size > 3 %><pre><%= JSON.pretty_generate(value["values"]) %></pre><% end %>
                         </details>
                       <% end %>
                       <% if value["statement_id"] %>
