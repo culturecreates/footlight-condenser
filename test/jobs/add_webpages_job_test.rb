@@ -69,6 +69,59 @@ class AddWebpagesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "QA copy preserves existing Event identities even when URI List proposes original-site keys" do
+    original = @resource_list_page.website
+    copy = Website.create!(name: "QA preserved identity", seedurl: "qa-preserved-identity",
+      graph_name: "https://example.org/qa-preserved-identity", default_language: "en",
+      test_copy_of_website: original)
+    list = copy.webpages.create!(url: "https://fixtures.example/qa-preserved-list",
+      rdf_uri: "urn:qa:resource-list", language: "en", rdfs_class: @resource_list_page.rdfs_class)
+    [@rdf_class_statement, @uri_list_statement, @url_list_statement].each do |original_statement|
+      cloned_source = original_statement.source.dup
+      cloned_source.website = copy
+      cloned_source.save!
+      list.statements.create!(source: cloned_source, cache: original_statement.cache,
+        status: "ok", selected_individual: true, manual: true)
+    end
+    original_uris = ["http://kg.footlight.io/resource/qa-preserved-identity_first",
+      "http://kg.footlight.io/resource/qa-preserved-identity_second"]
+    pages = ["https://example.org/events/1", "https://example.org/events/2"].each_with_index.map do |url, i|
+      copy.webpages.create!(url: url, rdf_uri: original_uris[i],
+        language: "en", rdfs_class: RdfsClass.find_by!(name: "Event"))
+    end
+    baseline = pages.map { |page| [page.id, page.rdf_uri, page.statements.count] }
+    assert_no_difference("Webpage.count") do
+      assert_equal [], AddWebpagesJob.perform_now(list.id, selected_only: true, refresh_new: false)
+    end
+    assert_equal baseline, pages.map { |page| [page.reload.id, page.rdf_uri, page.statements.count] }
+  end
+
+  test "QA copy refuses mixed existing and new Event imports with an unsafe proposed identity" do
+    original = @resource_list_page.website
+    copy = Website.create!(name: "QA partial identity", seedurl: "qa-partial-identity",
+      graph_name: "https://example.org/qa-partial-identity", default_language: "en",
+      test_copy_of_website: original)
+    list = copy.webpages.create!(url: "https://fixtures.example/qa-partial-list",
+      rdf_uri: "urn:qa:resource-list", language: "en", rdfs_class: @resource_list_page.rdfs_class)
+    [@rdf_class_statement, @uri_list_statement, @url_list_statement].each do |original_statement|
+      cloned_source = original_statement.source.dup
+      cloned_source.website = copy
+      cloned_source.save!
+      list.statements.create!(source: cloned_source, cache: original_statement.cache,
+        status: "ok", selected_individual: true, manual: true)
+    end
+    preserved = copy.webpages.create!(url: "https://example.org/events/1",
+      rdf_uri: "http://kg.footlight.io/resource/qa-partial-identity_first",
+      language: "en", rdfs_class: RdfsClass.find_by!(name: "Event"))
+    assert_no_difference("Webpage.count") do
+      error = assert_raises(AddWebpagesJob::InvalidResourceListError) do
+        AddWebpagesJob.perform_now(list.id, selected_only: true, refresh_new: false)
+      end
+      assert_match(/outside the copied website namespace/, error.message)
+    end
+    assert_equal "http://kg.footlight.io/resource/qa-partial-identity_first", preserved.reload.rdf_uri
+  end
+
   test "scheduled discovery imports a linked Event ResourceList into its target website" do
     owner = @resource_list_page.website
     target = Website.create!(name: "Event target", seedurl: "target", graph_name: "https://example.org/target", default_language: "en")
