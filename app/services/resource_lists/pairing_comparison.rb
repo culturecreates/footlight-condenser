@@ -59,6 +59,7 @@ module ResourceLists
           records.fetch(language) << {
             language: language, key: key, url: url,
             page: number, position: index + 1,
+            original_position: card[:original_position] || card["original_position"] || index + 1,
             metadata: metadata_for(url)
           }
         end
@@ -112,7 +113,10 @@ module ResourceLists
       raise ArgumentError, "Invalid metadata for #{url}" if value && !value.is_a?(Hash)
 
       { title: value && (value[:title] || value["title"]),
-        rdf_uri: value && (value[:rdf_uri] || value["rdf_uri"]) }
+        rdf_uri: value && (value[:rdf_uri] || value["rdf_uri"]),
+        date_sort: value && (value[:date_sort] || value["date_sort"]),
+        date_display: value && (value[:date_display] || value["date_display"]),
+        date_count: value && (value[:date_count] || value["date_count"]) }
     end
 
     def natural_rows(records)
