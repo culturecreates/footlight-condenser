@@ -4,6 +4,26 @@
 <section class="website-index operator-workspace pairing-review-page <%= "pairing-review-page--tight" if pairing_density == "tight" %>" id="website-check-pairing" data-pairing-website-id="<%= @website.id %>">
   <h1>Check pairing — <%= @website.name %></h1>
   <p><%= link_to "Back to website", website_path(@website) %></p>
+  <% if @pairing_date_check %>
+    <section id="pairing-independent-date-result" class="cache-detail-card" aria-live="polite">
+      <h2>Independent <%= @pairing_date_check.language.upcase %> date extraction — <%= @pairing_date_check.status.humanize %></h2>
+      <p><%= @pairing_date_check.message %>.</p>
+      <p><strong>Target Event Webpage:</strong>
+        <%= link_to @pairing_date_check.event_url, @pairing_date_check.event_url, target: "_blank", rel: "noopener noreferrer" %>
+        · Source #<%= @pairing_date_check.source_id %></p>
+      <p><strong>Newly extracted:</strong> <%= @pairing_date_check.date_display || "Unavailable" %>
+        <% if @pairing_date_check.date_count %>(<%= @pairing_date_check.date_count %> date values)<% end %></p>
+      <p><strong>Counterpart saved evidence:</strong>
+        <%= @pairing_date_check.reference_date_display %>
+        · <%= link_to "Statement ##{@pairing_date_check.reference_statement_id}",
+          statement_path(@pairing_date_check.reference_statement_id) %>
+        · <%= link_to @pairing_date_check.reference_url, @pairing_date_check.reference_url,
+          target: "_blank", rel: "noopener noreferrer" %></p>
+      <p><strong>Ephemeral QA check only.</strong> No Dates Statement or RDF identity is changed.
+        A date disagreement calls for reviewing the source, schedule and time zone; it does not prove a false pairing by itself.</p>
+      <p><%= link_to "Back to saved audit", check_pairing_website_path(@website) %></p>
+    </section>
+  <% end %>
   <% primary_mode = @pairing_audit.keyed ? "keyed" : "natural" %>
   <% primary_table = @pairing_tables[primary_mode] %>
   <p><strong><%= primary_table ? "#{primary_table.total_rows} #{primary_mode == "natural" ? "source positions" : "pairing rows"} · #{primary_table.issue_counts.fetch("needs_review")} flagged for review" : @pairing_audit.status.humanize %>.</strong>
