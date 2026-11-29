@@ -1,103 +1,54 @@
-<section class="website-show-section">
-  <h1>Danse Danse — multilingual pairing preview</h1>
-  <p><%= link_to "Back to QA website", website_path(@website) %></p>
-  <p><strong>Read-only diagnostic.</strong> Every explicitly configured English and French
-    ResourceList page is checked. Site-wide pagination completeness remains <strong>UNVERIFIED</strong>
-    without independent terminal-page evidence. Nothing was imported, scheduled, published or changed.</p>
+<% content_for :compact_operator_context, "true" %>
+<section class="website-index operator-workspace pairing-review-page" id="live-calendar-pairing-preflight">
+  <h1>Live calendar preflight — <%= @website.name %></h1>
+  <p><%= link_to "Back to QA website", website_path(@website) %> ·
+    <%= link_to "Check pairing (saved Statements)", check_pairing_website_path(@website) %></p>
+  <p><strong>Read-only diagnostic on configured calendar pages.</strong> This separately fetches the
+    public calendars to check discovery and URL/key candidate extraction. It does not read or change
+    the selected ResourceList Statement results used by Check pairing, and does not import, publish,
+    schedule or reassign RDF identities.</p>
+  <p><strong><%= @pairing_preview.status.humanize %></strong> ·
+    EN <%= @pairing_preview.counts.fetch("en", "unavailable") %> / FR <%= @pairing_preview.counts.fetch("fr", "unavailable") %>
+    distinct observed keys · <%= @pairing_preview.rows.size %> candidate groups ·
+    <%= @pairing_preview.errors.size %> issues</p>
 
-  <p><strong>Result:</strong> <%= @pairing_preview.status.humanize %> ·
-    English: <%= @pairing_preview.counts.fetch("en", "not fetched") %> ·
-    French: <%= @pairing_preview.counts.fetch("fr", "not fetched") %> ·
-    Keys inspected: <%= @pairing_preview.rows.size %> ·
-    Configured pages: EN <%= @pairing_preview.page_counts&.fetch("en", 0) || 0 %>,
-    FR <%= @pairing_preview.page_counts&.fetch("fr", 0) || 0 %></p>
-  <% if @pairing_preview.page_details.present? %>
-    <h2>Configured page coverage</h2>
-    <% @pairing_preview.page_details.each do |lang, pages| %>
-      <p><strong><%= lang.upcase %></strong>:
-        <% if pages.empty? %>None validated
-        <% else %><%= pages.map { |page| "page #{page.fetch(:number)} (#{page.fetch(:count)} cards)" }.join(", ") %><% end %>
-      </p>
-    <% end %>
-  <% end %>
-  <% if @pairing_preview.digest.present? %>
-    <p>Pairing digest: <code><%= @pairing_preview.digest %></code></p>
-  <% end %>
   <% if @pairing_preview.errors.any? %>
-    <h2>Issues requiring review</h2>
-    <ul>
-      <% @pairing_preview.errors.each do |error| %><li><%= error %></li><% end %>
-    </ul>
+    <details open id="live-pairing-errors">
+      <summary>Preflight issues (<%= @pairing_preview.errors.size %>)</summary>
+      <ul><% @pairing_preview.errors.each do |error| %><li><%= error %></li><% end %></ul>
+    </details>
   <% end %>
-  <% if @pairing_preview.rows.any? %>
-    <h2>Discovered pairs (configured pages only)</h2>
-    <table>
-      <thead><tr><th>Key</th><th>English URL</th><th>French URL</th><th>Existing QA RDF URI</th><th>Assessment</th></tr></thead>
+
+  <details id="live-pairing-coverage">
+    <summary>Configured calendar coverage and fetch evidence</summary>
+    <p>Only explicitly configured pages are visited. Their successful retrieval does not establish
+      that the site's pagination or event discovery is complete.</p>
+    <table class="cache-table website-index-table">
+      <thead><tr><th>Language</th><th>Configured pages</th><th>Observed cards by page</th><th>Fetch path</th></tr></thead>
       <tbody>
-        <% @pairing_preview.rows.each do |row| %>
+        <% %w[en fr].each do |language| %>
+          <% pages = Array(@pairing_preview.page_details&.fetch(language, [])) %>
           <tr>
-            <td><%= row[:key] %></td>
-            <td><%= row[:en] || "Missing" %></td>
-            <td><%= row[:fr] || "Missing" %></td>
-            <td><%= row[:rdf_uri] || "—" %></td>
-            <td><%= row[:condition].humanize %></td>
+            <td><%= language.upcase %></td>
+            <td><%= @pairing_preview.page_counts&.fetch(language, 0) || 0 %></td>
+            <td><%= pages.any? ? pages.map { |page| "Page #{page.fetch(:number)}: #{page.fetch(:count)}" }.join(", ") : "Not verified" %></td>
+            <td><%= @pairing_preview.fetch_paths&.fetch(language, "Not fetched").presence || "Not fetched" %></td>
           </tr>
         <% end %>
       </tbody>
     </table>
+  </details>
+  <% if @pairing_preview.digest.present? %>
+    <details><summary>Preview snapshot fingerprint</summary><code><%= @pairing_preview.digest %></code></details>
   <% end %>
-  <% if @pairing_preview.comparisons.present? %>
-    <section id="check-pairing">
-      <h2>Check pairing — URL comparison (read-only)</h2>
-      <p>Natural order is a visual comparison only; a row is <strong>not</strong> a verified translation.
-        Key mode groups independently by the site-supplied calendar key. Existing selected Titles
-        are shown where available; missing Webpages are displayed by URL only. No import is authorized.</p>
-      <% [["natural", "Natural site order"], ["keyed", "Supplied calendar key"]].each do |mode, label| %>
-        <% comparison = @pairing_preview.comparisons[mode] %>
-        <% next unless comparison %>
-        <details <%= "open" if mode == "natural" %>>
-          <summary><strong><%= label %></strong> · <%= comparison.rows.size %> rows ·
-            EN <%= comparison.counts.fetch("en", 0) %> / FR <%= comparison.counts.fetch("fr", 0) %> ·
-            <%= comparison.status.humanize %></summary>
-          <% if comparison.errors.any? || comparison.missing_pages.any? || comparison.unverified_pages.any? %>
-            <p><strong>Input issues:</strong>
-              <%= (comparison.errors + comparison.missing_pages.map { |p| "missing #{p.join(':')}" } +
-                comparison.unverified_pages.map { |p| "unverified #{p.join(':')}" }).join("; ") %></p>
-          <% end %>
-          <table>
-            <thead><tr><th># / Key</th><th>English URL / Title</th><th>French URL / Title</th><th>Assessment</th></tr></thead>
-            <tbody>
-              <% comparison.rows.each do |row| %>
-                <tr>
-                  <td><%= row[:key].presence || row[:index] %></td>
-                  <% %w[en fr].each do |language| %>
-                    <td>
-                      <% entries = row.fetch(language.to_sym) %>
-                      <% if entries.empty? %><em>Missing</em><% end %>
-                      <% entries.each do |item| %>
-                        <div>
-                          <%= link_to item.fetch(:url), item.fetch(:url), target: "_blank", rel: "noopener noreferrer" %>
-                          <% if item.dig(:metadata, :title).present? %>
-                            <div><strong><%= item.dig(:metadata, :title) %></strong></div>
-                          <% end %>
-                          <small>Page <%= item[:page] %> · item <%= item[:position] %>
-                            <% if item[:occurrences]&.size.to_i > 1 %>
-                              · <%= item[:occurrences].size %> sightings
-                            <% end %>
-                          </small>
-                        </div>
-                      <% end %>
-                    </td>
-                  <% end %>
-                  <td><%= row[:status].humanize %></td>
-                </tr>
-              <% end %>
-            </tbody>
-          </table>
-        </details>
-      <% end %>
-    </section>
-  <% end %>
-  <p>Even complete alignment of configured pages is not evidence that all live calendar pages have been discovered.
-    The existing ResourceList statements and original website remain authoritative.</p>
+
+  <section id="live-pairing-next-step">
+    <h2>Review pairings in one place</h2>
+    <p>The canonical <strong>Check pairing</strong> screen shows selected saved URL/URI Lists,
+      independently retained original XPath order, and optional saved date ordering. The live
+      preflight above is a separate snapshot and cannot certify or change the saved lists.</p>
+    <p><%= link_to "Open Check pairing", check_pairing_website_path(@website) %></p>
+  </section>
+  <p><strong>Import disabled.</strong> Live-site pagination completeness remains unverified.
+    No resource, Statement, Webpage or identity is changed by this preview.</p>
 </section>
