@@ -39,6 +39,9 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "#check-pairing-natural td", text: /https:\/\/example.org\/en\/b/
       assert_select "#check-pairing-keyed", count: 1
+      assert_select "#check-pairing-keyed .pairing-review-row", count: 2
+      assert_select "#check-pairing-keyed .pairing-review-detail-row[hidden]", count: 2
+      assert_select "#check-pairing-keyed button[data-website-details][aria-expanded=false]", count: 2
       assert_select "#check-pairing-keyed[open]", count: 1
       assert_select "#check-pairing-natural:not([open])", count: 1
       assert_select "#pairing-source-details:not([open])", count: 1
@@ -198,12 +201,12 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     get check_pairing_website_path(@site), params: { q: "event-10", status_filter: "all" }
     assert_response :success
     assert_select "input[name=q][value='event-10']"
-    assert_select "#check-pairing-natural tbody tr", minimum: 1
-    assert_select "#check-pairing-natural tbody tr", maximum: 50
+    assert_select "#check-pairing-natural tbody tr.pairing-review-row", minimum: 1
+    assert_select "#check-pairing-natural tbody tr.pairing-review-row", maximum: 50
 
     get check_pairing_website_path(@site), params: { page: 2 }
     assert_response :success
-    assert_select "#check-pairing-natural tbody tr", count: 50
+    assert_select "#check-pairing-natural tbody tr.pairing-review-row", count: 50
 
     get check_pairing_website_path(@site, format: :csv),
       params: { mode: "natural", status_filter: "missing" }
@@ -212,6 +215,19 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal ResourceLists::PairingAuditTable::CSV_HEADER, CSV.parse(response.body.delete_prefix("\uFEFF")).first
     assert_equal originals, @site.webpages.event_pages.count
     assert_equal response_snapshot, [source.reload.cache, source.cache_refreshed]
+  end
+
+  test "compact pairing rows retain the review operation and evidence in one expandable panel" do
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#check-pairing-keyed[open] .pairing-review-row", count: 2
+    assert_select "#check-pairing-keyed .pairing-review-detail-row", count: 2
+    assert_select "#check-pairing-keyed .pairing-review-row details", count: 0
+    assert_select "#check-pairing-keyed .pairing-review-row button[data-website-details]", count: 2
+    assert_select "#check-pairing-keyed .pairing-review-detail-row form[action='#{review_pairing_website_path(@site)}']", count: 2
+    assert_select "#check-pairing-keyed .pairing-review-detail-row input[name='inventory_digest']", count: 2
+    assert_select "#check-pairing-keyed .pairing-review-detail-row code", minimum: 2
+    assert_select "#check-pairing-natural:not([open])"
   end
 
   test "CSV download has Excel-compatible UTF-8 marker and preserves accented titles" do
