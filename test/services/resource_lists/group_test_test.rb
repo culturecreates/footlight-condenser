@@ -79,7 +79,7 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
     tested = result
     assert_equal "failed", tested.status
     assert_equal 0, tested.details.fetch(:discovered_urls)
-    assert tested.details.fetch(:errors).any? { |e| e.include?("manual Statement override") }
+    assert tested.details.fetch(:errors).any? { |e| e.include?("Manual Statement override") }
   end
 
   test "bilingual missing counterpart requires review without failing valid extraction" do
@@ -137,7 +137,7 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
     tested = result(@outputs.merge("Webpage URL List" => ["javascript:alert(1)"], "RDF Class" => ["Place"]))
     assert_equal "failed", tested.status
     assert tested.details.fetch(:errors).any? { |e| e.include?("Invalid HTTP(S)") }
-    assert tested.details.fetch(:errors).any? { |e| e.include?("RDF Class must identify Event") } == false
+    assert tested.details.fetch(:errors).any? { |e| e.include?("RDF Class must identify Event") }
   end
 
   test "DSL abort signal fails and preserved cache is unchanged" do
