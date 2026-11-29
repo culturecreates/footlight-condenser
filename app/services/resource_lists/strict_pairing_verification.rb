@@ -78,14 +78,20 @@ module ResourceLists
           evidence[language] = { url: card.fetch(:url), source_id: source.id,
             dates: dates && dates[:date_values], date_count: dates && dates[:date_count] }
         end
-        verdict = if evidence.values.any? { |value| value[:dates].blank? }
-          "inconclusive"
-        elsif evidence["en"][:dates] == evidence["fr"][:dates]
-          "agree"
-        else
-          "disagree"
-        end
-        diagnostics << { key: row[:key], status: verdict, en: evidence["en"], fr: evidence["fr"] }
+        verdict, pairing_basis, data_consistency = assess_dates(evidence["en"][:dates], evidence["fr"][:dates])
+        diagnostics << { key: row[:key], status: verdict, pairing_basis: pairing_basis,
+          data_consistency: data_consistency, en: evidence["en"], fr: evidence["fr"] }
+      end
+      # All other unique keyed pairs corroborate one another. A single
+      # remaining date conflict does not create a second possible counterpart
+      # *within this aligned snapshot*. Preserve the conflict for data QA.
+      # Missing extractions are not promoted: absence of evidence is different
+      # from two independently observed but conflicting date sets.
+      unresolved = diagnostics.select { |row| row[:status] == "disagree" }
+      confirmed = diagnostics.count { |row| %w[agree calendar_agree].include?(row[:status]) }
+      if diagnostics.size > 1 && unresolved.one? && confirmed == diagnostics.size - 1
+        unresolved.first[:status] = "residual_unique"
+        unresolved.first[:pairing_basis] = "sole_remaining_keyed_candidate"
       end
       status = if diagnostics.any? { |row| row[:status] == "disagree" }
         "blocked"
@@ -103,6 +109,23 @@ module ResourceLists
 
     def result(status, digest, reason)
       Result.new(status: status, digest: digest, rows: [], reason: reason, list_ids: [])
+    end
+
+    # Pairing evidence and data quality are separate decisions. Matching
+    # calendar-day multisets with equal performance counts corroborates an
+    # already unique URI-key candidate; it does not justify overwriting times.
+    # Keep local date labels as published, without cross-zone conversion.
+    def assess_dates(en_dates, fr_dates)
+      return ["inconclusive", nil, "unavailable"] if en_dates.blank? || fr_dates.blank?
+      return ["agree", "exact_datetimes", "exact"] if en_dates == fr_dates
+
+      en_days = en_dates.map { |date| date.to_s[0, 10] }.sort
+      fr_days = fr_dates.map { |date| date.to_s[0, 10] }.sort
+      if en_days == fr_days
+        ["calendar_agree", "calendar_dates", "time_disagreement"]
+      else
+        ["disagree", nil, "calendar_disagreement"]
+      end
     end
 
     def extract(url:, source:)
