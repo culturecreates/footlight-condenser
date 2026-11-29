@@ -349,6 +349,20 @@ module StatementsHelper
 
     # Format the result according to the property's datatype
     formatted = format_datatype(data, stat.source.property, stat.webpage)
+    # Keep the original ResourceList DSL portable: only its Event URI List
+    # output is namespaced when writing a QA-copy Statement cache.
+    if stat.source.property.label == "URI List" && stat.webpage.rdfs_class.name == "ResourceList" &&
+        stat.webpage.website.test_copy_of_website_id.present? &&
+        stat.webpage.statements.joins(source: :property)
+          .where(properties: { label: "RDF Class" }, cache: "Event", selected_individual: true).exists?
+      begin
+        formatted = ResourceLists::QaCopyUriList.call(website: stat.webpage.website, values: formatted)
+      rescue ResourceLists::QaCopyUriList::InvalidIdentity => error
+        stat.errors.add(:base, error.message)
+        error_messages << error.message
+        return build_result.call
+      end
+    end
     if abort_update_structure?(formatted)
       info = formatted.second || {}
       abort_error_message = compact_refresh_error(info)
