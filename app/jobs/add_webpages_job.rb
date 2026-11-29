@@ -52,8 +52,9 @@ class AddWebpagesJob < ApplicationJob
         .where(language: ["en", "fr", ""]).includes(:property).order(:id).to_a
       digest = ResourceLists::StrictPairingVerification.snapshot_digest(
         website: target_website, audit: audit, sources: sources)
-      unless digest == run.snapshot_digest && Array(run.details["list_ids"]).include?(webpage.id) &&
-          run.created_at >= 48.hours.ago
+      latest = PairingVerificationRun.latest_for(target_website)
+      unless latest&.id == run.id && digest == run.snapshot_digest &&
+          Array(run.details["list_ids"]).include?(webpage.id) && run.created_at >= 48.hours.ago
         raise InvalidResourceListError, "Strict verification expired or inventory changed; awaiting re-verification"
       end
     end
