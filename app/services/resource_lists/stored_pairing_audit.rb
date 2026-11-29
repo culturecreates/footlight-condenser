@@ -76,16 +76,31 @@ module ResourceLists
       observed = observed_comparison(ordered, metadata, warnings)
       observed_date = date_comparison(ordered, metadata, warnings) if observed
       if keyed
+        preserved_identity_mismatches = 0
         keyed.rows.each do |row|
           next unless row[:status] == "candidate_pair"
-          uris = (row[:en] + row[:fr]).filter_map { |item| item.dig(:metadata, :rdf_uri) }.uniq
+          en_uri = row[:en].one? ? row[:en].first.dig(:metadata, :rdf_uri).presence : nil
+          fr_uri = row[:fr].one? ? row[:fr].first.dig(:metadata, :rdf_uri).presence : nil
+          uris = [en_uri, fr_uri].compact.uniq
           if uris.size > 1
             row[:status] = "existing_rdf_uri_conflict"
-            warnings << "Stored RDF identity conflict for key #{row[:key]}"
+            warnings << "Stored EN/FR RDF identities conflict for key #{row[:key]}"
           elsif uris.any? && uris.first != row[:key]
-            row[:status] = "stored_identity_disagrees_with_uri_list"
-            warnings << "Stored RDF identity differs from cached URI List key #{row[:key]}"
+            if en_uri.present? && fr_uri.present? && en_uri == fr_uri
+              # Pairing is corroborated by the *same existing RDF identity*.
+              # A different proposed URI is a migration/minting question,
+              # not evidence that EN and FR are mismatched. Import remains
+              # blocked by ReviewedImportManifest until separately reviewed.
+              row[:identity_note] = "Selected URI List key differs from the shared, preserved RDF identity; do not remint"
+              preserved_identity_mismatches += 1
+            else
+              row[:status] = "stored_identity_disagrees_with_uri_list"
+              warnings << "Stored RDF identity differs from cached URI List key #{row[:key]}"
+            end
           end
+        end
+        if preserved_identity_mismatches.positive?
+          warnings << "#{preserved_identity_mismatches} existing EN/FR pairs share RDF identity but propose different URI List keys; preserve identities and review import compatibility separately"
         end
       end
 
