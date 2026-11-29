@@ -65,9 +65,33 @@ class PairingAuditTableTest < ActiveSupport::TestCase
       fr: [item("fr", 1, rdf_uri: "urn:fr")] }]
     result = ResourceLists::PairingAuditTable.call(comparison: comparison(rows, mode: "natural"),
       filter: "identity_conflicts")
-    assert_equal 1, result.filtered_count
-    assert_includes result.rows.first[:review_flags], "positional_identity_mismatch_unverified"
+    assert_equal 0, result.filtered_count
+    all = ResourceLists::PairingAuditTable.call(comparison: comparison(rows, mode: "natural"))
+    assert_equal 0, all.issue_counts.fetch("needs_review")
+    assert_equal 0, all.issue_counts.fetch("identity_conflicts")
+    assert_equal 1, all.issue_counts.fetch("positions_compared")
+    assert_equal 1, all.issue_counts.fetch("position_differences")
+    assert all.rows.first[:position_difference]
+    assert_empty all.rows.first[:review_flags]
     assert_equal "visual_only", rows.first[:status]
+  end
+
+  test "natural positions without matching RDF identity evidence are never presented as pairing problems" do
+    rows = [
+      { index: 1, key: nil, status: "visual_only", en: [item("en", 1)], fr: [] },
+      { index: 2, key: nil, status: "visual_only", en: [item("en", 2)], fr: [item("fr", 2)] }
+    ]
+    source = comparison(rows, mode: "natural")
+    table = ResourceLists::PairingAuditTable.call(comparison: source)
+    assert_equal 0, table.issue_counts.fetch("needs_review")
+    assert_equal 0, table.issue_counts.fetch("missing")
+    assert_equal 0, table.issue_counts.fetch("identity_conflicts")
+    assert_equal 0, table.issue_counts.fetch("positions_compared")
+    assert_equal 0, table.issue_counts.fetch("position_differences")
+    assert_equal 0, ResourceLists::PairingAuditTable.call(comparison: source, filter: "needs_review").filtered_count
+    assert_equal 0, ResourceLists::PairingAuditTable.call(comparison: source, filter: "missing").filtered_count
+    assert_equal 0, ResourceLists::PairingAuditTable.call(comparison: source, filter: "identity_conflicts").filtered_count
+    assert_equal 2, CSV.parse(table.csv).length - 1
   end
 
   test "CSV includes only filtered rows and protects operator spreadsheet from formulas" do
