@@ -77,7 +77,7 @@ module ResourceLists
       # Natural rows are unrelated EN/FR positions, not proposed pairs. Never
       # interpret missing positions or different stored identities as review
       # failures; only keyed pair groups can establish pairing-level issues.
-      return [] if @comparison.mode.to_s == "natural"
+      return [] if %w[natural observed].include?(@comparison.mode.to_s)
 
       flags = []
       en, fr = row.fetch(:en), row.fetch(:fr)
@@ -97,7 +97,7 @@ module ResourceLists
     end
 
     def position_comparable?(row)
-      return false unless @comparison.mode.to_s == "natural"
+      return false unless %w[natural observed].include?(@comparison.mode.to_s)
       return false unless row.fetch(:en).one? && row.fetch(:fr).one?
 
       row.fetch(:en).first.dig(:metadata, :rdf_uri).present? &&
