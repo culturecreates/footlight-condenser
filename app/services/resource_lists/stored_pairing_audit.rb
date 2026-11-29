@@ -63,7 +63,7 @@ module ResourceLists
       end
 
       urls = ordered.flat_map { |entry| entry[:cards].map { |card| card[:url] } }.uniq
-      metadata = selected_event_metadata(urls)
+      metadata = selected_event_metadata(urls, warnings)
       natural = PairingComparison.call(pages: pages, expected_pages: expected,
         mode: :natural, metadata_by_url: metadata)
       keyed = if ordered.all? { |entry| entry[:keyed] && entry[:valid] }
@@ -268,7 +268,7 @@ module ResourceLists
       nil
     end
 
-    def selected_event_metadata(urls)
+    def selected_event_metadata(urls, warnings)
       rows = @website.webpages.event_pages.where(url: urls).pluck(:id, :url, :language, :rdf_uri)
       titles = Statement.joins(source: :property)
         .where(webpage_id: rows.map(&:first), selected_individual: true,
@@ -277,10 +277,39 @@ module ResourceLists
         .pluck(:webpage_id, :cache).group_by(&:first)
       dates = SavedEventDates.for_webpages(website: @website,
         webpages: rows.map { |id, url, _language, _rdf_uri| [id, url] })
-      rows.to_h do |id, url, _language, rdf_uri|
+      metadata = rows.to_h do |id, url, _language, rdf_uri|
         candidates = Array(titles[id]).map(&:last).reject(&:blank?).uniq
-        [url, { rdf_uri: rdf_uri, title: candidates.one? ? candidates.first : nil }.merge(dates.fetch(url, {}))]
+        date = dates.fetch(url, {})
+        [url, { rdf_uri: rdf_uri, title: candidates.one? ? candidates.first : nil }
+          .merge(date).merge(date.empty? ? {} : { date_provenance: "direct" })]
       end
+
+      # Share the *display/sort evidence*, not the Statement, only for an
+      # unambiguous pair of persisted EN/FR Webpages with the same RDF identity.
+      # Inspect all website owners of the identity (not just the selected URLs)
+      # so a third Webpage cannot silently make a projection look authoritative.
+      identities = rows.filter_map { |_id, _url, _language, rdf_uri| rdf_uri.presence }.uniq
+      owners = @website.webpages.event_pages.where(rdf_uri: identities)
+        .pluck(:url, :language, :rdf_uri).group_by(&:last)
+      owners.each do |rdf_uri, members|
+        next unless members.size == 2 && members.map { |_url, language, _rdf| language }.sort == %w[en fr]
+        en_url, fr_url = %w[en fr].map { |language| members.find { |item| item[1] == language }.first }
+        next unless metadata.key?(en_url) && metadata.key?(fr_url)
+
+        en_date, fr_date = dates[en_url], dates[fr_url]
+        if en_date && fr_date
+          next if en_date[:date_values] == fr_date[:date_values]
+
+          metadata[en_url][:date_conflict] = true
+          metadata[fr_url][:date_conflict] = true
+          warnings << "Different saved EN/FR Dates for shared RDF identity #{rdf_uri}; verify both Statements"
+        elsif en_date || fr_date
+          source_language, target_url, source_date = en_date ? ["EN", fr_url, en_date] : ["FR", en_url, fr_date]
+          metadata[target_url].merge!(source_date)
+          metadata[target_url][:date_provenance] = "shared_from_#{source_language.downcase}"
+        end
+      end
+      metadata
     end
   end
 end
