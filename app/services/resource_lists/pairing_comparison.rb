@@ -10,7 +10,7 @@ module ResourceLists
   # each language. The caller must separately establish pagination completeness.
   class PairingComparison
     LANGUAGES = %w[en fr].freeze
-    MODES = %w[natural keyed].freeze
+    MODES = %w[natural observed keyed].freeze
     Result = Struct.new(:status, :mode, :rows, :counts, :errors,
       :missing_pages, :extra_pages, :unverified_pages, :empty_languages,
       :inventory_authoritative, :import_authorized, keyword_init: true)
@@ -68,7 +68,7 @@ module ResourceLists
       valid_capture = missing.empty? && extra.empty? && unverified.empty? &&
         empty_languages.empty? && errors.empty?
 
-      rows = @mode == "natural" ? natural_rows(records) : keyed_rows(records, errors)
+      rows = @mode == "keyed" ? keyed_rows(records, errors) : natural_rows(records)
       status = if errors.any?
         "invalid_records"
       elsif !valid_capture
