@@ -5,7 +5,7 @@
   <% reviewed = decision && decision.action != "automatic" %>
   <% review_status = reviewed && @pairing_review_statuses[decision.en_url] %>
   <% flagged = row[:review_flags].any? || review_status&.status == "needs_revalidation" %>
-  <% natural_position = mode == "natural" %>
+  <% natural_position = mode != "keyed" %>
   <tr class="website-index-row pairing-review-row" data-review-flagged="<%= flagged %>">
     <td class="website-index-number"><%= row[:index] %></td>
     <% %i[en fr].each do |language| %>
@@ -79,7 +79,9 @@
               <p class="operator-status operator-status--review"><%= issue %></p>
             <% end %>
           <% end %>
-          <% if en_item %>
+          <% if mode == "observed" %>
+            <p>Observed entries are evidence, not reviewed URL pairs. Review against the selected URL List inventory before confirming any counterpart.</p>
+          <% elsif en_item %>
             <p>To review a pair, deliberately select its French counterpart; list position is not a suggestion.</p>
             <%= form_with url: review_pairing_website_path(@website), method: :post, class: "pairing-review-operation" do |form| %>
               <%= form.hidden_field :en_url, value: en_item[:url] %>
