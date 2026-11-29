@@ -223,7 +223,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_equal "text/csv", response.media_type
       assert_equal [0xEF, 0xBB, 0xBF], response.body.bytes.first(3)
-      parsed = CSV.parse(response.body.sub(/\\A\\uFEFF/, ""))
+      parsed = CSV.parse(response.body.delete_prefix("\uFEFF"))
       assert_equal ResourceLists::PairingAuditTable::CSV_HEADER, parsed.first
       assert parsed.any? { |row| row[4] == "Balé Montréal – São Paulo" }
     end
