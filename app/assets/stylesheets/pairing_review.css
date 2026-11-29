@@ -34,6 +34,11 @@
   .pairing-review-page .pairing-review-detail-grid section:last-child { grid-column: auto; }
 }
 
+/* In tight mode the page, not the table, scrolls vertically. Keep horizontal overflow available. */
+.pairing-review-page--tight .website-index-table-scroll.operator-table-scroll {
+  max-height: none;
+}
+
 /* Optional high-density scan view: the existing full-row Details behavior is unchanged. */
 .pairing-review-page--tight .pairing-review-row > td { padding: .12rem .5rem; height: auto; line-height: 1.25; }
 .pairing-review-page--tight .pairing-review-row .operator-status { padding: .03rem .3rem; line-height: 1.2; }
