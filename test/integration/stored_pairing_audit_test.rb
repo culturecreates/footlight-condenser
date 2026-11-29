@@ -217,4 +217,101 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "operator can review a pair without changing event pages or source statements" do
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    baseline = [Webpage.count, Statement.count, Source.count]
+    assert_difference "PairingReviewDecision.count", 1 do
+      post review_pairing_website_path(@site), params: {
+        review_action: "pair", en_url: @urls["en"].first, fr_url: @urls["fr"].last,
+        inventory_digest: digest, reviewer: "QA operator", note: "Confirmed from event pages"
+      }
+    end
+    assert_response :see_other
+    assert_equal baseline, [Webpage.count, Statement.count, Source.count]
+    decision = PairingReviewDecision.latest_for(@site).fetch(@urls["en"].first)
+    assert_equal "pair", decision.action
+    assert_equal @urls["fr"].last, decision.fr_url
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#pairing-reviewed-decisions", text: /Confirmed|QA operator|reviewed pairing decisions/i
+  end
+
+  test "reviewed pairing survives cache refresh and can be undone through the UI" do
+    en = @urls["en"].first
+    fr = @urls["fr"].last
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    # Changing a selected cache timestamp invalidates old form submissions,
+    # but does not discard a previously reviewed decision.
+    url_statement = Statement.joins(source: :property).where(properties: { label: "Webpage URL List" }).first
+    url_statement.update!(cache_refreshed: 2.seconds.from_now)
+    assert_equal "pair", PairingReviewDecision.latest_for(@site).fetch(en).action
+    new_digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    assert_difference "PairingReviewDecision.count", 1 do
+      post review_pairing_website_path(@site), params: {
+        review_action: "automatic", en_url: en, inventory_digest: new_digest, reviewer: "QA"
+      }
+    end
+    assert_response :see_other
+    assert_equal "automatic", PairingReviewDecision.latest_for(@site).fetch(en).action
+    assert_equal 2, PairingReviewDecision.where(website: @site, en_url: en).count
+  end
+
+  test "rejects stale snapshots, outside-site URLs and duplicate FR ownership without writing review rows" do
+    en, second = @urls["en"]
+    fr = @urls["fr"].first
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
+      action: "pair", reviewer: "QA", expected_digest: digest)
+    assert_no_difference "PairingReviewDecision.count" do
+      post review_pairing_website_path(@site), params: {
+        review_action: "pair", en_url: second, fr_url: fr, inventory_digest: digest, reviewer: "QA"
+      }
+      assert_response :see_other
+    end
+    assert_no_difference "PairingReviewDecision.count" do
+      post review_pairing_website_path(@site), params: {
+        review_action: "pair", en_url: "https://example.org/en/foreign", fr_url: @urls["fr"].last,
+        inventory_digest: digest, reviewer: "QA"
+      }
+      assert_response :see_other
+    end
+    Statement.joins(source: :property).where(properties: { label: "Webpage URL List" }).first.update!(cache_refreshed: 1.minute.from_now)
+    assert_no_difference "PairingReviewDecision.count" do
+      post review_pairing_website_path(@site), params: {
+        review_action: "unpair", en_url: en, inventory_digest: digest, reviewer: "QA"
+      }
+      assert_response :see_other
+    end
+    assert_equal "pair", PairingReviewDecision.latest_for(@site).fetch(en).action
+  end
+
+  test "existing RDF conflicts must not be repaired by a pairing review note" do
+    Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
+      url: @urls["en"].first, rdf_uri: "urn:existing:en")
+    Webpage.create!(website: @site, rdfs_class: @event_class, language: "fr",
+      url: @urls["fr"].first, rdf_uri: "urn:existing:fr")
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    assert_no_difference "PairingReviewDecision.count" do
+      post review_pairing_website_path(@site), params: {
+        review_action: "pair", en_url: @urls["en"].first, fr_url: @urls["fr"].first,
+        inventory_digest: digest, reviewer: "QA"
+      }
+      assert_response :see_other
+    end
+    assert_equal "urn:existing:en", @site.webpages.event_pages.find_by!(url: @urls["en"].first).rdf_uri
+    assert_equal "urn:existing:fr", @site.webpages.event_pages.find_by!(url: @urls["fr"].first).rdf_uri
+  end
+
+  test "append-only decision journal refuses mutation and deletion" do
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    decision = ResourceLists::PairingReview.call(website: @site, en_url: @urls["en"].first,
+      fr_url: @urls["fr"].first, action: "pair", reviewer: "QA", expected_digest: digest)
+    assert_equal false, decision.update(note: "rewritten")
+    assert_equal false, decision.destroy
+    assert decision.persisted?
+    assert_nil decision.reload.note
+  end
+
 end
