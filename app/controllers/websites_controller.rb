@@ -48,6 +48,8 @@ class WebsitesController < ApplicationController
     @pairing_decisions = PairingReviewDecision.latest_for(@website)
     @pairing_review_statuses = ResourceLists::PairingReviewStatus.call(website: @website,
       audit: @pairing_audit, decisions: @pairing_decisions)
+    @pairing_import_manifest = ResourceLists::ReviewedImportManifest.call(website: @website,
+      audit: @pairing_audit, decisions: @pairing_decisions, statuses: @pairing_review_statuses)
     @pairing_digest = ResourceLists::PairingReview.inventory_digest(@pairing_audit)
     @pairing_reviewer = session[:pairing_reviewer]
     @pairing_tables = %w[natural keyed].to_h do |mode|
