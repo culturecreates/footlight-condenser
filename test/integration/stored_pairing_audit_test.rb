@@ -70,6 +70,23 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "reordered bilingual lists show positional differences without false review or identity conflicts" do
+    %w[en fr].each do |language|
+      @urls.fetch(language).zip(@rdf.fetch(language)).each do |url, rdf_uri|
+        Webpage.create!(website: @site, rdfs_class: @event_class, language: language, url: url, rdf_uri: rdf_uri)
+      end
+    end
+    before = [Webpage.count, Statement.count, Source.count, PairingReviewDecision.count]
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#check-pairing-keyed .pairing-review-row[data-review-flagged='false']", count: 2
+    assert_select "#check-pairing-natural .pairing-review-row[data-review-flagged='false']", count: 2
+    assert_select "#check-pairing-natural .pairing-review-detail-row", text: /Different stored RDF URIs at this position/
+    assert_select "#check-pairing-natural .pairing-review-row .pairing-review-flag", count: 0
+    assert_match(/2 of 2 comparable positions have different stored RDF URIs/, response.body)
+    assert_equal before, [Webpage.count, Statement.count, Source.count, PairingReviewDecision.count]
+  end
+
   test "unselected or missing URI List yields natural-only comparison, never inferred key pairing" do
     Statement.joins(source: :property).where(properties: { label: "URI List" }).each do |row|
       row.update!(selected_individual: false)
