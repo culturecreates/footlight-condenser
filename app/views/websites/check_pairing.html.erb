@@ -63,7 +63,12 @@
   <% end %>
   <% primary_mode = @pairing_audit.keyed ? "keyed" : "natural" %>
   <% primary_table = @pairing_tables[primary_mode] %>
-  <p><strong><%= primary_table ? "#{primary_table.total_rows} #{primary_mode == "natural" ? "source positions" : "pairing rows"} · #{primary_table.issue_counts.fetch("needs_review")} flagged for review" : @pairing_audit.status.humanize %>.</strong>
+  <p><strong><% if primary_table %>
+      <%= primary_table.total_rows %> <%= primary_mode == "natural" ? "source positions" : "keyed pairing rows" %> ·
+      <%= primary_mode == "natural" ? "Saved URI-key pairing not assessed" : "#{primary_table.issue_counts.fetch("needs_review")} pairing issues flagged" %>
+    <% else %>
+      <%= @pairing_audit.status.humanize %>
+    <% end %>.</strong>
     Saved ResourceLists only. <strong>Discovery completeness unverified · Import disabled.</strong></p>
   <% if @pairing_audit.warnings.any? %>
     <details id="pairing-warnings" <%= "open" unless @pairing_audit.status == "ready_for_visual_check" %>>
@@ -233,7 +238,7 @@
 
   <section id="pairing-import-manifest">
     <details>
-      <summary><strong>Pre-import technical preview</strong> · <%= @pairing_import_manifest.entries.size %> reviewed decisions · <%= @pairing_import_manifest.blockers.size %> blockers</summary>
+      <summary><strong>Pre-import technical preview</strong> · <%= @pairing_import_manifest.entries.size %> reviewed decisions · <%= pluralize(@pairing_import_manifest.blockers.size, "blocker") %></summary>
     <p><strong>Import authorized: No.</strong> This is an identity and impact preview only. Independent
       pagination completeness has not been established, and no Webpage is created or changed.</p>
     <p><strong>Manifest:</strong> <%= @pairing_import_manifest.status.humanize %> ·
@@ -267,8 +272,13 @@
   </section>
 
   <% unless @pairing_audit.keyed %>
-    <p>Key alignment is unavailable without corresponding selected URI List outputs on both sides.
-      The URL-only comparison is still usable.</p>
+    <p><strong>Saved URI-key pairing unavailable.</strong>
+      The selected URI Lists could not be aligned to their saved URL Lists.
+      Possible causes include non-synchronized refresh timestamps (over 10 minutes apart),
+      missing or invalid selected URI output, or unequal list lengths.
+      <% if @pairing_audit.warnings.any? %><a href="#pairing-warnings">See input warnings</a> for the actual causes.<% end %>
+      The live ResourceList group diagnostic uses newly extracted values, not these saved snapshots.
+      No pairing or import is certified by a positional match.</p>
   <% end %>
 
   <p>GET Check pairing does not modify data. POST Save review note changes only the append-only pairing review journal; no data is refreshed, imported, archived or published, and no RDF identity is changed.
