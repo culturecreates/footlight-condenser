@@ -17,7 +17,9 @@
 
       <div class="field">
         <%= form.label :website_id, "Website" %>
-        <%= form.collection_select(:website_id, @websites, :id, :seedurl, {selected: @websites.where(seedurl: params[:seedurl]).first&.id }) %>
+        <%# An existing Source must retain its own Website on edit, regardless of the index filter or URL parameters. %>
+        <% default_website_id = source.persisted? ? source.website_id : @websites.find_by(seedurl: params[:seedurl])&.id %>
+        <%= form.collection_select(:website_id, @websites, :id, :seedurl, { selected: default_website_id }) %>
       </div>
 
       <div class="field">
