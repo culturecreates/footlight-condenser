@@ -1,0 +1,156 @@
+# frozen_string_literal: true
+
+require "uri"
+
+module ResourceLists
+  # Read-only diagnostic of configured ResourceList Sources. Extraction happens
+  # in memory; no Statement refresh, pairing approval or AddWebpages is called.
+  class GroupTest
+    MAX_LISTS = 50
+    MAX_ITEMS = 2_000
+    MAX_VALUE_BYTES = 2_048
+    REQUIRED_LABELS = ["Webpage URL List", "URI List", "RDF Class"].freeze
+    Result = Struct.new(:status, :details, keyword_init: true)
+
+    def self.call(website:, extractor: nil)
+      new(website: website, extractor: extractor).call
+    end
+
+    def initialize(website:, extractor: nil)
+      @website = website
+      @extractor = extractor || method(:extract_live)
+    end
+
+    def call
+      pages = @website.webpages.joins(:rdfs_class).where(rdfs_classes: { name: "ResourceList" })
+        .order(:language, :id).limit(MAX_LISTS + 1).to_a
+      return failed("No configured ResourceList webpages") if pages.empty?
+      return failed("Too many ResourceList webpages (max #{MAX_LISTS})") if pages.size > MAX_LISTS
+
+      statements = Statement.joins(source: [:property])
+        .where(webpage_id: pages.map(&:id), selected_individual: true, sources: { selected: true, website_id: @website.id })
+        .where(properties: { label: REQUIRED_LABELS })
+        .includes(source: :property).to_a.group_by(&:webpage_id)
+      output = []
+      errors = []
+      seen_urls = {}
+      seen_keys = {}
+      pages.each do |page|
+        grouped = statements.fetch(page.id, []).group_by { |stat| stat.source.property.label }
+        results = {}
+        shared_fetch = Statements::PageFetch.new(render_js: grouped.values.flatten.any? { |s| s.source.render_js? },
+          scrape_options: {})
+        REQUIRED_LABELS.each do |label|
+          matches = grouped.fetch(label, [])
+          if matches.size != 1
+            errors << "Page ##{page.id}: expected one selected #{label}, found #{matches.size}"
+            results[label] = { status: "failed", errors: ["Expected exactly one selected Source"] }
+            next
+          end
+          stat = matches.first
+          if stat.manual?
+            errors << "Page ##{page.id} #{label}: manual Statement override prevents a live test"
+            results[label] = { source_id: stat.source_id, statement_id: stat.id, status: "failed",
+              errors: ["Manual Statement override"] }
+            next
+          end
+
+          begin
+            extracted = @extractor.call(page, stat.source, shared_fetch)
+            values = normalize_values(extracted, label, page)
+            results[label] = { source_id: stat.source_id, statement_id: stat.id,
+              status: "passed", count: values.size, values: values }
+          rescue StandardError => error
+            message = error.message.to_s.first(400)
+            errors << "Page ##{page.id} #{label}: #{message}"
+            results[label] = { source_id: stat.source_id, statement_id: stat.id, status: "failed",
+              errors: [message] }
+          end
+        end
+
+        if results.values.all? { |item| item[:status] == "passed" }
+          urls = results.fetch("Webpage URL List").fetch(:values)
+          uris = results.fetch("URI List").fetch(:values)
+          if urls.size != uris.size
+            errors << "Page ##{page.id}: URL List has #{urls.size}, URI List has #{uris.size} items"
+          else
+            urls.zip(uris).each do |url, uri|
+              errors << "Duplicate URL in different positions/pages: #{url}" if seen_urls.key?(url)
+              errors << "One URI maps to different URLs: #{uri}" if seen_keys.key?(uri) &&
+                seen_keys.fetch(uri) != url && seen_urls[seen_keys.fetch(uri)] != uri
+              seen_urls[url] = uri
+              seen_keys[uri] ||= url
+            end
+          end
+          if results.fetch("RDF Class").fetch(:values) != ["Event"]
+            errors << "Page ##{page.id}: RDF Class must identify Event for Event discovery"
+          end
+        end
+        output << { webpage_id: page.id, language: page.language, url: page.url,
+          results: results, status: (results.values.all? { |v| v[:status] == "passed" } ? "passed" : "failed") }
+      end
+
+      status = errors.empty? ? "passed" : "failed"
+      Result.new(status: status, details: {
+        pages: output, errors: errors.uniq, page_count: pages.size,
+        sources_passed: output.sum { |p| p[:results].values.count { |v| v[:status] == "passed" } },
+        sources_total: output.sum { |p| p[:results].size },
+        discovered_urls: seen_urls.size,
+        scope: "Read-only live extraction of configured pages; pagination completeness and bilingual Dates not verified",
+        import_authorized: false
+      })
+    end
+
+    private
+
+    def failed(message)
+      Result.new(status: "failed", details: { pages: [], errors: [message],
+        page_count: 0, sources_passed: 0, sources_total: 0, discovered_urls: 0,
+        import_authorized: false })
+    end
+
+    def normalize_values(value, label, page)
+      if value.is_a?(Array) && value.first == "abort_update"
+        raise ArgumentError, "DSL aborted: #{value[1].inspect.first(300)}"
+      end
+      values = value.is_a?(Array) ? value : [value]
+      raise ArgumentError, "Empty extraction — [] is not a successful test" if values.empty?
+      raise ArgumentError, "Output exceeds #{MAX_ITEMS} values" if values.size > MAX_ITEMS
+      unless values.all? { |item| item.is_a?(String) && item.present? && item.bytesize <= MAX_VALUE_BYTES }
+        raise ArgumentError, "Output contains blank, non-string, or oversized values"
+      end
+
+      case label
+      when "Webpage URL List"
+        values.each do |value|
+          uri = URI.parse(value)
+          raise ArgumentError, "Invalid HTTP(S) event URL: #{value.first(120)}" unless
+            %w[http https].include?(uri.scheme) && uri.host.present? && uri.userinfo.nil?
+        end
+        raise ArgumentError, "Duplicate event URLs in list" unless values.uniq.size == values.size
+      when "URI List"
+        values = ResourceLists::QaCopyUriList.call(website: @website, values: values)
+        raise ArgumentError, "Duplicate RDF identities in list" unless values.uniq.size == values.size
+        values.each do |uri|
+          raise ArgumentError, "Invalid RDF identity: #{uri.first(100)}" unless
+            uri.start_with?("http://kg.footlight.io/resource/#{@website.seedurl}_") ||
+            (@website.test_copy_of_website_id.nil? && uri.start_with?("footlight:"))
+        end
+      when "RDF Class"
+        raise ArgumentError, "Expected one RDF Class value" unless values.one?
+      end
+      values
+    rescue URI::InvalidURIError => error
+      raise ArgumentError, "Invalid event URL: #{error.message}"
+    end
+
+    def extract_live(page, source, shared_fetch)
+      helper = StatementsHelper.build_refresh_proxy(cookies: {})
+      helper.run_dsl(algorithm: source.algorithm_value, render_js: source.render_js,
+        language: source.language, url: page.url, scrape_options: {
+          website: @website, website_id: @website.id, mode: :internal,
+          json_post: source.json_post?, page_fetch: shared_fetch
+        })
+    end
+  end
+end
