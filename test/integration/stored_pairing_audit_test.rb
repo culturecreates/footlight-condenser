@@ -276,6 +276,50 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_select "#pairing-import-manifest", text: /Import authorized: No/
   end
 
+  test "saved French dates are shared to the paired English view without changing statements" do
+    preserved = "urn:shared:bilingual-event"
+    en_url, fr_url = @urls["en"].first, @urls["fr"].last
+    en_page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en", url: en_url, rdf_uri: preserved)
+    fr_page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "fr", url: fr_url, rdf_uri: preserved)
+    prop = Property.create!(rdfs_class: @event_class, label: "Dates", uri: "urn:test:bilingual-dates")
+    fr_source = Source.create!(website: @site, property: prop, language: "fr", selected: true)
+    stmt = Statement.create!(webpage: fr_page, source: fr_source, status: "updated", selected_individual: true,
+      cache: '["2027-05-12T20:00:00-04:00","2027-05-13T20:00:00-04:00"]', cache_refreshed: Time.current)
+
+    audit = ResourceLists::StoredPairingAudit.call(website: @site)
+    pair = audit.keyed.rows.find { |row| row[:key] == "urn:event:b" }
+    assert_equal "shared_from_fr", pair[:en].first.dig(:metadata, :date_provenance)
+    assert_equal "direct", pair[:fr].first.dig(:metadata, :date_provenance)
+    assert_equal pair[:fr].first.dig(:metadata, :date_sort), pair[:en].first.dig(:metadata, :date_sort)
+    assert_equal 2, pair[:en].first.dig(:metadata, :date_count)
+    assert_equal 0, en_page.statements.count
+    assert_equal stmt.cache, stmt.reload.cache
+
+    get check_pairing_website_path(@site)
+    assert_response :success
+    assert_select "#check-pairing-keyed", text: /From French Event Dates Statement/
+    assert_select "#check-pairing-keyed", text: /not independently extracted from English/
+  end
+
+  test "different saved EN FR dates on the same identity remain direct and visibly disagree" do
+    en_url, fr_url = @urls["en"].first, @urls["fr"].last
+    %w[en fr].zip([en_url, fr_url]).each do |lang, url|
+      page = Webpage.create!(website: @site, rdfs_class: @event_class, language: lang,
+        url: url, rdf_uri: "urn:shared:disputed-event")
+      prop = Property.create!(rdfs_class: @event_class, label: "Dates", uri: "urn:test:dates:#{lang}")
+      src = Source.create!(website: @site, property: prop, language: lang, selected: true)
+      Statement.create!(webpage: page, source: src, status: "ok", selected_individual: true,
+        cache: lang == "en" ? '["2027-03-01"]' : '["2027-03-02"]', cache_refreshed: Time.current)
+    end
+    audit = ResourceLists::StoredPairingAudit.call(website: @site)
+    pair = audit.keyed.rows.find { |row| row[:key] == "urn:event:b" }
+    assert pair[:en].first.dig(:metadata, :date_conflict)
+    assert pair[:fr].first.dig(:metadata, :date_conflict)
+    assert_equal "2027-03-01", pair[:en].first.dig(:metadata, :date_display)
+    assert_equal "2027-03-02", pair[:fr].first.dig(:metadata, :date_display)
+    assert audit.warnings.any? { |warning| warning.include?("Different saved EN/FR Dates") }
+  end
+
   test "post-import RDF identity disagreement is flagged without changing the Webpage" do
     page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
       url: @urls.fetch("en").last, rdf_uri: "urn:unexpected:identity")
