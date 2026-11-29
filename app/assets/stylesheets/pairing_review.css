@@ -1,0 +1,35 @@
+/* Pairing uses the Website overview's compact rows, status chips and expandable detail pattern. */
+.pairing-review-page { width: 100%; }
+.pairing-review-page .pairing-audit-filters { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: end; margin: .8rem 0; }
+.pairing-review-page .pairing-audit-filters label { font-weight: 650; }
+.pairing-review-page .pairing-audit-filters input { min-width: 18rem; }
+.pairing-review-page .pairing-review-table { table-layout: fixed; min-width: 65rem; width: 100%; }
+.pairing-review-page .pairing-review-table th:nth-child(1) { width: 3%; }
+.pairing-review-page .pairing-review-table th:nth-child(2),
+.pairing-review-page .pairing-review-table th:nth-child(3) { width: 30%; }
+.pairing-review-page .pairing-review-table th:nth-child(4) { width: 13%; }
+.pairing-review-page .pairing-review-table th:nth-child(5) { width: 15%; }
+.pairing-review-page .pairing-review-table th:nth-child(6) { width: 9%; text-align: right; }
+.pairing-review-page .pairing-review-row > td { padding: .35rem .65rem; height: 2.15rem; }
+.pairing-review-page .pairing-review-row[data-review-flagged="true"] > td:first-child { box-shadow: inset 4px 0 var(--operator-review); }
+.pairing-review-page .pairing-review-row:hover { background: var(--operator-selection); }
+.pairing-review-page .pairing-review-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pairing-review-page .pairing-review-title-link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pairing-review-page .pairing-review-muted { color: var(--operator-muted); font-size: .875rem; }
+.pairing-review-page .pairing-review-flag { margin-inline-start: .45rem; color: var(--operator-review); font-weight: 650; }
+.pairing-review-page .pairing-review-detail-row > td { padding: .75rem 1rem; white-space: normal; background: var(--operator-tint); }
+.pairing-review-page .pairing-review-detail-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(16rem, .8fr); }
+.pairing-review-page .pairing-review-detail-grid dl { grid-template-columns: 5rem minmax(0, 1fr); }
+.pairing-review-page .pairing-review-detail-grid :is(dd, code, a, .pairing-review-long) { overflow-wrap: anywhere; white-space: normal; }
+.pairing-review-page .pairing-review-operation { display: grid; gap: .4rem; }
+.pairing-review-page .pairing-review-operation label { display: block; font-weight: 600; }
+.pairing-review-page .pairing-review-operation :is(input[type="text"], select) { max-width: 100%; width: 100%; box-sizing: border-box; }
+.pairing-review-page .pairing-review-table .website-index-detail-row[hidden] { display: none !important; }
+@media (max-width: 80rem) {
+  .pairing-review-page .pairing-review-detail-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pairing-review-page .pairing-review-detail-grid section:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 50rem) {
+  .pairing-review-page .pairing-review-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .pairing-review-page .pairing-review-detail-grid section:last-child { grid-column: auto; }
+}
