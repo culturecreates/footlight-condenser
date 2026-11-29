@@ -11,6 +11,7 @@ class Website < ApplicationRecord
   # deleted website also removes its scoped QA/operator review journal.
   has_many :pairing_review_decisions, dependent: :delete_all
   has_many :pairing_verification_runs, dependent: :delete_all
+  has_many :resource_list_test_runs, dependent: :delete_all
   has_many :transition_exclusions, class_name: "Distillator::TransitionExclusion", dependent: :destroy
   has_many :transition_runs, class_name: "Distillator::TransitionRun", dependent: :destroy
   has_many :webpages, dependent: :destroy
