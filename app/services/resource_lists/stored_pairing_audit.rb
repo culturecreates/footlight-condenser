@@ -9,7 +9,7 @@ module ResourceLists
   # The caller selects the *destination* Website, not an arbitrary public URL.
   class StoredPairingAudit
     MAX_PAGES = 250
-    Result = Struct.new(:status, :natural, :keyed, :observed, :sources, :warnings,
+    Result = Struct.new(:status, :natural, :keyed, :observed, :observed_date, :sources, :warnings,
       :destination_website_id, keyword_init: true)
 
     def self.call(website:)
@@ -74,6 +74,7 @@ module ResourceLists
         nil
       end
       observed = observed_comparison(ordered, metadata, warnings)
+      observed_date = date_comparison(ordered, metadata, warnings) if observed
       if keyed
         keyed.rows.each do |row|
           next unless row[:status] == "candidate_pair"
@@ -89,7 +90,8 @@ module ResourceLists
       end
 
       Result.new(status: natural.status == "comparison_ready" ? "ready_for_visual_check" : natural.status,
-        natural: natural, keyed: keyed, observed: observed, sources: ordered, warnings: warnings.uniq,
+        natural: natural, keyed: keyed, observed: observed, observed_date: observed_date,
+        sources: ordered, warnings: warnings.uniq,
         destination_website_id: @website.id)
     end
 
@@ -121,7 +123,32 @@ module ResourceLists
         tuple = [entry[:language], entry[:id].to_s]
         expected << tuple
         pages[tuple] = { status: "observed", problems: [],
-          cards: entry[:observed_urls].map { |url| { url: url } } }
+          cards: entry[:observed_urls].each_with_index.map { |url, index| { url: url, original_position: index + 1 } } }
+      end
+      PairingComparison.call(pages: pages, expected_pages: expected,
+        mode: :observed, metadata_by_url: metadata)
+    end
+
+    def date_comparison(ordered, metadata, warnings)
+      coverage = ordered.sum { |entry| entry.fetch(:observed_urls).count { |url| metadata.dig(url, :date_sort).present? } }
+      if coverage.zero?
+        warnings << "Date ordering unavailable: no selected Event Date Statements for observed URLs"
+        return nil
+      end
+
+      pages = {}
+      expected = []
+      ordered.each do |entry|
+        tuple = [entry[:language], entry[:id].to_s]
+        expected << tuple
+        cards = entry.fetch(:observed_urls).each_with_index.map do |url, index|
+          { url: url, original_position: index + 1 }
+        end
+        cards.sort_by! do |card|
+          date = metadata.dig(card[:url], :date_sort)
+          [date.present? ? 0 : 1, date.to_s, card[:original_position]]
+        end
+        pages[tuple] = { status: "observed", problems: [], cards: cards }
       end
       PairingComparison.call(pages: pages, expected_pages: expected,
         mode: :observed, metadata_by_url: metadata)
@@ -232,9 +259,11 @@ module ResourceLists
           sources: { selected: true, website_id: @website.id },
           properties: { label: "Title" }, status: %w[ok updated])
         .pluck(:webpage_id, :cache).group_by(&:first)
+      dates = SavedEventDates.for_webpages(website: @website,
+        webpages: rows.map { |id, url, _language, _rdf_uri| [id, url] })
       rows.to_h do |id, url, _language, rdf_uri|
         candidates = Array(titles[id]).map(&:last).reject(&:blank?).uniq
-        [url, { rdf_uri: rdf_uri, title: candidates.one? ? candidates.first : nil }]
+        [url, { rdf_uri: rdf_uri, title: candidates.one? ? candidates.first : nil }.merge(dates.fetch(url, {}))]
       end
     end
   end
