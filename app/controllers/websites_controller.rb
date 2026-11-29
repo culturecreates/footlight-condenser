@@ -73,7 +73,7 @@ class WebsitesController < ApplicationController
 
     reviewer = params[:reviewer].to_s.strip
     ResourceLists::PairingReview.call(website: @website,
-      en_url: params[:en_url], fr_url: params[:fr_url],
+      en_url: params[:en_url], fr_url: params[:review_action] == "pair" ? params[:fr_url] : nil,
       action: params[:review_action], reviewer: reviewer, note: params[:note],
       expected_digest: params[:inventory_digest])
     session[:pairing_reviewer] = reviewer
