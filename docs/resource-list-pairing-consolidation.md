@@ -57,6 +57,30 @@ selected-statement behavior and migration qualification/recovery gates remain
 in force. The renderer request fix preserves the complete filtered target URL
 inside the encoded PhantomJS request JSON; it does not disable rendering.
 
+## Unified ResourceList diagnostics (PR #29 follow-up)
+
+The website-scoped **Test ResourceLists** action runs the current selected
+ResourceList Source DSL in memory using shared per-page fetch context. Results
+record **separate verdicts** for extraction, discovery, pairing, vetting and
+import readiness. A passed extraction does **not** certify pagination
+completeness, bilingual correspondence, or import authorization.
+
+For EN/FR sites, matching RDF keys are pairing *candidates*. Unmatched keys
+are review findings, not failed extraction. Invalid DSL output, incoherent
+URL/URI counts, duplicate keys, and identity-namespace violations remain
+extraction/validation failures. Reports link back to **Check pairing**.
+
+A successful `StrictPairingVerificationJob` now persists independent Dates
+evidence **without queuing AddWebpagesJob**. Import still requires an explicit,
+separately implemented admission gate including completeness, reviewed or
+otherwise approved identity decisions, and current snapshot ownership checks.
+This is intentionally a behavior change from the earlier automatically
+enqueued import. The existing `ReviewedImportManifest` remains read-only.
+
+Future `%%RL-URL%%` support (issue #16) should execute through the same
+Source dependency/fetch context and verdict model. This change does **not**
+implement the token or authorize automated URI generation.
+
 ## Verification
 
 Use a newly dedicated local disposable test database for this combined schema.
