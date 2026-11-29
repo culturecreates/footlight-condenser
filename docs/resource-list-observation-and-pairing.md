@@ -50,6 +50,30 @@ If only one side exists with a different proposed URI, flag the unresolved ident
 compatibility. The existing ReviewedImportManifest continues to block proposals that
 would conflict with preserved identity, and no import or RDF rewrite occurs from an audit.
 
+## Independent counterpart Dates check (QA)
+
+Place the directly saved date only on the Event Webpage/language that owns
+the selected Dates Statement. A language without its own selected Dates
+Statement displays **shares the counterpart's date via the existing RDF
+identity**, not a duplicate extracted value.
+
+A reviewer can choose **Extract EN/FR dates independently** on that inherited
+side in the keyed pairing detail. The POST action runs only that language's
+selected, non-manual Dates DSL on its own Event Webpage, compares the complete
+normalized date array to the other side's directly saved Dates Statement,
+and displays **agree**, **disagree**, or **inconclusive**. It does not
+instantiate or save an Event Dates Statement, change identity, or modify
+the operator's pairing decision. The ordinary DSL execution may still use
+its configured fetching/cache mechanisms; it is not a pure HTML-only
+preview. An absent/ambiguous source disables verification by refusing it.
+
+This is independent extraction *from a different event URL* only when the
+Source DSL actually uses that URL. Existing site-specific Ruby or `url=`
+steps can fetch another document, so the Statement owner and execution
+trace remain important. A mismatch is strong conflicting evidence, not
+absolute proof: performance revisions and timezone/precision differences
+must be checked before splitting identities.
+
 ## Exact Dates Statement provenance in pairing review
 
 A saved date used directly or inherited through shared RDF identity retains its
