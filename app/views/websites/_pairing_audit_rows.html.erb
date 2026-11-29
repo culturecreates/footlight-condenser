@@ -60,6 +60,26 @@
                     <% if provenance == "shared_from_fr" %> · From French Event Dates Statement, via the shared RDF identity; not independently extracted from English<% end %>
                     <% if provenance == "shared_from_en" %> · From English Event Dates Statement, via the shared RDF identity; not independently extracted from French<% end %>
                   </dd>
+                  <% if item.dig(:metadata, :date_statement_id).present? %>
+                    <dt>Dates evidence</dt>
+                    <dd>
+                      <%= link_to "Statement ##{item.dig(:metadata, :date_statement_id)}",
+                        statement_path(item.dig(:metadata, :date_statement_id)) %>
+                      · <%= link_to "Source ##{item.dig(:metadata, :date_source_id)}",
+                        source_path(item.dig(:metadata, :date_source_id)) %>
+                      · <%= link_to "Event page ##{item.dig(:metadata, :date_webpage_id)}",
+                        webpage_path(item.dig(:metadata, :date_webpage_id)) %>
+                      <% if item.dig(:metadata, :date_refreshed_at).present? %>
+                        · refreshed <%= item.dig(:metadata, :date_refreshed_at) %>
+                      <% end %>
+                    </dd>
+                    <dt>Dates statement page URL</dt>
+                    <dd><%= link_to item.dig(:metadata, :date_statement_page_url),
+                      item.dig(:metadata, :date_statement_page_url),
+                      target: "_blank", rel: "noopener noreferrer" %>
+                      <small>(Statement owner; DSL may have fetched a different document)</small>
+                    </dd>
+                  <% end %>
                 <% end %>
                 <% if item.dig(:metadata, :date_conflict) %>
                   <dt>Date discrepancy</dt><dd>Stored English and French Event Dates disagree; inspect the selected Statements before using dates as pairing evidence.</dd>
