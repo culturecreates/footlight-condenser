@@ -1,5 +1,6 @@
 <% content_for :compact_operator_context, "true" %>
-<section class="website-index operator-workspace pairing-review-page" id="website-check-pairing">
+<% pairing_density = params[:density] == "tight" ? "tight" : "comfortable" %>
+<section class="website-index operator-workspace pairing-review-page <%= "pairing-review-page--tight" if pairing_density == "tight" %>" id="website-check-pairing">
   <h1>Check pairing — <%= @website.name %></h1>
   <p><%= link_to "Back to website", website_path(@website) %></p>
   <% primary_mode = @pairing_audit.keyed ? "keyed" : "natural" %>
@@ -34,6 +35,7 @@
   <% end %>
 
   <form action="<%= check_pairing_website_path(@website) %>" method="get" class="pairing-audit-filters" role="search">
+    <% if pairing_density == "tight" %><input type="hidden" name="density" value="tight"><% end %>
     <label for="pairing-q">Search URL, title, key or RDF URI</label>
     <input id="pairing-q" name="q" type="search" maxlength="160" value="<%= params[:q].to_s %>">
     <label for="pairing-status-filter">Show</label>
@@ -43,7 +45,7 @@
       <% end %>
     </select>
     <button type="submit">Apply</button>
-    <%= link_to "Reset", check_pairing_website_path(@website) %>
+    <%= link_to "Reset", check_pairing_website_path(@website, density: (pairing_density == "tight" ? "tight" : nil)) %>
   </form>
   <details id="pairing-explanation">
     <summary>How to read these results</summary>
@@ -67,14 +69,19 @@
         "Matching cached URI keys are proposed pairs, not verified translations." %></p>
       <p><%= table.filtered_count %> of <%= table.total_rows %> rows ·
         <%= table.issue_counts.fetch("needs_review") %> flagged for review ·
-        <%= link_to "Export CSV", check_pairing_website_path(@website, format: :csv, mode: mode, q: table.query, status_filter: table.filter) %>
+        <%= link_to "Export CSV", check_pairing_website_path(@website, format: :csv, mode: mode, q: table.query, status_filter: table.filter) %> ·
+        <%= link_to(pairing_density == "tight" ? "Comfortable rows" : "Tight rows",
+          check_pairing_website_path(@website, q: params[:q], status_filter: params[:status_filter],
+            page: table.page, density: (pairing_density == "tight" ? nil : "tight"),
+            anchor: "check-pairing-#{mode}"), class: "pairing-density-switch",
+          aria: { label: pairing_density == "tight" ? "Use comfortable pairing rows" : "Use tight pairing rows" }) %>
       </p>
       <p>Page <%= table.page %> of <%= table.total_pages %> (<%= ResourceLists::PairingAuditTable::PAGE_SIZE %> rows per page).
         <% if table.page > 1 %>
-          <%= link_to "Previous", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page - 1, anchor: "check-pairing-#{mode}") %>
+          <%= link_to "Previous", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page - 1, density: (pairing_density == "tight" ? "tight" : nil), anchor: "check-pairing-#{mode}") %>
         <% end %>
         <% if table.page < table.total_pages %>
-          <%= link_to "Next", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page + 1, anchor: "check-pairing-#{mode}") %>
+          <%= link_to "Next", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page + 1, density: (pairing_density == "tight" ? "tight" : nil), anchor: "check-pairing-#{mode}") %>
         <% end %>
       </p>
       <div class="website-index-table-scroll operator-table-scroll" tabindex="0" role="region" aria-label="<%= label %> table">
