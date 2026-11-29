@@ -7,7 +7,7 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
 
   # POST /websites/:id/copy_for_qa — creates a disabled, unpublished website.
   def copy_for_qa
@@ -35,6 +35,29 @@ class WebsitesController < ApplicationController
     render :preview_multilingual_pairing
   rescue ResourceLists::DanseDanseKeyedPreview::Invalid => error
     redirect_to website_path(@website), alert: "Pairing preview unavailable: #{error.message}", status: :see_other
+  end
+
+  # Diagnostic only: never updates Statements or authorizes Event imports.
+  def run_resource_list_test
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+    if ResourceListTestRun.where(website: @website, status: %w[queued running]).exists?
+      return redirect_to resource_list_test_website_path(@website),
+        alert: "A ResourceList diagnostic is already in progress.", status: :see_other
+    end
+
+    run = ResourceListTestRun.create!(website: @website, status: "queued")
+    ResourceListGroupTestJob.perform_later(run.id)
+    redirect_to resource_list_test_website_path(@website), notice: "Read-only ResourceList test queued.",
+      status: :see_other
+  end
+
+  def resource_list_test
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+    @resource_list_test_run = ResourceListTestRun.latest_for(@website)
   end
 
   # GET /websites/:id/check_pairing — uses saved selected ResourceList caches.
