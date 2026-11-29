@@ -18,9 +18,11 @@ class RefreshWebpageJob < ApplicationJob
           Webpage.where(url: identifier).joins(:website).where(websites: { pairing_verification_mode: "strict" }).exists?
         raise AmbiguousWebpageUrlError, "Strict ResourceList refresh needs an unambiguous Webpage ID"
       end
-      if target&.strict_pairing_verification?
-        # Strict verification waits for both language lists and imports the
-        # complete aligned snapshot, not whichever list finishes first.
+      event_list = page && page.statements.joins(source: :property)
+        .where(properties: { label: "RDF Class" }).where(cache: "Event").exists?
+      if target&.strict_pairing_verification? && event_list
+        # Only Event lists use bilingual verification. Non-event ResourceLists
+        # retain their normal import behavior under the same website.
         StrictPairingVerificationJob.perform_later(target.id)
       elsif @resource_list_observation
         AddWebpagesJob.perform_later(job.arguments.first, monitoring_observation: @resource_list_observation)
