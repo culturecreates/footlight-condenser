@@ -1,19 +1,19 @@
 <section class="website-show-section" id="website-check-pairing">
   <h1>Check pairing — <%= @website.name %></h1>
   <p><%= link_to "Back to website", website_path(@website) %></p>
-  <p><strong>Read-only discovery diagnostic and reviewed pairing notes.</strong> Compares the site's <em>saved selected</em> ResourceList output.
-    It works before and after AddWebpages, without refreshing or creating event pages.
-    Source inventory completeness is <strong>UNVERIFIED</strong>, even when saved lists are parseable.
-    Adjacent natural rows and matching URI List keys are visual evidence, not approved translations or new RDF identities.</p>
-
-  <p><strong>Comparison:</strong> <%= @pairing_audit.status.humanize %></p>
+  <% primary_mode = @pairing_audit.keyed ? "keyed" : "natural" %>
+  <% primary_table = @pairing_tables[primary_mode] %>
+  <p><strong><%= primary_table ? "#{primary_table.total_rows} pairing rows · #{primary_table.issue_counts.fetch("needs_review")} flagged for review" : @pairing_audit.status.humanize %>.</strong>
+    Saved ResourceLists only. <strong>Discovery completeness unverified · Import disabled.</strong></p>
   <% if @pairing_audit.warnings.any? %>
-    <h2>Warnings</h2>
-    <ul><% @pairing_audit.warnings.each do |warning| %><li><%= warning %></li><% end %></ul>
+    <details id="pairing-warnings" <%= "open" unless @pairing_audit.status == "ready_for_visual_check" %>>
+      <summary>Input warnings (<%= @pairing_audit.warnings.size %>)</summary>
+      <ul><% @pairing_audit.warnings.each do |warning| %><li><%= warning %></li><% end %></ul>
+    </details>
   <% end %>
 
   <% if @pairing_audit.sources.any? %>
-    <h2>Selected ResourceList inputs</h2>
+    <details id="pairing-source-details"><summary>Source pages and refresh evidence (<%= @pairing_audit.sources.size %>)</summary>
     <table>
       <thead><tr><th>Language</th><th>Source URL</th><th>Page ID</th><th>Count</th><th>Cache refreshed</th><th>Evidence</th></tr></thead>
       <tbody>
@@ -29,10 +29,118 @@
         <% end %>
       </tbody>
     </table>
+    </details>
+  <% end %>
+
+  <form action="<%= check_pairing_website_path(@website) %>" method="get" class="pairing-audit-filters" role="search">
+    <label for="pairing-q">Search URL, title, key or RDF URI</label>
+    <input id="pairing-q" name="q" type="search" maxlength="160" value="<%= params[:q].to_s %>">
+    <label for="pairing-status-filter">Show</label>
+    <select id="pairing-status-filter" name="status_filter">
+      <% [["All", "all"], ["Needs review", "needs_review"], ["Missing counterpart", "missing"], ["Ambiguous / unkeyed", "ambiguous"], ["Identity concerns", "identity_conflicts"]].each do |label, value| %>
+        <option value="<%= value %>" <%= "selected" if (params[:status_filter].presence || "all") == value %>><%= label %></option>
+      <% end %>
+    </select>
+    <button type="submit">Apply</button>
+    <%= link_to "Reset", check_pairing_website_path(@website) %>
+  </form>
+  <details id="pairing-explanation">
+    <summary>How to read these results</summary>
+    <p>Results and exports use saved selected lists. Filters do not change data.
+      Natural row order is not evidence of translation; matching URI keys are candidates, not confirmed identity.
+      No discovery completeness, import, or archival action is authorized here.</p>
+  </details>
+
+  <% [["keyed", "Pairing by URI key"], ["natural", "Source-order comparison (diagnostic)"]].each do |mode, label| %>
+    <% comparison = @pairing_audit.public_send(mode) %>
+    <% next unless comparison %>
+    <% table = @pairing_tables.fetch(mode) %>
+    <details <%= "open" if mode == primary_mode %> id="check-pairing-<%= mode %>">
+      <summary><strong><%= label %></strong> · EN <%= comparison.counts.fetch("en", 0) %> /
+        FR <%= comparison.counts.fetch("fr", 0) %> · <%= comparison.rows.size %> rows ·
+        <%= comparison.status.humanize %></summary>
+      <% if comparison.errors.any? %>
+        <p><strong>Input conflicts:</strong> <%= comparison.errors.join("; ") %></p>
+      <% end %>
+      <p><%= mode == "natural" ? "This compares source order, not confirmed translations." :
+        "Matching cached URI keys are proposed pairs, not verified translations." %></p>
+      <p><%= table.filtered_count %> of <%= table.total_rows %> rows ·
+        <%= table.issue_counts.fetch("needs_review") %> flagged for review ·
+        <%= link_to "Export CSV", check_pairing_website_path(@website, format: :csv, mode: mode, q: table.query, status_filter: table.filter) %>
+      </p>
+      <p>Page <%= table.page %> of <%= table.total_pages %> (<%= ResourceLists::PairingAuditTable::PAGE_SIZE %> rows per page).
+        <% if table.page > 1 %>
+          <%= link_to "Previous", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page - 1, anchor: "check-pairing-#{mode}") %>
+        <% end %>
+        <% if table.page < table.total_pages %>
+          <%= link_to "Next", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page + 1, anchor: "check-pairing-#{mode}") %>
+        <% end %>
+      </p>
+      <table>
+        <thead><tr><th>#</th><th>English</th><th>French</th><th>Status / review</th></tr></thead>
+        <tbody>
+          <% table.rows.each do |row| %>
+            <tr>
+              <td><%= row[:index] %></td>
+              <% %w[en fr].each do |lang| %>
+                <td>
+                  <% if row.fetch(lang.to_sym).empty? %><em>Missing</em><% end %>
+                  <% row.fetch(lang.to_sym).each do |item| %>
+                    <div>
+                      <strong><%= link_to item.dig(:metadata, :title).presence || item.fetch(:url).to_s.split("/").last, item.fetch(:url),
+                        target: "_blank", rel: "noopener noreferrer" %></strong>
+                      <details><summary>URL and evidence</summary>
+                        <div><small>URL: <%= item.fetch(:url) %></small></div>
+                        <% if item.dig(:metadata, :rdf_uri).present? %>
+                          <div><small>Stored RDF URI: <%= item.dig(:metadata, :rdf_uri) %></small></div>
+                        <% end %>
+                        <div><small>List ID <%= item[:page] %> · position <%= item[:position] %></small></div>
+                      </details>
+                    </div>
+                  <% end %>
+                </td>
+              <% end %>
+              <td><%= row[:status].humanize %>
+                <% if row[:key].present? %>
+                  <details><summary>Pairing key</summary><code><%= row[:key] %></code></details>
+                <% end %>
+                <% if mode == "natural" && row[:en].one? %>
+                  <% en_url = row[:en].first[:url] %>
+                  <% decision = @pairing_decisions[en_url] %>
+                  <% if decision && decision.action != "automatic" %>
+                    <% current = @pairing_review_statuses.fetch(en_url) %>
+                    <p><strong>Reviewed <%= decision.action %> — <%= current.status.humanize %></strong><%= ": #{decision.fr_url}" if decision.fr_url.present? %></p>
+                    <% current.issues.each do |issue| %><div><small><%= issue %></small></div><% end %>
+                  <% end %>
+                  <details><summary>Review this pairing</summary>
+                  <%= form_with url: review_pairing_website_path(@website), method: :post do |form| %>
+                    <%= form.hidden_field :en_url, value: en_url %>
+                    <%= form.hidden_field :inventory_digest, value: @pairing_digest %>
+                    <div><%= form.label :fr_url, "FR counterpart URL" %>
+                      <%= form.text_field :fr_url, value: decision&.action == "pair" ? decision.fr_url : nil,
+                        list: "pairing-fr-candidates", size: 36 %></div>
+                    <div><%= form.label :reviewer, "Reviewer" %>
+                      <%= form.text_field :reviewer, value: @pairing_reviewer, required: true, maxlength: 120, size: 16 %></div>
+                    <div><%= form.label :review_action, "Review decision" %>
+                      <%= form.select :review_action, [["Select a deliberate action", ""], ["Review pair", "pair"], ["Mark unpaired", "unpair"], ["Restore automatic", "automatic"]], {}, required: true %></div>
+                    <%= form.submit "Save review note" %>
+                  <% end %>
+                  </details>
+                <% end %>
+                <% if row[:review_flags].any? %>
+                  <div><small><%= row[:review_flags].join(", ").humanize %></small></div>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </details>
   <% end %>
 
   <section id="pairing-reviewed-decisions">
-    <h2>Reviewed pairing decisions (<%= @pairing_decisions.values.count { |decision| decision.action != "automatic" } %> active)</h2>
+    <details <%= "open" if @pairing_review_statuses.values.any? { |status| status.status == "needs_revalidation" } %>>
+      <summary><strong>Saved review decisions (<%= @pairing_decisions.values.count { |decision| decision.action != "automatic" } %> active)</strong></summary>
     <p>These website-scoped notes <strong>survive ResourceList refreshes</strong>, but become <strong>Needs revalidation</strong> if the saved inventory changes; they do not change or approve
       imported RDF URI identities. The review form refuses a stale selected-list snapshot, duplicate counterpart
       assignments, and existing EN/FR RDF identity conflicts. Restore automatic to discard a manual decision.</p>
@@ -66,6 +174,7 @@
         </tbody>
       </table>
     <% end %>
+    </details>
     <datalist id="pairing-fr-candidates">
       <% @pairing_audit.sources.select { |source| source[:valid] && source[:language] == "fr" }.flat_map { |source| source[:cards] }.map { |card| card[:url] }.uniq.each do |url| %>
         <option value="<%= url %>"></option>
@@ -74,7 +183,8 @@
   </section>
 
   <section id="pairing-import-manifest">
-    <h2>Reviewed pre-import manifest — read-only</h2>
+    <details>
+      <summary><strong>Pre-import technical preview</strong> · <%= @pairing_import_manifest.entries.size %> reviewed decisions · <%= @pairing_import_manifest.blockers.size %> blockers</summary>
     <p><strong>Import authorized: No.</strong> This is an identity and impact preview only. Independent
       pagination completeness has not been established, and no Webpage is created or changed.</p>
     <p><strong>Manifest:</strong> <%= @pairing_import_manifest.status.humanize %> ·
@@ -104,108 +214,8 @@
         </tbody>
       </table>
     <% end %>
-  </section>
-
-  <form action="<%= check_pairing_website_path(@website) %>" method="get" class="pairing-audit-filters" role="search">
-    <label for="pairing-q">Search URL, title, key or RDF URI</label>
-    <input id="pairing-q" name="q" type="search" maxlength="160" value="<%= params[:q].to_s %>">
-    <label for="pairing-status-filter">Show</label>
-    <select id="pairing-status-filter" name="status_filter">
-      <% [["All", "all"], ["Needs review", "needs_review"], ["Missing counterpart", "missing"], ["Ambiguous / unkeyed", "ambiguous"], ["Identity concerns", "identity_conflicts"]].each do |label, value| %>
-        <option value="<%= value %>" <%= "selected" if (params[:status_filter].presence || "all") == value %>><%= label %></option>
-      <% end %>
-    </select>
-    <button type="submit">Apply</button>
-    <%= link_to "Reset", check_pairing_website_path(@website) %>
-  </form>
-  <p>All results and exports below are computed from the saved selected lists; display filters do not change inventories,
-    pairing decisions, or completeness claims. Natural-row RDF differences are <em>positional observations</em>,
-    not proof that two URLs should share an identity.</p>
-
-  <% [["natural", "Natural saved-list order"], ["keyed", "URI List key alignment"]].each do |mode, label| %>
-    <% comparison = @pairing_audit.public_send(mode) %>
-    <% next unless comparison %>
-    <% table = @pairing_tables.fetch(mode) %>
-    <details <%= "open" if mode == "natural" %> id="check-pairing-<%= mode %>">
-      <summary><strong><%= label %></strong> · EN <%= comparison.counts.fetch("en", 0) %> /
-        FR <%= comparison.counts.fetch("fr", 0) %> · <%= comparison.rows.size %> rows ·
-        <%= comparison.status.humanize %></summary>
-      <% if comparison.errors.any? %>
-        <p><strong>Input conflicts:</strong> <%= comparison.errors.join("; ") %></p>
-      <% end %>
-      <p>URLs are preserved exactly. Titles and stored RDF URIs appear only if their event Webpages exist
-        in this destination website. <%= mode == "natural" ? "Source order can shift between languages." :
-          "Shared cached RDF URI values are proposed keys, not independently verified translations." %></p>
-      <p><strong>Audit:</strong> <%= table.filtered_count %> of <%= table.total_rows %> rows displayed by current filter;
-        needs review <%= table.issue_counts.fetch("needs_review") %>,
-        missing counterpart <%= table.issue_counts.fetch("missing") %>,
-        ambiguous/unkeyed <%= table.issue_counts.fetch("ambiguous") %>,
-        identity concerns <%= table.issue_counts.fetch("identity_conflicts") %>.
-        <%= link_to "Export filtered #{mode} CSV", check_pairing_website_path(@website, format: :csv, mode: mode, q: table.query, status_filter: table.filter) %>
-      </p>
-      <p>Page <%= table.page %> of <%= table.total_pages %> (<%= ResourceLists::PairingAuditTable::PAGE_SIZE %> rows per page).
-        <% if table.page > 1 %>
-          <%= link_to "Previous", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page - 1, anchor: "check-pairing-#{mode}") %>
-        <% end %>
-        <% if table.page < table.total_pages %>
-          <%= link_to "Next", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page + 1, anchor: "check-pairing-#{mode}") %>
-        <% end %>
-      </p>
-      <table>
-        <thead><tr><th># / Key</th><th>English URL / Title</th><th>French URL / Title</th><th>Review</th></tr></thead>
-        <tbody>
-          <% table.rows.each do |row| %>
-            <tr>
-              <td><%= row[:key].presence || row[:index] %></td>
-              <% %w[en fr].each do |lang| %>
-                <td>
-                  <% if row.fetch(lang.to_sym).empty? %><em>Missing</em><% end %>
-                  <% row.fetch(lang.to_sym).each do |item| %>
-                    <div>
-                      <%= link_to item.fetch(:url), item.fetch(:url), target: "_blank", rel: "noopener noreferrer" %>
-                      <% if item.dig(:metadata, :title).present? %>
-                        <div><strong><%= item.dig(:metadata, :title) %></strong></div>
-                      <% end %>
-                      <% if item.dig(:metadata, :rdf_uri).present? %>
-                        <small>Stored RDF URI: <%= item.dig(:metadata, :rdf_uri) %></small>
-                      <% end %>
-                      <small>List ID <%= item[:page] %> · position <%= item[:position] %></small>
-                    </div>
-                  <% end %>
-                </td>
-              <% end %>
-              <td><%= row[:status].humanize %>
-                <% if mode == "natural" && row[:en].one? %>
-                  <% en_url = row[:en].first[:url] %>
-                  <% decision = @pairing_decisions[en_url] %>
-                  <% if decision && decision.action != "automatic" %>
-                    <% current = @pairing_review_statuses.fetch(en_url) %>
-                    <p><strong>Reviewed <%= decision.action %> — <%= current.status.humanize %></strong><%= ": #{decision.fr_url}" if decision.fr_url.present? %></p>
-                    <% current.issues.each do |issue| %><div><small><%= issue %></small></div><% end %>
-                  <% end %>
-                  <%= form_with url: review_pairing_website_path(@website), method: :post do |form| %>
-                    <%= form.hidden_field :en_url, value: en_url %>
-                    <%= form.hidden_field :inventory_digest, value: @pairing_digest %>
-                    <div><%= form.label :fr_url, "FR counterpart URL" %>
-                      <%= form.text_field :fr_url, value: decision&.action == "pair" ? decision.fr_url : nil,
-                        list: "pairing-fr-candidates", size: 36 %></div>
-                    <div><%= form.label :reviewer, "Reviewer" %>
-                      <%= form.text_field :reviewer, value: @pairing_reviewer, required: true, maxlength: 120, size: 16 %></div>
-                    <div><%= form.label :review_action, "Review decision" %>
-                      <%= form.select :review_action, [["Select a deliberate action", ""], ["Review pair", "pair"], ["Mark unpaired", "unpair"], ["Restore automatic", "automatic"]], {}, required: true %></div>
-                    <%= form.submit "Save review note" %>
-                  <% end %>
-                <% end %>
-                <% if row[:review_flags].any? %>
-                  <div><small><%= row[:review_flags].join(", ").humanize %></small></div>
-                <% end %>
-              </td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
     </details>
-  <% end %>
+  </section>
 
   <% unless @pairing_audit.keyed %>
     <p>Key alignment is unavailable without corresponding selected URI List outputs on both sides.
