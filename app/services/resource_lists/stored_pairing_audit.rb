@@ -99,7 +99,7 @@ module ResourceLists
 
     def observed_comparison(ordered, metadata, warnings)
       unless ordered.all? { |entry| entry[:valid] && entry[:observed_urls].is_a?(Array) }
-        warnings << "Original website order unavailable: refresh URL Lists with a supported href XPath to capture it"
+        warnings << "Original website order was not recorded for both selected URL Lists; the next normal extraction can capture it"
         return nil
       end
 
