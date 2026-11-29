@@ -34,12 +34,12 @@ module ResourceLists
       return nil unless values.is_a?(Array) && values.any? && values.all? { |v| v.is_a?(String) && v.match?(ISO_DATE) }
       values.each { |v| Date.iso8601(v) }
       dates = values.uniq.sort
-      { date_sort: dates.first[0, 16], date_display: dates.first, date_count: dates.size }
+      { date_sort: dates.first[0, 16], date_display: dates.first, date_count: dates.size, date_values: dates }
     rescue JSON::ParserError
       begin
         return nil unless cache.match?(ISO_DATE)
         Date.iso8601(cache)
-        { date_sort: cache[0, 16], date_display: cache, date_count: 1 }
+        { date_sort: cache[0, 16], date_display: cache, date_count: 1, date_values: [cache] }
       rescue Date::Error
         nil
       end
