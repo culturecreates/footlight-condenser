@@ -50,6 +50,23 @@ If only one side exists with a different proposed URI, flag the unresolved ident
 compatibility. The existing ReviewedImportManifest continues to block proposals that
 would conflict with preserved identity, and no import or RDF rewrite occurs from an audit.
 
+## Shared bilingual Event Date evidence
+
+Event Dates are language-independent even when selected Dates Statements are
+saved only on one language's Webpage. The read-only pairing audit can project
+saved date evidence to the other language *only* when the destination Website
+contains exactly two Event Webpages sharing an RDF identity: one EN and one FR,
+and both are in the selected audit inventory. The UI labels this as
+"Shared event date" and identifies which language supplied the original
+Statement. No Statement is created or refreshed, and no date is invented.
+
+When both sides have directly saved Dates, retain each side's observations.
+If the full normalized date arrays disagree, mark a date discrepancy and
+inspect both Statements; never overwrite or auto-reconcile. With more than two
+owners of the same identity, do not project. Before confirmed identity exists,
+dates can still contribute independent candidate alignment evidence, but must
+never be copied merely from positional similarity or a proposed URI key.
+
 ## Date evidence
 
 Use only already-saved, selected, website-scoped Event `Dates` outputs. Preserve original date strings and the extracted calendar date/time rather than silently inventing timezone conversions. Date evidence may be absent, ambiguous, stale or multi-valued. Sort within each independent language by the earliest interpretable date, and place unknown dates last; include count/coverage and preserve original website position in details. Same-date/time shows remain separate; date equality is weak candidate evidence, not a uniqueness constraint.
