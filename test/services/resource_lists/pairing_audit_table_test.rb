@@ -23,6 +23,7 @@ class PairingAuditTableTest < ActiveSupport::TestCase
     end
     rows[24][:fr] = []
     rows[70][:status] = "ambiguous"
+    baseline = rows.deep_dup
     source = comparison(rows)
     first = ResourceLists::PairingAuditTable.call(comparison: source)
     third = ResourceLists::PairingAuditTable.call(comparison: source, page: "3")
@@ -36,8 +37,10 @@ class PairingAuditTableTest < ActiveSupport::TestCase
     assert_equal 1, missing.filtered_count
     assert_equal 71, ambiguous.rows.first[:index]
     assert_equal 125, source.rows.length
-    assert_equal "candidate_pair", source.rows[70][:status]
+    assert_equal "ambiguous", source.rows[70][:status]
+    assert_equal "candidate_pair", source.rows[0][:status]
     assert_equal [], source.rows[24][:fr]
+    assert_equal baseline, source.rows
   end
 
   test "search includes URL title and RDF identity and doesn't fabricate metadata" do
