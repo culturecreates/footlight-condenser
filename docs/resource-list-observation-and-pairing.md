@@ -50,6 +50,21 @@ If only one side exists with a different proposed URI, flag the unresolved ident
 compatibility. The existing ReviewedImportManifest continues to block proposals that
 would conflict with preserved identity, and no import or RDF rewrite occurs from an audit.
 
+## Exact Dates Statement provenance in pairing review
+
+A saved date used directly or inherited through shared RDF identity retains its
+originating Event Dates Statement ID, Source ID, owning Event Webpage ID/URL,
+and the Statement's cache-refreshed timestamp. The detail panel links to these
+records. An EN row inheriting French dates points to the **same French Statement**
+rather than fabricating an English extraction. A conflicting bilingual date
+shows each side's original Statement.
+
+The owning Event Webpage URL does not necessarily identify every document
+fetched inside a multi-step DSL (for example, an explicit `url=` step). Do not
+label that URL as the exact fetched resource without recorded per-step fetch
+provenance. Identity-inherited dates are **dependent evidence**; they must not
+increase the independent confidence of the same inferred bilingual pairing.
+
 ## Shared bilingual Event Date evidence
 
 Event Dates are language-independent even when selected Dates Statements are
