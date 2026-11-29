@@ -45,6 +45,35 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
     assert_equal before, @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
   end
 
+  test "bilingual missing counterpart requires review without failing valid extraction" do
+    french = @website.webpages.create!(url: "https://example.org/fr/spectacles", language: "fr",
+      rdfs_class: @list_class, rdf_uri: "urn:qa:fr-list")
+    @list.statements.each do |statement|
+      french.statements.create!(source: statement.source, selected_individual: true,
+        status: "ok", cache: "unchanged-fr")
+    end
+
+    outputs = {
+      ["en", "Webpage URL List"] => ["https://example.org/shows/a", "https://example.org/shows/b"],
+      ["en", "URI List"] => ["footlight:qa-calendar-com_a", "footlight:qa-calendar-com_b"],
+      ["fr", "Webpage URL List"] => ["https://example.org/fr/spectacles/a"],
+      ["fr", "URI List"] => ["footlight:qa-calendar-com_a"],
+      ["en", "RDF Class"] => ["Event"], ["fr", "RDF Class"] => ["Event"]
+    }
+    tested = ResourceLists::GroupTest.call(website: @website,
+      extractor: ->(page, source, _) { outputs.fetch([page.language, source.property.label]) })
+
+    assert_equal "passed", tested.status
+    assert_equal "passed", tested.details.dig(:verdicts, :extraction)
+    assert_equal "unverified", tested.details.dig(:verdicts, :discovery)
+    assert_equal "inconclusive", tested.details.dig(:verdicts, :pairing)
+    assert_equal "not_authorized", tested.details.dig(:verdicts, :import)
+    assert_equal 1, tested.details.dig(:pairing, :candidate_pairs)
+    assert_equal 1, tested.details.dig(:pairing, :en_unmatched_count)
+    assert_empty tested.details.fetch(:errors)
+    assert tested.details.dig(:pairing, :issues).any?
+  end
+
   test "empty URL and URI arrays are failures even when both sizes match" do
     values = @outputs.merge("Webpage URL List" => [], "URI List" => [])
     tested = result(values)
