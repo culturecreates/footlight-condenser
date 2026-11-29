@@ -280,6 +280,54 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_nil copy.schedule_every_days
   end
 
+  test "ResourceList group test is visible from filtered Sources and shows evidence of a passing run" do
+    website = Website.create!(name: "Test diagnostic site", seedurl: "test-diagnostic-com",
+      graph_name: "https://example.org/diagnostic", default_language: "en", distillator_mode: "shadow")
+    run = ResourceListTestRun.create!(website: website, status: "passed", started_at: 1.minute.ago,
+      completed_at: Time.current, details: {
+        page_count: 1, sources_passed: 3, sources_total: 3, discovered_urls: 1,
+        errors: [], import_authorized: false,
+        pages: [{ webpage_id: 123, language: "en", url: "https://example.org/calendar",
+          status: "passed", results: {
+            "Webpage URL List" => { source_id: 321, status: "passed", count: 1,
+              values: ["https://example.org/event-one"] },
+            "URI List" => { source_id: 322, status: "passed", count: 1,
+              values: ["footlight:test-diagnostic-com_event-one"] },
+            "RDF Class" => { source_id: 323, status: "passed", count: 1, values: ["Event"] }
+          } }] })
+
+    get sources_url, params: { seedurl: website.seedurl, rdfs_class: "ResourceList", per_page: 100 }
+    assert_response :success
+    assert_select "#resource-list-group-actions form[action=?][method=post]",
+      run_resource_list_test_website_path(website), count: 1
+    assert_select "#resource-list-group-actions a[href=?]", resource_list_test_website_path(website)
+
+    get resource_list_test_website_url(website)
+    assert_response :success
+    assert_select "#resource-list-group-report", 1
+    assert_select "h2", text: /Passed/
+    assert_includes response.body, "https://example.org/event-one"
+    assert_includes response.body, "footlight:test-diagnostic-com_event-one"
+    assert_includes response.body, "All 1 values"
+    assert_includes response.body, "Import authorized:"
+    assert_equal "passed", run.reload.status
+  end
+
+  test "ResourceList group test action queues a diagnostic, never Strict import" do
+    site = Website.create!(name: "Diagnostic action", seedurl: "diagnostic-action-com",
+      graph_name: "https://example.org/diagnostic-action", default_language: "en",
+      distillator_mode: "shadow")
+    StrictPairingVerificationJob.expects(:perform_later).never
+    AddWebpagesJob.expects(:perform_later).never
+    ResourceListGroupTestJob.expects(:perform_later).once
+
+    assert_difference "ResourceListTestRun.count", 1 do
+      post run_resource_list_test_website_url(site)
+    end
+    assert_redirected_to resource_list_test_website_path(site)
+    assert_equal "queued", ResourceListTestRun.latest_for(site).status
+  end
+
   test "Resource List websites are listed separately and excluded from event transition selection" do
     site = Website.create!(name: "Gatineau preprocessing", seedurl: "gatineau-cloud-RList", graph_name: "https://example.org/lists", default_language: "fr", schedule_every_days: 1)
     get websites_url
