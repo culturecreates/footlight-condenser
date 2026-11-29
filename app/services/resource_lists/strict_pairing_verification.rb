@@ -26,7 +26,7 @@ module ResourceLists
       end
       configs = sources.map do |source|
         [source.id, source.language, source.updated_at&.iso8601(6),
-          source.property_id, source.algorithm_value, source.render_js, source.json_post]
+          source.property_id, source.algorithm_value, source.render_js, source.json_post?]
       end
       Digest::SHA256.hexdigest(JSON.generate([website.id, lists, configs]))
     end
