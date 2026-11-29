@@ -292,6 +292,11 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal "direct", pair[:fr].first.dig(:metadata, :date_provenance)
     assert_equal pair[:fr].first.dig(:metadata, :date_sort), pair[:en].first.dig(:metadata, :date_sort)
     assert_equal 2, pair[:en].first.dig(:metadata, :date_count)
+    assert_equal stmt.id, pair[:en].first.dig(:metadata, :date_statement_id)
+    assert_equal stmt.id, pair[:fr].first.dig(:metadata, :date_statement_id)
+    assert_equal fr_source.id, pair[:en].first.dig(:metadata, :date_source_id)
+    assert_equal fr_page.id, pair[:en].first.dig(:metadata, :date_webpage_id)
+    assert_equal fr_url, pair[:en].first.dig(:metadata, :date_statement_page_url)
     assert_equal 0, en_page.statements.count
     assert_equal stmt.cache, stmt.reload.cache
 
@@ -299,6 +304,11 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#check-pairing-keyed", text: /From French Event Dates Statement/
     assert_select "#check-pairing-keyed", text: /not independently extracted from English/
+    assert_select "#check-pairing-keyed a[href='#{statement_path(stmt)}']", minimum: 1
+    assert_select "#check-pairing-keyed a[href='#{webpage_path(fr_page)}']", minimum: 1
+    assert_select "#check-pairing-keyed a[href='#{source_path(fr_source)}']", minimum: 1
+    assert_select "#check-pairing-keyed a[href='#{fr_url}']", minimum: 1
+    assert_select "#check-pairing-keyed", text: /Statement owner; DSL may have fetched a different document/
   end
 
   test "different saved EN FR dates on the same identity remain direct and visibly disagree" do
