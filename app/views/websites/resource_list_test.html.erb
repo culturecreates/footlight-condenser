@@ -13,6 +13,8 @@
   <% if (run = @resource_list_test_run) %>
     <% details = run.details || {} %>
     <% pages = Array(details["pages"]) %>
+    <% pairing = details["pairing"] || {} %>
+    <% verdicts = details["verdicts"] || {} %>
     <section class="cache-detail-card" aria-live="polite">
       <h2>Latest run #<%= run.id %> — <%= run.status.humanize %></h2>
       <p><strong>Started:</strong> <%= run.started_at || "Queued" %> ·
@@ -22,10 +24,31 @@
           <%= details["page_count"] || 0 %> ResourceList pages ·
           <%= details["discovered_urls"] || 0 %> distinct event URLs</p>
       <% end %>
+      <% if verdicts.any? %>
+        <p class="resource-list-verdicts">
+          <strong>Extraction:</strong> <%= verdicts["extraction"].to_s.humanize %> ·
+          <strong>Discovery:</strong> <%= verdicts["discovery"].to_s.humanize %> ·
+          <strong>Pairing:</strong> <%= verdicts["pairing"].to_s.humanize %> ·
+          <strong>Vetting:</strong> <%= verdicts["vetting"].to_s.humanize %> ·
+          <strong>Import:</strong> Not authorized
+        </p>
+      <% end %>
+      <% if Array(pairing["issues"]).any? %>
+        <div class="resource-list-test-pairing" role="status">
+          <strong>Pairing needs review</strong>
+          <% if pairing["candidate_pairs"] %>
+            · <%= pairing["candidate_pairs"] %> shared key candidates
+            · <%= pairing["en_unmatched_count"] %> unmatched EN
+            · <%= pairing["fr_unmatched_count"] %> unmatched FR
+          <% end %>
+          <p><%= pairing["issues"].join("; ") %>.
+            <%= link_to "Check pairing", check_pairing_website_path(@website) %></p>
+        </div>
+      <% end %>
       <% if run.error_message.present? %><p><strong>Run failed:</strong> <%= run.error_message %></p><% end %>
       <% if Array(details["errors"]).any? %>
         <div class="resource-list-test-errors" role="alert">
-          <h3>Blocking errors (<%= details["errors"].size %>)</h3>
+          <h3>Extraction errors (<%= details["errors"].size %>)</h3>
           <ul><% details["errors"].each do |error| %><li><%= error %></li><% end %></ul>
         </div>
       <% end %>
