@@ -45,6 +45,20 @@ class WebsitesController < ApplicationController
     end
 
     @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
+    @pairing_tables = %w[natural keyed].to_h do |mode|
+      comparison = @pairing_audit.public_send(mode)
+      [mode, comparison && ResourceLists::PairingAuditTable.call(comparison: comparison,
+        query: params[:q], filter: params[:status_filter], page: params[:page])]
+    end
+
+    if request.format.csv?
+      mode = params[:mode].presence_in(%w[natural keyed]) || "natural"
+      table = @pairing_tables.fetch(mode)
+      return head :unprocessable_entity unless table
+
+      filename = "pairing-#{@website.seedurl.to_s.gsub(/[^a-zA-Z0-9_-]/, "-")}-#{mode}.csv"
+      send_data table.csv, filename: filename, type: "text/csv; charset=utf-8", disposition: "attachment"
+    end
   end
 
   def test_api
