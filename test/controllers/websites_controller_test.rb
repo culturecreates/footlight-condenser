@@ -47,7 +47,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     get website_path(@website)
     assert_response :success
     assert_select 'a[href="#website-qa-copy"]', text: "Create QA copy", count: 1
-    assert_select '#website-qa-copy form[action="#{copy_for_qa_website_path(@website)}"]', count: 1
+    assert_select "#website-qa-copy form[action='#{copy_for_qa_website_path(@website)}']", count: 1
     assert_select '#website-qa-copy input[name="test_copy_seedurl"]', count: 1
 
     copy = Websites::CreateTestCopy.call(source: @website).website
@@ -421,7 +421,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
 
   test "should create website" do
     assert_difference('Website.count') do
-      post websites_url, params: { website: { name: @website.name, seedurl: @website.seedurl, distillator_mode: "shadow" } }
+      post websites_url, params: { website: { name: "New QA website", seedurl: "created-website-qa", graph_name: "https://example.org/created-website-qa", default_language: "en", distillator_mode: "shadow" } }
     end
 
     assert_redirected_to website_url(Website.last)
@@ -1358,13 +1358,13 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
   test "index composes filtering with sorting" do
     Website.create!(
       name: "compose sort b",
-      seedurl: "compose-seed",
+      seedurl: "compose-seed-b",
       graph_name: "http://example.com/compose-b",
       default_language: "en"
     )
     Website.create!(
       name: "compose sort a",
-      seedurl: "compose-seed",
+      seedurl: "compose-seed-a",
       graph_name: "http://example.com/compose-a",
       default_language: "en"
     )
