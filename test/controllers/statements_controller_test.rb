@@ -566,7 +566,7 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
 
   test "should REFRESH webpage" do
     patch refresh_webpage_statements_path(url: webpages(:six).url)
-    assert_redirected_to webpage_statements_path(url: webpages(:six).url)
+    assert_redirected_to webpage_statements_path(url: webpages(:six).url, website_id: webpages(:six).website_id)
   end
 
   test "refresh_webpage keeps html notice compact for nested distillator abort payloads" do
@@ -614,7 +614,7 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
       patch refresh_webpage_statements_path(url: webpages(:six).url)
     end
 
-    assert_redirected_to webpage_statements_path(url: webpages(:six).url)
+    assert_redirected_to webpage_statements_path(url: webpages(:six).url, website_id: webpages(:six).website_id)
     assert_match(/Refresh completed with 3 errors\./, flash[:notice].to_s)
     assert_match(/phantomjs_unavailable/, flash[:notice].to_s)
     assert_no_match(/renderer_fallback/, flash[:notice].to_s)
