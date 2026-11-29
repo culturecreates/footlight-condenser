@@ -26,6 +26,16 @@ class AddWebpagesJobTest < ActiveJob::TestCase
     ActiveJob::Base.queue_adapter = @previous_queue_adapter
   end
 
+  test "Strict mode refuses a direct Event import without a verified bilingual run" do
+    @resource_list_page.website.update!(pairing_verification_mode: "strict")
+    assert_no_difference("Webpage.count") do
+      error = assert_raises(AddWebpagesJob::InvalidResourceListError) do
+        AddWebpagesJob.perform_now(@resource_list_page.id, refresh_new: false)
+      end
+      assert_match(/verified bilingual Dates snapshot/, error.message)
+    end
+  end
+
   test "valid list creates webpages and enqueues refreshes" do
     assert_difference("Webpage.count", 2) do
       AddWebpagesJob.perform_now(@resource_list_page.url)
