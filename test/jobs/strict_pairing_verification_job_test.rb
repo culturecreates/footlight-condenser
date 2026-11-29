@@ -17,7 +17,7 @@ class StrictPairingVerificationJobTest < ActiveJob::TestCase
     ActiveJob::Base.queue_adapter = @original_queue_adapter
   end
 
-  test "verified snapshot records evidence and enqueues imports for both languages" do
+  test "verified snapshot records evidence without authorizing imports" do
     result = ResourceLists::StrictPairingVerification::Result.new(status: "verified",
       digest: "a" * 64, list_ids: [111, 222], reason: nil,
       rows: [{ key: "urn:event:1", status: "agree",
@@ -25,15 +25,14 @@ class StrictPairingVerificationJobTest < ActiveJob::TestCase
         fr: { url: "https://example.org/fr/1", dates: ["2027-05-12"] } }])
     ResourceLists::StrictPairingVerification.expects(:call).with(website: @site).returns(result)
     assert_difference("PairingVerificationRun.count", 1) do
-      assert_enqueued_jobs 2, only: AddWebpagesJob do
+      assert_no_enqueued_jobs only: AddWebpagesJob do
         StrictPairingVerificationJob.perform_now(@site.id)
       end
     end
     run = PairingVerificationRun.latest_for(@site)
     assert_equal "verified", run.status
     assert_equal ["agree"], run.details.fetch("rows").map { |item| item["status"] }
-    enqueued = enqueued_jobs.select { |job| job[:job] == AddWebpagesJob }
-    assert_equal [111, 222], enqueued.map { |job| job[:args].first }.sort
+    assert_equal [111, 222], run.details.fetch("list_ids")
   end
 
   test "conflicting dates record blocker without enqueuing imports" do
