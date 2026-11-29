@@ -7,7 +7,7 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:copy_for_qa, :preview_multilingual_pairing, :check_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
 
   # POST /websites/:id/copy_for_qa — creates a disabled, unpublished website.
   def copy_for_qa
@@ -45,6 +45,15 @@ class WebsitesController < ApplicationController
     end
 
     @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
+    @latest_pairing_verification = PairingVerificationRun.latest_for(@website)
+    if @latest_pairing_verification
+      date_sources = Source.joins(:property).where(website_id: @website.id, selected: true,
+        properties: { label: "Dates", rdfs_class_id: RdfsClass.find_by(name: "Event")&.id })
+        .where(language: ["en", "fr", ""]).includes(:property).order(:id).to_a
+      current_digest = ResourceLists::StrictPairingVerification.snapshot_digest(
+        website: @website, audit: @pairing_audit, sources: date_sources)
+      @pairing_verification_current = @latest_pairing_verification.snapshot_digest == current_digest
+    end
     @pairing_decisions = PairingReviewDecision.latest_for(@website)
     @pairing_review_statuses = ResourceLists::PairingReviewStatus.call(website: @website,
       audit: @pairing_audit, decisions: @pairing_decisions)
@@ -68,6 +77,20 @@ class WebsitesController < ApplicationController
       # Add the UTF-8 BOM only at the download boundary; keep Result#csv standard CSV.
       send_data "\uFEFF#{table.csv}", filename: filename, type: "text/csv; charset=utf-8", disposition: "attachment"
     end
+  end
+
+  # The QA button queues the same job used after scheduled ResourceList refresh.
+  def run_strict_pairing
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+    return redirect_to check_pairing_website_path(@website),
+      alert: "Select Strict verification in Website settings first.", status: :see_other unless
+      @website.strict_pairing_verification?
+
+    StrictPairingVerificationJob.perform_later(@website.id)
+    redirect_to check_pairing_website_path(@website),
+      notice: "Strict bilingual Dates verification queued.", status: :see_other
   end
 
   # POST /websites/:id/verify_pairing_date — independent, ephemeral DSL
