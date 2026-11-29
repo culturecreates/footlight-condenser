@@ -53,7 +53,8 @@
                 <dt>Title</dt><dd><%= item.dig(:metadata, :title).presence || "Not stored" %></dd>
                 <dt>URL</dt><dd><%= link_to item.fetch(:url), item.fetch(:url), target: "_blank", rel: "noopener noreferrer" %></dd>
                 <dt>RDF URI</dt><dd><code><%= item.dig(:metadata, :rdf_uri).presence || "Not stored" %></code></dd>
-                <dt>Source</dt><dd>List #<%= item[:page] %> · position <%= item[:position] %></dd>
+                <% if item.dig(:metadata, :date_display).present? %><dt>Saved date</dt><dd><%= item.dig(:metadata, :date_display) %> (<%= item.dig(:metadata, :date_count) %> date values)</dd><% end %>
+                <dt>Source</dt><dd>List #<%= item[:page] %> · original position <%= item[:original_position] || item[:position] %><% if item[:original_position] && item[:original_position] != item[:position] %> · displayed position <%= item[:position] %><% end %></dd>
               </dl>
             <% end %>
             <% if row.fetch(language).empty? %><p>No URL in this saved list.</p><% end %>
@@ -67,6 +68,9 @@
             <% if row[:position_difference] %>
               <p>Different stored RDF URIs at this position (informational only).</p>
             <% end %>
+            <% if mode == "observed_date" %>
+              <p>Sorting does not infer a correspondence. Inspect saved dates and choose a French counterpart deliberately.</p>
+            <% end %>
           <% end %>
           <% if row[:key].present? %><p>Candidate key: <code class="pairing-review-long"><%= row[:key] %></code></p><% end %>
           <% if row[:review_flags].any? %>
@@ -79,7 +83,7 @@
               <p class="operator-status operator-status--review"><%= issue %></p>
             <% end %>
           <% end %>
-          <% if mode == "observed" %>
+          <% if %w[observed observed_date].include?(mode) %>
             <p>Observed entries are evidence, not reviewed URL pairs. Review against the selected URL List inventory before confirming any counterpart.</p>
           <% elsif en_item %>
             <p>To review a pair, deliberately select its French counterpart; list position is not a suggestion.</p>
