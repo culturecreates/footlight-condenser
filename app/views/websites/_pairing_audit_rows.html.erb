@@ -73,6 +73,10 @@
             <% end %>
           <% end %>
           <% if row[:key].present? %><p>Candidate key: <code class="pairing-review-long"><%= row[:key] %></code></p><% end %>
+          <% if row[:identity_note].present? %>
+            <p><strong>Identity preservation:</strong> <%= row[:identity_note] %>.
+              This is a proposed-minting mismatch, not a disagreement between the existing English and French RDF identities.</p>
+          <% end %>
           <% if row[:review_flags].any? %>
             <p><strong>Review flags:</strong> <%= row[:review_flags].join(", ").humanize %></p>
           <% end %>
