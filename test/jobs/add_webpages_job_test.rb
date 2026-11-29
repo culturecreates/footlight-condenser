@@ -12,7 +12,7 @@ class AddWebpagesJobTest < ActiveJob::TestCase
     list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
     site = Website.create!(name: "ResourceList import test", seedurl: "resource-list-import-test",
       graph_name: "https://example.org/resource-list", default_language: "en")
-    @resource_list_page = site.webpages.create!(url: "https://fixtures.example/resource-list",
+    @resource_list_page = site.webpages.create!(url: "https://fixtures.example/resource-list-job-qa",
       rdf_uri: "adr:resource-list", language: "en", rdfs_class: list_class)
     @rdf_class_statement = build_list_statement(list_class, AddWebpagesJob::RDF_CLASS_LABEL,
       "manual=Event", "Event")
