@@ -116,7 +116,9 @@ module ResourceLists
         rdf_uri: value && (value[:rdf_uri] || value["rdf_uri"]),
         date_sort: value && (value[:date_sort] || value["date_sort"]),
         date_display: value && (value[:date_display] || value["date_display"]),
-        date_count: value && (value[:date_count] || value["date_count"]) }
+        date_count: value && (value[:date_count] || value["date_count"]),
+        date_provenance: value && (value[:date_provenance] || value["date_provenance"]),
+        date_conflict: value && (value[:date_conflict] || value["date_conflict"]) }
     end
 
     def natural_rows(records)
