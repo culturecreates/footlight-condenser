@@ -1,0 +1,91 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class PairingAuditTableTest < ActiveSupport::TestCase
+  self.fixture_table_names = []
+
+  FakeComparison = Struct.new(:rows, :mode, keyword_init: true)
+
+  def item(language, number, rdf_uri: nil, title: nil)
+    { url: "https://example.org/#{language}/event-#{number}", page: "page-1",
+      position: number, metadata: { rdf_uri: rdf_uri, title: title } }
+  end
+
+  def comparison(rows, mode: "keyed")
+    FakeComparison.new(rows: rows, mode: mode)
+  end
+
+  test "large audits are bounded and filters do not mutate the canonical rows" do
+    rows = (1..125).map do |n|
+      { index: n, key: "key-#{n}", status: "candidate_pair",
+        en: [item("en", n)], fr: [item("fr", n)] }
+    end
+    rows[24][:fr] = []
+    rows[70][:status] = "ambiguous"
+    source = comparison(rows)
+    first = ResourceLists::PairingAuditTable.call(comparison: source)
+    third = ResourceLists::PairingAuditTable.call(comparison: source, page: "3")
+    missing = ResourceLists::PairingAuditTable.call(comparison: source, filter: "missing")
+    ambiguous = ResourceLists::PairingAuditTable.call(comparison: source, filter: "ambiguous")
+    assert_equal 50, first.rows.size
+    assert_equal [50, 51, 25], [first.rows.size,
+      ResourceLists::PairingAuditTable.call(comparison: source, page: 2).rows.first[:index], third.rows.size]
+    assert_equal 3, third.total_pages
+    assert_equal 25, missing.rows.first[:index]
+    assert_equal 1, missing.filtered_count
+    assert_equal 71, ambiguous.rows.first[:index]
+    assert_equal 125, source.rows.length
+    assert_equal "candidate_pair", source.rows[70][:status]
+    assert_equal [], source.rows[24][:fr]
+  end
+
+  test "search includes URL title and RDF identity and doesn't fabricate metadata" do
+    rows = [
+      { index: 1, key: "one", status: "candidate_pair",
+        en: [item("en", 1, title: "Dancing tonight", rdf_uri: "urn:dance")],
+        fr: [item("fr", 1, rdf_uri: "urn:dance")] },
+      { index: 2, key: "two", status: "candidate_pair",
+        en: [item("en", 2)], fr: [item("fr", 2)] }
+    ]
+    %w[Dancing urn:dance event-1].each do |value|
+      result = ResourceLists::PairingAuditTable.call(comparison: comparison(rows), query: value)
+      assert_equal 1, result.filtered_count
+    end
+    assert_equal 0, ResourceLists::PairingAuditTable.call(comparison: comparison(rows), query: "nonexistent").filtered_count
+    assert_nil rows.last[:en].first[:metadata][:title]
+  end
+
+  test "stored identity disagreements are visible without asserting a natural positional pairing" do
+    rows = [{ index: 1, key: nil, status: "visual_only",
+      en: [item("en", 1, rdf_uri: "urn:en")],
+      fr: [item("fr", 1, rdf_uri: "urn:fr")] }]
+    result = ResourceLists::PairingAuditTable.call(comparison: comparison(rows, mode: "natural"),
+      filter: "identity_conflicts")
+    assert_equal 1, result.filtered_count
+    assert_includes result.rows.first[:review_flags], "positional_identity_mismatch_unverified"
+    assert_equal "visual_only", rows.first[:status]
+  end
+
+  test "CSV includes only filtered rows and protects operator spreadsheet from formulas" do
+    rows = [
+      { index: 1, key: "safe", status: "candidate_pair",
+        en: [item("en", 1, title: "=IMPORTXML(1)")], fr: [item("fr", 1)] },
+      { index: 2, key: "other", status: "unkeyed", en: [item("en", 2)], fr: [] }
+    ]
+    audit = ResourceLists::PairingAuditTable.call(comparison: comparison(rows), filter: "missing")
+    csv = CSV.parse(audit.csv)
+    assert_equal ResourceLists::PairingAuditTable::CSV_HEADER, csv.first
+    assert_equal 2, csv.size
+    assert_equal "other", csv.last[2]
+    all = CSV.parse(ResourceLists::PairingAuditTable.call(comparison: comparison(rows)).csv)
+    assert_equal "'=IMPORTXML(1)", all[1][4]
+  end
+
+  test "invalid page and unknown filter are harmless" do
+    rows = [{ index: 1, key: nil, status: "visual_only", en: [item("en", 1)], fr: [item("fr", 1)] }]
+    result = ResourceLists::PairingAuditTable.call(comparison: comparison(rows), page: "garbage", filter: "whatever")
+    assert_equal 1, result.page
+    assert_equal "all", result.filter
+  end
+end
