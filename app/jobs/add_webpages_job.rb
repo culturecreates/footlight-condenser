@@ -8,7 +8,7 @@ class AddWebpagesJob < ApplicationJob
   WEBPAGE_URL_LIST_LABEL = 'Webpage URL List'
   InvalidResourceListError = Class.new(StandardError)
 
-  def perform(webpage_id_or_url, selected_only: false, refresh_new: true, expected_discovery: nil, monitoring_observation: nil)
+  def perform(webpage_id_or_url, selected_only: false, refresh_new: true, expected_discovery: nil, monitoring_observation: nil, verified_pairing_run_id: nil)
     webpages = Webpage.includes(:website)
     webpage = if webpage_id_or_url.is_a?(Integer)
       webpages.find_by(id: webpage_id_or_url)
@@ -38,6 +38,25 @@ class AddWebpagesJob < ApplicationJob
     end
 
     rdfs_class_name = discovery.class_name
+    # Strict sites can only import Event URLs from a verified, unchanged
+    # bilingual snapshot. Verification is never based on stored RDF identity.
+    target_website = webpage.discovery_target_website || webpage.website
+    if rdfs_class_name == "Event" && target_website.strict_pairing_verification?
+      run = PairingVerificationRun.find_by(id: verified_pairing_run_id, website_id: target_website.id,
+        status: "verified")
+      raise InvalidResourceListError, "Strict pairing requires a verified bilingual Dates snapshot" unless run
+      audit = ResourceLists::StoredPairingAudit.call(website: target_website)
+      sources = Source.joins(:property).where(website_id: target_website.id,
+        selected: true, properties: { label: "Dates",
+          rdfs_class_id: RdfsClass.find_by(name: "Event")&.id })
+        .where(language: ["en", "fr", ""]).includes(:property).order(:id).to_a
+      digest = ResourceLists::StrictPairingVerification.snapshot_digest(
+        website: target_website, audit: audit, sources: sources)
+      unless digest == run.snapshot_digest && Array(run.details["list_ids"]).include?(webpage.id) &&
+          run.created_at >= 48.hours.ago
+        raise InvalidResourceListError, "Strict verification expired or inventory changed; awaiting re-verification"
+      end
+    end
     statements = webpage.statements.includes(source: :property)
     if selected_only
       statements = statements.joins(:source).where(selected_individual: true, sources: { selected: true, website_id: webpage.website_id })
