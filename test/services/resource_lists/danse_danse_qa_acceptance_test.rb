@@ -40,9 +40,16 @@ module ResourceLists
         website.id == @qa.id && fetch_mode == :internal && plan.pages.size == 2
       }.returns(snapshot)
       probe = mock("independent Dates probe")
-      candidates.each do |candidate|
-        probe.expects(:call).once.with(website: @qa, candidate: candidate)
-          .returns(EventDatesProbe::Result.new(status: "dated", dates: dates, evidence: {}))
+      if candidates.size == 2 && candidates.map(&:language).sort == %w[en fr] &&
+          candidates.map(&:proposed_rdf_uri).uniq.one?
+        candidates.each do |candidate|
+          probe.expects(:call).once.with(website: @qa, candidate: candidate)
+            .returns(EventDatesProbe::Result.new(status: "dated", dates: dates, evidence: {}))
+        end
+      else
+        # Invalid groups must be rejected before probing Dates. Checking the
+        # absence of calls is part of this fail-closed acceptance contract.
+        probe.expects(:call).never
       end
       baseline = [@qa.webpages.order(:id).pluck(:id, :url, :rdf_uri),
         Statement.order(:id).pluck(:id, :cache), @qa.reload.attributes,
