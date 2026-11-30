@@ -138,6 +138,22 @@ class RunDanseDanseQaScriptTest < Minitest::Test
     assert_equal ["exec", "ruby", "script/support/run_danse_danse_qa.rb"], calls_to_rails.first["args"]
   end
 
+  def test_inspect_uses_same_verified_database_and_read_only_entrypoint
+    _, err, status = run_script("--inspect")
+    assert status.success?, err
+    runs = calls.select { |entry| entry["command"] == "bundle" }
+    assert_equal 1, runs.size
+    assert_equal "footlight-condenser_development", runs.first["safe_db"]
+    assert_equal ["exec", "ruby", "script/support/run_danse_danse_qa.rb", "--inspect"], runs.first["args"]
+  end
+
+  def test_inspect_cannot_override_schema_gate
+    _, err, status = run_script("--inspect", env: { "FAKE_MISSING_COLUMNS" => "resource_list_refresh_plan" })
+    assert_equal 1, status.exitstatus
+    assert_match(/NOT READY/, err)
+    refute calls.any? { |entry| entry["command"] == "bundle" }
+  end
+
   def test_no_match_fails_without_running_rails
     _, err, status = run_script(env: { "FAKE_MATCHES" => "" })
     assert_equal 1, status.exitstatus
