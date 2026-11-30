@@ -148,7 +148,14 @@ unscheduled state, and development metadata. It tries local ports 5433 and
 5432 (or the explicitly supplied port), refuses production/test databases,
 and fails without running Rails if none or several match. `--status` performs
 read-only local metadata checks without network fetching or Rails loading.
-Selection does not change the database or create a QA copy. The wrapper
+Selection does not change the database or create a QA copy. Before printing
+`READY` or loading Rails, the wrapper checks the required Website columns,
+coordinated-refresh tables and migration receipts (`20261130090000` and
+`20261130100000`). A restored QA database can contain the correct website but
+lack this new schema: that is reported as `NOT READY`, with the missing items
+listed. **No automatic migration or schema reload is attempted.** Updating the
+persistent QA schema is a separate reviewed operation, not part of the live
+preflight. The wrapper
 also requires the existing linked, unscheduled
 shadow QA copy. It never changes Website configuration, Statements, Event
 Webpages, or queues an import. A live fetch may update the shared fetch cache.
