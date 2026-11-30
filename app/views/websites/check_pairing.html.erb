@@ -77,7 +77,11 @@
         <summary>Inspect <%= @live_pairing_table.filtered_count %> of <%= @live_pairing_table.total_rows %> candidates</summary>
         <div class="pairing-live-scroll" role="region" aria-label="Live pairing candidates" tabindex="0">
           <table class="cache-table website-index-table pairing-review-table pairing-live-table">
-            <thead><tr><th>Event</th><th>English</th><th>French</th><th>Evidence</th></tr></thead>
+            <thead><tr><th>Event</th><th>English</th><th>French</th>
+              <th><div class="pairing-density-heading"><span>Evidence</span>
+                <%= render "pairing_density_toggle", pairing_density: pairing_density, table: @live_pairing_table,
+                  anchor: "live-diagnostic-pairing", visual_order: visual_order %>
+              </div></th></tr></thead>
           <tbody>
             <% @live_pairing_table.rows.each do |row| %>
               <% en_url = row[:en].first&.dig(:url) %>
@@ -104,8 +108,8 @@
         </div>
         <% if @live_pairing_table.total_pages > 1 %>
           <p>Page <%= @live_pairing_table.page %> of <%= @live_pairing_table.total_pages %>.
-            <%= link_to "Previous", check_pairing_website_path(@website, page: @live_pairing_table.page - 1, anchor: "live-diagnostic-pairing") if @live_pairing_table.page > 1 %>
-            <%= link_to "Next", check_pairing_website_path(@website, page: @live_pairing_table.page + 1, anchor: "live-diagnostic-pairing") if @live_pairing_table.page < @live_pairing_table.total_pages %></p>
+            <%= link_to "Previous", check_pairing_website_path(@website, page: @live_pairing_table.page - 1, density: (pairing_density == "tight" ? "tight" : nil), anchor: "live-diagnostic-pairing") if @live_pairing_table.page > 1 %>
+            <%= link_to "Next", check_pairing_website_path(@website, page: @live_pairing_table.page + 1, density: (pairing_density == "tight" ? "tight" : nil), anchor: "live-diagnostic-pairing") if @live_pairing_table.page < @live_pairing_table.total_pages %></p>
         <% end %>
       </details>
     </section>
@@ -205,12 +209,7 @@
         <% else %>
           <%= table.issue_counts.fetch("needs_review") %> flagged for review ·
         <% end %>
-        <%= link_to "Export CSV", check_pairing_website_path(@website, format: :csv, mode: mode, q: table.query, status_filter: table.filter) %> ·
-        <%= link_to(pairing_density == "tight" ? "Comfortable rows" : "Tight rows",
-          check_pairing_website_path(@website, q: params[:q], status_filter: params[:status_filter],
-            page: table.page, density: (pairing_density == "tight" ? nil : "tight"), visual_order: visual_order,
-            anchor: "check-pairing-#{mode}"), class: "pairing-density-switch",
-          aria: { label: pairing_density == "tight" ? "Use comfortable pairing rows" : "Use tight pairing rows" }) %>
+        <%= link_to "Export CSV", check_pairing_website_path(@website, format: :csv, mode: mode, q: table.query, status_filter: table.filter) %>
       </p>
       <p>Page <%= table.page %> of <%= table.total_pages %> (<%= ResourceLists::PairingAuditTable::PAGE_SIZE %> rows per page).
         <% if table.page > 1 %>
@@ -228,7 +227,10 @@
             <th scope="col">French</th>
             <th scope="col"><%= mode == "keyed" ? "Pairing" : "Position" %></th>
             <th scope="col">Review</th>
-            <th scope="col">Details</th>
+            <th scope="col"><div class="pairing-density-heading"><span>Details</span>
+               <%= render "pairing_density_toggle", pairing_density: pairing_density, table: table,
+                 anchor: "check-pairing-#{mode}", visual_order: visual_order %>
+             </div></th>
           </tr></thead>
           <tbody><%= render "pairing_audit_rows", table: table, mode: mode %></tbody>
         </table>
