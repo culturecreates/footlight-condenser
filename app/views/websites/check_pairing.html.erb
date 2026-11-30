@@ -75,8 +75,9 @@
         have not been established. Review decisions still use saved ResourceList evidence.</p>
       <details open id="live-diagnostic-pairing-rows">
         <summary>Inspect <%= @live_pairing_table.filtered_count %> of <%= @live_pairing_table.total_rows %> candidates</summary>
-        <table class="cache-table website-index-table pairing-review-table">
-          <thead><tr><th>Event</th><th>English</th><th>French</th><th>Evidence</th></tr></thead>
+        <div class="pairing-live-scroll" role="region" aria-label="Live pairing candidates" tabindex="0">
+          <table class="cache-table website-index-table pairing-review-table pairing-live-table">
+            <thead><tr><th>Event</th><th>English</th><th>French</th><th>Evidence</th></tr></thead>
           <tbody>
             <% @live_pairing_table.rows.each do |row| %>
               <% en_url = row[:en].first&.dig(:url) %>
@@ -99,7 +100,8 @@
               </tr>
             <% end %>
           </tbody>
-        </table>
+          </table>
+        </div>
         <% if @live_pairing_table.total_pages > 1 %>
           <p>Page <%= @live_pairing_table.page %> of <%= @live_pairing_table.total_pages %>.
             <%= link_to "Previous", check_pairing_website_path(@website, page: @live_pairing_table.page - 1, anchor: "live-diagnostic-pairing") if @live_pairing_table.page > 1 %>
