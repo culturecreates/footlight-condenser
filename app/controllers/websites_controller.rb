@@ -71,6 +71,20 @@ class WebsitesController < ApplicationController
     @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
     @live_pairing_preview = ResourceLists::DiagnosticPairingPreview.call(
       website: @website, run: ResourceListTestRun.latest_for(@website))
+    # Titles are display labels from already-saved Event Webpages, not live
+    # pairing evidence. The diagnostic URL/URI arrays remain authoritative
+    # only for the separate read-only candidate preview.
+    @live_pairing_titles = {}
+    if @pairing_audit.natural
+      @pairing_audit.natural.rows.each do |row|
+        %i[en fr].each do |language|
+          row.fetch(language, []).each do |item|
+            title = item.dig(:metadata, :title)
+            @live_pairing_titles[item[:url]] = title if title.present?
+          end
+        end
+      end
+    end
     @live_pairing_table = if @live_pairing_preview
       ResourceLists::PairingAuditTable.call(comparison: @live_pairing_preview.comparison,
         query: params[:q], filter: params[:status_filter], page: params[:page])
