@@ -59,6 +59,14 @@ class WebsitesController < ApplicationController
       return head :forbidden
     end
     @resource_list_test_run = ResourceListTestRun.latest_for(@website)
+    respond_to do |format|
+      format.html
+      format.json do
+        response.headers["Cache-Control"] = "no-store"
+        render json: { run_id: @resource_list_test_run&.id,
+          status: @resource_list_test_run&.status || "not_run" }
+      end
+    end
   end
 
   # GET /websites/:id/check_pairing — uses saved selected ResourceList caches.
