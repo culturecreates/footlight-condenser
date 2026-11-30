@@ -1,4 +1,5 @@
 require "stringio"
+require "uri"
 module Dsl
   module Core
     class AlgorithmRunner
@@ -6,7 +7,7 @@ module Dsl
 
     HALT = Object.new
     CONTRACT_VERSION = "production_append_v1".freeze
-    SNAPSHOT_READ_ONLY_STEPS = %w[xpath xpath_sanitize if_xpath unless_xpath css manual time_zone].freeze
+    SNAPSHOT_READ_ONLY_STEPS = %w[xpath url_xpath xpath_sanitize if_xpath unless_xpath css manual time_zone].freeze
 
     StepTrace = Struct.new(
       :step,
@@ -322,6 +323,32 @@ module Dsl
 
         JSON.parse(data.body)
 
+      when 'url_xpath'
+        matches = execute_xpath(code)
+        return matches if abort_structure?(matches)
+
+        capture_raw_url_order(code, matches)
+        append_results(arr, normalize_event_urls(matches))
+
+      when '%%RL-URL%%'
+        urls = @scrape_opts[:rl_urls] || @scrape_opts['rl_urls']
+        raise ArgumentError, 'ResourceList URL Source results are unavailable' unless urls.is_a?(Array)
+        raise ArgumentError, '%%RL-URL%% must be the first DSL step' unless arr.empty?
+        urls.dup
+
+      when 'uri'
+        raise ArgumentError, 'Only uri="footlight" is supported' unless code.to_s.strip.delete('"\'') == 'footlight'
+        website = @scrape_opts[:website] || @scrape_opts['website']
+        seedurl = website&.seedurl || @scrape_opts[:seedurl] || @scrape_opts['seedurl']
+        raise ArgumentError, 'Website seedurl required for Footlight URIs' if seedurl.to_s.empty?
+        keys = @scrape_opts[:rl_identity_keys] || @scrape_opts['rl_identity_keys']
+        raise ArgumentError, 'URI keys must align with URLs' if keys && (!keys.is_a?(Array) || keys.size != arr.size)
+        arr.each_with_index.map do |event_url, index|
+          key = keys ? keys[index] : footlight_event_key(event_url)
+          raise ArgumentError, 'Missing Footlight identity key' unless key.is_a?(String) && key.match?(/\A[a-zA-Z0-9][a-zA-Z0-9_.-]*\z/)
+          "footlight:#{seedurl}_#{key}"
+        end
+
       when 'xpath'
         matches = execute_xpath(code)
         return matches if abort_structure?(matches)
@@ -540,6 +567,25 @@ module Dsl
 
       observations << { source_url: @url, xpath: code.to_s,
         hrefs: matches.map(&:to_s) }
+    end
+
+    def normalize_event_urls(hrefs)
+      base = @page.at_xpath("//base[@href]")&.[]("href") if @page.respond_to?(:at_xpath)
+      document_base = URI.join(@url, base.to_s).to_s if base.present?
+      document_base ||= @url
+      hrefs.map do |href|
+        uri = URI.join(document_base, href.to_s.strip)
+        raise ArgumentError, "Non-HTTP event URL: #{href}" unless %w[http https].include?(uri.scheme) && uri.host && uri.userinfo.nil?
+        uri.to_s
+      end.uniq # Ruby uniq keeps first occurrence and original website order.
+    end
+
+    def footlight_event_key(url)
+      uri = URI.parse(url.to_s)
+      raise ArgumentError, "Invalid event URL: #{url}" unless %w[http https].include?(uri.scheme) && uri.host && uri.userinfo.nil?
+      key = uri.path.to_s.split("/").reject(&:empty?).last
+      raise ArgumentError, "Cannot derive event identity from #{url}" if key.blank?
+      key
     end
 
     def execute_xpath(code)
