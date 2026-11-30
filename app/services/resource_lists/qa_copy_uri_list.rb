@@ -36,6 +36,17 @@ module ResourceLists
       qa_prefix = "http://kg.footlight.io/resource/#{@website.seedurl}_"
       return value if value.start_with?(qa_prefix)
 
+      # A new ResourceList DSL may generate identities directly in this QA
+      # site's namespace. Expand the CURIE without rehashing it. Legacy
+      # original-site identities still take the existing deterministic hash
+      # translation below, so cloned statements retain their identities.
+      qa_curie_prefix = "footlight:#{@website.seedurl}_"
+      if value.start_with?(qa_curie_prefix)
+        key = value.delete_prefix(qa_curie_prefix)
+        raise InvalidIdentity, "QA URI List has an invalid RDF identity key" unless key.match?(/\A[a-zA-Z0-9][a-zA-Z0-9_.-]*\z/)
+        return "#{qa_prefix}#{key}"
+      end
+
       seed = @website.test_copy_of_website.seedurl
       # Older DSLs sometimes use a domain-shaped prefix instead of a
       # normalized seedurl (site.ca rather than site-ca).
