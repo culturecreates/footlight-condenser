@@ -145,6 +145,88 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
   end
 
+  test "numbered dynamic RL and shortcut DSL pair, exclude proven past, reverse language mode and replay" do
+    @website.update!(resource_list_refresh_plan: [@fr, @en].to_h { |page|
+      [page.id.to_s, { "mode" => "numbered", "page_parameter" => "page",
+        "next_xpath" => "//a[@rel='next']/@href",
+        "terminal_xpath" => "//button[@aria-label='Next'][@disabled]", "max_pages" => 3 }] },
+      resource_list_language_mode: "bilingual")
+    [@fr, @en].each do |page|
+      page.update!(url: "https://example.org/#{page.language}/events?page=1")
+      page.statements.joins(source: :property).where(properties: { label: "Webpage URL List" }).first!
+        .source.update!(algorithm_value: "url_xpath=//article/a/@href")
+      page.statements.joins(source: :property).where(properties: { label: "URI List" }).first!
+        .source.update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    end
+    capture_pages = lambda do |single: false|
+      [@fr, @en].each do |page|
+        next if single && page.language != @website.default_language
+        per_page = page.language == "fr" ? [%w[a], %w[b old]] : [%w[b], %w[a old]]
+        per_page.each_with_index do |keys, index|
+          page_number = index + 1
+          url = "https://example.org/#{page.language}/events?page=#{page_number}"
+          rows = keys.map { |key| "<article><a href='#{event_url(page.language, key)}'>Event</a></article>" }.join
+          nav = page_number == 1 ? "<a rel='next' href='?page=2'>Next</a>" :
+            "<button aria-label='Next' disabled='disabled'>End</button>"
+          html = "<html><body>#{rows}#{nav}</body></html>"
+          Distillator::FetchService.expects(:fetch_result).once.with { |**args| args[:url] == url }
+            .returns(response(url, html))
+        end
+      end
+    end
+    dates = good_dates
+    probe_pages = lambda do |single: false|
+      [@fr, @en].each do |page|
+        next if single && page.language != @website.default_language
+        %w[a b old].each do |key|
+          @probe.expects(:call).once.with { |website:, candidate:|
+            website.id == @website.id && candidate.discovered_url == event_url(page.language, key)
+          }.returns(ResourceLists::EventDatesProbe::Result.new(
+            status: key == "old" ? "undated" : "dated",
+            dates: key == "old" ? [] : dates.fetch([page.language, key]),
+            evidence: { "proof" => "independent Date extraction",
+              "past_event" => (key == "old" ? { "kind" => "site_past_event_marker" } : nil) }))
+        end
+      end
+    end
+
+    capture_pages.call
+    probe_pages.call
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal 4, @website.webpages.event_pages.count
+    assert_equal 2, @website.resource_list_exclusions.count
+    assert_equal [event_url("fr", "a"), event_url("fr", "b")], JSON.parse(
+      @fr.statements.joins(source: :property).find_by!(properties: { label: "Webpage URL List" }).cache)
+    assert_equal [event_url("en", "b"), event_url("en", "a")], JSON.parse(
+      @en.statements.joins(source: :property).find_by!(properties: { label: "Webpage URL List" }).cache)
+    %w[a b].each do |key|
+      pages = @website.webpages.event_pages.where(url: [event_url("fr", key), event_url("en", key)])
+      assert_equal 2, pages.count
+      assert_equal 1, pages.distinct.count(:rdf_uri)
+    end
+    identities = @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+
+    @website.update!(resource_list_language_mode: "single")
+    capture_pages.call(single: true)
+    probe_pages.call(single: true)
+    assert_equal "imported", refresh.status
+    assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+    assert_equal 2, @website.resource_list_refresh_plan.keys.grep(/\\A\\d+\\z/).size
+
+    @website.update!(resource_list_language_mode: "bilingual")
+    capture_pages.call
+    probe_pages.call
+    assert_equal "imported", refresh.status
+    assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+
+    capture_pages.call
+    @probe.expects(:call).never
+    assert_equal "imported", refresh.status
+    assert_equal 2, @website.resource_list_exclusions.count
+    assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+  end
+
   test "out of order languages create one shared identity per pair and publish aligned lists atomically" do
     capture
     probe(good_dates)
