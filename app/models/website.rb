@@ -3,6 +3,7 @@ class Website < ApplicationRecord
   # They intentionally do not expose Distillator's internal execution naming.
   DISTILLATOR_MODES = %w[legacy shadow active].freeze
   PAIRING_VERIFICATION_MODES = %w[fast strict].freeze
+  RESOURCE_LIST_LANGUAGE_MODES = %w[all single bilingual].freeze
 
   belongs_to :test_copy_of_website, class_name: "Website", optional: true
   validates :seedurl, presence: true, uniqueness: { case_sensitive: false }
@@ -34,8 +35,28 @@ class Website < ApplicationRecord
   validates :pairing_verification_mode, inclusion: { in: PAIRING_VERIFICATION_MODES }
   validate :validate_resource_list_refresh_plan
 
+  # Store the reversible language switch alongside the reviewed per-list plan.
+  # The original list configurations remain present even in single-language mode.
+  def resource_list_language_mode
+    resource_list_refresh_plan.is_a?(Hash) ? resource_list_refresh_plan.fetch("__language_mode", "all") : "all"
+  end
+
+  def resource_list_language_mode=(mode)
+    data = resource_list_refresh_plan.is_a?(Hash) ? resource_list_refresh_plan.deep_dup : {}
+    mode == "all" ? data.delete("__language_mode") : data["__language_mode"] = mode
+    self.resource_list_refresh_plan = data
+  end
+
+  def active_resource_list_language?(language)
+    case resource_list_language_mode
+    when "single" then language == default_language
+    when "bilingual" then %w[en fr].include?(language)
+    else true
+    end
+  end
+
   def coordinated_resource_list_refresh?
-    resource_list_refresh_plan.is_a?(Hash) && resource_list_refresh_plan.any?
+    resource_list_refresh_plan.is_a?(Hash) && resource_list_refresh_plan.keys.any? { |id| id.match?(/\A\d+\z/) }
   end
 
   def resource_list_refresh_plan=(value)
@@ -45,7 +66,11 @@ class Website < ApplicationRecord
   end
 
   def validate_resource_list_refresh_plan
-    if (auto_pair_events? || exclude_past_events?) && !coordinated_resource_list_refresh?
+    unless RESOURCE_LIST_LANGUAGE_MODES.include?(resource_list_language_mode)
+      errors.add(:resource_list_language_mode, "must be all, single or bilingual")
+      return
+    end
+    if (auto_pair_events? || exclude_past_events? || resource_list_language_mode != "all") && !coordinated_resource_list_refresh?
       errors.add(:resource_list_refresh_plan, "is required for automatic pairing and undated-page exclusion")
     end
     return if resource_list_refresh_plan == {}
