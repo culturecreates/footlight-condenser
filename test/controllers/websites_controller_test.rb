@@ -333,6 +333,10 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#live-diagnostic-pairing", 1
     assert_select "#live-diagnostic-pairing td", text: /Candidate pair/i
+    assert_select "#live-diagnostic-pairing th", text: "Event"
+    assert_select "#live-diagnostic-pairing a", text: "English page"
+    assert_select "#live-diagnostic-pairing a", text: "French page"
+    assert_select "#live-diagnostic-pairing details summary", text: "Technical evidence"
     assert_select "h2", text: /Saved ResourceList audit/
     assert_includes response.body, "not the saved Statement caches"
     assert_includes response.body, "Import authorized: No"
