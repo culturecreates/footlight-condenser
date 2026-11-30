@@ -36,6 +36,22 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     assert_select "#resource-list-refresh form[action='#{refresh_resource_lists_website_path(@website)}']", count: 1
   end
 
+  test "language mode changes via website form without dropping retained ResourceList configuration" do
+    @website.update!(resource_list_refresh_plan: @plan, auto_pair_events: true)
+    patch website_path(@website), params: { website: { resource_list_language_mode: "single" } }
+    assert_redirected_to website_path(@website)
+    assert_equal "single", @website.reload.resource_list_language_mode
+    assert_equal @plan, @website.resource_list_refresh_plan.except("__language_mode")
+    patch website_path(@website), params: { website: { resource_list_language_mode: "all" } }
+    assert_redirected_to website_path(@website)
+    assert_equal "all", @website.reload.resource_list_language_mode
+    assert_equal @plan, @website.resource_list_refresh_plan
+    patch website_path(@website), params: { website: { resource_list_language_mode: "bilingual" } }
+    assert_response :success # Missing FR ResourceList must not enable an unsafe bilingual mode.
+    assert_equal "all", @website.reload.resource_list_language_mode
+    assert_equal @plan, @website.resource_list_refresh_plan
+  end
+
   test "invalid JSON and incomplete plans do not change saved settings" do
     ["{broken", JSON.generate("999" => { "mode" => "single" })].each do |config|
       patch website_path(@website), params: { website: { distillator_mode: "shadow", resource_list_refresh_plan: config } }
