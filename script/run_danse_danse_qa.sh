@@ -80,6 +80,42 @@ eligible() {
   [[ "$count" == 1 ]]
 }
 
+# Acceptance requires the current coordinated refresh schema. A restored
+# baseline can be a valid QA copy but NOT ready for this new feature. Check
+# explicitly rather than letting Website method_missing fail after Rails boots.
+required_schema() {
+  local database="$1" columns tables migrations
+  columns="$(psql_local -d "$database" -c "SELECT COALESCE(string_agg(required.name, ', ' ORDER BY required.name), '')
+    FROM (VALUES ('resource_list_refresh_plan'), ('auto_pair_events'),
+      ('exclude_past_events')) AS required(name)
+    WHERE NOT EXISTS (SELECT 1 FROM information_schema.columns c
+      WHERE c.table_schema='public' AND c.table_name='websites'
+        AND c.column_name=required.name);" 2>/dev/null)" || return 1
+  tables="$(psql_local -d "$database" -c "SELECT COALESCE(string_agg(required.name, ', ' ORDER BY required.name), '')
+    FROM (VALUES ('resource_list_exclusions'), ('resource_list_refresh_runs'),
+      ('resource_list_date_evidences')) AS required(name)
+    WHERE to_regclass('public.' || required.name) IS NULL;" 2>/dev/null)" || return 1
+  migrations="$(psql_local -d "$database" -c "SELECT CASE WHEN
+      to_regclass('public.schema_migrations') IS NULL
+      THEN 'schema_migrations missing'
+      ELSE '' END;" 2>/dev/null)" || return 1
+  if [[ -n "$columns" || -n "$tables" || -n "$migrations" ]]; then
+    [[ -z "$columns" ]] || echo "Missing Website columns: $columns" >&2
+    [[ -z "$tables" ]] || echo "Missing coordinated refresh tables: $tables" >&2
+    [[ -z "$migrations" ]] || echo "$migrations" >&2
+    return 1
+  fi
+  migrations="$(psql_local -d "$database" -c "SELECT COALESCE(string_agg(required.version, ', ' ORDER BY required.version), '')
+    FROM (VALUES ('20261130090000'), ('20261130100000')) AS required(version)
+    WHERE NOT EXISTS (SELECT 1 FROM schema_migrations sm
+      WHERE sm.version=required.version);" 2>/dev/null)" || return 1
+  if [[ -n "$migrations" ]]; then
+    echo "Missing required migrations: $migrations" >&2
+    return 1
+  fi
+  return 0
+}
+
 matches=()
 ports=(5433 5432)
 [[ -n "$PORT" ]] && ports=("$PORT")
@@ -119,6 +155,11 @@ fi
 PORT="${matches[0]%%:*}"
 DB="${matches[0]#*:}"
 printf 'Danse Danse QA: database=%s PostgreSQL=%s:%s environment=development\n' "$DB" "$SOCKET" "$PORT" >&2
+if ! required_schema "$DB"; then
+  echo "NOT READY: QA copy exists but its schema predates coordinated ResourceList refresh." >&2
+  echo "No migration, schema repair, import or website change was attempted." >&2
+  exit 1
+fi
 if $STATUS; then echo READY; exit 0; fi
 
 env -u PGHOSTADDR -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
