@@ -148,7 +148,7 @@ unscheduled state, and development metadata. It tries local ports 5433 and
 5432 (or the explicitly supplied port), refuses production/test databases,
 and fails without running Rails if none or several match. `--status` performs
 read-only local metadata checks without network fetching or Rails loading.
-Selection does not change the database or create a QA copy. Before printing
+Selection does not change the database or create a QA copy. `--locate` returns the verified local database and port without requiring the new feature schema; it is intended for a separate reviewed schema-upgrade procedure, not for accepting an unready QA copy. Before printing
 `READY` or loading Rails, the wrapper checks the required Website columns,
 coordinated-refresh tables and migration receipts (`20261130090000` and
 `20261130100000`). A restored QA database can contain the correct website but
