@@ -38,24 +38,16 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
     urls = ["https://example.org/shows/z", "https://example.org/shows/a"]
     recorded = @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
 
-    ResourceLists::DiagnosticExtraction.expects(:call).times(3).with do |**kwargs|
-      page, source = kwargs.values_at(:webpage, :source)
-      assert_equal @list.id, page.id
-      label = source.property.label
-      if label == "URI List"
-        assert_equal urls, kwargs.fetch(:rl_urls)
-        assert_equal true, kwargs.fetch(:page_fetch).is_a?(Statements::PageFetch)
-      else
-        assert_nil kwargs[:rl_urls]
-      end
-      true
-    end.returns do |**kwargs|
-      case kwargs.fetch(:source).property.label
-      when "Webpage URL List" then urls
-      when "URI List" then ["footlight:qa-calendar-com_z", "footlight:qa-calendar-com_a"]
-      else ["Event"]
-      end
-    end
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "Webpage URL List" && !args.key?(:rl_urls)
+    end.returns(urls)
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "URI List" && args[:rl_urls] == urls &&
+        args.fetch(:page_fetch).is_a?(Statements::PageFetch)
+    end.returns(["footlight:qa-calendar-com_z", "footlight:qa-calendar-com_a"])
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "RDF Class" && !args.key?(:rl_urls)
+    end.returns(["Event"])
 
     result = ResourceLists::GroupTest.call(website: @website)
     assert_equal "passed", result.status
@@ -71,12 +63,12 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
     @sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
     @sources.fetch("Webpage URL List").update!(algorithm_value: "url_xpath=//a/@href")
     before = @list.statements.order(:id).pluck(:id, :cache)
-    ResourceLists::DiagnosticExtraction.expects(:call).times(2).with do |**kwargs|
-      refute_equal "URI List", kwargs.fetch(:source).property.label
-      true
-    end.returns do |**kwargs|
-      kwargs.fetch(:source).property.label == "Webpage URL List" ? [] : ["Event"]
-    end
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "Webpage URL List"
+    end.returns([])
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "RDF Class"
+    end.returns(["Event"])
     tested = ResourceLists::GroupTest.call(website: @website)
     assert_equal "failed", tested.status
     assert tested.details.fetch(:errors).any? { |error| error.include?("ResourceList URL extraction must pass first") }
