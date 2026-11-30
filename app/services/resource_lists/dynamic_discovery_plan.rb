@@ -26,13 +26,17 @@ module ResourceLists
       raise Invalid, "Dynamic discovery configuration must be a bounded JSON object" unless
         data.is_a?(Hash) && data.any? && JSON.generate(data).bytesize <= MAX_BYTES
       @pages = Distillator::TransitionEventInventory.list_pages(website.id).includes(:website).order(:id).to_a
+      language_mode = data.fetch("__language_mode", "all")
+      raise Invalid, "Unknown ResourceList language mode" unless Website::RESOURCE_LIST_LANGUAGE_MODES.include?(language_mode)
+      raise Invalid, "ResourceList language mode disagrees with website configuration" unless language_mode == website.resource_list_language_mode
+      configs = data.except("__language_mode")
       raise Invalid, "Expected 1–#{GroupTest::MAX_LISTS} relevant ResourceLists" unless
         @pages.size.between?(1, GroupTest::MAX_LISTS)
       raise Invalid, "Configure every relevant ResourceList by its Webpage ID" unless
-        data.keys.sort == @pages.map { |page| page.id.to_s }.sort
+        configs.keys.sort == @pages.map { |page| page.id.to_s }.sort
 
       @lists = @pages.to_h do |page|
-        config = data.fetch(page.id.to_s)
+        config = configs.fetch(page.id.to_s)
         unless config.is_a?(Hash) && (config.keys - KEYS).empty?
           raise Invalid, "Unknown dynamic discovery settings for ResourceList ##{page.id}"
         end
@@ -72,6 +76,13 @@ module ResourceLists
         @lists.values.sum { |config| config.fetch("max_pages") } > MAX_TOTAL_PAGES
       @lists.each_value { |config| config.each_value(&:freeze); config.freeze }
       @lists.freeze
+      # Validate the entire retained configuration, but collect only the active
+      # language(s). Deactivated counterparts are never deleted or reassigned.
+      @pages.select! { |page| website.active_resource_list_language?(page.language) }
+      raise Invalid, "No ResourceList for the selected language mode" if @pages.empty?
+      if language_mode == "bilingual" && @pages.map(&:language).uniq.sort != %w[en fr]
+        raise Invalid, "Bilingual mode requires EN and FR ResourceLists"
+      end
     rescue ArgumentError, Nokogiri::XML::XPath::SyntaxError => error
       raise if error.is_a?(Invalid)
       raise Invalid, error.message
