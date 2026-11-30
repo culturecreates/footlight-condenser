@@ -76,26 +76,40 @@
       <details open id="live-diagnostic-pairing-rows">
         <summary>Inspect <%= @live_pairing_table.filtered_count %> of <%= @live_pairing_table.total_rows %> candidates</summary>
         <table class="cache-table website-index-table pairing-review-table">
-          <thead><tr><th>Key</th><th>English</th><th>French</th><th>Candidate status</th></tr></thead>
+          <thead><tr><th>Event</th><th>English</th><th>French</th><th>Evidence</th></tr></thead>
           <tbody>
             <% @live_pairing_table.rows.each do |row| %>
+              <% en_url = row[:en].first&.dig(:url) %>
+              <% fr_url = row[:fr].first&.dig(:url) %>
+              <% title = @live_pairing_titles[en_url] || @live_pairing_titles[fr_url] ||
+                 en_url.to_s.split("/").last.to_s.tr("-", " ").humanize.presence || "Unidentified event" %>
               <tr>
-                <td><code><%= row[:key] %></code></td>
-                <td><%= row[:en].map { |item| item[:url] }.join(", ") %></td>
-                <td><%= row[:fr].map { |item| item[:url] }.join(", ") %></td>
-                <td><%= row[:status].humanize %></td>
+                <td><strong><%= title %></strong></td>
+                <td><%= en_url ? link_to("English page", en_url, target: "_blank", rel: "noopener noreferrer") : "Missing" %></td>
+                <td><%= fr_url ? link_to("French page", fr_url, target: "_blank", rel: "noopener noreferrer") : "Missing" %></td>
+                <td>
+                  <%= row[:status].humanize %>
+                  <details>
+                    <summary>Technical evidence</summary>
+                    <p>RDF candidate key: <code><%= row[:key].presence || "Unavailable" %></code></p>
+                    <% row[:en].each do |item| %><p>EN: <code><%= item[:url] %></code></p><% end %>
+                    <% row[:fr].each do |item| %><p>FR: <code><%= item[:url] %></code></p><% end %>
+                  </details>
+                </td>
               </tr>
             <% end %>
           </tbody>
         </table>
         <% if @live_pairing_table.total_pages > 1 %>
-          <p>Showing page <%= @live_pairing_table.page %> of <%= @live_pairing_table.total_pages %>.
+          <p>Page <%= @live_pairing_table.page %> of <%= @live_pairing_table.total_pages %>.
+            <%= link_to "Previous", check_pairing_website_path(@website, page: @live_pairing_table.page - 1, anchor: "live-diagnostic-pairing") if @live_pairing_table.page > 1 %>
             <%= link_to "Next", check_pairing_website_path(@website, page: @live_pairing_table.page + 1, anchor: "live-diagnostic-pairing") if @live_pairing_table.page < @live_pairing_table.total_pages %></p>
         <% end %>
       </details>
     </section>
   <% end %>
   <h2>Saved ResourceList audit</h2>
+  <p>Historical selected Statement caches; separate from the recent live test above.</p>
   <% primary_mode = @pairing_audit.keyed ? "keyed" : "natural" %>
   <% primary_table = @pairing_tables[primary_mode] %>
   <p><strong><% if primary_table %>
@@ -103,8 +117,7 @@
       <%= primary_mode == "natural" ? "Saved URI-key pairing not assessed" : "#{primary_table.issue_counts.fetch("needs_review")} pairing issues flagged" %>
     <% else %>
       <%= @pairing_audit.status.humanize %>
-    <% end %>.</strong>
-    Saved ResourceLists only. <strong>Discovery completeness unverified · Import disabled.</strong></p>
+    <% end %></strong> · Saved ResourceLists only. <strong>Discovery completeness unverified · Import disabled.</strong></p>
   <% if @pairing_audit.warnings.any? %>
     <details id="pairing-warnings" <%= "open" unless @pairing_audit.status == "ready_for_visual_check" %>>
       <summary>Input warnings (<%= @pairing_audit.warnings.size %>)</summary>
@@ -159,7 +172,7 @@
     <% comparison = @pairing_audit.public_send(mode) %>
     <% next unless comparison %>
     <% table = @pairing_tables.fetch(mode) %>
-    <details <%= "open" if mode == primary_mode %> id="check-pairing-<%= mode %>" data-pairing-section="<%= mode == "observed_date" ? "observed" : mode %>">
+    <details <%= "open" if mode == primary_mode && !@live_pairing_preview %> id="check-pairing-<%= mode %>" data-pairing-section="<%= mode == "observed_date" ? "observed" : mode %>">
       <summary><strong><%= label %></strong> · EN <%= comparison.counts.fetch("en", 0) %> /
         FR <%= comparison.counts.fetch("fr", 0) %> · <%= comparison.rows.size %> rows ·
         <%= comparison.status.humanize %></summary>
@@ -307,13 +320,10 @@
   </section>
 
   <% unless @pairing_audit.keyed %>
-    <p><strong>Saved URI-key pairing unavailable (the saved Statements were not refreshed by the live diagnostic).</strong>
-      The selected URI Lists could not be aligned to their saved URL Lists.
-      Possible causes include non-synchronized refresh timestamps (over 10 minutes apart),
-      missing or invalid selected URI output, or unequal list lengths.
-      <% if @pairing_audit.warnings.any? %><a href="#pairing-warnings">See input warnings</a> for the actual causes.<% end %>
-      The live ResourceList group diagnostic uses newly extracted values, not these saved snapshots.
-      No pairing or import is certified by a positional match.</p>
+    <p><strong>Saved URI-key comparison unavailable.</strong>
+      <% if @pairing_audit.warnings.any? %><a href="#pairing-warnings">See the saved-list warnings</a> for the causes.<% end %>
+      <% unless @live_pairing_preview %>Run Test ResourceLists to see fresh, read-only key candidates.<% end %>
+      No import or reviewed decision is inferred from list positions.</p>
   <% end %>
 
   <p>GET Check pairing does not modify data. POST Save review note changes only the append-only pairing review journal; no data is refreshed, imported, archived or published, and no RDF identity is changed.
