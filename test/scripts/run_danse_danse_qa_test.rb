@@ -33,14 +33,14 @@ class RunDanseDanseQaScriptTest < Minitest::Test
       exit 1 unless ENV.fetch("FAKE_PORTS").split(",").include?(port)
       if database == "postgres"
         puts ENV.fetch("FAKE_ROWS").split(",")
+      elsif sql.include?("information_schema.columns c")
+        puts ENV.fetch("FAKE_MISSING_COLUMNS", "")
       elsif sql.include?("information_schema.columns")
         puts "ready"
       elsif sql.include?("ar_internal_metadata")
         puts "development"
       elsif sql.include?("JOIN websites original")
         puts(ENV.fetch("FAKE_MATCHES").split(",").include?("#{port}:#{database}") ? "1" : "0")
-      elsif sql.include?("information_schema.columns c")
-        puts ENV.fetch("FAKE_MISSING_COLUMNS", "")
       elsif sql.include?("to_regclass('public.' || required.name)")
         puts ENV.fetch("FAKE_MISSING_TABLES", "")
       elsif sql.include?("to_regclass('public.schema_migrations')")
