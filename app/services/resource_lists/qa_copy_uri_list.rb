@@ -43,7 +43,7 @@ module ResourceLists
       qa_curie_prefix = "footlight:#{@website.seedurl}_"
       if value.start_with?(qa_curie_prefix)
         key = value.delete_prefix(qa_curie_prefix)
-        raise InvalidIdentity, "QA URI List has an invalid RDF identity key" unless key.match?(/\\A[a-zA-Z0-9][a-zA-Z0-9_.-]*\\z/)
+        raise InvalidIdentity, "QA URI List has an invalid RDF identity key" unless key.match?(/\A[a-zA-Z0-9][a-zA-Z0-9_.-]*\z/)
         return "#{qa_prefix}#{key}"
       end
 
