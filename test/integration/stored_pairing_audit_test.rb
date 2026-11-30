@@ -590,7 +590,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_select "form.pairing-audit-filters input[name='density'][value='tight']", count: 1
     assert_select "a.pairing-density-switch[href*='q=event']", minimum: 1
     assert_select "a.pairing-density-switch[href*='status_filter=all']", minimum: 1
-    assert_select "a.pairing-density-switch", text: "Comfortable rows", minimum: 1
+    assert_select "#check-pairing-keyed th a.pairing-density-switch[aria-label='Switch to relaxed pairing rows']", text: /Relaxed/, count: 1
 
     get check_pairing_website_path(@site)
     assert_response :success
