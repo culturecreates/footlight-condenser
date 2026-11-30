@@ -123,6 +123,32 @@ Rails success predates this language-mode extension; it does not establish that
 these added tests pass. A live QA run still needs to verify real site output,
 Artsdata/Databus parity, scheduling behavior and recovery before activation.
 
+## Guarded QA schema upgrade (separate from test DB)
+
+The persistent, development-marked Danse Danse QA copy can predate the
+coordinated ResourceList migrations. Locate it through the same audited
+wrapper, then inspect the old-schema state without creating or changing data:
+
+```bash
+bash script/upgrade_danse_danse_qa.sh --status
+```
+
+The script only accepts the unique local `dansedansetest-ca` shadow QA copy,
+requires a clean pre-migration schema, and refuses partial or drifted states.
+It never targets a branch `*_test` database. The separate explicit `--apply`
+mode requires `--confirm "MIGRATE dansedansetest-ca"`, a successful,
+verified private `pg_dump -Fc` archive, and then runs only migrations
+`20261130090000` and `20261130100000` via a checked preboot Ruby entrypoint.
+No `db:migrate`, schema load, reset, implicit repair, or rollback is used.
+A backup archive and SHA-256 checksum remain in
+`tmp/danse-danse-qa-backups/`; do not commit or upload that backup.
+
+`--apply` is intentionally a separate, operator-authorized action. It must
+not be executed during an ordinary diagnostic, test run, or by this assistant
+without the user's explicit approval. Follow with
+`bash script/run_danse_danse_qa.sh --status` and the regular live acceptance
+only after the migration result is reviewed.
+
 ## Automated live Danse Danse QA acceptance (read-only)
 
 Once the isolated `dansedansetest-ca` Website has a reviewed bilingual
