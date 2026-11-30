@@ -1,0 +1,56 @@
+<% if website.coordinated_resource_list_refresh? %>
+  <section class="website-show-section" id="resource-list-refresh">
+    <h2>ResourceList refresh</h2>
+    <% if (run = website.resource_list_refresh_runs.order(id: :desc).first) %>
+      <p>Last refresh: <strong><%= run.status.humanize %></strong>
+        · <%= l(run.created_at.in_time_zone, format: :short) %></p>
+      <% if run.error_message.present? %><p role="alert"><%= run.error_message %></p><% end %>
+      <% if run.status == "awaiting_dates" %>
+        <p><%= run.details["checked_count"] %> of <%= run.details["total_count"] %> candidate pages checked.
+          Verification continues automatically; the last good lists remain available.</p>
+      <% end %>
+      <% if run.status.in?(%w[imported imported_with_issues]) %>
+        <p><%= Array(run.details["created_webpage_ids"]).size %> new pages;
+          <%= Array(run.details["excluded_urls"]).size %> confirmed past pages excluded.</p>
+        <% held = run.details.fetch("held_candidates", {}) %>
+        <% if held.any? %>
+          <details open>
+            <summary>Dates or pairing review needed (<%= held.size %> pages)</summary>
+            <p>These pages remain in discovery. Their existing records are retained; automatic pairing waits for review.</p>
+            <table>
+              <thead><tr><th>Page</th><th>Issue</th><th></th></tr></thead>
+              <tbody>
+                <% held.first(20).each do |url, issue| %>
+                  <tr><td><%= url %></td><td><%= issue %></td><td>
+                    <%= button_to "Check Dates again", retry_resource_list_dates_website_path(website), method: :post,
+                      params: { candidate_url: url } %>
+                  </td></tr>
+                <% end %>
+              </tbody>
+            </table>
+          </details>
+        <% end %>
+      <% end %>
+    <% end %>
+    <%= button_to "Refresh ResourceLists and import events", refresh_resource_lists_website_path(website), method: :post %>
+    <% exclusions = website.resource_list_exclusions.order(checked_at: :desc).limit(20) %>
+    <% if exclusions.any? %>
+      <details>
+        <summary>Confirmed past pages (<%= website.resource_list_exclusions.count %>)</summary>
+        <table>
+          <thead><tr><th>Page</th><th>Language</th><th>Next check</th><th></th></tr></thead>
+          <tbody>
+            <% exclusions.each do |exclusion| %>
+              <tr>
+                <td><%= exclusion.url %></td><td><%= exclusion.language.upcase %></td>
+                <td><%= l(exclusion.retry_at.in_time_zone, format: :short) %></td>
+                <td><%= button_to "Check again", retry_resource_list_exclusion_website_path(website),
+                  params: { exclusion_id: exclusion.id }, method: :post %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </details>
+    <% end %>
+  </section>
+<% end %>

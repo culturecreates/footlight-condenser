@@ -18,6 +18,9 @@ Rails.application.routes.draw do
       get :check_pairing
       post :run_strict_pairing
       post :run_resource_list_test
+      post :refresh_resource_lists
+      post :retry_resource_list_exclusion
+      post :retry_resource_list_dates
       get :resource_list_test
       post :verify_pairing_date
       post :review_pairing

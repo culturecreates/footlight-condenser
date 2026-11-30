@@ -1,0 +1,167 @@
+# Coordinated discovery and bilingual event import
+
+This is the opt-in **ordinary write path**, separate from ResourceList diagnostics.
+Install migrations `20261130090000` and `20261130100000`. Existing websites retain
+their current refresh behavior until a collection plan is saved.
+
+## Behavior
+
+Website settings expose a ResourceList collection plan, automatic EN/FR pairing,
+and confirmed-past-event suppression. The existing scheduled/new-page actions and
+already queued ResourceList refresh/import jobs use the same coordinator when
+the destination website has a plan. Website serving mode, QA fetch isolation,
+normal selected Event Statement refreshes, exports and migration gates remain
+authoritative. Diagnostic IDs cannot authorize import.
+
+Supported plans, keyed by the configured ResourceList Webpage IDs:
+
+```json
+{
+  "123": { "mode": "single" },
+  "456": {
+    "mode": "sitemap_index",
+    "sitemap_xpath": "/*[local-name()='sitemapindex']/*[local-name()='sitemap']/*[local-name()='loc']",
+    "max_pages": 10
+  }
+}
+```
+
+`single` requires a valid XML `urlset`; `sitemap_index` requires an observed XML
+index and valid same-origin HTTPS `urlset` children. A reviewed XPath may restrict
+an index to Event shards. No shard filenames are guessed. Numbered HTML plans
+retain the existing `page_parameter`, `next_xpath`, `terminal_xpath`, `max_pages`
+contract. JSON/AJAX/load-more adapters remain unsupported by this collector;
+they must not be represented as complete single-page calendars.
+
+The collector executes the existing URL/URI Source DSL on each fresh response,
+retains overlap provenance, and rejects conflicting URL/key proposals. Fetch,
+navigation, extraction or identity errors preserve the last good published lists
+and existing Event identities. Selected URL/URI caches, missing-page creation,
+past-event receipts and the import receipt commit together. Existing Event
+Statements are refreshed through their ordinary jobs after commit.
+
+Automatic pairing uses explicit common URI List keys plus independently extracted
+complete normalized Dates. It never uses list position, title similarity,
+`archive_date`, or a date alone as an identity key. Existing common identities
+are preserved. Conflicting existing owners, foreign ownership, duplicate language
+owners and explicit incompatible review decisions stop the transaction.
+
+Dates issues are different from ResourceList/identity failure. Missing, malformed,
+failed or disagreeing Dates hold the affected pair for review while valid pairs
+can import. Held URLs **remain in discovery** and existing Webpages/Statements
+are retained. The Website report identifies them and offers **Check Dates again**.
+The run reports `imported_with_issues`; monitoring does not claim missing held
+Webpages have been imported. New unverified counterparts are not silently attached
+to an existing Event. Strict diagnostics and their `calendar_agree` findings remain
+separate; this write path requires exact normalized Dates for new automatic pairs.
+
+## Past events are not missing Dates
+
+**Empty Dates, repeated archive dates, an old URL, and sitemap `lastmod` do not
+authorize suppression.** A successful fetch must contain separate positive
+past-event evidence, without conflicting future Dates.
+
+The implemented Place des Arts adapter recognizes the main Event information
+status tags `data-tag="evenement_passe"` (FR) and `data-tag="past_event"` (EN).
+It also works on a QA copy of that site.
+This marker is separate from Dates extraction; other sites receive no inferred
+past status. EN/FR lifecycle disagreement holds the pair instead of excluding it.
+Unknown-date pages remain available for review; they are not added to an exclusion
+list. Historical `archive_date` values are never read as eligibility evidence.
+
+A small website/URL receipt remembers a confirmed past page even if its Webpage
+is later deleted. It is checked again after seven days, on extraction configuration
+changes, or through **Check again**. Existing confirmed-past records are archived,
+with Statements retained. No automatic deletion occurs. Normal URL/URI publication
+omits only these positively confirmed past pages.
+
+Date checks persist separate non-authorizing candidate evidence for up to 48 hours.
+Each job performs at most 100 fresh checks or three minutes of checking, then
+continues automatically. Every continuation recollects the complete current lists;
+no partial inventory is published. Source/plan/library changes invalidate cached
+evidence. Failed/unknown checks are review findings, not successful corroboration;
+the operator can retry them immediately. The final transaction rechecks evidence
+currency and configuration under locks. Worker loss leaves no partial import;
+the next execution fails its interrupted receipt and reuses current date evidence.
+
+## Place des Arts: concrete configuration for website 114
+
+The operator-provided starting state has two French lists:
+
+| Webpage | Language | Existing URL | Resource identity |
+| --- | --- | --- | --- |
+| 43997 | fr | `/sitemaps-1-section-event-1-sitemap-p1.xml` | `footlight:placedesarts-com_calendrier0` |
+| 213113 | fr | `/sitemaps-1-section-event-1-sitemap-p2.xml` | `footlight:placedesarts-com_calendrier1` |
+
+Selected French Sources are URL List **4600**, URI List **4601**, and shared
+Dates **10241**. English Title **1284** currently follows a language-link selector
+that is absent from the current page. Source 10241's global array/time filter does
+not recognize English `8:00 p.m.` clocks and can also consume unrelated `h6` text.
+Neither problem means the event is past.
+
+`ResourceLists::PlaceDesArtsRecipe` provides tested Source DSL and a plan. It does
+not alter the site automatically. In a QA copy first, the two existing list records
+can be repurposed, preserving their ResourceList identities:
+
+| Webpage | Language | Index URL |
+| --- | --- | --- |
+| 43997 | fr | `https://www.placedesarts.com/sitemaps-1-sitemap.xml` |
+| 213113 | en | `https://www.placedesarts.com/en/sitemaps-1-sitemap.xml` |
+
+Use the selected French URL/URI Sources unchanged. Configure EN URL List with
+`URL_LIST_DSL`, EN URI List with `ENGLISH_URI_DSL`, and an EN RDF Class Source with
+`manual=Event`. Select their corresponding Statements on the EN list and deselect
+its obsolete FR list Statements; keep their history. The English URI DSL uses
+each sitemap row's declared French alternate when present, preserving the original
+French slug identity despite translated English slugs. English-only entries retain
+their own proposed identity; they are not guessed into pairs.
+
+Use `DATES_DSL` as the reviewed replacement for Source 10241 and an EN-specific
+Dates Source, with the existing `xsd:dateTime` property. It extracts complete
+`sb-performance__infos` rows, ignores empty JS templates/header duplicates and
+related-event cards, and aborts incomplete rows. Use `ENGLISH_TITLE_DSL` for Source
+1284, extracting the English page's own metadata directly. Review normal language
+source selection for the remaining Event properties before publication.
+
+Save the plan returned by:
+
+```ruby
+ResourceLists::PlaceDesArtsRecipe.plan(french_list_id: 43997, english_list_id: 213113)
+```
+
+Enable automatic pairing and confirmed-past-event suppression, then use **Refresh
+ResourceLists and import events**. QA copies have different IDs: use their mapped
+list IDs and normal QA identity rewriting. To return to one language, configure the
+remaining language's actual lists and a matching plan; existing event identities
+and counterpart records are preserved. This workflow does not delete counterpart
+history or automatically repair conflicting pre-existing RDF identities.
+
+No local operator database, staging or production website was changed in this work.
+
+## Executed source acceptance, November 30
+
+Read-only retrieval of the two robots-advertised indexes found **five Event shards
+per language**, rather than the two configured French shards. Controlled replay
+of all ten captured XML bodies through the real collector and existing DSL produced
+2,140 FR and 2,142 EN candidate URLs, with 2,050 common proposed keys. These are
+discovery counts, **not counts of upcoming events or approved pairings**.
+
+On captured current EN/FR event pages, the scoped Dates DSL independently normalized
+both schedules to `2027-03-27T20:00:00-04:00`. The captured old French event had no
+performance rows and the separate explicit past-event status. This acceptance
+does not claim that every candidate's Dates were checked or that any live import,
+publication or migration qualification occurred.
+
+## Regression verification
+
+Executed with Ruby 3.4.12, Rails 8.0.2 and a dedicated PostgreSQL 17.12 test
+database. The full Rails regression run completed **3,073 tests / 19,665 assertions**
+with zero failures/errors and the existing single ticket-extraction sentinel skip.
+JavaScript: **42 passed**. Asset build, eager loading and whitespace checks passed.
+The final focused run passed **197 tests / 2,471 assertions**, with zero failures,
+errors or skips. Controller/job/collector/lifecycle tests cover the final
+localized English past-status rule, review holds, identical archive dates,
+resumable evidence, direct refresh entry points and transition snapshot guards.
+The repository's existing test/schema guards were retained. The historical UI
+inventory tests used an actual checkout of upstream `main` at `fde44ce` as their
+required reference tree.

@@ -7,6 +7,16 @@ The integration is a QA/review candidate, not production authorization.
 No deployed website, migration evidence, Source, Statement or schedule was
 changed while consolidating the code.
 
+## November 30 completion: opt-in ordinary refresh and import
+
+[The current write-path contract](coordinated-resource-list-refresh.md) supersedes
+the earlier diagnostic-only delivery boundary below. Complete configured traversal
+can now feed atomic URL/URI publication and identity-preserving Event import, with
+resumable independent Dates checking. Date problems remain in discovery for review;
+only explicit past-event status supports temporary suppression. Place des Arts has
+a tested bilingual sitemap/Source recipe. No operator database or deployed site
+was changed. New migrations and explicit site configuration are required.
+
 ## November 30 implementation — collector to independent bilingual verification
 
 The latest follow-up reviews `a50d979` and connects the existing fetch/DSL,

@@ -53,6 +53,8 @@
   <% end %>
 </section>
 
+<%= render "resource_list_refresh", website: @website %>
+
 <% transition_contract = website_transition_contract(@website) %>
 <% active = @website.distillator_mode == "active" %>
 <% operation = website_operation_status(@website) if active %>

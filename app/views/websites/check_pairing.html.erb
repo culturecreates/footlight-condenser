@@ -7,7 +7,7 @@
   <section id="pairing-verification-mode">
     <h2>Date verification · <%= @website.pairing_verification_mode.to_s.capitalize %></h2>
     <p><%= @website.strict_pairing_verification? ?
-      "Strict independently extracts EN/FR Dates. Exact datetimes or unambiguous matching calendar-day sets corroborate pairs; time differences remain visible. Event imports remain disabled even after verification passes." :
+      "Strict independently extracts EN/FR Dates. Exact datetimes or unambiguous matching calendar-day sets corroborate pairs; time differences remain visible. This diagnostic does not authorize import; configured coordinated refresh handles event imports separately." :
       "Fast uses saved pairing evidence, with independent date checks on demand." %>
       <%= link_to "Change mode", edit_website_path(@website) %></p>
     <% if @website.strict_pairing_verification? %>

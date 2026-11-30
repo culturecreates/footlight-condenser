@@ -7,9 +7,33 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:retry_resource_list_dates, :refresh_resource_lists, :retry_resource_list_exclusion, :run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
 
   # POST /websites/:id/copy_for_qa — creates a disabled, unpublished website.
+  def refresh_resource_lists
+    return redirect_to edit_website_path(@website), alert: "Save a ResourceList refresh plan first.", status: :see_other unless
+      @website.coordinated_resource_list_refresh?
+    CoordinatedResourceListRefreshJob.perform_later(@website.id)
+    redirect_to website_path(@website), notice: "ResourceList collection and event import queued.", status: :see_other
+  end
+
+  def retry_resource_list_exclusion
+    exclusion = @website.resource_list_exclusions.find(params[:exclusion_id])
+    exclusion.update!(retry_at: Time.current)
+    @website.resource_list_date_evidences.where(url: exclusion.url).delete_all
+    CoordinatedResourceListRefreshJob.perform_later(@website.id)
+    redirect_to website_path(@website), notice: "The excluded page will be checked again during refresh.", status: :see_other
+  end
+
+  def retry_resource_list_dates
+    run = @website.resource_list_refresh_runs.order(id: :desc).first
+    url = params[:candidate_url].to_s
+    return head :unprocessable_entity unless run&.details&.fetch("held_candidates", {})&.key?(url)
+    @website.resource_list_date_evidences.where(url: url).delete_all
+    CoordinatedResourceListRefreshJob.perform_later(@website.id)
+    redirect_to website_path(@website), notice: "Candidate Dates will be checked again.", status: :see_other
+  end
+
   def copy_for_qa
     unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
       return head :forbidden
@@ -589,7 +613,7 @@ class WebsitesController < ApplicationController
 
   # Never trust parameters from the scary internet, only allow the white list through.
   def website_params
-    params.require(:website).permit(:name, :seedurl, :graph_name, :default_language, :schedule_every_days, :schedule_time, :last_refresh, :distillator_mode, :pairing_verification_mode, :monitorable)
+    params.require(:website).permit(:name, :seedurl, :graph_name, :default_language, :schedule_every_days, :schedule_time, :last_refresh, :distillator_mode, :pairing_verification_mode, :monitorable, :resource_list_refresh_plan, :auto_pair_events, :exclude_past_events)
   end
 
   def configure_dashboard

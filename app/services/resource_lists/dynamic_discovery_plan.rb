@@ -10,7 +10,7 @@ module ResourceLists
     MAX_PAGES = 50
     MAX_TOTAL_PAGES = 100
     MAX_BYTES = 16_384
-    KEYS = %w[next_xpath terminal_xpath page_parameter max_pages].freeze
+    KEYS = %w[mode sitemap_xpath next_xpath terminal_xpath page_parameter max_pages].freeze
     attr_reader :lists, :pages
 
     def self.parse(website:, raw:)
@@ -35,6 +35,22 @@ module ResourceLists
         config = data.fetch(page.id.to_s)
         unless config.is_a?(Hash) && (config.keys - KEYS).empty?
           raise Invalid, "Unknown dynamic discovery settings for ResourceList ##{page.id}"
+        end
+        mode = config.fetch("mode", "numbered")
+        raise Invalid, "Unknown discovery mode" unless %w[numbered single sitemap_index].include?(mode)
+        if mode != "numbered"
+          allowed = mode == "single" ? %w[mode max_pages] : %w[mode sitemap_xpath max_pages]
+          raise Invalid, "Unexpected #{mode} settings" if (config.keys - allowed).any?
+          uri = URI.parse(page.url)
+          raise Invalid, "Expected HTTPS ResourceList" unless uri.scheme == "https" && uri.host && !uri.userinfo && !uri.fragment
+          count = mode == "single" ? 1 : config.fetch("max_pages", 20)
+          raise Invalid, "Invalid page budget" unless count.is_a?(Integer) && count.between?(1, MAX_PAGES)
+          selector = config.fetch("sitemap_xpath", "/*[local-name()='sitemapindex']/*[local-name()='sitemap']/*[local-name()='loc']")
+          raise Invalid, "Invalid sitemap XPath" unless selector.is_a?(String) && selector.bytesize.between?(1, 1000) &&
+            Nokogiri::XML("").xpath(selector).is_a?(Nokogiri::XML::NodeSet)
+          normalized = config.merge("max_pages" => count)
+          normalized["sitemap_xpath"] = selector if mode == "sitemap_index"
+          next [page.id.to_s, normalized]
         end
         %w[next_xpath terminal_xpath].each do |key|
           value = config[key]

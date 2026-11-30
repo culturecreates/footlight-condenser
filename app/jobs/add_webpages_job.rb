@@ -42,7 +42,11 @@ class AddWebpagesJob < ApplicationJob
     # Keep the old keyword accepted for already-queued jobs, but never use its
     # run ID as a substitute for the unfinished manifest/completeness gate.
     target_website = webpage.discovery_target_website || webpage.website
-    if rdfs_class_name == "Event" && target_website.strict_pairing_verification?
+    coordinated_snapshot_only = target_website.coordinated_resource_list_refresh? && expected_discovery.present?
+    if rdfs_class_name == "Event" && target_website.coordinated_resource_list_refresh?
+      return ResourceLists::CoordinatedRefresh.call(website: target_website) unless coordinated_snapshot_only
+    end
+    if rdfs_class_name == "Event" && target_website.strict_pairing_verification? && !coordinated_snapshot_only
       raise InvalidResourceListError,
         "Strict pairing requires a verified bilingual Dates snapshot and a separately authorized import manifest; diagnostic runs cannot authorize import"
     end
@@ -98,6 +102,9 @@ class AddWebpagesJob < ApplicationJob
           end
         end
         next if existing
+        if coordinated_snapshot_only
+          raise InvalidResourceListError, "Complete coordinated import and review held candidates before transition reconciliation"
+        end
 
         created_pages << Webpage.create!(
           url: webpage_url,

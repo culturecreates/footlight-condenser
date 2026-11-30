@@ -48,6 +48,15 @@ class BatchJobsController < ApplicationController
 
 
   def check_for_new_webpages_jobs(seedurl, scheduled: false)
+    website = Website.find_by(seedurl: seedurl)
+    if website&.coordinated_resource_list_refresh?
+      stamp = Time.current.floor(6) if scheduled
+      Distillator::TransitionEventInventory.list_pages(website.id).each do |page|
+        Monitoring::ResourceListRefresh.scheduled(page, at: stamp) if scheduled
+      end
+      CoordinatedResourceListRefreshJob.perform_later(website.id, stamp&.iso8601(6))
+      return
+    end
     website_ids = Website.where(seedurl: seedurl).select(:id)
     resource_list_webpages = Distillator::TransitionEventInventory.list_pages(website_ids)
     resource_list_webpages = resource_list_webpages.includes(:website, :discovery_target_website) if scheduled

@@ -5,7 +5,7 @@ class RefreshWebpageJob < ApplicationJob
   AmbiguousWebpageUrlError = Class.new(ArgumentError)
 
   after_perform do |job|
-    if job.arguments[1] == "resource_list"
+    if job.arguments[1] == "resource_list" && !@coordinated_refresh
       identifier = job.arguments.first
       page = if identifier.is_a?(Integer)
         Webpage.includes(:website).find_by(id: identifier)
@@ -52,6 +52,13 @@ class RefreshWebpageJob < ApplicationJob
     end
     scheduled_at = Time.iso8601(schedule_stamp) if schedule_stamp
     webpages.each do |webpage|
+      target = webpage.discovery_target_website || webpage.website
+      if target.coordinated_resource_list_refresh? &&
+          Distillator::TransitionEventInventory.list_pages(target.id).where(id: webpage.id).exists?
+        @coordinated_refresh = true
+        ResourceLists::CoordinatedRefresh.call(website: target, scheduled_at: scheduled_at)
+        next
+      end
       started_at = Time.current.floor(6)
       Distillator::RefreshRunner.call(
         webpage: webpage,

@@ -3,6 +3,11 @@ module Distillator
     DEFAULT_SCRAPE_OPTIONS = { force_scrape_every_hrs: 1 }.freeze
 
     def self.call(webpage:, refresh_helper:, scrape_options: {})
+      target = webpage.discovery_target_website || webpage.website
+      if webpage.rdfs_class.name == "ResourceList" && target.coordinated_resource_list_refresh?
+        ResourceLists::CoordinatedRefresh.call(website: target)
+        return []
+      end
       Statements::RefreshWebpageStatementsService.new(refresh_helper: refresh_helper).call(
         webpage: webpage,
         default_language: webpage.website.default_language,

@@ -1,0 +1,83 @@
+require "test_helper"
+
+class CoordinatedResourceListRefreshControllerTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+  self.fixture_table_names = []
+
+  setup do
+    @original_queue_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    @website = Website.create!(name: "Configured discovery", seedurl: "configured-discovery", default_language: "en",
+      graph_name: "https://example.org/configured", distillator_mode: "shadow")
+    list_class = RdfsClass.create!(name: "ResourceList")
+    RdfsClass.create!(name: "Event")
+    @page = @website.webpages.create!(url: "https://example.org/sitemap.xml", language: "en",
+      rdf_uri: "urn:configured:list", rdfs_class: list_class)
+    property = Property.create!(rdfs_class: list_class, label: "RDF Class", uri: "urn:configured:class")
+    source = @website.sources.create!(property: property, selected: true, language: "en", algorithm_value: "manual=Event")
+    @page.statements.create!(source: source, selected_individual: true, status: "ok", cache: "Event")
+    @plan = { @page.id.to_s => { "mode" => "single" } }
+    clear_enqueued_jobs
+  end
+
+  teardown do
+    ActiveJob::Base.queue_adapter = @original_queue_adapter
+  end
+
+  test "settings accept and persist a reviewed collection plan and eligibility options" do
+    patch website_path(@website), params: { website: { distillator_mode: "shadow",
+      resource_list_refresh_plan: JSON.generate(@plan), auto_pair_events: "1", exclude_past_events: "1" } }
+    assert_redirected_to website_path(@website)
+    assert_equal @plan, @website.reload.resource_list_refresh_plan
+    assert @website.auto_pair_events?
+    assert @website.exclude_past_events?
+    get website_path(@website)
+    assert_response :success
+    assert_select "#resource-list-refresh form[action='#{refresh_resource_lists_website_path(@website)}']", count: 1
+  end
+
+  test "invalid JSON and incomplete plans do not change saved settings" do
+    ["{broken", JSON.generate("999" => { "mode" => "single" })].each do |config|
+      patch website_path(@website), params: { website: { distillator_mode: "shadow", resource_list_refresh_plan: config } }
+      assert_response :success # existing HTML validation rerender contract
+      assert_equal({}, @website.reload.resource_list_refresh_plan)
+    end
+  end
+
+  test "refresh requires configuration and queues one site-wide import when configured" do
+    assert_no_enqueued_jobs do
+      post refresh_resource_lists_website_path(@website)
+    end
+    @website.update!(resource_list_refresh_plan: @plan)
+    assert_enqueued_with(job: CoordinatedResourceListRefreshJob, args: [@website.id]) do
+      post refresh_resource_lists_website_path(@website)
+    end
+    assert_redirected_to website_path(@website)
+  end
+
+  test "retry expires only this website's exclusion and does not remove its evidence" do
+    @website.update!(resource_list_refresh_plan: @plan)
+    exclusion = @website.resource_list_exclusions.create!(url: "https://example.org/old", language: "en",
+      configuration_digest: "a" * 64, checked_at: Time.current, retry_at: 7.days.from_now, evidence: { proof: "empty Dates" })
+    assert_enqueued_with(job: CoordinatedResourceListRefreshJob, args: [@website.id]) do
+      post retry_resource_list_exclusion_website_path(@website), params: { exclusion_id: exclusion.id }
+    end
+    assert exclusion.reload.retry_at <= Time.current
+    assert_equal({ "proof" => "empty Dates" }, exclusion.evidence)
+    foreign = Website.create!(name: "Foreign", seedurl: "foreign", graph_name: "https://example.org/foreign")
+    assert_no_enqueued_jobs do
+      assert_raises(ActiveRecord::RecordNotFound) do
+        post retry_resource_list_exclusion_website_path(foreign), params: { exclusion_id: exclusion.id }
+      end
+    end
+  end
+
+  test "scheduled discovery queues one coordinated job and retains monitoring receipts" do
+    @website.update!(resource_list_refresh_plan: @plan, monitorable: true)
+    assert_enqueued_jobs 1, only: CoordinatedResourceListRefreshJob do
+      BatchJobsController.new.check_for_new_webpages_jobs(@website.seedurl, scheduled: true)
+    end
+    assert ResourceListMonitoringState.exists?(website: @website, webpage: @page)
+    assert_no_enqueued_jobs only: RefreshWebpageJob
+  end
+end

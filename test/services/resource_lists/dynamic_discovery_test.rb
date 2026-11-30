@@ -88,6 +88,37 @@ class ResourceLists::DynamicDiscoveryTest < ActiveSupport::TestCase
     assert_equal 3, snapshot.candidates.size
   end
 
+  test "single sitemap mode runs the existing XML Sources on one fresh response" do
+    @sources.fetch("Webpage URL List").update!(algorithm_value: "xpath=//loc")
+    @sources.fetch("URI List").update!(algorithm_value: 'xpath=//loc;ruby=$array.map { |url| "footlight:dynamic-calendar_#{url.split("/").last}" }')
+    body = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.org/en/show</loc></url></urlset>'
+    expect_pages(@page.url => body)
+    snapshot = collect(@page.id.to_s => { "mode" => "single" })
+    assert_equal "complete_capture", snapshot.status, snapshot.errors.inspect
+    assert_equal ["https://example.org/en/show"], snapshot.candidates.map(&:discovered_url)
+  end
+
+  test "sitemap index follows only observed shards and combines overlap provenance" do
+    @sources.fetch("Webpage URL List").update!(algorithm_value: "xpath=//loc")
+    @sources.fetch("URI List").update!(algorithm_value: 'xpath=//loc;ruby=$array.map { |url| "footlight:dynamic-calendar_#{url.split("/").last}" }')
+    index = '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://example.org/p1.xml</loc></sitemap><sitemap><loc>https://example.org/p7.xml</loc></sitemap></sitemapindex>'
+    body = '<urlset><url><loc>https://example.org/en/show</loc></url></urlset>'
+    expect_pages(@page.url => index, "https://example.org/p1.xml" => body, "https://example.org/p7.xml" => body)
+    snapshot = collect(@page.id.to_s => { "mode" => "sitemap_index", "max_pages" => 2 })
+    assert_equal "complete_capture", snapshot.status, snapshot.errors.inspect
+    assert_equal 1, snapshot.candidates.size
+    assert_equal 2, snapshot.candidates.first.observations.size
+  end
+
+  test "index shard budget and foreign origin fail before any shard is fetched" do
+    ["https://foreign.example/p1.xml", "https://example.org/p1.xml</loc></sitemap><sitemap><loc>https://example.org/p2.xml"].each do |loc|
+      expect_pages(@page.url => "<sitemapindex><sitemap><loc>#{loc}</loc></sitemap></sitemapindex>")
+      snapshot = collect(@page.id.to_s => { "mode" => "sitemap_index", "max_pages" => 1 })
+      assert_equal "incomplete", snapshot.status
+      assert_empty snapshot.candidates
+    end
+  end
+
   test "different EN and FR pagination lengths produce one complete snapshot and keyed preview" do
     french, = add_list(@website, "fr")
     config = @config.merge(config_for(french, max_pages: 1))

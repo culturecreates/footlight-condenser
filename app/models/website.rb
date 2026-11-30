@@ -12,6 +12,9 @@ class Website < ApplicationRecord
   has_many :pairing_review_decisions, dependent: :delete_all
   has_many :pairing_verification_runs, dependent: :delete_all
   has_many :resource_list_test_runs, dependent: :delete_all
+  has_many :resource_list_refresh_runs, dependent: :delete_all
+  has_many :resource_list_exclusions, dependent: :delete_all
+  has_many :resource_list_date_evidences, dependent: :delete_all
   has_many :transition_exclusions, class_name: "Distillator::TransitionExclusion", dependent: :destroy
   has_many :transition_runs, class_name: "Distillator::TransitionRun", dependent: :destroy
   has_many :webpages, dependent: :destroy
@@ -29,6 +32,27 @@ class Website < ApplicationRecord
   validates :default_language, inclusion: { in: %w(en fr) }
   validates :distillator_mode, inclusion: { in: DISTILLATOR_MODES }
   validates :pairing_verification_mode, inclusion: { in: PAIRING_VERIFICATION_MODES }
+  validate :validate_resource_list_refresh_plan
+
+  def coordinated_resource_list_refresh?
+    resource_list_refresh_plan.is_a?(Hash) && resource_list_refresh_plan.any?
+  end
+
+  def resource_list_refresh_plan=(value)
+    super(value.is_a?(String) ? JSON.parse(value.presence || "{}") : value)
+  rescue JSON::ParserError
+    super(value)
+  end
+
+  def validate_resource_list_refresh_plan
+    if (auto_pair_events? || exclude_past_events?) && !coordinated_resource_list_refresh?
+      errors.add(:resource_list_refresh_plan, "is required for automatic pairing and undated-page exclusion")
+    end
+    return if resource_list_refresh_plan == {}
+    ResourceLists::DynamicDiscoveryPlan.parse(website: self, raw: resource_list_refresh_plan)
+  rescue ResourceLists::DynamicDiscoveryPlan::Invalid => error
+    errors.add(:resource_list_refresh_plan, error.message)
+  end
 
   before_save :default_values
   before_validation :auto_set_monitorable

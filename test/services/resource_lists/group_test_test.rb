@@ -8,6 +8,7 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
       graph_name: "https://example.org/qa-calendar", default_language: "en",
       distillator_mode: "shadow")
     @list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    %w[Event Place].each { |name| RdfsClass.find_or_create_by!(name: name) }
     @list = @website.webpages.create!(url: "https://example.org/shows", language: "en",
       rdfs_class: @list_class, rdf_uri: "urn:qa:list")
     @sources = {}

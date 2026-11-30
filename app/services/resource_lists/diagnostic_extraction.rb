@@ -25,16 +25,16 @@ module ResourceLists
       Statements::PageFetch.new(render_js: source&.render_js? || sources.any?(&:render_js?), scrape_options: {})
     end
 
-    def self.call(webpage:, source:, page_fetch: nil, allow_manual: true, helper: nil)
+    def self.call(webpage:, source:, page_fetch: nil, allow_manual: true, helper: nil, scrape_options: {}, fetch_mode: :internal)
       steps = validate!(source, allow_manual: allow_manual)
       helper ||= StatementsHelper.build_refresh_proxy(cookies: {})
       # Pin expansion so a concurrent library edit cannot introduce a POST
       # between validation and execution. Normal DSL instruction semantics stay intact.
       helper.run_dsl(algorithm: steps.join(";"), render_js: source.render_js,
-        language: source.language, url: webpage.url, scrape_options: {
-          website: webpage.website, website_id: webpage.website_id, mode: :internal,
+        language: source.language, url: webpage.url, scrape_options: scrape_options.merge({
+          website: webpage.website, website_id: webpage.website_id, mode: fetch_mode,
           json_post: false, page_fetch: page_fetch || self.page_fetch(webpage, source: source)
-        })
+        }))
     end
   end
 end

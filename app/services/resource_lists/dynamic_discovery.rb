@@ -10,12 +10,13 @@ module ResourceLists
     SNAPSHOT_STEPS = %w[xpath xpath_sanitize if_xpath unless_xpath css ruby manual time_zone].freeze
     Invalid = Class.new(ArgumentError)
 
-    def self.call(website:, plan:)
-      new(website: website, plan: plan).call
+    def self.call(website:, plan:, fetch_mode: :internal)
+      new(website: website, plan: plan, fetch_mode: fetch_mode).call
     end
 
-    def initialize(website:, plan:)
+    def initialize(website:, plan:, fetch_mode:)
       @website, @plan = website, plan
+      @fetch_mode = fetch_mode
       @pages, @proofs, @errors = [], [], []
       @record_count = 0
     end
@@ -50,6 +51,7 @@ module ResourceLists
       rows = page.statements.joins(source: :property)
         .where(selected_individual: true, sources: { selected: true, website_id: page.website_id },
           properties: { label: GroupTest::REQUIRED_LABELS, rdfs_class_id: page.rdfs_class_id }).includes(source: :property).to_a
+      rows.select! { |row| row.source.language.blank? || row.source.language == page.language }
       GroupTest::REQUIRED_LABELS.to_h do |label|
         selected = rows.select { |row| row.source.property.label == label }
         raise Invalid, "ResourceList ##{page.id}: expected one selected #{label}" unless selected.one?
@@ -75,6 +77,7 @@ module ResourceLists
 
     def collect(page, sources)
       config = @plan.lists.fetch(page.id.to_s)
+      return collect_documents(page, sources, config) if %w[single sitemap_index].include?(config["mode"])
       pagination = NumberedPageURL.build(start_url: page.url, parameter: config.fetch("page_parameter"))
       captures = []
       url = page.url
@@ -93,6 +96,33 @@ module ResourceLists
       @errors.concat(proof.errors)
     end
 
+    # An index lists documents; the existing URL/URI DSL still extracts Events
+    # from each document. Never guess p2/p3 names or recurse into unknown indexes.
+    def collect_documents(page, sources, config)
+      urls = [page.url]
+      if config["mode"] == "sitemap_index"
+        fetched = fetch_page(page, sources, page.url)
+        validate_document_fetch!(fetched, page.url)
+        document = Nokogiri::XML(fetched.fetch(:body)) { |options| options.strict.nonet }
+        raise Invalid, "Expected a sitemap index" unless document.root&.name == "sitemapindex" && !document.internal_subset
+        urls = document.xpath(config.fetch("sitemap_xpath")).map(&:text).map(&:strip)
+        raise Invalid, "Empty, duplicate or oversized sitemap index" unless urls.any? &&
+          urls.uniq.size == urls.size && urls.size <= config.fetch("max_pages")
+        origin = URI.parse(page.url)
+        urls.each do |url|
+          uri = URI.parse(url)
+          raise Invalid, "Sitemap document changes origin" unless uri.scheme == "https" &&
+            uri.host == origin.host && uri.port == origin.port && !uri.userinfo && !uri.fragment
+        end
+        @proofs << { webpage_id: page.id, status: "complete", kind: "sitemap_index",
+          urls: urls, fetch: Statements::FetchProvenance.document(page.url, fetched) }
+      end
+      urls.each_with_index do |url, index|
+        capture_page(page, sources, url, index, config, nil)
+      end
+      @proofs << { webpage_id: page.id, status: "complete", kind: config.fetch("mode"), pages: urls.size }
+    end
+
     def capture_page(page, sources, url, index, config, pagination)
       detail = { webpage_id: page.id, owner_website_id: page.website_id, language: page.language,
         capture_index: index + 1, url: url, status: "failed", errors: [],
@@ -102,8 +132,16 @@ module ResourceLists
       raise Invalid, "discovery_time_budget_exceeded" if Time.current - @started_at > MAX_SKEW
       fetched = fetch_page(page, sources, url)
       detail[:fetch] = Statements::FetchProvenance.document(url, fetched).merge(final_url: fetched[:final_url])
-      validate_fetch!(fetched, pagination: pagination, number: pagination.first_page + index)
+      if pagination
+        validate_fetch!(fetched, pagination: pagination, number: pagination.first_page + index)
+      else
+        validate_document_fetch!(fetched, url)
+      end
       html = fetched.fetch(:body)
+      if pagination.nil?
+        xml = Nokogiri::XML(html) { |options| options.strict.nonet }
+        raise Invalid, "Expected a sitemap urlset document" unless xml.root&.name == "urlset" && !xml.internal_subset
+      end
       sources.each do |label, entry|
         current_label = label
         values = entry[:fixed] || execute(entry, page, url, html)
@@ -116,8 +154,12 @@ module ResourceLists
       keys = detail[:results].fetch("URI List").fetch(:values)
       raise Invalid, "URL and URI counts differ on #{url}" unless urls.size == keys.size
       raise Invalid, "Expected Event RDF Class on #{url}" unless detail[:results].dig("RDF Class", :values) == ["Event"]
-      document = Nokogiri::HTML(html, nil, Encoding::UTF_8.to_s)
-      next_url, terminal = navigation(document, url, config, pagination, pagination.first_page + index)
+      if pagination
+        document = Nokogiri::HTML(html, nil, Encoding::UTF_8.to_s)
+        next_url, terminal = navigation(document, url, config, pagination, pagination.first_page + index)
+      else
+        terminal = true
+      end
       raise Invalid, "Empty nonterminal extraction on #{url}" if urls.empty? && !terminal
       @record_count += urls.size
       raise Invalid, "discovery_record_budget_exceeded" if @record_count > MAX_RECORDS
@@ -139,13 +181,22 @@ module ResourceLists
         page_fetch: Statements::PageFetch.new(render_js: render, scrape_options: {}) }).refetch_source
     end
 
+    def validate_document_fetch!(result, url)
+      metadata = result.fetch(:wringer, {}).with_indifferent_access
+      time = Time.iso8601(metadata[:source_fetched_at].to_s)
+      raise Invalid, "Fresh successful document fetch not confirmed" unless
+        result[:status].to_s == "ok" && result[:http_code].to_i.between?(200, 299) &&
+        result[:body].is_a?(String) && result[:body].present? && result[:final_url] == url &&
+        metadata[:cache_hit] == false && time >= @started_at - 1.second && time <= Time.current + 1.second
+    end
+
     def execute(entry, page, url, html)
       runner(page, url, render_js: entry[:source].render_js).run(entry.fetch(:steps).join(";"), snapshot_html: html)
     end
 
     def runner(page, url, render_js:, options: {})
       Dsl::Core::AlgorithmRunner.new(url: url, render_js: render_js, tracer: Dsl::Tracing::NullTracer.new,
-        scrape_options: { website: page.website, website_id: page.website_id, mode: :internal,
+        scrape_options: { website: page.website, website_id: page.website_id, mode: @fetch_mode,
           json_post: false }.merge(options))
     end
 

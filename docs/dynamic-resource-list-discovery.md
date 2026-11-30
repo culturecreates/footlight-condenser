@@ -1,6 +1,13 @@
 # Dynamic discovery: one inventory for collection and bilingual verification
 
-## Available on the integration branch
+## Ordinary refresh and import are now available by explicit configuration
+
+See [coordinated refresh](coordinated-resource-list-refresh.md) for the implemented
+write path, resumable Dates checks, identity-preserving import, review holds and
+Place des Arts setup. Missing Dates or archive dates alone never exclude a page.
+The diagnostic contract below remains read-only and cannot authorize imports.
+
+## Diagnostic collection on the integration branch
 
 The **ResourceList test** page now offers an explicit **Test dynamic pagination**
 form in development, test and staging. Existing configured-page tests and ordinary
@@ -112,15 +119,16 @@ never rewritten or replaced by these diagnostics.
 - [x] Overlap deduplication with complete provenance and explicit identity conflicts.
 - [x] Independent EN/FR traversal → keyed candidate preview → independent Dates check.
 - [ ] Replay real SSR and rendered calendars; add the JSON/AJAX capture adapter where required.
-- [ ] Integrate complete snapshots into coordinated ordinary ResourceList refresh,
-  with atomic last-good URL/URI publication. Diagnostic-worker recovery is now
-  implemented; production refresh/import recovery remains a separate contract.
-- [ ] Preserve required site-specific pre-treatment/context and implement reviewed
-  enrichment/filtering against this candidate contract (issue #17).
-- [ ] Implement authenticated, whole-manifest import authorization, existing-owner
-  resolution, transactional missing-page creation, idempotent receipts and rollback.
+- [x] Opt-in coordinated ordinary refresh, atomic URL/URI publication and idempotent
+  missing-page creation; website-session locks and resumable candidate evidence.
+- [x] Narrow Place des Arts declared-alternate identity DSL and explicit past-event
+  status evidence; missing Dates and archive dates are not suppression evidence.
+- [ ] Additional site-specific enrichment/capture adapters (issue #17).
+- [x] Authenticated configuration and ordinary refresh controls; current whole
+  collection admission, transactional owner checks, missing-page creation and receipts.
+  Dates problems hold affected candidates while preserving their discovery URLs.
 - [ ] Add reversible pairing repair and actual normalized Artsdata/Databus parity replay.
 
 `%%RL-URL%%` reuse (issue #16) and 3+ languages (issue #19) remain separate work;
-neither is required to exercise this EN/FR pipeline. This tranche does not make
-the production auto-pairing or automatic dynamic-import features complete.
+neither is required for this EN/FR pipeline. Automatic import requires an explicit
+website plan and supported complete capture; diagnostics alone never grant it.

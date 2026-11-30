@@ -21,7 +21,8 @@ module ResourceLists
         [id, page_id, source_id, selected, manual, (cache if configured_value), (status if configured_value)]
       end
       Digest::SHA256.hexdigest(JSON.generate([
-        Distillator::TransitionEventInventory.definition_digest(website.id), configurations, statements
+        Distillator::TransitionEventInventory.definition_digest(website.id), configurations, statements,
+        website.reload.attributes.slice("resource_list_refresh_plan", "auto_pair_events", "exclude_past_events", "pairing_verification_mode")
       ]))
     end
   end

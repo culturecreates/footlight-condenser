@@ -286,6 +286,19 @@ module StatementsHelper
       return build_result.call
     end
 
+    # A configured aggregate list cannot be replaced by one Source's extraction
+    # from its index/first page. Direct Statement refresh uses the same atomic
+    # group publisher as scheduled and transition discovery refreshes.
+    target = stat.webpage.discovery_target_website || stat.webpage.website
+    if stat.selected_individual? && stat.source.selected? && stat.webpage.rdfs_class.name == "ResourceList" &&
+        stat.source.property.label.in?(["Webpage URL List", "URI List"]) && target.coordinated_resource_list_refresh?
+      run = ResourceLists::CoordinatedRefresh.call(website: target)
+      saved = run&.status.in?(%w[imported imported_with_issues])
+      data = JSON.parse(stat.reload.cache) if saved
+      error_messages << "Coordinated ResourceList refresh is still in progress" unless saved
+      return build_result.call
+    end
+
     # Detect trace mode via cookie
     trace_enabled = trace_enabled_for_request?
     abort_error_message = nil
