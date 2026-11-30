@@ -45,7 +45,7 @@ module ResourceLists
           .returns(EventDatesProbe::Result.new(status: "dated", dates: dates, evidence: {}))
       end
       baseline = [@qa.webpages.order(:id).pluck(:id, :url, :rdf_uri),
-        Statement.order(:id).pluck(:id, :cache), @qa.attributes,
+        Statement.order(:id).pluck(:id, :cache), @qa.reload.attributes,
         @qa.resource_list_refresh_runs.count]
       result = DanseDanseQaAcceptance.call(website: @qa, discovery: discovery, dates_probe: probe)
       assert_equal baseline, [@qa.webpages.order(:id).pluck(:id, :url, :rdf_uri),
