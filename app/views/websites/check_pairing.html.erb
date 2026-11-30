@@ -61,6 +61,41 @@
       <p><%= link_to "Back to saved audit", check_pairing_website_path(@website) %></p>
     </section>
   <% end %>
+  <% if @live_pairing_preview %>
+    <section id="live-diagnostic-pairing" class="cache-detail-card">
+      <h2>Latest live test · Candidate pairing</h2>
+      <p><strong>ResourceList test #<%= @live_pairing_preview.run_id %> passed at
+        <%= @live_pairing_preview.completed_at %>.</strong>
+        <%= @live_pairing_table.total_rows %> key groups ·
+        <%= @live_pairing_table.issue_counts.fetch("needs_review") %> flagged.
+        <%= link_to "View extraction evidence", resource_list_test_website_path(@website) %></p>
+      <p>The pairing candidates below come from the recent diagnostic's extracted URL and URI lists,
+        <strong>not the saved Statement caches</strong>. They are a read-only preview:
+        independent EN/FR Dates correspondence, full calendar traversal, and import eligibility
+        have not been established. Review decisions still use saved ResourceList evidence.</p>
+      <details open id="live-diagnostic-pairing-rows">
+        <summary>Inspect <%= @live_pairing_table.filtered_count %> of <%= @live_pairing_table.total_rows %> candidates</summary>
+        <table class="cache-table website-index-table pairing-review-table">
+          <thead><tr><th>Key</th><th>English</th><th>French</th><th>Candidate status</th></tr></thead>
+          <tbody>
+            <% @live_pairing_table.rows.each do |row| %>
+              <tr>
+                <td><code><%= row[:key] %></code></td>
+                <td><%= row[:en].map { |item| item[:url] }.join(", ") %></td>
+                <td><%= row[:fr].map { |item| item[:url] }.join(", ") %></td>
+                <td><%= row[:status].humanize %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+        <% if @live_pairing_table.total_pages > 1 %>
+          <p>Showing page <%= @live_pairing_table.page %> of <%= @live_pairing_table.total_pages %>.
+            <%= link_to "Next", check_pairing_website_path(@website, page: @live_pairing_table.page + 1, anchor: "live-diagnostic-pairing") if @live_pairing_table.page < @live_pairing_table.total_pages %></p>
+        <% end %>
+      </details>
+    </section>
+  <% end %>
+  <h2>Saved ResourceList audit</h2>
   <% primary_mode = @pairing_audit.keyed ? "keyed" : "natural" %>
   <% primary_table = @pairing_tables[primary_mode] %>
   <p><strong><% if primary_table %>
@@ -272,7 +307,7 @@
   </section>
 
   <% unless @pairing_audit.keyed %>
-    <p><strong>Saved URI-key pairing unavailable.</strong>
+    <p><strong>Saved URI-key pairing unavailable (the saved Statements were not refreshed by the live diagnostic).</strong>
       The selected URI Lists could not be aligned to their saved URL Lists.
       Possible causes include non-synchronized refresh timestamps (over 10 minutes apart),
       missing or invalid selected URI output, or unequal list lengths.
