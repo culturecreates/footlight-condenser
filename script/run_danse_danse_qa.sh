@@ -1,23 +1,28 @@
 #!/usr/bin/env bash
-# Read-only (except fetch-cache effects) Danse Danse acceptance against an
-# explicitly chosen LOCAL nonproduction QA database. Never run Rails directly.
+# Auto-discover the unique eligible local Danse Danse shadow QA database.
+# No automatic creation, migration, schema reload, import, or test-DB fallback.
 set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 usage() {
   cat <<'HELP'
-Usage: bash script/run_danse_danse_qa.sh --db LOCAL_QA_DB --pgport PORT
+Usage: bash script/run_danse_danse_qa.sh [--status] [--db NAME] [--pgport PORT]
 
-Requires a locally accessible, non-test, nonproduction PostgreSQL database
-with the unscheduled shadow dansedansetest-ca website linked to dansedanse-ca.
-Nothing is created or initialized; never use --reset or a test database.
+Automatically searches local project PostgreSQL databases for exactly one
+unscheduled shadow dansedansetest-ca copy linked to dansedanse-ca.
+Default port is 5433 (or CONDENSER_PGPORT); specify --pgport to use another
+LOCAL cluster. --status checks selection only (no Rails or network fetching).
+--db is an optional disambiguation override, with identical identity checks.
+Zero or multiple matches cause a safe refusal. This script never resets data.
 HELP
 }
 
 DB=""
-PORT=""
+PORT="${CONDENSER_PGPORT:-5433}"
+STATUS=false
 while (($#)); do
   case "$1" in
+    --status) $STATUS && { echo "Repeated --status" >&2; exit 2; }; STATUS=true; shift;;
     --db|--pgport)
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $1" >&2; exit 2; }
       if [[ "$1" == --db ]]; then DB="$2"; else PORT="$2"; fi
@@ -27,34 +32,92 @@ while (($#)); do
   esac
 done
 
-[[ -n "$DB" && -n "$PORT" ]] || { usage >&2; exit 2; }
-[[ "$DB" =~ ^[a-zA-Z0-9_-]+$ && ${#DB} -le 63 ]] || {
-  echo "Refusing invalid QA database name" >&2; exit 2;
-}
-lower_db="${DB,,}"
-[[ "$lower_db" != *production* && "$lower_db" != *prod* && "$lower_db" != *_test && "$lower_db" != *test_* ]] || {
-  echo "Refusing production or test database name" >&2; exit 2;
-}
+SOCKET=/var/run/postgresql
+OWNER="$(id -un)"
 [[ "$PORT" =~ ^[0-9]+$ && ${#PORT} -le 5 && $((10#$PORT)) -ge 1 && $((10#$PORT)) -le 65535 ]] || {
   echo "Invalid PostgreSQL port" >&2; exit 2;
 }
-[[ -z "${PGHOST:-}" || "$PGHOST" == "/var/run/postgresql" ]] || {
-  echo "Refusing nonlocal PGHOST" >&2; exit 2;
-}
+[[ -z "${PGHOST:-}" || "$PGHOST" == "$SOCKET" ]] || { echo "Refusing nonlocal PGHOST" >&2; exit 2; }
 [[ -z "${PGHOSTADDR:-}" && -z "${DATABASE_URL:-}" && -z "${TEST_DATABASE_URL:-}" ]] || {
   echo "Refusing connection URL or PGHOSTADDR override" >&2; exit 2;
 }
 [[ -z "${RAILS_ENV:-}" || "$RAILS_ENV" == development ]] || {
   echo "Refusing nondevelopment Rails environment" >&2; exit 2;
 }
-[[ -z "${PGUSER:-}" || "$PGUSER" == "$(id -un)" ]] || {
-  echo "Refusing unexpected PGUSER" >&2; exit 2;
+[[ -z "${PGUSER:-}" || "$PGUSER" == "$OWNER" ]] || { echo "Refusing unexpected PGUSER" >&2; exit 2; }
+command -v psql >/dev/null || { echo "psql required" >&2; exit 2; }
+
+psql_local() {
+  env -u PGHOSTADDR -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
+    psql -X -At -v ON_ERROR_STOP=1 -h "$SOCKET" -p "$PORT" -U "$OWNER" "$@"
+}
+safe_name() {
+  [[ "$1" =~ ^[a-zA-Z0-9_-]+$ && ${#1} -le 63 ]] || return 1
+  local lower="${1,,}"
+  [[ "$lower" != *prod* && "$lower" != *_test && "$lower" != *test_* && "$lower" != test* ]]
+}
+eligible() {
+  local database="$1" schema env_name count
+  safe_name "$database" || return 1
+  schema="$(psql_local -d "$database" -c "SELECT CASE WHEN
+      to_regclass('public.websites') IS NOT NULL AND
+      to_regclass('public.ar_internal_metadata') IS NOT NULL AND
+      (SELECT COUNT(*) FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='websites'
+          AND column_name IN ('id', 'seedurl', 'test_copy_of_website_id',
+            'distillator_mode', 'schedule_every_days', 'schedule_time'))=6
+      THEN 'ready' ELSE 'missing' END;" 2>/dev/null)" || return 1
+  [[ "$schema" == ready ]] || return 1
+  env_name="$(psql_local -d "$database" -c "SELECT value FROM ar_internal_metadata WHERE key='environment';" 2>/dev/null)" || return 1
+  [[ "$env_name" == development ]] || return 1
+  count="$(psql_local -d "$database" -c "SELECT COUNT(*) FROM websites qa
+      JOIN websites original ON original.id = qa.test_copy_of_website_id
+      WHERE qa.seedurl='dansedansetest-ca' AND original.seedurl='dansedanse-ca'
+      AND qa.distillator_mode='shadow' AND qa.schedule_every_days IS NULL
+      AND qa.schedule_time IS NULL;" 2>/dev/null)" || return 1
+  [[ "$count" == 1 ]]
 }
 
-echo "Danse Danse read-only acceptance: local database=$DB port=$PORT environment=development" >&2
+matches=()
+if [[ -n "$DB" ]]; then
+  safe_name "$DB" || { echo "Unsafe QA database name: $DB" >&2; exit 2; }
+  eligible "$DB" || {
+    echo "No eligible Danse Danse shadow QA copy in '$DB' on local port $PORT" >&2; exit 1;
+  }
+  matches+=("$DB")
+else
+  names="$(psql_local -d postgres -c "SELECT datname FROM pg_database WHERE datallowconn
+      AND NOT datistemplate AND (datname ILIKE '%footlight%' OR
+      datname ILIKE '%condenser%' OR datname ILIKE '%danse%')
+      ORDER BY datname;")" || {
+    echo "Cannot enumerate local PostgreSQL on port $PORT" >&2; exit 1;
+  }
+  while IFS= read -r candidate; do
+    [[ -n "$candidate" ]] || continue
+    safe_name "$candidate" || continue
+    if eligible "$candidate"; then matches+=("$candidate"); fi
+  done <<< "$names"
+fi
+
+if ((${#matches[@]} != 1)); then
+  printf 'Expected exactly one eligible Danse Danse QA database on port %s; found %s.\n' "$PORT" "${#matches[@]}" >&2
+  if ((${#matches[@]} > 1)); then
+    printf 'Matches:\n' >&2
+    printf '  %s\n' "${matches[@]}" >&2
+    echo "Specify --db to disambiguate (identity is still verified)." >&2
+  else
+    echo "No DB was changed; configure the copy or specify --db/--pgport." >&2
+  fi
+  exit 1
+fi
+
+DB="${matches[0]}"
+printf 'Danse Danse QA: database=%s PostgreSQL=%s:%s environment=development\n' "$DB" "$SOCKET" "$PORT" >&2
+if $STATUS; then echo READY; exit 0; fi
+
 env -u PGHOSTADDR -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
   -u DATABASE_URL -u TEST_DATABASE_URL \
-  RAILS_ENV=development DISABLE_SPRING=1 PGHOST=/var/run/postgresql \
-  PGPORT="$PORT" PGUSER="$(id -un)" \
+  RAILS_ENV=development DISABLE_SPRING=1 PGHOST="$SOCKET" \
+  PGPORT="$PORT" PGUSER="$OWNER" \
   "FOOTLIGHT-CONDENSER-DB_DEV=$DB" CONDENSER_DANSE_DANSE_QA_DB="$DB" \
   bundle exec rails runner script/check_danse_danse_qa.rb
