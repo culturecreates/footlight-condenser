@@ -309,6 +309,39 @@ module StatementsHelper
       {}
     end
     settings[:raw_url_order_capture] = raw_url_order_capture if raw_url_order_capture
+    if stat.webpage.rdfs_class.name == "ResourceList" && stat.source.property.label == "URI List"
+      begin
+        steps = ResourceLists::DiagnosticExtraction.validate!(stat.source)
+      rescue ResourceLists::DiagnosticExtraction::Invalid => error
+        stat.errors.add(:base, error.message)
+        error_messages << error.message
+        return build_result.call
+      end
+      if steps.include?("%%RL-URL%%")
+        sibling = stat.webpage.statements.joins(source: :property)
+          .where(selected_individual: true, sources: { selected: true, website_id: stat.webpage.website_id },
+            properties: { label: "Webpage URL List" }).includes(:source).to_a
+        unless sibling.one? && sibling.first.source_id != stat.source_id && !sibling.first.manual?
+          stat.errors.add(:base, "Exactly one non-manual selected ResourceList URL Source is required")
+          return build_result.call
+        end
+        url_source = sibling.first.source
+        url_steps = ResourceLists::DiagnosticExtraction.validate!(url_source, allow_manual: false)
+        # Read the new URL array from the sibling Source using the same fetch
+        # observation. Never use or mutate the saved sibling cache.
+        url_settings = statement_scrape_options(source: url_source, webpage: stat.webpage,
+          scrape_options: settings.except(:raw_url_order_capture), source_id: url_source.id)
+        url_values = run_dsl(algorithm: url_steps.join(";"), render_js: url_source.render_js,
+          language: url_source.language, url: stat.webpage.url, scrape_options: url_settings)
+        unless url_values.is_a?(Array) && url_values.any? &&
+            url_values.all? { |u| u.is_a?(String) && u.match?(%r{\Ahttps?://}) } &&
+            url_values.uniq.size == url_values.size
+          stat.errors.add(:base, "ResourceList URL Source did not produce a valid, unique URL array")
+          return build_result.call
+        end
+        settings[:rl_urls] = url_values
+      end
+    end
     observation = settings.fetch(:page_fetch).observe_statement!
     dsl_result = run_dsl(
       algorithm: stat.source.algorithm_value,
