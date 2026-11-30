@@ -115,9 +115,9 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     @website.update!(resource_list_language_mode: "bilingual")
     capture
-    # EN evidence remains current from the first bilingual run; FR was
-    # refreshed in single-language mode and needs a fresh Dates check.
-    probe(good_dates.select { |(language, _), _| language == "fr" })
+    # The mode is part of the configuration fingerprint, so all candidate
+    # Dates are independently rechecked after restoring bilingual collection.
+    probe(good_dates)
     assert_equal "imported", refresh.status
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
     previous_statements = @website.webpages.event_pages.joins(:statements).count
@@ -148,13 +148,14 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
   end
 
   test "numbered dynamic RL and shortcut DSL pair, exclude proven past, reverse language mode and replay" do
+    # Make each URL a valid numbered-page start before validating the plan.
+    [@fr, @en].each { |page| page.update!(url: "https://example.org/#{page.language}/events?page=1") }
     @website.update!(resource_list_refresh_plan: [@fr, @en].to_h { |page|
       [page.id.to_s, { "mode" => "numbered", "page_parameter" => "page",
         "next_xpath" => "//a[@rel='next']/@href",
         "terminal_xpath" => "//button[@aria-label='Next'][@disabled]", "max_pages" => 3 }] },
       resource_list_language_mode: "bilingual")
     [@fr, @en].each do |page|
-      page.update!(url: "https://example.org/#{page.language}/events?page=1")
       page.statements.joins(source: :property).where(properties: { label: "Webpage URL List" }).first!
         .source.update!(algorithm_value: "url_xpath=//article/a/@href")
       page.statements.joins(source: :property).where(properties: { label: "URI List" }).first!
@@ -218,9 +219,8 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     @website.update!(resource_list_language_mode: "bilingual")
     capture_pages.call
-    # Previously verified EN values and past-event receipts are reused.
-    # Only FR needs fresh evidence after its single-language refresh.
-    probe_pages.call(single: true)
+    # Both languages need fresh evidence after changing the plan fingerprint.
+    probe_pages.call
     assert_equal "imported", refresh.status
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
 
