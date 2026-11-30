@@ -231,7 +231,7 @@ module ResourceLists
         candidates = by_url.fetch(url, []).map(&:last).uniq
         next if candidates.empty?
 
-        generated = uris.fetch(index).sub(/\\Afootlight:/, "http://kg.footlight.io/resource/")
+        generated = uris.fetch(index).sub(/\Afootlight:/, "http://kg.footlight.io/resource/")
         unless candidates.one? && candidates.first == generated
           raise ArgumentError, "RDF identity mismatch for existing Event #{url}; preserve the existing URI algorithm"
         end
