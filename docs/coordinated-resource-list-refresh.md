@@ -149,6 +149,22 @@ without the user's explicit approval. Follow with
 `bash script/run_danse_danse_qa.sh --status` and the regular live acceptance
 only after the migration result is reviewed.
 
+## Inspect live QA configuration before enabling auto-pairing
+
+With the isolated Danse Danse QA schema upgraded and confirmed `READY`,
+inspect the stored ResourceLists, selected URL/URI/RDF Class DSL and language
+specific Dates Sources **without changing the Website or fetching the site**:
+
+```bash
+bash script/run_danse_danse_qa.sh --inspect
+```
+
+This returns the existing ResourceList Webpage IDs, URLs, RDF identities,
+selected Source IDs/DSL, Dates Source IDs, plan and configuration flags,
+and basic source-count checks. It does **not** create a plan, overwrite
+legacy URI identities, select new sources, or enable auto-pairing. Review
+these facts before proposing the Danse Danse site-specific dynamic plan.
+
 ## Automated live Danse Danse QA acceptance (read-only)
 
 Once the isolated `dansedansetest-ca` Website has a reviewed bilingual
