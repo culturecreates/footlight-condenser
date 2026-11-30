@@ -83,6 +83,15 @@
     <p>Use mode single for a complete sitemap document, sitemap_index for an index of sitemap documents,
       or numbered with page_parameter, next_xpath, terminal_xpath and max_pages. Include every relevant ResourceList.
       An empty object uses the existing refresh process.</p>
+    <%= form.label :resource_list_language_mode, "Active ResourceList languages" %>
+    <%= form.select :resource_list_language_mode, [
+      ["All configured lists (existing behavior)", "all"],
+      ["One language (website default)", "single"],
+      ["Two languages (English and French)", "bilingual"]
+    ] %>
+    <p>Keep the complete ResourceList plan when switching modes. In one-language mode,
+      only the default language is collected and imported. Existing counterparts, their
+      Statements and RDF identities are preserved, not deleted or unpublished.</p>
     <%= form.check_box :auto_pair_events %>
     <%= form.label :auto_pair_events, "Automatically pair EN/FR events" %>
     <p>Matching URI List keys and independent Dates create one shared event identity. Conflicts stop the import.</p>
