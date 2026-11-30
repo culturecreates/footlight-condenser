@@ -6,12 +6,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 usage() {
   cat <<'HELP'
-Usage: bash script/run_danse_danse_qa.sh [--status|--locate] [--db NAME] [--pgport PORT]
+Usage: bash script/run_danse_danse_qa.sh [--status|--locate|--inspect] [--db NAME] [--pgport PORT]
 
 Automatically searches local project PostgreSQL databases for exactly one
 unscheduled shadow dansedansetest-ca copy linked to dansedanse-ca.
 By default, checks both local ports 5433 and 5432 (or only
 CONDENSER_PGPORT when set); specify --pgport to use a particular LOCAL cluster. --status checks selection only (no Rails or network fetching).
+--inspect prints current QA ResourceList and Dates configuration without changing it.
 --locate emits only the verified database and local port for the guarded QA
 schema upgrade script, even when feature migrations are pending.
 --db is an optional disambiguation override, with identical identity checks.
@@ -23,10 +24,12 @@ DB=""
 PORT="${CONDENSER_PGPORT:-}"
 STATUS=false
 LOCATE=false
+INSPECT=false
 while (($#)); do
   case "$1" in
-    --status) { $STATUS || $LOCATE; } && { echo "Choose only one of --status and --locate" >&2; exit 2; }; STATUS=true; shift;;
-    --locate) { $STATUS || $LOCATE; } && { echo "Choose only one of --status and --locate" >&2; exit 2; }; LOCATE=true; shift;;
+    --status) { $STATUS || $LOCATE || $INSPECT; } && { echo "Choose only one diagnostic mode" >&2; exit 2; }; STATUS=true; shift;;
+    --locate) { $STATUS || $LOCATE || $INSPECT; } && { echo "Choose only one diagnostic mode" >&2; exit 2; }; LOCATE=true; shift;;
+    --inspect) { $STATUS || $LOCATE || $INSPECT; } && { echo "Choose only one diagnostic mode" >&2; exit 2; }; INSPECT=true; shift;;
     --db|--pgport)
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $1" >&2; exit 2; }
       if [[ "$1" == --db ]]; then DB="$2"; else PORT="$2"; fi
@@ -172,4 +175,4 @@ env -u PGHOSTADDR -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
   RAILS_ENV=development DISABLE_SPRING=1 PGHOST="$SOCKET" \
   PGPORT="$PORT" PGUSER="$OWNER" \
   "FOOTLIGHT_CONDENSER_DB_DEV=$DB" "FOOTLIGHT-CONDENSER-DB_DEV=$DB" CONDENSER_DANSE_DANSE_QA_DB="$DB" \
-  bundle exec ruby script/support/run_danse_danse_qa.rb
+  bundle exec ruby script/support/run_danse_danse_qa.rb "$($INSPECT && echo --inspect)"
