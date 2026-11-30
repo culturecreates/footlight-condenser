@@ -42,7 +42,9 @@ class Website < ApplicationRecord
   end
 
   def resource_list_language_mode=(mode)
-    data = resource_list_refresh_plan.is_a?(Hash) ? resource_list_refresh_plan.deep_dup : {}
+    # Do not disguise invalid JSON submitted in the adjacent plan editor.
+    return unless resource_list_refresh_plan.is_a?(Hash)
+    data = resource_list_refresh_plan.deep_dup
     mode == "all" ? data.delete("__language_mode") : data["__language_mode"] = mode
     self.resource_list_refresh_plan = data
   end
