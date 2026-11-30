@@ -208,8 +208,8 @@ module ResourceLists
       generating_uris = entry.fetch(:steps).any? { |step| step.partition("=").first == "uri" }
       opts = rl_urls.nil? ? {} : { rl_urls: rl_urls }
       opts = opts.merge(website: @website, website_id: @website.id) if generating_uris
-      runner(page, url, render_js: entry[:source].render_js, options: opts)
-        .run(entry.fetch(:steps).join(";"), snapshot_html: html)
+      source_runner = runner(page, url, render_js: entry[:source].render_js, options: opts)
+      source_runner.run(entry.fetch(:steps).join(";"), snapshot_html: html)
     end
 
     def runner(page, url, render_js:, options: {})
