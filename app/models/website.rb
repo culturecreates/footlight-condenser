@@ -74,6 +74,9 @@ class Website < ApplicationRecord
       errors.add(:resource_list_refresh_plan, "is required for automatic pairing and undated-page exclusion")
     end
     return if resource_list_refresh_plan == {}
+    if resource_list_language_mode == "bilingual" && !auto_pair_events?
+      errors.add(:auto_pair_events, "must be enabled for bilingual ResourceList mode")
+    end
     ResourceLists::DynamicDiscoveryPlan.parse(website: self, raw: resource_list_refresh_plan)
   rescue ResourceLists::DynamicDiscoveryPlan::Invalid => error
     errors.add(:resource_list_refresh_plan, error.message)
