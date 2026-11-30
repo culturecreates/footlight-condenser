@@ -84,7 +84,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     # which language is actively discovered, never which Webpages are deleted.
     @website.update!(resource_list_language_mode: "single")
     assert_equal "single", @website.reload.resource_list_language_mode
-    assert_equal 2, @website.resource_list_refresh_plan.keys.grep(/\\A\\d+\\z/).size
+    assert_equal 2, @website.resource_list_refresh_plan.keys.grep(/^[0-9]+$/).size
     capture
     probe(good_dates.select { |(language, _), _| language == "fr" })
     assert_equal "imported", refresh.status
@@ -212,7 +212,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     probe_pages.call(single: true)
     assert_equal "imported", refresh.status
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
-    assert_equal 2, @website.resource_list_refresh_plan.keys.grep(/\\A\\d+\\z/).size
+    assert_equal 2, @website.resource_list_refresh_plan.keys.grep(/^[0-9]+$/).size
 
     @website.update!(resource_list_language_mode: "bilingual")
     capture_pages.call
