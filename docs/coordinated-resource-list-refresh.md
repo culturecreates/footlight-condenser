@@ -123,6 +123,47 @@ Rails success predates this language-mode extension; it does not establish that
 these added tests pass. A live QA run still needs to verify real site output,
 Artsdata/Databus parity, scheduling behavior and recovery before activation.
 
+## Automated live Danse Danse QA acceptance (read-only)
+
+Once the isolated `dansedansetest-ca` Website has a reviewed bilingual
+`resource_list_refresh_plan` (`__language_mode=bilingual`) and
+`auto_pair_events=true`, a single command can check the actual source pages:
+
+```bash
+# From the project root with the nonproduction QA environment/database selected.
+bin/rails runner script/check_danse_danse_qa.rb
+```
+
+The script refuses production and requires the existing linked, unscheduled
+shadow QA copy. It never changes Website configuration, Statements, Event
+Webpages, or queues an import. A live fetch may update the shared fetch cache.
+
+The check uses the *new* bounded `DynamicDiscovery` collector, not the
+older contiguous-configured-pages preflight. It requires a complete navigation
+proof, an EN and FR Event URL for each proposed RDF identity, no conflicting
+stored identities, and independently extracted **complete matching Dates**.
+For the initial small pilot, discoveries over 60 Event URLs are blocked for
+review rather than silently sampled. It outputs JSON counts and per-pair
+evidence, returning exit status 0 on `passed` or 1 on `blocked` /
+`needs_review`. The report does **not** claim that missing counterparts
+were imported, nor does it test the write lifecycle on the live QA database.
+
+The reversible FR → EN/FR → FR → EN/FR write lifecycle and failure recovery
+are exercised in the branch-isolated Rails tests. In the PR #31 worktree run:
+
+```bash
+bash script/run_local_tests.sh -- \
+  test/services/resource_lists/danse_danse_qa_acceptance_test.rb \
+  test/services/resource_lists/coordinated_refresh_test.rb \
+  test/services/websites/create_test_copy_test.rb \
+  test/controllers/coordinated_resource_list_refresh_test.rb
+```
+
+This newer acceptance checker and the reversible-mode changes were added
+**after** the earlier 3,089-test successful regression and must be rerun locally
+before QA is considered verified. It is not a deployment or activation gate
+without a reviewed real-site report and output parity evidence.
+
 ## Place des Arts: concrete configuration for website 114
 
 The operator-provided starting state has two French lists:
