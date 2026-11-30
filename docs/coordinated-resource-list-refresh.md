@@ -84,6 +84,45 @@ the operator can retry them immediately. The final transaction rechecks evidence
 currency and configuration under locks. Worker loss leaves no partial import;
 the next execution fails its interrupted receipt and reuses current date evidence.
 
+## Reversible language mode and integrated QA journey (PR #31)
+
+The Website settings form now provides **Active ResourceList languages**:
+
+- **All configured lists** retains previous behavior (the default for existing sites).
+- **One language (website default)** collects and imports only the site's default
+  language while retaining the full configured ResourceList plan.
+- **Two languages (EN + FR)** collects both and requires auto-pairing enabled.
+  Switching back to one language does not delete, archive or reassign existing
+  counterpart Webpages, Statements or RDF identities. Reenabling two languages
+  reuses those identities and imports only missing counterparts.
+
+The mode is stored in the collection-plan JSON under reserved
+`"__language_mode"`; the per-ResourceList entries must **all remain present**.
+The collector validates the full plan, then filters active languages. A bilingual
+mode is rejected unless both languages have lists and auto-pairing is enabled.
+Already queued legacy AddWebpages jobs cannot import from an inactive language.
+The scheduler issues observations only for active ResourceLists. The full plan and
+mode are remapped to copied Webpage IDs when creating a QA copy; a copied website
+remains unscheduled, unpublished and in shadow mode.
+
+This mode affects **new discovery/import activity**, not the set of historical
+Webpages available for other views or exports. Reverting does not delete or
+unpublish existing EN records. A publish-scope language switch would be a
+different explicit operation and is deliberately not implied here.
+
+Comprehensive integration regressions in
+`test/services/resource_lists/coordinated_refresh_test.rb` exercise both XML
+and numbered-HTML collection, same-run `url_xpath=` and `%%RL-URL%%` URI
+DSL, identity-preserving FR → EN/FR → FR → EN/FR cycles, repeatable refresh,
+confirmed past-event exclusion, missing Dates review and failed-fetch rollback.
+The QA-copy and controller tests cover ID remapping and operator settings.
+
+**Local verification required after these new changes:** run targeted tests,
+the full Rails suite, JavaScript, build and eager-loading checks. Previous full
+Rails success predates this language-mode extension; it does not establish that
+these added tests pass. A live QA run still needs to verify real site output,
+Artsdata/Databus parity, scheduling behavior and recovery before activation.
+
 ## Place des Arts: concrete configuration for website 114
 
 The operator-provided starting state has two French lists:
