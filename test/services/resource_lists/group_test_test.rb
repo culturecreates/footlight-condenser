@@ -59,6 +59,31 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
     assert_equal false, result.details.fetch(:import_authorized)
   end
 
+  test "URI shortcut is rejected when an existing Event would change RDF identity" do
+    @sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    @sources.fetch("Webpage URL List").update!(algorithm_value: "url_xpath=//a/@href")
+    event_class = RdfsClass.find_or_create_by!(name: "Event")
+    @website.webpages.create!(url: "https://example.org/shows/z", language: "en",
+      rdfs_class: event_class, rdf_uri: "http://kg.footlight.io/resource/qa-calendar-com_legacy-key")
+    before = @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "Webpage URL List"
+    end.returns(["https://example.org/shows/z"])
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "URI List" &&
+        args.fetch(:rl_urls) == ["https://example.org/shows/z"]
+    end.returns(["footlight:qa-calendar-com_z"])
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "RDF Class"
+    end.returns(["Event"])
+
+    tested = ResourceLists::GroupTest.call(website: @website)
+    assert_equal "failed", tested.status
+    assert tested.details.fetch(:errors).any? { |e| e.include?("RDF identity mismatch") }
+    assert_equal before, @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
+    assert_equal false, tested.details.fetch(:import_authorized)
+  end
+
   test "URI DSL refuses missing URL results instead of using saved Statement cache" do
     @sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
     @sources.fetch("Webpage URL List").update!(algorithm_value: "url_xpath=//a/@href")
