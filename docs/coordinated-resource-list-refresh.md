@@ -149,6 +149,30 @@ without the user's explicit approval. Follow with
 `bash script/run_danse_danse_qa.sh --status` and the regular live acceptance
 only after the migration result is reviewed.
 
+## Virgin Danse Danse lifecycle regression in the isolated test database
+
+The automated integration regression creates a minimal `dansedanse-ca`
+source, clones it through the production `Websites::CreateTestCopy` service,
+and configures the fresh, unscheduled `dansedansetest-ca` copy for ResourceList
+discovery. It exercises the actual coordinated import, bilingual URI-key
+pairing, confirmed-past exclusions, FR → EN/FR → FR → EN/FR transitions,
+and unchanged replay. All network responses and independent Dates are
+deterministic test doubles; no live Danse Danse request is made. The
+transactional test database is selected by the existing safe script:
+
+```bash
+bash script/run_local_tests.sh -- \
+  test/services/resource_lists/danse_danse_virgin_copy_lifecycle_test.rb \
+  test/services/websites/create_test_copy_test.rb
+```
+
+This tests a fresh clone automatically on every run. Existing Event URI
+clone preservation remains covered by CreateTestCopy's dedicated tests;
+mixing those historical hashed URIs with new URL-key-minted identities
+would be an invalid fixture. The persistent QA database is optional for
+**live** acceptance of pagination and site-specific Dates; it is not an
+input to this regression and does not need to be reset.
+
 ## Inspect live QA configuration before enabling auto-pairing
 
 With the isolated Danse Danse QA schema upgraded and confirmed `READY`,
