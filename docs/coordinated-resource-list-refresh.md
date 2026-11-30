@@ -131,10 +131,10 @@ Once the isolated `dansedansetest-ca` Website has a reviewed bilingual
 
 ```bash
 # From the project root with the nonproduction QA environment/database selected.
-bin/rails runner script/check_danse_danse_qa.rb
+bash script/run_danse_danse_qa.sh --db YOUR_LOCAL_QA_DATABASE --pgport YOUR_LOCAL_PORT
 ```
 
-The script refuses production and requires the existing linked, unscheduled
+The shell wrapper explicitly selects and checks a local development database and port, refuses production/test environments, and requires the existing linked, unscheduled
 shadow QA copy. It never changes Website configuration, Statements, Event
 Webpages, or queues an import. A live fetch may update the shared fetch cache.
 
