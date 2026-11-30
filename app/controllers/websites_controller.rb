@@ -69,6 +69,12 @@ class WebsitesController < ApplicationController
     end
 
     @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
+    @live_pairing_preview = ResourceLists::DiagnosticPairingPreview.call(
+      website: @website, run: ResourceListTestRun.latest_for(@website))
+    @live_pairing_table = if @live_pairing_preview
+      ResourceLists::PairingAuditTable.call(comparison: @live_pairing_preview.comparison,
+        query: params[:q], filter: params[:status_filter], page: params[:page])
+    end
     @latest_pairing_verification = PairingVerificationRun.latest_for(@website)
     if @latest_pairing_verification
       @pairing_verification_current = ResourceLists::StrictPairingVerification.current?(
