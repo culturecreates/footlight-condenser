@@ -42,9 +42,12 @@ class WebsitesController < ApplicationController
     unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
       return head :forbidden
     end
+    plan = ResourceLists::DynamicDiscoveryPlan.parse(website: @website, raw: params[:dynamic_lists]) if params.key?(:dynamic_lists)
     run = @website.with_lock do
+      ResourceListTestRun.recover_interrupted!(website: @website)
       unless ResourceListTestRun.where(website: @website, status: %w[queued running]).exists?
-        ResourceListTestRun.create!(website: @website, status: "queued")
+        ResourceListTestRun.create!(website: @website, status: "queued",
+          details: plan ? { request: { dynamic_lists: plan.lists } } : {})
       end
     end
     return redirect_to resource_list_test_website_path(@website),
@@ -52,6 +55,8 @@ class WebsitesController < ApplicationController
     ResourceListGroupTestJob.perform_later(run.id)
     redirect_to resource_list_test_website_path(@website), notice: "Read-only ResourceList test queued.",
       status: :see_other
+  rescue ResourceLists::DynamicDiscoveryPlan::Invalid => error
+    redirect_to resource_list_test_website_path(@website), alert: error.message, status: :see_other
   end
 
   def resource_list_test
@@ -99,8 +104,13 @@ class WebsitesController < ApplicationController
     end
     @latest_pairing_verification = PairingVerificationRun.latest_for(@website)
     if @latest_pairing_verification
+      verification_audit = @pairing_audit
+      if (discovery_id = @latest_pairing_verification.details["discovery_run_id"])
+        verification_audit = ResourceLists::DiscoveryPairingAudit.call(website: @website,
+          run: ResourceListTestRun.find_by(id: discovery_id, website_id: @website.id))
+      end
       @pairing_verification_current = ResourceLists::StrictPairingVerification.current?(
-        run: @latest_pairing_verification, website: @website, audit: @pairing_audit)
+        run: @latest_pairing_verification, website: @website, audit: verification_audit) if verification_audit
     end
     @pairing_decisions = PairingReviewDecision.latest_for(@website)
     @pairing_review_statuses = ResourceLists::PairingReviewStatus.call(website: @website,
@@ -136,7 +146,16 @@ class WebsitesController < ApplicationController
       alert: "Select Strict verification in Website settings first.", status: :see_other unless
       @website.strict_pairing_verification?
 
-    StrictPairingVerificationJob.perform_later(@website.id)
+    if params[:discovery_run_id].present?
+      discovery = ResourceListTestRun.find_by(id: params[:discovery_run_id], website_id: @website.id)
+      unless ResourceLists::DiscoveryPairingAudit.call(website: @website, run: discovery)
+        return redirect_to resource_list_test_website_path(@website),
+          alert: "A current, complete bilingual discovery snapshot is required.", status: :see_other
+      end
+      StrictPairingVerificationJob.perform_later(@website.id, discovery_run_id: discovery.id)
+    else
+      StrictPairingVerificationJob.perform_later(@website.id)
+    end
     redirect_to check_pairing_website_path(@website),
       notice: "Strict bilingual Dates verification queued.", status: :see_other
   end

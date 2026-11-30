@@ -12,8 +12,49 @@ module ResourceLists
     REQUIRED_LABELS = ["Webpage URL List", "URI List", "RDF Class"].freeze
     Result = Struct.new(:status, :details, keyword_init: true)
 
-    def self.call(website:, extractor: nil)
+    def self.call(website:, extractor: nil, dynamic_lists: nil)
+      return dynamic_result(website, dynamic_lists) unless dynamic_lists.nil?
       new(website: website, extractor: extractor).call
+    end
+
+    def self.dynamic_result(website, dynamic_lists)
+      plan = DynamicDiscoveryPlan.parse(website: website, raw: dynamic_lists)
+      snapshot = DynamicDiscovery.call(website: website, plan: plan).to_h
+      pages = snapshot.fetch("pages")
+      comparison = DiagnosticPairingPreview.comparison_for_pages(pages)
+      passed = snapshot["status"] == "complete_capture"
+      source_statuses = pages.flat_map { |page| page.fetch("results").values.map { |value| value["status"] } }
+      extraction = if source_statuses.include?("failed")
+        "failed"
+      elsif source_statuses.empty? || source_statuses.include?("not_evaluated")
+        "inconclusive"
+      else
+        "passed"
+      end
+      pairing = if comparison
+        comparison.rows.all? { |row| row[:status] == "candidate_pair" } ? "candidate_alignment" : "inconclusive"
+      else
+        plan.pages.map(&:language).uniq.sort == %w[en fr] ? "inconclusive" : "not_applicable"
+      end
+      pairing_details = { status: pairing, issues: [] }
+      if comparison
+        pairing_details[:candidate_pairs] = comparison.rows.count { |row| row[:status] == "candidate_pair" }
+        pairing_details[:en_unmatched_count] = comparison.rows.count { |row| row[:en].any? && row[:fr].empty? }
+        pairing_details[:fr_unmatched_count] = comparison.rows.count { |row| row[:fr].any? && row[:en].empty? }
+        pairing_details[:issues] << "EN/FR candidates require pairing review" unless pairing == "candidate_alignment"
+      end
+      Result.new(status: passed ? "passed" : "failed", details: {
+        pages: pages, errors: snapshot.fetch("errors"), snapshot: snapshot,
+        configuration_digest: snapshot["configuration_digest"],
+        verdicts: { extraction: extraction, discovery: snapshot["status"],
+          pairing: pairing, vetting: "pending", import: "not_authorized" },
+        pairing: pairing_details,
+        page_count: pages.size, discovered_urls: snapshot.fetch("candidates").size,
+        sources_passed: pages.sum { |page| page.fetch("results").values.count { |value| value["status"] == "passed" } },
+        sources_total: pages.sum { |page| page.fetch("results").size },
+        scope: "Bounded configured traversal; identity proposals require independent pairing and import authorization",
+        import_authorized: false
+      })
     end
 
     def initialize(website:, extractor: nil)
@@ -22,6 +63,7 @@ module ResourceLists
     end
 
     def call
+      fingerprint = DiscoveryConfiguration.digest(@website)
       pages = @website.webpages.joins(:rdfs_class).where(rdfs_classes: { name: "ResourceList" })
         .order(:language, :id).limit(MAX_LISTS + 1).to_a
       return failed("No configured ResourceList webpages") if pages.empty?
@@ -72,7 +114,7 @@ module ResourceLists
 
           begin
             extracted = @extractor.call(page, stat.source, shared_fetch)
-            values = normalize_values(extracted, label, page)
+            values = DiscoveryValues.normalize(extracted, label: label, website: @website)
             results[label] = { source_id: stat.source_id, statement_id: stat.id,
               status: "passed", count: values.size, values: values }
           rescue StandardError => error
@@ -142,6 +184,8 @@ module ResourceLists
         end
       end
 
+      errors << "Configuration changed during diagnostic extraction; repeat the test" unless
+        DiscoveryConfiguration.digest(@website) == fingerprint
       status = errors.empty? ? "passed" : "failed"
       verdicts = { extraction: status, discovery: "unverified",
         pairing: pairing[:status], vetting: "pending", import: "not_authorized" }
@@ -151,7 +195,7 @@ module ResourceLists
         sources_total: output.sum { |p| p[:results].size },
         discovered_urls: seen_urls.size,
         scope: "Read-only live extraction of configured pages; pagination completeness and bilingual Dates not verified",
-        import_authorized: false
+        import_authorized: false, configuration_digest: fingerprint
       })
     end
 
@@ -164,42 +208,6 @@ module ResourceLists
           vetting: "pending", import: "not_authorized" },
         page_count: 0, sources_passed: 0, sources_total: 0, discovered_urls: 0,
         import_authorized: false })
-    end
-
-    def normalize_values(value, label, page)
-      if value.is_a?(Array) && value.first == "abort_update"
-        raise ArgumentError, "DSL aborted: #{value[1].inspect.first(300)}"
-      end
-      values = value.is_a?(Array) ? value : [value]
-      raise ArgumentError, "Empty extraction — [] is not a successful test" if values.empty?
-      raise ArgumentError, "Output exceeds #{MAX_ITEMS} values" if values.size > MAX_ITEMS
-      unless values.all? { |item| item.is_a?(String) && item.present? && item.bytesize <= MAX_VALUE_BYTES }
-        raise ArgumentError, "Output contains blank, non-string, or oversized values"
-      end
-
-      case label
-      when "Webpage URL List"
-        values.each do |value|
-          uri = URI.parse(value)
-          raise ArgumentError, "Invalid HTTP(S) event URL: #{value.first(120)}" unless
-            %w[http https].include?(uri.scheme) && uri.host.present? && uri.userinfo.nil?
-        end
-        raise ArgumentError, "Duplicate event URLs in list" unless values.uniq.size == values.size
-      when "URI List"
-        values = ResourceLists::QaCopyUriList.call(website: @website, values: values)
-        raise ArgumentError, "Duplicate RDF identities in list" unless values.uniq.size == values.size
-        values.each do |uri|
-          expected = "http://kg.footlight.io/resource/#{@website.seedurl}_"
-          allowed = uri.start_with?(expected)
-          allowed ||= @website.test_copy_of_website_id.nil? && uri.start_with?("footlight:#{@website.seedurl}_")
-          raise ArgumentError, "Invalid RDF identity namespace: #{uri.first(100)}" unless allowed
-        end
-      when "RDF Class"
-        raise ArgumentError, "Expected one RDF Class value" unless values.one?
-      end
-      values
-    rescue URI::InvalidURIError => error
-      raise ArgumentError, "Invalid event URL: #{error.message}"
     end
 
     def extract_live(page, source, shared_fetch)

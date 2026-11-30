@@ -1,0 +1,187 @@
+# frozen_string_literal: true
+
+module ResourceLists
+  # Opt-in collection through existing fetch/cache and snapshot DSL contracts.
+  # One primary response per visited page supplies navigation and all Sources.
+  # No Statement saves, Event creation, reconciliation or migration qualification.
+  class DynamicDiscovery
+    MAX_SKEW = 10.minutes
+    MAX_RECORDS = 5_000
+    SNAPSHOT_STEPS = %w[xpath xpath_sanitize if_xpath unless_xpath css ruby manual time_zone].freeze
+    Invalid = Class.new(ArgumentError)
+
+    def self.call(website:, plan:)
+      new(website: website, plan: plan).call
+    end
+
+    def initialize(website:, plan:)
+      @website, @plan = website, plan
+      @pages, @proofs, @errors = [], [], []
+      @record_count = 0
+    end
+
+    def call
+      fingerprint = DiscoveryConfiguration.digest(@website)
+      @started_at = Time.current
+      # Validate and pin every selected Source before the first fetch. A later
+      # configuration change discards qualification of the whole snapshot.
+      prepared = @plan.pages.to_h { |page| [page.id, prepare_sources(page)] }
+      @plan.pages.each do |page|
+        collect(page, prepared.fetch(page.id))
+        break if @errors.any?
+      end
+      @errors << "configuration_changed_during_discovery" unless
+        DiscoveryConfiguration.digest(@website) == fingerprint
+      @errors << "discovery_time_budget_exceeded" if Time.current - @started_at > MAX_SKEW
+      snapshot(fingerprint)
+    rescue StandardError => error
+      @errors << redacted(error)
+      snapshot(fingerprint)
+    end
+
+    private
+
+    def snapshot(fingerprint)
+      DiscoverySnapshot.new(website_id: @website.id, configuration_digest: fingerprint,
+        pages: @pages, proofs: @proofs, errors: @errors)
+    end
+
+    def prepare_sources(page)
+      rows = page.statements.joins(source: :property)
+        .where(selected_individual: true, sources: { selected: true, website_id: page.website_id },
+          properties: { label: GroupTest::REQUIRED_LABELS, rdfs_class_id: page.rdfs_class_id }).includes(source: :property).to_a
+      GroupTest::REQUIRED_LABELS.to_h do |label|
+        selected = rows.select { |row| row.source.property.label == label }
+        raise Invalid, "ResourceList ##{page.id}: expected one selected #{label}" unless selected.one?
+        statement = selected.first
+        source = statement.source
+        raise Invalid, "ResourceList ##{page.id}: #{label} language does not match" unless
+          source.language.blank? || source.language == page.language
+        if label == "RDF Class" && source.algorithm_value.to_s.strip.start_with?("manual=")
+          resolved = DiscoveryClass.resolve([statement], website_id: page.website_id, class_names: RdfsClass.pluck(:name))
+          raise Invalid, "ResourceList ##{page.id}: invalid fixed RDF Class (#{resolved.reason})" if resolved.reason
+          raise Invalid, "ResourceList ##{page.id}: expected Event discovery" unless resolved.class_name == "Event"
+          [label, { source: source, statement_id: statement.id, fixed: ["Event"] }]
+        else
+          raise Invalid, "ResourceList ##{page.id}: manual Statement override" if statement.manual?
+          steps = DiagnosticExtraction.validate!(source, allow_manual: false)
+          unless steps.all? { |step| SNAPSHOT_STEPS.include?(step.partition("=").first) }
+            raise Invalid, "ResourceList ##{page.id}: multi-document DSL requires explicit dependency support"
+          end
+          [label, { source: source, statement_id: statement.id, steps: steps }]
+        end
+      end
+    end
+
+    def collect(page, sources)
+      config = @plan.lists.fetch(page.id.to_s)
+      pagination = NumberedPageURL.build(start_url: page.url, parameter: config.fetch("page_parameter"))
+      captures = []
+      url = page.url
+      config.fetch("max_pages").times do |index|
+        capture = capture_page(page, sources, url, index, config, pagination)
+        captures << capture
+        terminal = capture[:terminal_evidence].present?
+        next_url = capture[:next_url]
+        break if terminal
+        url = next_url
+      end
+      proof = PaginationCaptureProof.call(start_url: page.url, captures: captures,
+        max_pages: config.fetch("max_pages"), max_skew_seconds: MAX_SKEW)
+      @proofs << { webpage_id: page.id, status: proof.status, errors: proof.errors,
+        digest: proof.digest, pages: proof.urls.size, records: proof.record_count }
+      @errors.concat(proof.errors)
+    end
+
+    def capture_page(page, sources, url, index, config, pagination)
+      detail = { webpage_id: page.id, owner_website_id: page.website_id, language: page.language,
+        capture_index: index + 1, url: url, status: "failed", errors: [],
+        results: sources.to_h { |label, entry| [label, { source_id: entry[:source].id,
+          statement_id: entry[:statement_id], status: "not_evaluated" }] } }
+      current_label = nil
+      raise Invalid, "discovery_time_budget_exceeded" if Time.current - @started_at > MAX_SKEW
+      fetched = fetch_page(page, sources, url)
+      detail[:fetch] = Statements::FetchProvenance.document(url, fetched).merge(final_url: fetched[:final_url])
+      validate_fetch!(fetched, pagination: pagination, number: pagination.first_page + index)
+      html = fetched.fetch(:body)
+      sources.each do |label, entry|
+        current_label = label
+        values = entry[:fixed] || execute(entry, page, url, html)
+        values = DiscoveryValues.normalize(values, label: label, website: @website,
+          allow_empty: label != "RDF Class", allow_duplicates: true)
+        detail[:results][label].merge!(status: "passed", count: values.size, values: values)
+      end
+      current_label = nil
+      urls = detail[:results].fetch("Webpage URL List").fetch(:values)
+      keys = detail[:results].fetch("URI List").fetch(:values)
+      raise Invalid, "URL and URI counts differ on #{url}" unless urls.size == keys.size
+      raise Invalid, "Expected Event RDF Class on #{url}" unless detail[:results].dig("RDF Class", :values) == ["Event"]
+      document = Nokogiri::HTML(html, nil, Encoding::UTF_8.to_s)
+      next_url, terminal = navigation(document, url, config, pagination, pagination.first_page + index)
+      raise Invalid, "Empty nonterminal extraction on #{url}" if urls.empty? && !terminal
+      @record_count += urls.size
+      raise Invalid, "discovery_record_budget_exceeded" if @record_count > MAX_RECORDS
+      detail.merge!(status: "passed", terminal: terminal)
+      { url: url, next_url: next_url, terminal_evidence: ("verified_no_next_link" if terminal),
+        status: "fetched", records: urls.zip(keys), fetched_at: detail[:fetch].fetch(:source_fetched_at) }
+    rescue StandardError => error
+      message = redacted(error)
+      detail[:errors] << message
+      detail[:results][current_label].merge!(status: "failed", errors: [message]) if current_label
+      raise
+    ensure
+      @pages << detail
+    end
+
+    def fetch_page(page, sources, url)
+      render = DiagnosticExtraction.page_fetch(page).render_js || sources.values.any? { |entry| entry[:source].render_js? }
+      runner(page, url, render_js: render, options: { force_scrape: true,
+        page_fetch: Statements::PageFetch.new(render_js: render, scrape_options: {}) }).refetch_source
+    end
+
+    def execute(entry, page, url, html)
+      runner(page, url, render_js: entry[:source].render_js).run(entry.fetch(:steps).join(";"), snapshot_html: html)
+    end
+
+    def runner(page, url, render_js:, options: {})
+      Dsl::Core::AlgorithmRunner.new(url: url, render_js: render_js, tracer: Dsl::Tracing::NullTracer.new,
+        scrape_options: { website: page.website, website_id: page.website_id, mode: :internal,
+          json_post: false }.merge(options))
+    end
+
+    def validate_fetch!(result, pagination:, number:)
+      metadata = result.fetch(:wringer, {}).with_indifferent_access
+      time = Time.iso8601(metadata[:source_fetched_at].to_s)
+      unless result[:status].to_s == "ok" && result[:http_code].to_i.between?(200, 299) &&
+          result[:body].is_a?(String) && result[:body].present? && metadata[:cache_hit] == false &&
+          pagination.matches_page?(result[:final_url], page: number) &&
+          time >= @started_at - 1.second && time <= Time.current + 1.second
+        raise Invalid, "Fresh successful capture not confirmed for page #{number}"
+      end
+    rescue ArgumentError => error
+      raise if error.is_a?(Invalid)
+      raise Invalid, "Fresh fetch timestamp unavailable for page #{number}"
+    end
+
+    def navigation(document, url, config, pagination, number)
+      matches = document.xpath(config.fetch("next_xpath"))
+      terminal = document.xpath(config.fetch("terminal_xpath"))
+      unless matches.is_a?(Nokogiri::XML::NodeSet) && terminal.is_a?(Nokogiri::XML::NodeSet) &&
+          matches.size <= 1 && matches.all? { |node| node.is_a?(Nokogiri::XML::Attr) && node.name == "href" }
+        raise Invalid, "Ambiguous next link or invalid navigation XPath on #{url}"
+      end
+      value = matches.first&.value
+      raise Invalid, "Blank next link on #{url}" if value && value.blank?
+      next_url = URI.join(url, value).to_s if value
+      raise Invalid, "Next link changes filters, origin or page sequence on #{url}" if next_url &&
+        !pagination.matches_page?(next_url, page: number + 1)
+      raise Invalid, "Conflicting next and terminal evidence on #{url}" if next_url && terminal.any?
+      raise Invalid, "Explicit terminal evidence missing on #{url}" if next_url.nil? && terminal.empty?
+      [next_url, terminal.any?]
+    end
+
+    def redacted(error)
+      Distillator::PhantomjsRedaction.new(nil).call("#{error.class}: #{error.message}").first(600)
+    end
+  end
+end

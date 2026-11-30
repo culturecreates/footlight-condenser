@@ -7,6 +7,7 @@ class ResourceLists::DiagnosticPairingPreviewTest < ActiveSupport::TestCase
     @website = Website.create!(name: "Diagnostic pairing", seedurl: "diagnostic-pairing-com",
       graph_name: "https://example.org/diagnostic-pairing", default_language: "en", distillator_mode: "shadow")
     @details = {
+      configuration_digest: ResourceLists::DiscoveryConfiguration.digest(@website),
       verdicts: { extraction: "passed", discovery: "unverified", pairing: "candidate_alignment",
         vetting: "pending", import: "not_authorized" },
       pages: %w[en fr].each_with_index.map do |language, i|
@@ -50,5 +51,17 @@ class ResourceLists::DiagnosticPairingPreviewTest < ActiveSupport::TestCase
     broken = Marshal.load(Marshal.dump(@details))
     broken[:pages].last[:results]["URI List"][:values] = []
     assert_nil ResourceLists::DiagnosticPairingPreview.call(website: @website, run: create_run(details: broken))
+  end
+
+  test "configuration changes do not make a prior live diagnostic current" do
+    run = create_run
+    @website.update!(default_language: "fr")
+    assert_nil ResourceLists::DiagnosticPairingPreview.call(website: @website, run: run)
+    assert_equal "passed", run.reload.status, "historical evidence must not be rewritten"
+  end
+
+  test "legacy diagnostics without configuration proof remain historical only" do
+    details = @details.except(:configuration_digest)
+    assert_nil ResourceLists::DiagnosticPairingPreview.call(website: @website, run: create_run(details: details))
   end
 end

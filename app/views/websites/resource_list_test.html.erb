@@ -10,6 +10,21 @@
 
   <%= button_to "Test ResourceLists", run_resource_list_test_website_path(@website), method: :post %>
 
+  <details id="dynamic-resource-list-request">
+    <summary>Test dynamic pagination (explicit configuration)</summary>
+    <p>Follows configured next links using fresh source fetches and the existing URL/URI DSL.
+      Configure every relevant ResourceList by Webpage ID. The starting URL must include page 0 or 1.
+      Each last page needs an explicit terminal DOM signal; an absent next link is insufficient.
+      This test can use paid rendering. It does not refresh Statements or create Event webpages.</p>
+    <p>Format: <code>{"123":{"page_parameter":"page","next_xpath":"//a[@rel='next']/@href","terminal_xpath":"//button[@disabled][@aria-label='Next']","max_pages":10}}</code></p>
+    <%= form_with url: run_resource_list_test_website_path(@website), method: :post, local: true do |form| %>
+      <%= form.label :dynamic_lists, "Dynamic ResourceList plan (JSON)" %>
+      <%= form.text_area :dynamic_lists, rows: 8, required: true, maxlength: ResourceLists::DynamicDiscoveryPlan::MAX_BYTES,
+        value: (@resource_list_test_run&.details&.dig("request", "dynamic_lists")&.then { |data| JSON.pretty_generate(data) }) %>
+      <%= form.submit "Test bounded dynamic discovery" %>
+    <% end %>
+  </details>
+
   <div id="resource-list-test-run" data-status-url="<%= resource_list_test_website_path(@website, format: :json) %>"
        data-run-id="<%= @resource_list_test_run&.id %>"
        data-run-status="<%= @resource_list_test_run&.status || "not_run" %>">
@@ -40,6 +55,28 @@
             · Read-only comparison of the values extracted by this test, without refreshing saved Statements.</p>
         <% end %>
       <% end %>
+      <% if (snapshot = details["snapshot"]) %>
+        <details id="dynamic-discovery-snapshot">
+          <summary>Dynamic discovery evidence · <%= snapshot["status"].to_s.humanize %></summary>
+          <p>A complete capture covers the configured traversal only. It is not independent proof
+            of all events on the website, a bilingual approval, or migration qualification.</p>
+          <% if run.status == "passed" && snapshot["status"] == "complete_capture" &&
+              verdicts["pairing"] == "candidate_alignment" %>
+            <% if @website.strict_pairing_verification? %>
+              <%= button_to "Verify EN/FR Dates for this discovery", run_strict_pairing_website_path(@website),
+                method: :post, params: { discovery_run_id: run.id } %>
+              <p>Uses each candidate's own Event Dates DSL, including pages not imported yet. No Event creation.</p>
+            <% else %>
+              <p><%= link_to "Select Strict pairing verification", edit_website_path(@website) %>
+                to independently verify EN/FR Dates from this snapshot.</p>
+            <% end %>
+          <% end %>
+          <p><%= Array(snapshot["candidates"]).size %> distinct language-specific candidates ·
+            <%= pages.sum { |page| page.dig("results", "Webpage URL List", "count").to_i } %> sightings ·
+            <code><%= snapshot["digest"] %></code></p>
+          <pre><%= JSON.pretty_generate(snapshot.slice("version", "website_id", "configuration_digest", "status", "proofs", "digest")) %></pre>
+        </details>
+      <% end %>
       <% if Array(pairing["issues"]).any? %>
         <div class="resource-list-test-pairing" role="status">
           <strong>Pairing needs review</strong>
@@ -55,7 +92,7 @@
       <% if run.error_message.present? %><p><strong>Run failed:</strong> <%= run.error_message %></p><% end %>
       <% if Array(details["errors"]).any? %>
         <div class="resource-list-test-errors" role="alert">
-          <h3>Extraction errors (<%= details["errors"].size %>)</h3>
+          <h3>Diagnostic findings (<%= details["errors"].size %>)</h3>
           <ul><% details["errors"].each do |error| %><li><%= error %></li><% end %></ul>
         </div>
       <% end %>
@@ -64,6 +101,11 @@
         <% pages.each do |page| %>
           <section class="resource-list-test-page">
             <h3><%= page["language"].to_s.upcase %> · Webpage #<%= page["webpage_id"] %> · <%= page["status"].to_s.humanize %></h3>
+            <% if page["capture_index"] %>
+              <p>Capture <%= page["capture_index"] %> · Source fetched <%= page.dig("fetch", "source_fetched_at") %>
+                · <%= page.dig("fetch", "backend") %> · HTTP <%= page.dig("fetch", "http_status") %>
+                <%= " · Explicit terminal observed" if page["terminal"] %></p>
+            <% end %>
             <p><%= link_to page["url"], page["url"], target: "_blank", rel: "noopener noreferrer" %></p>
             <table>
               <thead><tr><th>Source</th><th>Result</th><th>Count</th><th>Evidence / errors</th></tr></thead>

@@ -8,6 +8,8 @@ For the combined dynamic ResourceList and bilingual pairing QA work, start with
 [the consolidation status and verification guide](resource-list-pairing-consolidation.md).
 It distinguishes the current integrated capabilities from historical tranche notes
 and from the production discovery/import/repair work that remains unfinished.
+For the current configured collector, shared candidate contract and remaining
+dependency-ordered TODOs, read [dynamic discovery](dynamic-resource-list-discovery.md).
 
 | When changing… | Read first (as relevant) | Additional references when needed |
 | --- | --- | --- |

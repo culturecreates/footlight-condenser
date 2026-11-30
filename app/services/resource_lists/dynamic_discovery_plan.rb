@@ -1,0 +1,64 @@
+# frozen_string_literal: true
+
+require_relative "numbered_page_url"
+
+module ResourceLists
+  # Explicit, run-scoped configuration. No guessed pages, selectors or terminal
+  # conditions. Stored with the diagnostic request, not in legacy Source DSL.
+  class DynamicDiscoveryPlan
+    Invalid = Class.new(ArgumentError)
+    MAX_PAGES = 50
+    MAX_TOTAL_PAGES = 100
+    MAX_BYTES = 16_384
+    KEYS = %w[next_xpath terminal_xpath page_parameter max_pages].freeze
+    attr_reader :lists, :pages
+
+    def self.parse(website:, raw:)
+      raise Invalid, "Dynamic discovery configuration exceeds #{MAX_BYTES} bytes" if
+        raw.is_a?(String) && raw.bytesize > MAX_BYTES
+      data = raw.is_a?(String) ? JSON.parse(raw) : raw
+      new(website: website, data: data)
+    rescue JSON::ParserError
+      raise Invalid, "Dynamic discovery configuration must be a JSON object"
+    end
+
+    def initialize(website:, data:)
+      raise Invalid, "Dynamic discovery configuration must be a bounded JSON object" unless
+        data.is_a?(Hash) && data.any? && JSON.generate(data).bytesize <= MAX_BYTES
+      @pages = Distillator::TransitionEventInventory.list_pages(website.id).includes(:website).order(:id).to_a
+      raise Invalid, "Expected 1–#{GroupTest::MAX_LISTS} relevant ResourceLists" unless
+        @pages.size.between?(1, GroupTest::MAX_LISTS)
+      raise Invalid, "Configure every relevant ResourceList by its Webpage ID" unless
+        data.keys.sort == @pages.map { |page| page.id.to_s }.sort
+
+      @lists = @pages.to_h do |page|
+        config = data.fetch(page.id.to_s)
+        unless config.is_a?(Hash) && (config.keys - KEYS).empty?
+          raise Invalid, "Unknown dynamic discovery settings for ResourceList ##{page.id}"
+        end
+        %w[next_xpath terminal_xpath].each do |key|
+          value = config[key]
+          raise Invalid, "#{key} must be an explicit XPath (max 1000 bytes)" unless
+            value.is_a?(String) && value.present? && value.bytesize <= 1000
+        end
+        count = config.fetch("max_pages", 20)
+        raise Invalid, "max_pages must be an integer from 1 to #{MAX_PAGES}" unless
+          count.is_a?(Integer) && count.between?(1, MAX_PAGES)
+        pagination = NumberedPageURL.build(start_url: page.url, parameter: config["page_parameter"])
+        raise Invalid, "ResourceList ##{page.id} must start at page 0 or 1" unless pagination.first_page.in?([0, 1])
+        document = Nokogiri::HTML("")
+        %w[next_xpath terminal_xpath].each do |key|
+          raise Invalid, "#{key} must select DOM nodes" unless document.xpath(config.fetch(key)).is_a?(Nokogiri::XML::NodeSet)
+        end
+        [page.id.to_s, config.merge("max_pages" => count, "page_parameter" => pagination.parameter)]
+      end
+      raise Invalid, "Combined page budget exceeds #{MAX_TOTAL_PAGES}" if
+        @lists.values.sum { |config| config.fetch("max_pages") } > MAX_TOTAL_PAGES
+      @lists.each_value { |config| config.each_value(&:freeze); config.freeze }
+      @lists.freeze
+    rescue ArgumentError, Nokogiri::XML::XPath::SyntaxError => error
+      raise if error.is_a?(Invalid)
+      raise Invalid, error.message
+    end
+  end
+end

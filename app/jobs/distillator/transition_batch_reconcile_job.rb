@@ -12,6 +12,7 @@ module Distillator
         Rails.logger.warn(event: "distillator.batch.reconcile_failed", id: batch.id, error_class: error.class.name)
       end
       recover_interrupted_runs
+      ResourceListTestRun.recover_interrupted!
     end
 
     private

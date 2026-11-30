@@ -51,8 +51,10 @@ module ResourceLists
       pairing = audit.keyed&.rows&.map do |row|
         [row[:key], row[:status], %i[en fr].map { |lang| row.fetch(lang).map { |item| item.dig(:metadata, :rdf_uri) } }]
       end
-      Digest::SHA256.hexdigest(JSON.generate(["strict_pairing_v2", website.id,
-        Distillator::TransitionFingerprint.configuration(website), lists, configs, pairing]))
+      inputs = ["strict_pairing_v2", website.id,
+        Distillator::TransitionFingerprint.configuration(website), lists, configs, pairing]
+      inputs << audit.snapshot_digest if audit.respond_to?(:snapshot_digest)
+      Digest::SHA256.hexdigest(JSON.generate(inputs))
     end
 
     def initialize(website:, audit:, extractor:)
@@ -140,7 +142,7 @@ module ResourceLists
       end
       Result.new(status: status, digest: digest, rows: diagnostics,
         reason: (status == "verified" ? nil : "Pairing requires further evidence: conflicting, missing, or residual-only Dates"),
-        list_ids: lists.map { |item| item[:id] })
+        list_ids: lists.map { |item| item[:id] }.uniq)
     end
 
     private

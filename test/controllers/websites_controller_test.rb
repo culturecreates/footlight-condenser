@@ -317,6 +317,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     site = Website.create!(name: "Recent diagnostic", seedurl: "recent-diagnostic-com",
       graph_name: "https://example.org/recent-diagnostic", default_language: "en", distillator_mode: "shadow")
     details = {
+      configuration_digest: ResourceLists::DiscoveryConfiguration.digest(site),
       verdicts: { extraction: "passed" },
       pages: %w[en fr].each_with_index.map do |language, i|
         { webpage_id: 9400 + i, language: language, status: "passed", results: {
@@ -365,6 +366,61 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference("ResourceListTestRun.count") { post run_resource_list_test_website_url(@website) }
     assert_redirected_to resource_list_test_website_path(@website)
     assert_equal "queued", run.reload.status
+  end
+
+  test "dynamic discovery queues a bounded explicit plan without changing Sources" do
+    site = Website.create!(name: "Dynamic request", seedurl: "dynamic-request", default_language: "en",
+      graph_name: "https://example.org/dynamic-request", distillator_mode: "shadow")
+    list = site.webpages.create!(url: "https://example.org/calendar?page=1", language: "en",
+      rdf_uri: "urn:dynamic:request", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+    config = { list.id.to_s => { "page_parameter" => "page", "max_pages" => 3,
+      "next_xpath" => "//a[@rel='next']/@href", "terminal_xpath" => "//button[@disabled]" } }
+    ResourceListGroupTestJob.expects(:perform_later).once
+    assert_no_difference ["Webpage.count", "Source.count", "Statement.count"] do
+      assert_difference("ResourceListTestRun.count", 1) do
+        post run_resource_list_test_website_url(site), params: { dynamic_lists: JSON.generate(config) }
+      end
+    end
+    assert_redirected_to resource_list_test_website_path(site)
+    assert_equal config, ResourceListTestRun.latest_for(site).details.dig("request", "dynamic_lists")
+    get resource_list_test_website_url(site)
+    assert_select "#dynamic-resource-list-request textarea[name=dynamic_lists]", 1
+  end
+
+  test "invalid dynamic plans and unavailable discovery snapshots cannot enqueue work" do
+    ResourceListGroupTestJob.expects(:perform_later).never
+    StrictPairingVerificationJob.expects(:perform_later).never
+    assert_no_difference("ResourceListTestRun.count") do
+      post run_resource_list_test_website_url(@website), params: { dynamic_lists: '{"not-a-page":{}}' }
+    end
+    assert_redirected_to resource_list_test_website_path(@website)
+    @website.update!(pairing_verification_mode: "strict")
+    post run_strict_pairing_website_url(@website), params: { discovery_run_id: 99999999 }
+    assert_redirected_to resource_list_test_website_path(@website)
+    assert_match(/complete bilingual discovery/, flash[:alert])
+  end
+
+  test "ResourceList status polling is a lightweight read-only GET" do
+    run = ResourceListTestRun.create!(website: @website, status: "running")
+    ResourceLists::GroupTest.expects(:call).never
+    ResourceLists::DiscoveryConfiguration.expects(:digest).never
+    ResourceListGroupTestJob.expects(:perform_later).never
+    assert_no_difference ["ResourceListTestRun.count", "Statement.count", "Webpage.count"] do
+      get resource_list_test_website_url(@website, format: :json)
+    end
+    assert_response :success
+    assert_equal({ "run_id" => run.id, "status" => "running" }, response.parsed_body)
+    assert_equal "no-store", response.headers["Cache-Control"]
+  end
+
+  test "retrying diagnostics recovers an interrupted guarded run before queuing its replacement" do
+    run = ResourceListTestRun.create!(website: @website, status: "running", started_at: 1.minute.ago,
+      details: { execution_guard: ResourceListTestRun::EXECUTION_GUARD })
+    ResourceListGroupTestJob.expects(:perform_later).once
+    assert_difference("ResourceListTestRun.count", 1) { post run_resource_list_test_website_url(@website) }
+    assert_redirected_to resource_list_test_website_path(@website)
+    assert_equal "failed", run.reload.status
+    assert_equal "queued", ResourceListTestRun.latest_for(@website).status
   end
 
   test "Resource List websites are listed separately and excluded from event transition selection" do

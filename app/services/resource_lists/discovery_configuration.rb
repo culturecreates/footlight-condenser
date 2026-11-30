@@ -1,0 +1,28 @@
+# frozen_string_literal: true
+
+module ResourceLists
+  # One currency check for live discovery and its consumers. Include linked
+  # ResourceList owners, library revisions and protected selected overrides.
+  module DiscoveryConfiguration
+    def self.digest(website)
+      lists = Distillator::TransitionEventInventory.list_pages(website.id).order(:id).to_a
+      owners = ([website.id] + lists.map(&:website_id)).uniq.sort
+      configurations = Website.where(id: owners).order(:id).map do |owner|
+        [owner.id, Distillator::TransitionFingerprint.configuration(owner)]
+      end
+      statements = Statement.joins(source: :property).where(webpage_id: lists.map(&:id))
+        .where(properties: { label: GroupTest::REQUIRED_LABELS }).order(:id)
+        .pluck(:id, :webpage_id, :source_id, :selected_individual, :manual, :cache, :status,
+          "properties.label", "sources.algorithm_value")
+      # Ordinary cache refreshes are not configuration changes. A manual
+      # override's value is configuration and must invalidate old diagnostics.
+      statements.map! do |id, page_id, source_id, selected, manual, cache, status, label, algorithm|
+        configured_value = manual || (label == "RDF Class" && algorithm.to_s.strip.start_with?("manual="))
+        [id, page_id, source_id, selected, manual, (cache if configured_value), (status if configured_value)]
+      end
+      Digest::SHA256.hexdigest(JSON.generate([
+        Distillator::TransitionEventInventory.definition_digest(website.id), configurations, statements
+      ]))
+    end
+  end
+end

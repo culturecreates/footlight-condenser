@@ -15,8 +15,14 @@ module ResourceLists
 
       details = run.details || {}
       return nil unless details.dig("verdicts", "extraction") == "passed"
-      source_pages = details["pages"]
-      return nil unless source_pages.is_a?(Array) && source_pages.size.between?(2, GroupTest::MAX_LISTS)
+      return nil unless details["configuration_digest"] == DiscoveryConfiguration.digest(website)
+      comparison = comparison_for_pages(details["pages"])
+      return nil unless comparison
+      Result.new(comparison: comparison, run_id: run.id, completed_at: run.completed_at)
+    end
+
+    def self.comparison_for_pages(source_pages)
+      return nil unless source_pages.is_a?(Array) && source_pages.size.between?(2, DynamicDiscoveryPlan::MAX_TOTAL_PAGES)
 
       pages = {}
       expected = []
@@ -25,14 +31,17 @@ module ResourceLists
         language = source_page["language"]
         id = source_page["webpage_id"]
         return nil unless %w[en fr].include?(language) && id.is_a?(Integer)
-        tuple = [language, id.to_s]
+        index = source_page["capture_index"]
+        return nil if index && (!index.is_a?(Integer) || index < 1)
+        tuple = [language, index ? "#{id}:#{index}" : id.to_s]
         return nil if pages.key?(tuple)
 
         results = source_page.fetch("results", {})
         urls = results.dig("Webpage URL List", "values")
         uris = results.dig("URI List", "values")
         rdf = results.dig("RDF Class", "values")
-        return nil unless urls.is_a?(Array) && uris.is_a?(Array) && urls.any? &&
+        return nil unless urls.is_a?(Array) && uris.is_a?(Array) &&
+          (urls.any? || (index && source_page["terminal"] == true)) &&
           urls.size == uris.size && urls.size <= GroupTest::MAX_ITEMS && rdf == ["Event"] &&
           urls.all? { |url| url.is_a?(String) } && uris.all? { |uri| uri.is_a?(String) }
 
@@ -45,7 +54,7 @@ module ResourceLists
       comparison = PairingComparison.call(pages: pages, expected_pages: expected, mode: :keyed)
       return nil unless comparison.status == "comparison_ready"
 
-      Result.new(comparison: comparison, run_id: run.id, completed_at: run.completed_at)
+      comparison
     rescue ArgumentError, KeyError, TypeError
       nil
     end

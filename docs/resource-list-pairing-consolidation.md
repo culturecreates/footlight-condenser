@@ -7,6 +7,47 @@ The integration is a QA/review candidate, not production authorization.
 No deployed website, migration evidence, Source, Statement or schedule was
 changed while consolidating the code.
 
+## November 30 implementation — collector to independent bilingual verification
+
+The latest follow-up reviews `a50d979` and connects the existing fetch/DSL,
+pagination proof, pairing comparison and independent Dates verifier through one
+immutable `DiscoverySnapshot`. See [the current contract and delivery TODOs](dynamic-resource-list-discovery.md).
+The new opt-in ResourceList test traverses configured numbered HTML pages rather
+than requiring a separately maintained Webpage record for each pagination page.
+Linked ResourceList owners are included, duplicate sightings retain provenance,
+and valid empty terminal pages are supported. Current bilingual snapshots can
+be date-verified before Event creation. This remains a diagnostic path; normal
+refresh/import, migration gates and export contracts are unchanged.
+
+Also fixed the new report poller: it was absent from the application bundle,
+and its HTML report URL replacement produced a literal `$1`. Live preview now
+requires matching extraction configuration rather than labeling an old report
+current after Source/library/ResourceList edits.
+Eager-loading also revealed the existing `NumberedPageURL` acronym mismatch;
+a single-file inflection preserves that public name without changing Url/Uri
+names elsewhere. New diagnostic jobs hold a process-death-sensitive PostgreSQL
+execution lock. The existing reconciliation sweep detects interrupted guarded
+runs without declaring a slow live worker dead or overwriting failure later.
+
+Current verification (Ruby 3.4.12 / Rails 8.0.2 / a new isolated PostgreSQL 17
+database, non-superuser application role):
+
+- Focused collector/controller/job/recovery checks: **144 tests / 1,136 assertions,
+  zero failures/errors/skips**, including a real second PostgreSQL session holding
+  the live-worker lock.
+- Final full Rails suite: **3,038 tests / 19,392 assertions, zero failures/errors,
+  one existing ticket-extraction sentinel skip**.
+- **42 JavaScript tests**, `rails zeitwerk:check`, `yarn build` and `git diff --check`
+  pass. No schema migration or test guard was changed.
+
+The full command used `bundle exec ruby script/support/run_local_tests.rb`;
+focused paths were `test/jobs/resource_list_group_test_job_test.rb`,
+`test/jobs/distillator/transition_batch_reconcile_job_test.rb`,
+`test/controllers/websites_controller_test.rb` and
+`test/services/resource_lists/dynamic_discovery_test.rb`.
+These are executed local results, not CI/browser/live-site acceptance.
+The November 29 totals below remain historical.
+
 ## Follow-up reliability review — November 29, 2026
 
 Reviewed the changes from initial integration `81a959f` through `6f2d1ad`:
@@ -86,8 +127,8 @@ default. Regression tests isolate all three variables and verify precedence.
 
 | Capability | Available now | Still required |
 | --- | --- | --- |
-| Dynamic ResourceLists | Read-only bounded probes, filter/navigation evidence, saved-snapshot URL/URI DSL replay | Production collector, coherent completeness evidence, coordinated refresh and last-good integration |
-| Pairing audit | General destination-scoped EN/FR comparison before/after import; optional stored Titles/identities; search, issue filters, 50-row display pages and CSV | Real-site acceptance; trusted dates for upcoming/past filters; independent counterpart evidence where absent |
+| Dynamic ResourceLists | Bounded configured HTML collector through ordinary fetch/DSL, immutable inventory, plus saved replay/probes | Real-site acceptance, JSON/AJAX adapter, coordinated ordinary refresh and atomic last-good integration |
+| Pairing audit | General destination-scoped EN/FR comparison before/after import; dynamic snapshots feed independent Dates verification; search, filters, 50-row pages and CSV | Real-site acceptance; applying qualified decisions through an authorized transactional import |
 | Pairing decisions | Staging/dev/test append-only pair, unpair and restore-automatic journal; changed inventories require review | Authenticated reviewer identity and applying qualified decisions to imports |
 | Import manifest | Read-only proposed create/keep/exclude rows, identity conflicts, ownership checks, snapshot digest | Whole-manifest transactional creation, provenance, retry/rollback and graph-parity acceptance |
 | Repair | Conflicts and stale reviews are visible | Explicit identity-impact preview and reversible repair of established relationships |
@@ -195,10 +236,12 @@ consolidation.
 
 1. Accept one reproducible integrated QA baseline; do not copy a subset of files
    between worktrees and call the resulting branch independently verified.
-2. Complete one monolingual dynamic discovery/refresh/reconciliation cycle using
-   existing DSL, with repeatable failure recovery; then verify rendered/AJAX.
-3. Connect independently verified EN/FR discovery to reviewed/proven pairings
-   and atomic missing-page creation without changing established identities.
+2. Accept the implemented monolingual/bilingual configured collector on real
+   captures; extend the same snapshot contract to rendered/AJAX where needed.
+3. Integrate coordinated ordinary refresh and last-good snapshots, then connect
+   reviewed/proven pairings to authorized atomic missing-page creation without
+   changing established identities. The QA collector/date path does not bypass
+   this admission requirement.
 4. Deliver repair as a separately reviewed reversible operation.
 
 The `%%RL-URL%%` convenience (#16), general Event Pre-treatment (#17), and
