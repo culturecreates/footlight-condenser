@@ -49,3 +49,28 @@
 }
 .pairing-review-page--tight .pairing-review-row .website-index-actions button:hover { background: transparent; }
 .pairing-review-page .pairing-density-switch { white-space: nowrap; }
+
+/* Live GroupTest pairing has four columns, not the six-column saved audit.
+   Explicitly override the audit table's positional column widths. */
+.pairing-review-page .pairing-live-scroll { width: 100%; min-width: 0; overflow-x: auto; }
+.pairing-review-page .pairing-live-table { table-layout: fixed; width: 100%; min-width: 38rem; }
+.pairing-review-page .pairing-live-table th:nth-child(1) { width: 43%; text-align: left; }
+.pairing-review-page .pairing-live-table th:nth-child(2),
+.pairing-review-page .pairing-live-table th:nth-child(3) { width: 12%; text-align: left; }
+.pairing-review-page .pairing-live-table th:nth-child(4) { width: 33%; text-align: left; }
+.pairing-review-page .pairing-live-table :is(th, td) {
+  min-width: 0;
+  height: auto;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.pairing-review-page .pairing-live-table :is(code, a, p) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pairing-review-page .pairing-live-table td > details { max-width: 100%; }
+.pairing-review-page .pairing-live-table td > details > summary { cursor: pointer; }
+.pairing-review-page .pairing-live-table td > details > p { margin: .35rem 0; }
