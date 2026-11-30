@@ -47,6 +47,7 @@ class RunDanseDanseQaScriptTest < Minitest::Test
       require "json"
       File.open(ENV.fetch("FAKE_LOG"), "a") { |f| f.puts JSON.generate(command: "bundle",
         args: ARGV, db: ENV["FOOTLIGHT-CONDENSER-DB_DEV"],
+        safe_db: ENV["FOOTLIGHT_CONDENSER_DB_DEV"],
         qa: ENV["CONDENSER_DANSE_DANSE_QA_DB"], port: ENV["PGPORT"],
         rails_env: ENV["RAILS_ENV"], host: ENV["PGHOST"]) }
     RUBY
@@ -85,9 +86,10 @@ class RunDanseDanseQaScriptTest < Minitest::Test
     assert_equal 1, calls_to_rails.size
     assert_equal "footlight-condenser_development", calls_to_rails.first["db"]
     assert_equal calls_to_rails.first["db"], calls_to_rails.first["qa"]
+    assert_equal calls_to_rails.first["db"], calls_to_rails.first["safe_db"]
     assert_equal "5432", calls_to_rails.first["port"]
     assert_equal "development", calls_to_rails.first["rails_env"]
-    assert_equal ["exec", "rails", "runner", "script/check_danse_danse_qa.rb"], calls_to_rails.first["args"]
+    assert_equal ["exec", "ruby", "script/support/run_danse_danse_qa.rb"], calls_to_rails.first["args"]
   end
 
   def test_no_match_fails_without_running_rails
