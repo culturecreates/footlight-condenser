@@ -23,7 +23,7 @@ default: &default
 
 development:
   <<: *default
-  database: <%= ENV["FOOTLIGHT-CONDENSER-DB_DEV"] || "footlight-condenser_development" %>
+  database: <%= ENV["FOOTLIGHT_CONDENSER_DB_DEV"] || ENV["FOOTLIGHT-CONDENSER-DB_DEV"] || "footlight-condenser_development" %>
 
   # The specified database role being used to connect to postgres.
   # To create additional roles in postgres see `$ createuser --help`.
