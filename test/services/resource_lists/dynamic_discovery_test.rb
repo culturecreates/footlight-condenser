@@ -328,4 +328,31 @@ class ResourceLists::DynamicDiscoveryTest < ActiveSupport::TestCase
     discovery.update!(details: tested.details, status: "failed")
     assert_nil ResourceLists::DiscoveryPairingAudit.call(website: @website, run: discovery.reload)
   end
+
+  test "URL XPath and URI shortcut consume each page's current extraction in dynamic discovery" do
+    @sources.fetch("Webpage URL List").update!(algorithm_value: "url_xpath=//article/a/@href")
+    @sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    second = @page.url.sub("page=1", "page=2")
+    expect_pages(@page.url => html("en", %w[z a], next_page: 2),
+      second => html("en", %w[b], terminal: true))
+    before = Statement.order(:id).pluck(:id, :cache, :cache_refreshed)
+    snapshot = collect
+    assert_equal "complete_capture", snapshot.status, snapshot.errors.inspect
+    assert_equal %w[z a b], snapshot.candidates.map { |row| row.proposed_rdf_uri.split("_").last }
+    assert_equal [
+      "https://example.org/en/shows/z?performance=2",
+      "https://example.org/en/shows/a?performance=2",
+      "https://example.org/en/shows/b?performance=2"
+    ], snapshot.candidates.map(&:discovered_url)
+    assert_equal before, Statement.order(:id).pluck(:id, :cache, :cache_refreshed)
+    assert_equal false, snapshot.to_h.fetch("import_authorized")
+  end
+
+  test "URI shortcut refuses use as a Webpage URL Source" do
+    @sources.fetch("Webpage URL List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    snapshot = collect
+    assert_equal "incomplete", snapshot.status
+    assert snapshot.errors.any? { |error| error.include?("%%RL-URL%% must begin the URI List DSL") }, snapshot.errors.inspect
+  end
+
 end
