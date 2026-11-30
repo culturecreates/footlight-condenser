@@ -87,6 +87,24 @@ class RunDanseDanseQaScriptTest < Minitest::Test
     refute calls.any? { |call| call["command"] == "bundle" }
   end
 
+  def test_locate_identifies_old_schema_without_running_rails
+    out, err, status = run_script("--locate", env: {
+      "FAKE_MISSING_COLUMNS" => "resource_list_refresh_plan"
+    })
+    assert status.success?, err
+    assert_equal "footlight-condenser_development 5432\n", out
+    refute calls.any? { |call| call["command"] == "bundle" }
+  end
+
+  def test_locate_still_refuses_ambiguous_qa_databases
+    _, err, status = run_script("--locate", env: {
+      "FAKE_MATCHES" => "5432:footlight-condenser_development,5433:footlight-condenser_development"
+    })
+    assert_equal 1, status.exitstatus
+    assert_match(/found 2/, err)
+    refute calls.any? { |call| call["command"] == "bundle" }
+  end
+
   def test_old_qa_schema_is_reported_not_ready_without_starting_rails
     out, err, status = run_script("--status", env: {
       "FAKE_MISSING_COLUMNS" => "resource_list_refresh_plan, auto_pair_events",
