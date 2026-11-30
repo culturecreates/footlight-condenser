@@ -202,8 +202,14 @@ module ResourceLists
     end
 
     def execute(entry, page, url, html, rl_urls: nil)
-      runner(page, url, render_js: entry[:source].render_js,
-        options: (rl_urls.nil? ? {} : { rl_urls: rl_urls })).run(entry.fetch(:steps).join(";"), snapshot_html: html)
+      # A linked ResourceList belongs to its Source owner, but event RDF keys
+      # belong to the destination Website. Only generated URI shortcuts need
+      # this destination context; ordinary Source DSL keeps its owner context.
+      generating_uris = entry.fetch(:steps).any? { |step| step.partition("=").first == "uri" }
+      opts = rl_urls.nil? ? {} : { rl_urls: rl_urls }
+      opts = opts.merge(website: @website, website_id: @website.id) if generating_uris
+      runner(page, url, render_js: entry[:source].render_js, options: opts)
+        .run(entry.fetch(:steps).join(";"), snapshot_html: html)
     end
 
     def runner(page, url, render_js:, options: {})
