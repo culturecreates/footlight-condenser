@@ -7,7 +7,7 @@ module ResourceLists
   class DynamicDiscovery
     MAX_SKEW = 10.minutes
     MAX_RECORDS = 5_000
-    SNAPSHOT_STEPS = %w[xpath xpath_sanitize if_xpath unless_xpath css ruby manual time_zone].freeze
+    SNAPSHOT_STEPS = %w[xpath url_xpath xpath_sanitize if_xpath unless_xpath css ruby manual time_zone %%RL-URL%% uri].freeze
     Invalid = Class.new(ArgumentError)
 
     def self.call(website:, plan:, fetch_mode: :internal)
@@ -69,6 +69,15 @@ module ResourceLists
           steps = DiagnosticExtraction.validate!(source, allow_manual: false)
           unless steps.all? { |step| SNAPSHOT_STEPS.include?(step.partition("=").first) }
             raise Invalid, "ResourceList ##{page.id}: multi-document DSL requires explicit dependency support"
+          end
+          if steps.include?("%%RL-URL%%") && (label != "URI List" || steps.first != "%%RL-URL%%")
+            raise Invalid, "%%RL-URL%% must begin the URI List DSL"
+          end
+          if steps.any? { |step| step.partition("=").first == "uri" } && label != "URI List"
+            raise Invalid, "uri= only valid for URI List"
+          end
+          if steps.any? { |step| step.partition("=").first == "url_xpath" } && label != "Webpage URL List"
+            raise Invalid, "url_xpath= only valid for Webpage URL List"
           end
           [label, { source: source, statement_id: statement.id, steps: steps }]
         end
@@ -144,7 +153,9 @@ module ResourceLists
       end
       sources.each do |label, entry|
         current_label = label
-        values = entry[:fixed] || execute(entry, page, url, html)
+        same_run_urls = detail[:results].dig("Webpage URL List", :values) if entry[:steps]&.include?("%%RL-URL%%")
+        raise Invalid, "URL Source must pass before URI List dependency" if entry[:steps]&.include?("%%RL-URL%%") && !same_run_urls
+        values = entry[:fixed] || execute(entry, page, url, html, rl_urls: same_run_urls)
         values = DiscoveryValues.normalize(values, label: label, website: @website,
           allow_empty: label != "RDF Class", allow_duplicates: true)
         detail[:results][label].merge!(status: "passed", count: values.size, values: values)
@@ -190,8 +201,9 @@ module ResourceLists
         metadata[:cache_hit] == false && time >= @started_at - 1.second && time <= Time.current + 1.second
     end
 
-    def execute(entry, page, url, html)
-      runner(page, url, render_js: entry[:source].render_js).run(entry.fetch(:steps).join(";"), snapshot_html: html)
+    def execute(entry, page, url, html, rl_urls: nil)
+      runner(page, url, render_js: entry[:source].render_js,
+        options: (rl_urls.nil? ? {} : { rl_urls: rl_urls })).run(entry.fetch(:steps).join(";"), snapshot_html: html)
     end
 
     def runner(page, url, render_js:, options: {})
