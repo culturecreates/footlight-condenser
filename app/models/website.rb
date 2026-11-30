@@ -35,6 +35,23 @@ class Website < ApplicationRecord
   validates :pairing_verification_mode, inclusion: { in: PAIRING_VERIFICATION_MODES }
   validate :validate_resource_list_refresh_plan
 
+  # ActiveRecord postpones Hash-valued attributes (including a JSONB plan)
+  # until after scalar attributes. Apply the virtual mode last so a form or
+  # update! supplying both values cannot silently discard the mode change.
+  def assign_attributes(attributes)
+    return super unless attributes.respond_to?(:key?)
+    mode_key = if attributes.key?("resource_list_language_mode")
+      "resource_list_language_mode"
+    elsif attributes.key?(:resource_list_language_mode)
+      :resource_list_language_mode
+    end
+    return super unless mode_key
+
+    mode = attributes[mode_key]
+    super(attributes.except(mode_key))
+    self.resource_list_language_mode = mode
+  end
+
   # Store the reversible language switch alongside the reviewed per-list plan.
   # The original list configurations remain present even in single-language mode.
   def resource_list_language_mode
