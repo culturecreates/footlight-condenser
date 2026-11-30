@@ -55,7 +55,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
   def capture(fr: %w[a b], en: %w[b a])
     { @fr => fr, @en => en }.each do |page, keys|
-      next unless page
+      next unless page && @website.active_resource_list_language?(page.language)
       body = "<urlset>#{keys.map { |key| "<url><loc>#{event_url(page.language, key)}</loc></url>" }.join}</urlset>"
       Distillator::FetchService.expects(:fetch_result).once.with { |**args| args[:url] == page.url && args[:mode].nil? }
         .returns(response(page.url, body))
@@ -77,6 +77,72 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
   def good_dates
     %w[fr en].product(%w[a b]).to_h { |pair| [pair, ["2026-12-20T20:00:00-05:00"]] }
+  end
+
+  test "one to two to one to two languages preserves identities, past exclusions and repeatability" do
+    # Retain both ResourceList definitions throughout; the setting determines
+    # which language is actively discovered, never which Webpages are deleted.
+    @website.update!(resource_list_language_mode: "single")
+    assert_equal "single", @website.reload.resource_list_language_mode
+    assert_equal 2, @website.resource_list_refresh_plan.keys.grep(/\\A\\d+\\z/).size
+    capture
+    probe(good_dates.select { |(language, _), _| language == "fr" })
+    assert_equal "imported", refresh.status
+    assert_equal 2, @website.webpages.event_pages.count
+    assert_equal ["fr"], @website.webpages.event_pages.distinct.pluck(:language)
+
+    original_uris = @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+    @website.update!(resource_list_language_mode: "bilingual")
+    capture
+    probe(good_dates)
+    assert_equal "imported", refresh.status
+    assert_equal 4, @website.webpages.event_pages.count
+    original_uris.each { |url, uri| assert_equal uri, @website.webpages.find_by!(url: url).rdf_uri }
+    %w[a b].each do |key|
+      assert_equal 1, @website.webpages.event_pages.where(url: [event_url("fr", key), event_url("en", key)]).distinct.count(:rdf_uri)
+    end
+    identities = @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+
+    @website.update!(resource_list_language_mode: "single")
+    capture
+    probe(good_dates.select { |(language, _), _| language == "fr" })
+    assert_equal "imported", refresh.status
+    assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+    assert_equal [event_url("fr", "a"), event_url("fr", "b")], JSON.parse(
+      @fr.statements.joins(source: :property).find_by!(properties: { label: "Webpage URL List" }).cache)
+    assert_equal [event_url("en", "b"), event_url("en", "a")], JSON.parse(
+      @en.statements.joins(source: :property).find_by!(properties: { label: "Webpage URL List" }).cache)
+
+    @website.update!(resource_list_language_mode: "bilingual")
+    capture
+    probe(good_dates)
+    assert_equal "imported", refresh.status
+    assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+    previous_statements = @website.webpages.event_pages.joins(:statements).count
+
+    capture
+    @probe.expects(:call).never
+    assert_equal "imported", refresh.status
+    assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+    assert_equal previous_statements, @website.webpages.event_pages.joins(:statements).count
+
+    # Unknown Dates are held for review, not grounds to remove an identity.
+    @website.resource_list_date_evidences.where(url: event_url("en", "b")).delete_all
+    capture
+    probe({ ["en", "b"] => [] })
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    assert_includes run.details.fetch("held_candidates"), event_url("fr", "b")
+    assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+    assert_empty @website.resource_list_exclusions
+
+    # A failed fetch must leave both published lists unchanged.
+    before = Statement.where(webpage_id: [@fr.id, @en.id]).order(:id).pluck(:id, :cache, :cache_refreshed)
+    Distillator::FetchService.expects(:fetch_result).once.returns(
+      response(@fr.url, "<urlset/>").merge(status: :abort, http_code: 503))
+    assert_raises(ResourceLists::CoordinatedRefresh::Invalid) { refresh }
+    assert_equal before, Statement.where(webpage_id: [@fr.id, @en.id]).order(:id).pluck(:id, :cache, :cache_refreshed)
+    assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
   end
 
   test "out of order languages create one shared identity per pair and publish aligned lists atomically" do
