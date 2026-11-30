@@ -28,7 +28,6 @@ module ResourceLists
       @pages = Distillator::TransitionEventInventory.list_pages(website.id).includes(:website).order(:id).to_a
       language_mode = data.fetch("__language_mode", "all")
       raise Invalid, "Unknown ResourceList language mode" unless Website::RESOURCE_LIST_LANGUAGE_MODES.include?(language_mode)
-      raise Invalid, "ResourceList language mode disagrees with website configuration" unless language_mode == website.resource_list_language_mode
       configs = data.except("__language_mode")
       raise Invalid, "Expected 1–#{GroupTest::MAX_LISTS} relevant ResourceLists" unless
         @pages.size.between?(1, GroupTest::MAX_LISTS)
