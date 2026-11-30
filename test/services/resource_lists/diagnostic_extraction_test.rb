@@ -50,4 +50,21 @@ class ResourceLists::DiagnosticExtractionTest < ActiveSupport::TestCase
     helper.expects(:run_dsl).with { |**args| args[:algorithm] == "xpath=//time/@datetime" }.returns(["2027-03-14"])
     assert_equal ["2027-03-14"], ResourceLists::DiagnosticExtraction.call(webpage: @page, source: @source)
   end
+
+  test "read-only diagnostic passes explicit same-run URL values without losing fetch options" do
+    urls = ["https://example.org/en/events/a"]
+    @source.update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    helper = mock("same-run URL helper")
+    helper.expects(:run_dsl).with do |**args|
+      args[:algorithm] == '%%RL-URL%%;uri="footlight"' &&
+        args[:scrape_options][:rl_urls] == urls &&
+        args[:scrape_options][:website_id] == @site.id &&
+        args[:scrape_options][:json_post] == false &&
+        args[:scrape_options][:force_scrape] == true
+    end.returns(["footlight:diagnostic-extraction_a"])
+    actual = ResourceLists::DiagnosticExtraction.call(webpage: @page, source: @source, helper: helper,
+      rl_urls: urls, scrape_options: { force_scrape: true })
+    assert_equal ["footlight:diagnostic-extraction_a"], actual
+  end
+
 end
