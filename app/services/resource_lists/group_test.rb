@@ -59,6 +59,7 @@ module ResourceLists
 
     def initialize(website:, extractor: nil)
       @website = website
+      @custom_extractor = !extractor.nil?
       @extractor = extractor || method(:extract_live)
     end
 
@@ -113,8 +114,20 @@ module ResourceLists
           end
 
           begin
-            extracted = @extractor.call(page, stat.source, shared_fetch)
+            # URL and URI Sources share one read-only fetch. The URI shortcut
+            # consumes the newly extracted URL array, never a stored cache.
+            instructions = DiagnosticExtraction.validate!(stat.source)
+            needs_urls = instructions.include?("%%RL-URL%%")
+            raise ArgumentError, "%%RL-URL%% only valid in URI List" if needs_urls && label != "URI List"
+            urls = results.dig("Webpage URL List", :values) if needs_urls
+            raise ArgumentError, "ResourceList URL extraction must pass first" if needs_urls && !urls
+            extracted = if needs_urls && !@custom_extractor
+              DiagnosticExtraction.call(webpage: page, source: stat.source, page_fetch: shared_fetch, rl_urls: urls)
+            else
+              @extractor.call(page, stat.source, shared_fetch)
+            end
             values = DiscoveryValues.normalize(extracted, label: label, website: @website)
+            check_existing_identities!(urls, values) if needs_urls
             results[label] = { source_id: stat.source_id, statement_id: stat.id,
               status: "passed", count: values.size, values: values }
           rescue StandardError => error
@@ -208,6 +221,25 @@ module ResourceLists
           vetting: "pending", import: "not_authorized" },
         page_count: 0, sources_passed: 0, sources_total: 0, discovered_urls: 0,
         import_authorized: false })
+    end
+
+    # Existing Event identities must never be silently replaced by newly
+    # generated slugs, even in a diagnostic-only run.
+    def check_existing_identities!(urls, uris)
+      return unless urls.is_a?(Array) && urls.size == uris.size
+
+      existing = @website.webpages.joins(:rdfs_class)
+        .where(url: urls, rdfs_classes: { name: "Event" }).pluck(:url, :rdf_uri)
+      by_url = existing.group_by(&:first)
+      urls.each_with_index do |url, index|
+        candidates = by_url.fetch(url, []).map(&:last).uniq
+        next if candidates.empty?
+
+        generated = uris.fetch(index).sub(/\Afootlight:/, "http://kg.footlight.io/resource/")
+        unless candidates.one? && candidates.first.sub(/\Afootlight:/, "http://kg.footlight.io/resource/") == generated
+          raise ArgumentError, "RDF identity mismatch for existing Event #{url}; preserve the existing URI algorithm"
+        end
+      end
     end
 
     def extract_live(page, source, shared_fetch)
