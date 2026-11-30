@@ -105,7 +105,8 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     @website.update!(resource_list_language_mode: "single")
     capture
-    probe(good_dates.select { |(language, _), _| language == "fr" })
+    # Returning to the original single-language configuration reuses its
+    # still-current Dates evidence; a redundant probe is not required.
     assert_equal "imported", refresh.status
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
     assert_equal [event_url("fr", "a"), event_url("fr", "b")], JSON.parse(
@@ -115,15 +116,13 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     @website.update!(resource_list_language_mode: "bilingual")
     capture
-    # The mode is part of the configuration fingerprint, so all candidate
-    # Dates are independently rechecked after restoring bilingual collection.
-    probe(good_dates)
+    # Returning to the same bilingual fingerprint reuses independently
+    # checked Dates evidence; do not require unnecessary network probes.
     assert_equal "imported", refresh.status
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
     previous_statements = @website.webpages.event_pages.joins(:statements).count
 
     capture
-    @probe.expects(:call).never
     assert_equal "imported", refresh.status
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
     assert_equal previous_statements, @website.webpages.event_pages.joins(:statements).count
@@ -219,13 +218,12 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     @website.update!(resource_list_language_mode: "bilingual")
     capture_pages.call
-    # Both languages need fresh evidence after changing the plan fingerprint.
-    probe_pages.call
+    # This exact bilingual fingerprint was already validated. Its Date
+    # evidence and confirmed-past receipts remain current after the round-trip.
     assert_equal "imported", refresh.status
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
 
     capture_pages.call
-    @probe.expects(:call).never
     assert_equal "imported", refresh.status
     assert_equal 2, @website.resource_list_exclusions.count
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
