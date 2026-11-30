@@ -39,6 +39,14 @@ class RunDanseDanseQaScriptTest < Minitest::Test
         puts "development"
       elsif sql.include?("JOIN websites original")
         puts(ENV.fetch("FAKE_MATCHES").split(",").include?("#{port}:#{database}") ? "1" : "0")
+      elsif sql.include?("information_schema.columns c")
+        puts ENV.fetch("FAKE_MISSING_COLUMNS", "")
+      elsif sql.include?("to_regclass('public.' || required.name)")
+        puts ENV.fetch("FAKE_MISSING_TABLES", "")
+      elsif sql.include?("to_regclass('public.schema_migrations')")
+        puts ENV.fetch("FAKE_MISSING_SCHEMA_MIGRATIONS", "")
+      elsif sql.include?("FROM schema_migrations sm")
+        puts ENV.fetch("FAKE_MISSING_MIGRATIONS", "")
       else
         abort "Unexpected database query"
       end
@@ -76,6 +84,26 @@ class RunDanseDanseQaScriptTest < Minitest::Test
     assert status.success?, err
     assert_equal "READY\n", out
     assert_match(/database=footlight-condenser_development.*:5432/, err)
+    refute calls.any? { |call| call["command"] == "bundle" }
+  end
+
+  def test_old_qa_schema_is_reported_not_ready_without_starting_rails
+    out, err, status = run_script("--status", env: {
+      "FAKE_MISSING_COLUMNS" => "resource_list_refresh_plan, auto_pair_events",
+      "FAKE_MISSING_TABLES" => "resource_list_date_evidences"
+    })
+    assert_equal 1, status.exitstatus
+    assert_empty out
+    assert_match(/Missing Website columns: .*resource_list_refresh_plan/, err)
+    assert_match(/Missing coordinated refresh tables: resource_list_date_evidences/, err)
+    assert_match(/NOT READY: QA copy exists but its schema predates/, err)
+    refute calls.any? { |call| call["command"] == "bundle" }
+  end
+
+  def test_missing_migration_receipts_block_rails
+    _, err, status = run_script(env: { "FAKE_MISSING_MIGRATIONS" => "20261130090000" })
+    assert_equal 1, status.exitstatus
+    assert_match(/Missing required migrations: 20261130090000/, err)
     refute calls.any? { |call| call["command"] == "bundle" }
   end
 
