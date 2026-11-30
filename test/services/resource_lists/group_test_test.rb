@@ -31,6 +31,58 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
       extractor: ->(_page, source, _fetch) { outputs.fetch(source.property.label) })
   end
 
+  test "URI DSL consumes the exact ordered URL output from this diagnostic run" do
+    @sources.fetch("Webpage URL List").update!(algorithm_value: "url_xpath=//a/@href")
+    @sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    @sources.fetch("RDF Class").update!(algorithm_value: "manual=Event")
+    urls = ["https://example.org/shows/z", "https://example.org/shows/a"]
+    recorded = @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
+
+    ResourceLists::DiagnosticExtraction.expects(:call).times(3).with do |**kwargs|
+      page, source = kwargs.values_at(:webpage, :source)
+      assert_equal @list.id, page.id
+      label = source.property.label
+      if label == "URI List"
+        assert_equal urls, kwargs.fetch(:rl_urls)
+        assert_equal true, kwargs.fetch(:page_fetch).is_a?(Statements::PageFetch)
+      else
+        assert_nil kwargs[:rl_urls]
+      end
+      true
+    end.returns do |**kwargs|
+      case kwargs.fetch(:source).property.label
+      when "Webpage URL List" then urls
+      when "URI List" then ["footlight:qa-calendar-com_z", "footlight:qa-calendar-com_a"]
+      else ["Event"]
+      end
+    end
+
+    result = ResourceLists::GroupTest.call(website: @website)
+    assert_equal "passed", result.status
+    row = result.details.fetch(:pages).first.fetch(:results)
+    assert_equal urls, row.fetch("Webpage URL List").fetch(:values)
+    assert_equal ["footlight:qa-calendar-com_z", "footlight:qa-calendar-com_a"],
+      row.fetch("URI List").fetch(:values)
+    assert_equal recorded, @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
+    assert_equal false, result.details.fetch(:import_authorized)
+  end
+
+  test "URI DSL refuses missing URL results instead of using saved Statement cache" do
+    @sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    @sources.fetch("Webpage URL List").update!(algorithm_value: "url_xpath=//a/@href")
+    before = @list.statements.order(:id).pluck(:id, :cache)
+    ResourceLists::DiagnosticExtraction.expects(:call).times(2).with do |**kwargs|
+      refute_equal "URI List", kwargs.fetch(:source).property.label
+      true
+    end.returns do |**kwargs|
+      kwargs.fetch(:source).property.label == "Webpage URL List" ? [] : ["Event"]
+    end
+    tested = ResourceLists::GroupTest.call(website: @website)
+    assert_equal "failed", tested.status
+    assert tested.details.fetch(:errors).any? { |error| error.include?("ResourceList URL extraction must pass first") }
+    assert_equal before, @list.statements.order(:id).pluck(:id, :cache)
+  end
+
   test "passing extraction must show nonempty values and not change saved Statements" do
     before = @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
     tested = result
