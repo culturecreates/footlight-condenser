@@ -308,9 +308,34 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: /Passed/
     assert_includes response.body, "https://example.org/event-one"
     assert_includes response.body, "footlight:test-diagnostic-com_event-one"
-    assert_includes response.body, "All 1 values"
+    assert_includes response.body, "Inspect 1 values"
     assert_includes response.body, "Import authorized:"
     assert_equal "passed", run.reload.status
+  end
+
+  test "Check pairing shows recent diagnostic candidate keys without altering saved evidence" do
+    site = Website.create!(name: "Recent diagnostic", seedurl: "recent-diagnostic-com",
+      graph_name: "https://example.org/recent-diagnostic", default_language: "en", distillator_mode: "shadow")
+    details = {
+      verdicts: { extraction: "passed" },
+      pages: %w[en fr].each_with_index.map do |language, i|
+        { webpage_id: 9400 + i, language: language, status: "passed", results: {
+          "Webpage URL List" => { values: ["https://example.org/#{language}/event"] },
+          "URI List" => { values: ["http://kg.footlight.io/resource/recent-diagnostic-com_shared"] },
+          "RDF Class" => { values: ["Event"] }
+        } }
+      end
+    }
+    ResourceListTestRun.create!(website: site, status: "passed", details: details,
+      started_at: 1.minute.ago, completed_at: Time.current)
+
+    get check_pairing_website_url(site)
+    assert_response :success
+    assert_select "#live-diagnostic-pairing", 1
+    assert_select "#live-diagnostic-pairing td", text: /Candidate pair/i
+    assert_select "h2", text: /Saved ResourceList audit/
+    assert_includes response.body, "not the saved Statement caches"
+    assert_includes response.body, "Import authorized: No"
   end
 
   test "ResourceList group test action queues a diagnostic, never Strict import" do
