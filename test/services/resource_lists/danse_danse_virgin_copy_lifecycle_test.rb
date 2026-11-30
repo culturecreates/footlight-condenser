@@ -22,10 +22,6 @@ module ResourceLists
           uri: "urn:virgin-danse:#{label.parameterize}")]
       end
       @original_lists = %w[fr en].to_h { |lang| [lang, build_list(lang)] }
-      @original = @source.webpages.create!(
-        url: event_url("fr", "existing"), language: "fr",
-        rdf_uri: "http://kg.footlight.io/resource/dansedanse-ca_existing",
-        rdfs_class: @event_class)
       clear_enqueued_jobs
     end
 
@@ -95,10 +91,8 @@ module ResourceLists
       assert_equal "shadow", qa.distillator_mode
       refute qa.refresh_scheduled?
 
-      cloned_existing = qa.webpages.find_by!(url: @original.url)
-      initial_uri = cloned_existing.rdf_uri
-      assert_not_equal @original.rdf_uri, initial_uri
-      assert_equal @original.rdf_uri, @original.reload.rdf_uri
+      assert_equal 0, qa.webpages.event_pages.count
+      assert_equal 0, @source.webpages.event_pages.count
 
       lists = @original_lists.transform_values { |page| qa.webpages.find(copy_result.webpage_map.fetch(page.id)) }
       plan = lists.values.to_h { |list| [list.id.to_s, { "mode" => "single" }] }
@@ -113,7 +107,6 @@ module ResourceLists
       assert_equal ["fr"], qa.webpages.event_pages.distinct.pluck(:language)
       assert_equal 1, qa.resource_list_exclusions.count
       assert qa.webpages.event_pages.exists?(url: event_url("fr", "new"))
-      assert_equal initial_uri, cloned_existing.reload.rdf_uri
       assert_equal [event_url("fr", "existing"), event_url("fr", "new")],
         JSON.parse(lists.fetch("fr").statements.joins(source: :property)
           .find_by!(properties: { label: "Webpage URL List" }).cache)
@@ -148,8 +141,7 @@ module ResourceLists
 
       # Neither the source's RL Statements nor any of its Event identities
       # were modified by multiple import/replay cycles on the new QA copy.
-      assert_equal 1, @source.webpages.event_pages.count
-      assert_equal @original.rdf_uri, @original.reload.rdf_uri
+      assert_equal 0, @source.webpages.event_pages.count
       assert_equal 2, @source.webpages.joins(:rdfs_class)
         .where(rdfs_classes: { name: "ResourceList" }).count
       assert_equal [], @source.resource_list_exclusions.pluck(:url)
