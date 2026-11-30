@@ -51,7 +51,8 @@ class BatchJobsController < ApplicationController
     website = Website.find_by(seedurl: seedurl)
     if website&.coordinated_resource_list_refresh?
       stamp = Time.current.floor(6) if scheduled
-      Distillator::TransitionEventInventory.list_pages(website.id).each do |page|
+      active_plan = ResourceLists::DynamicDiscoveryPlan.parse(website: website, raw: website.resource_list_refresh_plan)
+      active_plan.pages.each do |page|
         Monitoring::ResourceListRefresh.scheduled(page, at: stamp) if scheduled
       end
       CoordinatedResourceListRefreshJob.perform_later(website.id, stamp&.iso8601(6))
