@@ -126,4 +126,4 @@ env -u PGHOSTADDR -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
   RAILS_ENV=development DISABLE_SPRING=1 PGHOST="$SOCKET" \
   PGPORT="$PORT" PGUSER="$OWNER" \
   "FOOTLIGHT_CONDENSER_DB_DEV=$DB" "FOOTLIGHT-CONDENSER-DB_DEV=$DB" CONDENSER_DANSE_DANSE_QA_DB="$DB" \
-  bundle exec rails runner script/check_danse_danse_qa.rb
+  bundle exec ruby script/support/run_danse_danse_qa.rb
