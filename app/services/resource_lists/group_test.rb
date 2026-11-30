@@ -18,6 +18,7 @@ module ResourceLists
 
     def initialize(website:, extractor: nil)
       @website = website
+      @custom_extractor = !extractor.nil?
       @extractor = extractor || method(:extract_live)
     end
 
@@ -71,7 +72,19 @@ module ResourceLists
           end
 
           begin
-            extracted = @extractor.call(page, stat.source, shared_fetch)
+            # A URI Source referring to %%RL-URL%% consumes the URL list from
+            # this same read-only run. Never read a stale saved Statement.
+            if label == "URI List" && stat.source.algorithm_value.to_s.split(";").map(&:strip).include?("%%RL-URL%%")
+              urls = results.dig("Webpage URL List", :values)
+              raise ArgumentError, "ResourceList URL extraction must pass first" unless urls
+              extracted = if @custom_extractor
+                @extractor.call(page, stat.source, shared_fetch)
+              else
+                DiagnosticExtraction.call(webpage: page, source: stat.source, page_fetch: shared_fetch, rl_urls: urls)
+              end
+            else
+              extracted = @extractor.call(page, stat.source, shared_fetch)
+            end
             values = normalize_values(extracted, label, page)
             results[label] = { source_id: stat.source_id, statement_id: stat.id,
               status: "passed", count: values.size, values: values }
