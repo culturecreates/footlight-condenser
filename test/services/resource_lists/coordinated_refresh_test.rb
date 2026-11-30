@@ -115,7 +115,9 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     @website.update!(resource_list_language_mode: "bilingual")
     capture
-    probe(good_dates)
+    # EN evidence remains current from the first bilingual run; FR was
+    # refreshed in single-language mode and needs a fresh Dates check.
+    probe(good_dates.select { |(language, _), _| language == "fr" })
     assert_equal "imported", refresh.status
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
     previous_statements = @website.webpages.event_pages.joins(:statements).count
@@ -216,7 +218,9 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     @website.update!(resource_list_language_mode: "bilingual")
     capture_pages.call
-    probe_pages.call
+    # Previously verified EN values and past-event receipts are reused.
+    # Only FR needs fresh evidence after its single-language refresh.
+    probe_pages.call(single: true)
     assert_equal "imported", refresh.status
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
 
