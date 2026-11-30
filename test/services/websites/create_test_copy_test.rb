@@ -88,6 +88,29 @@ module Websites
       assert_equal [raw_key], JSON.parse(list.statements.find_by!(source: uri_src).cache)
     end
 
+    test "copy remaps bilingual collection plan IDs and keeps reversible mode without scheduling" do
+      list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+      lists = %w[fr en].map do |lang|
+        @original.webpages.create!(url: "https://www.dansedanse.ca/#{lang}/events",
+          rdf_uri: "urn:qa:list:#{lang}", rdfs_class: list_class, language: lang)
+      end
+      plan = lists.to_h { |page| [page.id.to_s, { "mode" => "single" }] }
+      @original.update!(resource_list_refresh_plan: plan,
+        resource_list_language_mode: "single", auto_pair_events: true)
+      result = CreateTestCopy.call(source: @original)
+      copy = result.website.reload
+      expected = lists.to_h { |page| [result.webpage_map.fetch(page.id).to_s, { "mode" => "single" }] }
+      assert_equal expected.merge("__language_mode" => "single"), copy.resource_list_refresh_plan
+      assert_equal "single", copy.resource_list_language_mode
+      assert copy.auto_pair_events?
+      assert_equal false, copy.refresh_scheduled?
+      assert_equal false, copy.monitorable
+      copy.update!(resource_list_language_mode: "bilingual")
+      assert_equal "bilingual", copy.reload.resource_list_language_mode
+      assert_equal expected.keys.sort, copy.resource_list_refresh_plan.except("__language_mode").keys.sort
+      assert_equal "single", @original.reload.resource_list_language_mode
+    end
+
     test "duplicate seedurl rolls back and never changes the original" do
       CreateTestCopy.call(source: @original)
       count = Website.count
