@@ -169,10 +169,12 @@ if ! required_schema "$DB"; then
   exit 1
 fi
 if $STATUS; then echo READY; exit 0; fi
+runner_args=()
+if $INSPECT; then runner_args+=(--inspect); fi
 
 env -u PGHOSTADDR -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
   -u DATABASE_URL -u TEST_DATABASE_URL \
   RAILS_ENV=development DISABLE_SPRING=1 PGHOST="$SOCKET" \
   PGPORT="$PORT" PGUSER="$OWNER" \
   "FOOTLIGHT_CONDENSER_DB_DEV=$DB" "FOOTLIGHT-CONDENSER-DB_DEV=$DB" CONDENSER_DANSE_DANSE_QA_DB="$DB" \
-  bundle exec ruby script/support/run_danse_danse_qa.rb "$($INSPECT && echo --inspect)"
+  bundle exec ruby script/support/run_danse_danse_qa.rb "${runner_args[@]}"
