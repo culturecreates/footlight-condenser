@@ -137,6 +137,21 @@ class ResourceLists::DynamicDiscoveryTest < ActiveSupport::TestCase
     assert_equal false, preview.comparison.import_authorized
   end
 
+
+  test "linked ResourceList shortcut mints destination Website identities" do
+    @page.destroy!
+    owner = Website.create!(name: "List owner for URI shortcut", seedurl: "list-owner",
+      default_language: "fr", graph_name: "https://example.org/owner-shortcut", distillator_mode: "shadow")
+    linked, sources = add_list(owner, "fr", target: @website)
+    sources.fetch("Webpage URL List").update!(algorithm_value: "url_xpath=//article/a/@href")
+    sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    expect_pages(linked.url => html("fr", ["a"], terminal: true))
+    snapshot = collect(config_for(linked, max_pages: 1))
+    assert_equal "complete_capture", snapshot.status, snapshot.errors.inspect
+    assert_equal ["http://kg.footlight.io/resource/dynamic-calendar_a"],
+      snapshot.candidates.map(&:proposed_rdf_uri).map { |uri| uri.sub(/\Afootlight:/, "http://kg.footlight.io/resource/") }
+  end
+
   test "linked ResourceList owner uses its own Sources and destination identity namespace" do
     @page.destroy!
     owner = Website.create!(name: "Separate list owner", seedurl: "dynamic-list-owner", default_language: "fr",
