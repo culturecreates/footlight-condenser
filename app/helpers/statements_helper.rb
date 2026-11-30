@@ -296,6 +296,31 @@ module StatementsHelper
       {}
     end
     settings[:raw_url_order_capture] = raw_url_order_capture if raw_url_order_capture
+    # Resolve the sibling URL Source against the same page-fetch context.
+    # Do not read a saved Statement cache or mutate sibling Statements.
+    if stat.webpage.rdfs_class.name == "ResourceList" &&
+        stat.source.property.label == "URI List" &&
+        stat.source.algorithm_value.to_s.split(";").map(&:strip).include?("%%RL-URL%%")
+      sibling = stat.webpage.statements.joins(source: :property)
+        .where(selected_individual: true, sources: { selected: true, website_id: stat.webpage.website_id },
+          properties: { label: "Webpage URL List" }).includes(:source).to_a
+      unless sibling.one? && sibling.first.source_id != stat.source_id
+        stat.errors.add(:base, "Exactly one selected ResourceList URL Source is required")
+        return build_result.call
+      end
+      url_source = sibling.first.source
+      url_settings = statement_scrape_options(source: url_source, webpage: stat.webpage,
+        scrape_options: settings.except(:raw_url_order_capture), source_id: url_source.id)
+      url_values = run_dsl(algorithm: url_source.algorithm_value, render_js: url_source.render_js,
+        language: url_source.language, url: stat.webpage.url, scrape_options: url_settings)
+      unless url_values.is_a?(Array) && url_values.any? &&
+          url_values.all? { |u| u.is_a?(String) && u.match?(%r{\\Ahttps?://}) } &&
+          url_values.uniq.size == url_values.size
+        stat.errors.add(:base, "ResourceList URL Source did not produce a valid, unique URL array")
+        return build_result.call
+      end
+      settings[:rl_urls] = url_values
+    end
     observation = settings.fetch(:page_fetch).observe_statement!
     dsl_result = run_dsl(
       algorithm: stat.source.algorithm_value,
