@@ -79,23 +79,50 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     %w[fr en].product(%w[a b]).to_h { |pair| [pair, ["2026-12-20T20:00:00-05:00"]] }
   end
 
+  # Mode changes replace the single persisted Date-evidence row per URL.
+  # Record the actual rechecks instead of accumulating one-shot Mocha
+  # expectations across several refreshes and configuration fingerprints.
+  def install_recording_probe(dates, past_key: nil)
+    calls = []
+    website_id = @website.id
+    @probe = Object.new
+    @probe.define_singleton_method(:call) do |website:, candidate:|
+      raise ArgumentError, "Unexpected website" unless website.id == website_id
+      key = URI.parse(candidate.discovered_url).path.split("/").last
+      value = dates.fetch([candidate.language, key])
+      calls << candidate.discovered_url
+      ResourceLists::EventDatesProbe::Result.new(
+        status: value.empty? ? "undated" : "dated", dates: value,
+        evidence: { "proof" => "independent Dates", "past_event" =>
+          (key == past_key ? { "kind" => "site_past_event_marker" } : nil) })
+    end
+    calls
+  end
+
+  def assert_probe_urls(calls, urls)
+    assert_equal urls.sort, calls.sort
+    calls.clear
+  end
+
   test "one to two to one to two languages preserves identities, past exclusions and repeatability" do
     # Retain both ResourceList definitions throughout; the setting determines
     # which language is actively discovered, never which Webpages are deleted.
+    dates = good_dates
+    calls = install_recording_probe(dates)
     @website.update!(resource_list_language_mode: "single")
     assert_equal "single", @website.reload.resource_list_language_mode
     assert_equal 2, @website.resource_list_refresh_plan.keys.grep(/^[0-9]+$/).size
     capture
-    probe(good_dates.select { |(language, _), _| language == "fr" })
     assert_equal "imported", refresh.status
+    assert_probe_urls(calls, %w[a b].map { |key| event_url("fr", key) })
     assert_equal 2, @website.webpages.event_pages.count
     assert_equal ["fr"], @website.webpages.event_pages.distinct.pluck(:language)
 
     original_uris = @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
     @website.update!(resource_list_language_mode: "bilingual")
     capture
-    probe(good_dates)
     assert_equal "imported", refresh.status
+    assert_probe_urls(calls, %w[fr en].product(%w[a b]).map { |lang, key| event_url(lang, key) })
     assert_equal 4, @website.webpages.event_pages.count
     original_uris.each { |url, uri| assert_equal uri, @website.webpages.find_by!(url: url).rdf_uri }
     %w[a b].each do |key|
@@ -105,9 +132,10 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     @website.update!(resource_list_language_mode: "single")
     capture
-    # Returning to the original single-language configuration reuses its
-    # still-current Dates evidence; a redundant probe is not required.
+    # The single stored row for each FR URL was overwritten with the
+    # bilingual fingerprint; switching back requires rechecking FR Dates.
     assert_equal "imported", refresh.status
+    assert_probe_urls(calls, %w[a b].map { |key| event_url("fr", key) })
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
     assert_equal [event_url("fr", "a"), event_url("fr", "b")], JSON.parse(
       @fr.statements.joins(source: :property).find_by!(properties: { label: "Webpage URL List" }).cache)
@@ -116,22 +144,25 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     @website.update!(resource_list_language_mode: "bilingual")
     capture
-    # Returning to the same bilingual fingerprint reuses independently
-    # checked Dates evidence; do not require unnecessary network probes.
+    # FR was overwritten with the single-language fingerprint, while EN
+    # still has current bilingual evidence and does not need refetching.
     assert_equal "imported", refresh.status
+    assert_probe_urls(calls, %w[a b].map { |key| event_url("fr", key) })
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
     previous_statements = @website.webpages.event_pages.joins(:statements).count
 
     capture
     assert_equal "imported", refresh.status
+    assert_probe_urls(calls, [])
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
     assert_equal previous_statements, @website.webpages.event_pages.joins(:statements).count
 
     # Unknown Dates are held for review, not grounds to remove an identity.
     @website.resource_list_date_evidences.where(url: event_url("en", "b")).delete_all
+    dates[["en", "b"]] = []
     capture
-    probe({ ["en", "b"] => [] })
     run = refresh
+    assert_probe_urls(calls, [event_url("en", "b")])
     assert_equal "imported_with_issues", run.status
     assert_includes run.details.fetch("held_candidates"), event_url("fr", "b")
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
@@ -176,25 +207,12 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
         end
       end
     end
-    dates = good_dates
-    probe_pages = lambda do |single: false|
-      [@fr, @en].each do |page|
-        next if single && page.language != @website.default_language
-        %w[a b old].each do |key|
-          @probe.expects(:call).once.with { |website:, candidate:|
-            website.id == @website.id && candidate.discovered_url == event_url(page.language, key)
-          }.returns(ResourceLists::EventDatesProbe::Result.new(
-            status: key == "old" ? "undated" : "dated",
-            dates: key == "old" ? [] : dates.fetch([page.language, key]),
-            evidence: { "proof" => "independent Date extraction",
-              "past_event" => (key == "old" ? { "kind" => "site_past_event_marker" } : nil) }))
-        end
-      end
-    end
+    dates = good_dates.merge(%w[fr en].to_h { |lang| [[lang, "old"], []] })
+    calls = install_recording_probe(dates, past_key: "old")
 
     capture_pages.call
-    probe_pages.call
     run = refresh
+    assert_probe_urls(calls, %w[fr en].product(%w[a b old]).map { |lang, key| event_url(lang, key) })
     assert_equal "imported", run.status
     assert_equal 4, @website.webpages.event_pages.count
     assert_equal 2, @website.resource_list_exclusions.count
@@ -211,20 +229,22 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     @website.update!(resource_list_language_mode: "single")
     capture_pages.call(single: true)
-    probe_pages.call(single: true)
     assert_equal "imported", refresh.status
+    assert_probe_urls(calls, %w[a b old].map { |key| event_url("fr", key) })
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
     assert_equal 2, @website.resource_list_refresh_plan.keys.grep(/^[0-9]+$/).size
 
     @website.update!(resource_list_language_mode: "bilingual")
     capture_pages.call
-    # This exact bilingual fingerprint was already validated. Its Date
-    # evidence and confirmed-past receipts remain current after the round-trip.
+    # FR's evidence and exclusion receipt were overwritten by the single
+    # fingerprint; EN's bilingual receipt remains current.
     assert_equal "imported", refresh.status
+    assert_probe_urls(calls, %w[a b old].map { |key| event_url("fr", key) })
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
 
     capture_pages.call
     assert_equal "imported", refresh.status
+    assert_probe_urls(calls, [])
     assert_equal 2, @website.resource_list_exclusions.count
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
   end
