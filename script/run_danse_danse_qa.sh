@@ -10,15 +10,15 @@ Usage: bash script/run_danse_danse_qa.sh [--status] [--db NAME] [--pgport PORT]
 
 Automatically searches local project PostgreSQL databases for exactly one
 unscheduled shadow dansedansetest-ca copy linked to dansedanse-ca.
-Default port is 5433 (or CONDENSER_PGPORT); specify --pgport to use another
-LOCAL cluster. --status checks selection only (no Rails or network fetching).
+By default, checks both local ports 5433 and 5432 (or only
+CONDENSER_PGPORT when set); specify --pgport to use a particular LOCAL cluster. --status checks selection only (no Rails or network fetching).
 --db is an optional disambiguation override, with identical identity checks.
 Zero or multiple matches cause a safe refusal. This script never resets data.
 HELP
 }
 
 DB=""
-PORT="${CONDENSER_PGPORT:-5433}"
+PORT="${CONDENSER_PGPORT:-}"
 STATUS=false
 while (($#)); do
   case "$1" in
@@ -34,9 +34,11 @@ done
 
 SOCKET=/var/run/postgresql
 OWNER="$(id -un)"
-[[ "$PORT" =~ ^[0-9]+$ && ${#PORT} -le 5 && $((10#$PORT)) -ge 1 && $((10#$PORT)) -le 65535 ]] || {
-  echo "Invalid PostgreSQL port" >&2; exit 2;
-}
+if [[ -n "$PORT" ]]; then
+  [[ "$PORT" =~ ^[0-9]+$ && ${#PORT} -le 5 && $((10#$PORT)) -ge 1 && $((10#$PORT)) -le 65535 ]] || {
+    echo "Invalid PostgreSQL port" >&2; exit 2;
+  }
+fi
 [[ -z "${PGHOST:-}" || "$PGHOST" == "$SOCKET" ]] || { echo "Refusing nonlocal PGHOST" >&2; exit 2; }
 [[ -z "${PGHOSTADDR:-}" && -z "${DATABASE_URL:-}" && -z "${TEST_DATABASE_URL:-}" ]] || {
   echo "Refusing connection URL or PGHOSTADDR override" >&2; exit 2;
@@ -79,28 +81,31 @@ eligible() {
 }
 
 matches=()
+ports=(5433 5432)
+[[ -n "$PORT" ]] && ports=("$PORT")
+for checked_port in "${ports[@]}"; do
+  PORT="$checked_port"
 if [[ -n "$DB" ]]; then
   safe_name "$DB" || { echo "Unsafe QA database name: $DB" >&2; exit 2; }
-  eligible "$DB" || {
-    echo "No eligible Danse Danse shadow QA copy in '$DB' on local port $PORT" >&2; exit 1;
-  }
-  matches+=("$DB")
+  if eligible "$DB"; then matches+=("$PORT:$DB"); fi
 else
   names="$(psql_local -d postgres -c "SELECT datname FROM pg_database WHERE datallowconn
       AND NOT datistemplate AND (datname ILIKE '%footlight%' OR
       datname ILIKE '%condenser%' OR datname ILIKE '%danse%')
-      ORDER BY datname;")" || {
-    echo "Cannot enumerate local PostgreSQL on port $PORT" >&2; exit 1;
+      ORDER BY datname;" 2>/dev/null)" || {
+    echo "Unable to enumerate local PostgreSQL on port $PORT; skipping unavailable cluster" >&2
+    continue
   }
   while IFS= read -r candidate; do
     [[ -n "$candidate" ]] || continue
     safe_name "$candidate" || continue
-    if eligible "$candidate"; then matches+=("$candidate"); fi
+    if eligible "$candidate"; then matches+=("$PORT:$candidate"); fi
   done <<< "$names"
 fi
+done
 
 if ((${#matches[@]} != 1)); then
-  printf 'Expected exactly one eligible Danse Danse QA database on port %s; found %s.\n' "$PORT" "${#matches[@]}" >&2
+  printf 'Expected exactly one eligible local Danse Danse QA database; found %s across checked ports.\n' "${#matches[@]}" >&2
   if ((${#matches[@]} > 1)); then
     printf 'Matches:\n' >&2
     printf '  %s\n' "${matches[@]}" >&2
@@ -111,7 +116,8 @@ if ((${#matches[@]} != 1)); then
   exit 1
 fi
 
-DB="${matches[0]}"
+PORT="${matches[0]%%:*}"
+DB="${matches[0]#*:}"
 printf 'Danse Danse QA: database=%s PostgreSQL=%s:%s environment=development\n' "$DB" "$SOCKET" "$PORT" >&2
 if $STATUS; then echo READY; exit 0; fi
 
