@@ -48,7 +48,21 @@
   text-underline-offset: .15em; font: inherit;
 }
 .pairing-review-page--tight .pairing-review-row .website-index-actions button:hover { background: transparent; }
-.pairing-review-page .pairing-density-switch { white-space: nowrap; }
+/* Place the density gear in the header of both live and saved pairing tables. */
+.pairing-review-page .pairing-density-heading {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .2rem .4rem;
+}
+.pairing-review-page .pairing-density-switch {
+  display: inline-flex; align-items: center; gap: .2rem; white-space: nowrap;
+  font-size: .85rem; font-weight: 500; text-decoration: none;
+  padding: .15rem .3rem; border: 1px solid var(--operator-line); border-radius: .25rem;
+}
+.pairing-review-page .pairing-density-switch:hover,
+.pairing-review-page .pairing-density-switch:focus-visible {
+  background: var(--operator-selection); text-decoration: underline;
+}
+.pairing-review-page .pairing-density-switch span[aria-hidden="true"] { font-size: 1.15em; }
+.pairing-review-page--tight .pairing-live-table :is(th, td) { padding: .18rem .4rem; line-height: 1.25; }
 
 /* Live GroupTest pairing has four columns, not the six-column saved audit.
    Explicitly override the audit table's positional column widths. */
