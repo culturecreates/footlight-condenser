@@ -10,6 +10,9 @@
 
   <%= button_to "Test ResourceLists", run_resource_list_test_website_path(@website), method: :post %>
 
+  <div id="resource-list-test-run" data-status-url="<%= resource_list_test_website_path(@website, format: :json) %>"
+       data-run-id="<%= @resource_list_test_run&.id %>"
+       data-run-status="<%= @resource_list_test_run&.status || "not_run" %>">
   <% if (run = @resource_list_test_run) %>
     <% details = run.details || {} %>
     <% pages = Array(details["pages"]) %>
@@ -92,7 +95,7 @@
         <% end %>
       <% end %>
       <% if run.status.in?(%w[queued running]) %>
-        <p>In progress. Reload this page to view the completed extraction evidence.</p>
+        <p>In progress. This report updates automatically when the test finishes.</p>
       <% else %>
         <p><strong>Import authorized:</strong> No. This is a diagnostic run, not a Strict verification record.</p>
       <% end %>
@@ -100,4 +103,5 @@
   <% else %>
     <p>No ResourceList group test has been run for this website.</p>
   <% end %>
+  </div>
 </section>
