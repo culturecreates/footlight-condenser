@@ -148,4 +148,17 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
     assert tested.details.fetch(:errors).any? { |e| e.include?("DSL aborted") }
     assert_equal before, @list.statements.order(:id).pluck(:cache)
   end
+
+  test "URI shortcut does not silently override an already imported Event identity" do
+    @sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    event_class = RdfsClass.find_by!(name: "Event")
+    @website.webpages.create!(url: "https://example.org/shows/a", language: "en",
+      rdf_uri: "http://kg.footlight.io/resource/qa-calendar-com_existing", rdfs_class: event_class)
+    before = @list.statements.order(:id).pluck(:cache)
+    tested = result
+    assert_equal "failed", tested.status
+    assert tested.details.fetch(:errors).any? { |error| error.include?("RDF identity mismatch") }
+    assert_equal before, @list.statements.order(:id).pluck(:cache)
+  end
+
 end
