@@ -6,12 +6,14 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 usage() {
   cat <<'HELP'
-Usage: bash script/run_danse_danse_qa.sh [--status] [--db NAME] [--pgport PORT]
+Usage: bash script/run_danse_danse_qa.sh [--status|--locate] [--db NAME] [--pgport PORT]
 
 Automatically searches local project PostgreSQL databases for exactly one
 unscheduled shadow dansedansetest-ca copy linked to dansedanse-ca.
 By default, checks both local ports 5433 and 5432 (or only
 CONDENSER_PGPORT when set); specify --pgport to use a particular LOCAL cluster. --status checks selection only (no Rails or network fetching).
+--locate emits only the verified database and local port for the guarded QA
+schema upgrade script, even when feature migrations are pending.
 --db is an optional disambiguation override, with identical identity checks.
 Zero or multiple matches cause a safe refusal. This script never resets data.
 HELP
@@ -20,9 +22,11 @@ HELP
 DB=""
 PORT="${CONDENSER_PGPORT:-}"
 STATUS=false
+LOCATE=false
 while (($#)); do
   case "$1" in
-    --status) $STATUS && { echo "Repeated --status" >&2; exit 2; }; STATUS=true; shift;;
+    --status) { $STATUS || $LOCATE; } && { echo "Choose only one of --status and --locate" >&2; exit 2; }; STATUS=true; shift;;
+    --locate) { $STATUS || $LOCATE; } && { echo "Choose only one of --status and --locate" >&2; exit 2; }; LOCATE=true; shift;;
     --db|--pgport)
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $1" >&2; exit 2; }
       if [[ "$1" == --db ]]; then DB="$2"; else PORT="$2"; fi
@@ -154,6 +158,7 @@ fi
 
 PORT="${matches[0]%%:*}"
 DB="${matches[0]#*:}"
+if $LOCATE; then printf '%s %s\n' "$DB" "$PORT"; exit 0; fi
 printf 'Danse Danse QA: database=%s PostgreSQL=%s:%s environment=development\n' "$DB" "$SOCKET" "$PORT" >&2
 if ! required_schema "$DB"; then
   echo "NOT READY: QA copy exists but its schema predates coordinated ResourceList refresh." >&2
