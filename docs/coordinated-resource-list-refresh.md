@@ -131,10 +131,25 @@ Once the isolated `dansedansetest-ca` Website has a reviewed bilingual
 
 ```bash
 # From the project root with the nonproduction QA environment/database selected.
-bash script/run_danse_danse_qa.sh --db YOUR_LOCAL_QA_DATABASE --pgport YOUR_LOCAL_PORT
+# Automatically identify exactly one matching QA copy among local PostgreSQL
+# databases on ports 5433 and 5432; do not run Rails or fetch the live site:
+bash script/run_danse_danse_qa.sh --status
+
+# When READY, run the same verified selection and perform the live preflight:
+bash script/run_danse_danse_qa.sh
+
+# Optional only if multiple QA copies exist or a different port is used:
+bash script/run_danse_danse_qa.sh --db LOCAL_QA_DATABASE --pgport LOCAL_PORT
 ```
 
-The shell wrapper explicitly selects and checks a local development database and port, refuses production/test environments, and requires the existing linked, unscheduled
+The shell wrapper discovers the unique eligible local database by inspecting actual
+Website rows for `dansedansetest-ca` linked to `dansedanse-ca`, shadow mode,
+unscheduled state, and development metadata. It tries local ports 5433 and
+5432 (or the explicitly supplied port), refuses production/test databases,
+and fails without running Rails if none or several match. `--status` performs
+read-only local metadata checks without network fetching or Rails loading.
+Selection does not change the database or create a QA copy. The wrapper
+also requires the existing linked, unscheduled
 shadow QA copy. It never changes Website configuration, Statements, Event
 Webpages, or queues an import. A live fetch may update the shared fetch cache.
 
@@ -153,6 +168,7 @@ are exercised in the branch-isolated Rails tests. In the PR #31 worktree run:
 
 ```bash
 bash script/run_local_tests.sh -- \
+  test/scripts/run_danse_danse_qa_test.rb \
   test/services/resource_lists/danse_danse_qa_acceptance_test.rb \
   test/services/resource_lists/coordinated_refresh_test.rb \
   test/services/websites/create_test_copy_test.rb \
