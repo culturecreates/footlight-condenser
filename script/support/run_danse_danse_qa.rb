@@ -14,4 +14,10 @@ configured = Rails.application.config.database_configuration.fetch("development"
 abort "Refusing development DB configuration #{configured.inspect}; expected #{expected.inspect}" unless configured == expected
 
 require_relative "../../config/environment"
-load Rails.root.join("script/check_danse_danse_qa.rb")
+if ARGV == ["--inspect"]
+  load Rails.root.join("script/inspect_danse_danse_qa.rb")
+elsif ARGV.empty?
+  load Rails.root.join("script/check_danse_danse_qa.rb")
+else
+  abort "Unsupported Danse Danse QA arguments"
+end
