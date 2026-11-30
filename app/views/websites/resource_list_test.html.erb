@@ -32,6 +32,10 @@
           <strong>Vetting:</strong> <%= verdicts["vetting"].to_s.humanize %> ·
           <strong>Import:</strong> Not authorized
         </p>
+        <% if run.status == "passed" %>
+          <p><%= link_to "Inspect fresh pairing candidates", check_pairing_website_path(@website, anchor: "live-diagnostic-pairing") %>
+            · Read-only comparison of the values extracted by this test, without refreshing saved Statements.</p>
+        <% end %>
       <% end %>
       <% if Array(pairing["issues"]).any? %>
         <div class="resource-list-test-pairing" role="status">
