@@ -155,6 +155,14 @@ module ResourceLists
         assert path.to_s.start_with?("#{root}/"), "Snapshot must be inside local tmp/danse-danse-parity"
         assert_operator File.size(path), :<=, 80 * 1024 * 1024
         snapshot = JSON.parse(File.read(path))
+        report = SnapshotLanguageParity.call(snapshot: snapshot)
+        assert_includes %w[consistent needs_review insufficient_evidence], report.fetch("status")
+        assert_equal "dansedanse-ca", report.fetch("seedurl")
+        assert_equal snapshot.fetch("webpages").count { |row| row["class"] == "Event" && row["language"] == "fr" },
+          report.fetch("event_webpages").fetch("fr")
+        assert_equal snapshot.fetch("webpages").count { |row| row["class"] == "Event" && row["language"] == "en" },
+          report.fetch("event_webpages").fetch("en")
+        STDERR.puts("Danse Danse saved bilingual parity: #{JSON.generate(report)}")
         @original.destroy!
         restored = DanseDanseBaselineReplay.call(snapshot: snapshot)
         assert_equal snapshot.fetch("webpages").size, restored.website.webpages.count
