@@ -11,11 +11,11 @@ module ResourceLists
     PROBE_TIME_BUDGET = 3.minutes
     DatesPending = Class.new(StandardError)
 
-    def self.call(website:, probe: EventDatesProbe, scheduled_at: nil, qa_pacer: nil)
+    def self.call(website:, probe: nil, scheduled_at: nil, qa_pacer: nil, reconcile_run_id: nil)
       if qa_pacer && (!website.test_copy_of_website_id.present? || website.refresh_scheduled?)
         raise Invalid, "Paced QA refresh is restricted to an unscheduled website copy"
       end
-      result = new(website: website, probe: probe, scheduled_at: scheduled_at, qa_pacer: qa_pacer).call
+      result = new(website: website, probe: probe, scheduled_at: scheduled_at, qa_pacer: qa_pacer, reconcile_run_id: reconcile_run_id).call
       # A paced QA run never spawns an unpaced follow-up worker. The operator
       # or a future checkpointed QA orchestrator must explicitly resume it.
       if result&.status == "awaiting_dates" && qa_pacer.nil?
@@ -24,9 +24,9 @@ module ResourceLists
       result
     end
 
-    def initialize(website:, probe:, scheduled_at:, qa_pacer: nil)
+    def initialize(website:, probe:, scheduled_at:, qa_pacer: nil, reconcile_run_id: nil)
       @website, @probe, @qa_pacer = website, probe, qa_pacer
-      @scheduled_at = scheduled_at
+      @scheduled_at, @reconcile_run_id = scheduled_at, reconcile_run_id
       @probes, @excluded, @created, @held = {}, {}, [], {}
       @fresh_probe_count = 0
       @reviewed_date_holds = []
@@ -50,17 +50,24 @@ module ResourceLists
     def execute
       @website.reload
       raise Invalid, "Enable coordinated ResourceList discovery first" unless @website.coordinated_resource_list_refresh?
-      # Possession of the session lock proves an earlier worker has stopped.
-      @website.resource_list_refresh_runs.where(status: "running").update_all(status: "failed",
-        completed_at: Time.current, error_message: "Worker interrupted before atomic import")
-      @run = @website.resource_list_refresh_runs.create!
       @review_state = review_state
-      @decisions = PairingReviewDecision.latest_for(@website)
       @plan = DynamicDiscoveryPlan.parse(website: @website, raw: @website.resource_list_refresh_plan)
-      @snapshot = DynamicDiscovery.call(website: @website, plan: @plan, fetch_mode: nil, qa_pacer: @qa_pacer)
+      if @reconcile_run_id
+        @run = @website.resource_list_refresh_runs.find(@reconcile_run_id)
+        return @run unless @website.resource_list_refresh_runs.order(id: :desc).pick(:id) == @run.id
+        @snapshot = DiscoverySnapshot.from_h(@run.details.fetch("snapshot"))
+      else
+        @website.resource_list_refresh_runs.where(status: "running").update_all(status: "failed",
+          completed_at: Time.current, error_message: "Worker interrupted; acquired Webpages retained")
+        @run = @website.resource_list_refresh_runs.create!
+        @snapshot = DynamicDiscovery.call(website: @website, plan: @plan, fetch_mode: nil, qa_pacer: @qa_pacer)
+      end
       @probe_started_at = Time.current
       @digest = @snapshot.to_h.fetch("configuration_digest")
+      raise Invalid, "ResourceList configuration changed" unless DiscoveryConfiguration.digest(@website) == @digest
+      acquire_webpages unless @reconcile_run_id
       unless %w[complete_capture no_event_discovery].include?(@snapshot.status)
+        @held.merge!(Array(@acquired_urls).index_with { "Incomplete inventory; webpage acquisition continues independently" })
         raise Invalid, "Incomplete ResourceList collection: #{@snapshot.errors.join(', ')}"
       end
       candidates = vet_candidates
@@ -86,31 +93,27 @@ module ResourceLists
         Statement.where(webpage_id: @plan.pages.map(&:id)).order(:id).lock.load
         raise Invalid, "ResourceList configuration changed during refresh" unless DiscoveryConfiguration.digest(@website) == @digest
         raise Invalid, "Pairing review changed during refresh" unless @review_state == review_state
-        raise Invalid, "ResourceList capture expired during vetting" if @run.created_at < Time.current - DynamicDiscovery::MAX_SKEW
+        raise Invalid, "ResourceList capture expired during vetting" if @run.created_at < Time.current - (@reconcile_run_id ? 48.hours : DynamicDiscovery::MAX_SKEW)
         validate_current_date_evidence!
         raise Invalid, "Reviewed Event Dates changed during reconciliation" unless reviewed_date_state(lock: true) == @reviewed_date_state
         apply_exclusions
         groups.each { |group| import_group(group) }
         publish_lists
         @run.update!(status: @held.empty? ? "imported" : "imported_with_issues", completed_at: Time.current,
-          details: { reconciliation: (@comparison&.to_h), pairing_mode: (@comparison&.mode || @website.resource_list_pairing_mode), snapshot: @snapshot.to_h, created_webpage_ids: @created.map(&:id),
-            excluded_urls: @excluded.keys, held_candidates: @held, date_evidence: @probes.transform_values(&:to_h) })
+          details: @run.details.merge({ reconciliation: (@comparison&.to_h), pairing_mode: (@comparison&.mode || @website.resource_list_pairing_mode), snapshot: @snapshot.to_h, created_webpage_ids: @created.map(&:id),
+            excluded_urls: @excluded.keys, held_candidates: @held, date_evidence: @probes.transform_values(&:to_h) }))
       end
-      # Receipt commits before enqueue. A retry refresh also queues all current
-      # candidates, recovering a crash between commit and enqueue idempotently.
-      ids = @website.webpages.event_pages.active.where(url: candidates.map(&:discovered_url)).pluck(:id)
-      ids.each { |id| RefreshWebpageJob.perform_later(id) }
       record_monitoring_success if @scheduled_at
       @run
     rescue DatesPending
       @run.update!(status: "awaiting_dates", completed_at: Time.current,
-        details: { checked_count: (@probes.keys | @excluded.keys | @held.keys).size, total_count: @snapshot.candidates.size,
-          configuration_digest: @digest, fresh_probe_count: @fresh_probe_count })
+        details: @run.details.merge({ checked_count: (@probes.keys | @excluded.keys | @held.keys).size, total_count: @snapshot.candidates.size,
+          configuration_digest: @digest, fresh_probe_count: @fresh_probe_count }))
       @run
     rescue StandardError => error
       annotate_reconciliation if @comparison
       @run&.update!(status: "failed", completed_at: Time.current,
-        details: { snapshot: @snapshot&.to_h, reconciliation: @comparison&.to_h, held_candidates: @held },
+        details: @run.details.merge("snapshot" => @snapshot&.to_h, "reconciliation" => @comparison&.to_h, "held_candidates" => @held),
         error_message: Distillator::PhantomjsRedaction.new(nil).call("#{error.class}: #{error.message}").first(1000)) unless @run&.reload&.status.in?(%w[imported imported_with_issues])
       if @scheduled_at && @plan
         @plan.pages.each do |page|
@@ -118,6 +121,76 @@ module ResourceLists
         end
       end
       raise
+    end
+
+    # Acquisition has its own commit boundary. A later reconciliation failure
+    # cannot roll back pages or suppress their ordinary extraction jobs.
+    def acquire_webpages
+      @acquired_urls = []
+      queued = []
+      @website.with_lock do
+        event_class = RdfsClass.find_by!(name: "Event")
+        @snapshot.to_h.fetch("pages").each do |capture|
+          result = capture.dig("results", "Webpage URL List")
+          next unless result && result["status"] == "passed"
+          Array(result["values"]).each do |url|
+            receipt = @website.resource_list_exclusions.find_by(url: url)
+            next if @website.exclude_past_events? && receipt&.current?(@digest) &&
+              !reviewed_date_rows.joins(:webpage).where(webpages: { url: url }).exists?
+            page = @website.webpages.find_by(url: url)
+            if page && (page.rdfs_class.name != "Event" || page.language != capture["language"])
+              @held[url] = "Existing URL class or language conflicts with discovery"
+              next
+            end
+            unless page
+              page = @website.webpages.create!(url: url, language: capture.fetch("language"), rdfs_class: event_class,
+                rdf_uri: "urn:footlight:acquisition:#{@website.id}:#{Digest::SHA256.hexdigest(url)}", resource_list_identity_pending: true)
+              @created << page
+            end
+            @acquired_urls << url
+            extraction_digest = DiscoveryConfiguration.event_extraction_digest(page)
+            fresh = page.resource_list_extraction_digest == extraction_digest && page.resource_list_refreshed_at && page.resource_list_refreshed_at >= 48.hours.ago
+            inflight = page.resource_list_extraction_digest == extraction_digest && page.resource_list_refresh_requested_at && (!page.resource_list_refreshed_at || page.resource_list_refresh_requested_at > page.resource_list_refreshed_at) && page.resource_list_refresh_requested_at >= 30.minutes.ago
+            unless fresh || inflight || @qa_pacer
+              page.update!(resource_list_refresh_requested_at: Time.current, resource_list_extraction_digest: extraction_digest)
+              queued << page.id
+            end
+          end
+        end
+        @run.update!(details: @run.details.merge("snapshot" => @snapshot.to_h,
+          "acquired_webpage_ids" => @website.webpages.where(url: @acquired_urls).pluck(:id), "created_webpage_ids" => @created.map(&:id)))
+      end
+      queued.each_with_index do |id, index|
+        begin
+          RefreshWebpageJob.perform_later(id)
+        rescue StandardError
+          @website.webpages.where(id: queued.drop(index)).update_all(resource_list_refresh_requested_at: nil)
+          raise
+        end
+      end
+    end
+
+    def extracted_dates(candidate)
+      page = @website.webpages.find_by!(url: candidate.discovered_url)
+      raise Invalid, "Event extraction pending" unless page.resource_list_refresh_requested_at && page.resource_list_refreshed_at &&
+        page.resource_list_extraction_digest == DiscoveryConfiguration.event_extraction_digest(page) &&
+        (!page.resource_list_refresh_requested_at || page.resource_list_refreshed_at >= page.resource_list_refresh_requested_at)
+      sources = StrictPairingVerification.date_sources(@website)
+      exact = sources.select { |source| source.language == candidate.language }
+      eligible = exact.any? ? exact : sources.select { |source| source.language.blank? }
+      raise Invalid, "Dates Source is ambiguous" unless eligible.one?
+      evidence = page.resource_list_fetch_evidence.deep_symbolize_keys
+      statement = page.statements.find_by(source_id: eligible.first.id)
+      if evidence[:past_event].present? && (!statement || statement.status == "missing")
+        return EventDatesProbe::Result.new(status: "undated", dates: [], evidence: evidence)
+      end
+      raise Invalid, "Current Dates extraction unavailable" unless statement && statement.status.in?(%w[ok updated]) &&
+        statement.cache_refreshed && statement.cache_refreshed >= page.resource_list_refresh_requested_at
+      parsed = SavedEventDates.parse(statement.cache)
+      raise Invalid, "Dates missing or invalid" unless parsed
+      EventDatesProbe::Result.new(status: "dated", dates: parsed.fetch(:date_values),
+        evidence: evidence.merge({ source_id: statement.source_id, statement_id: statement.id, statement_refreshed_at: statement.cache_refreshed.iso8601(6),
+          fetch: statement.fetch_provenance["saved"], normal_webpage_extraction: true }))
     end
 
     def record_monitoring_success
@@ -157,18 +230,18 @@ module ResourceLists
         end
         next false unless require_dates
         saved = saved_dates[[candidate.discovered_url, candidate.language]]
-        if saved&.current?(@digest) && @reviewed_dates_by_url.fetch(candidate.discovered_url, []).none? { |row| row.updated_at > saved.checked_at } && !(receipt && receipt.retry_at <= Time.current && saved.checked_at <= receipt.checked_at)
+        if @probe && saved&.current?(@digest) && @reviewed_dates_by_url.fetch(candidate.discovered_url, []).none? { |row| row.updated_at > saved.checked_at } && !(receipt && receipt.retry_at <= Time.current && saved.checked_at <= receipt.checked_at)
           evidence = saved.result
         else
-          raise DatesPending if probe_budget_exhausted?
+          raise DatesPending if @probe && probe_budget_exhausted?
           begin
-            evidence = @probe.call(website: @website, candidate: candidate, **(@qa_pacer ? { qa_pacer: @qa_pacer } : {}))
+            evidence = @probe ? @probe.call(website: @website, candidate: candidate, **(@qa_pacer ? { qa_pacer: @qa_pacer } : {})) : extracted_dates(candidate)
           rescue QaFetchPacer::Stopped => error
             # A rate limit, denied access or QA request cap stops the entire
             # acceptance refresh before the ResourceList import transaction.
             raise Invalid, error.message
           rescue StandardError => error
-            @held[candidate.discovered_url] = "Dates extraction unavailable (#{error.class.name})"
+            @held[candidate.discovered_url] = error.is_a?(Invalid) ? error.message : "Dates extraction unavailable (#{error.class.name})"
             @website.resource_list_date_evidences.find_or_initialize_by(url: candidate.discovered_url, language: candidate.language)
               .update!(configuration_digest: @digest, status: "unavailable", dates: [], checked_at: Time.current,
                 evidence: { issue: @held.fetch(candidate.discovered_url) })
@@ -288,7 +361,7 @@ module ResourceLists
         resolved = resolve_group(group)
         if resolved[:blockers].any? { |issue| issue.include?("cross-website") }
           group.each { |candidate| @held[candidate.discovered_url] = resolved[:blockers].join(", ") }
-          raise Invalid, resolved[:blockers].join(", ")
+          next
         end
         if resolved[:blockers].any?
           group.each { |candidate| @held[candidate.discovered_url] = resolved[:blockers].join(", ") }
@@ -335,6 +408,9 @@ module ResourceLists
       raise Invalid, resolved[:blockers].join(", ") if resolved[:blockers].any?
       pages, key = resolved.values_at(:pages, :rdf_uri)
       raise Invalid, "RDF ownership changed during reconciliation" unless group.all? { |candidate| @resolved_identities[candidate.discovered_url] == key }
+      pages.select(&:resource_list_identity_pending?).each do |page|
+        page.update!(rdf_uri: key, resource_list_identity_pending: false)
+      end
       event_class = RdfsClass.find_by!(name: "Event")
       group.each do |candidate|
         next if pages.any? { |page| page.url == candidate.discovered_url }

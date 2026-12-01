@@ -99,6 +99,13 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     calls
   end
 
+  def assert_acquired_without_association(scope = @website.webpages.event_pages)
+    assert scope.exists?, "Eligible Event URLs must be retained for normal extraction"
+    assert_equal scope.count, scope.where(resource_list_identity_pending: true).count
+    assert_equal scope.count, scope.distinct.count(:rdf_uri), "An uncertain proposal must not merge acquisition identities"
+    assert_empty scope.resolved_identity
+  end
+
   def assert_probe_urls(calls, urls)
     assert_equal urls.sort, calls.sort
     calls.clear
@@ -170,7 +177,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
     # A failed fetch must leave both published lists unchanged.
     before = Statement.where(webpage_id: [@fr.id, @en.id]).order(:id).pluck(:id, :cache, :cache_refreshed)
-    Distillator::FetchService.expects(:fetch_result).once.returns(
+    Distillator::FetchService.expects(:fetch_result).twice.returns(
       response(@fr.url, "<urlset/>").merge(status: :abort, http_code: 503))
     assert_raises(ResourceLists::CoordinatedRefresh::Invalid) { refresh }
     assert_equal before, Statement.where(webpage_id: [@fr.id, @en.id]).order(:id).pluck(:id, :cache, :cache_refreshed)
@@ -214,7 +221,8 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     run = refresh
     assert_probe_urls(calls, %w[fr en].product(%w[a b old]).map { |lang, key| event_url(lang, key) })
     assert_equal "imported", run.status
-    assert_equal 4, @website.webpages.event_pages.count
+    assert_equal 6, @website.webpages.event_pages.count
+    assert_equal 4, @website.webpages.event_pages.active.count
     assert_equal 2, @website.resource_list_exclusions.count
     assert_equal [event_url("fr", "a"), event_url("fr", "b")], JSON.parse(
       @fr.statements.joins(source: :property).find_by!(properties: { label: "Webpage URL List" }).cache)
@@ -280,7 +288,8 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     dates = good_dates.transform_values { [] }
     capture
     probe(dates, past: true)
-    assert_no_difference("Webpage.event_pages.count") { refresh }
+    assert_difference("Webpage.event_pages.count", 4) { refresh }
+    assert_equal 0, @website.webpages.event_pages.active.count
     assert_equal 4, @website.resource_list_exclusions.count
     capture
     @probe.expects(:call).never
@@ -297,13 +306,14 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     @website.resource_list_exclusions.update_all(retry_at: 1.minute.ago)
     capture
     probe(good_dates)
-    assert_difference("Webpage.event_pages.count", 4) { refresh }
+    assert_no_difference("Webpage.event_pages.count") { refresh }
+    assert_equal 4, @website.webpages.event_pages.active.resolved_identity.count
     assert_empty @website.resource_list_exclusions
   end
 
   test "a failing shard preserves all last good lists and creates no pages or exclusions" do
     before = Statement.order(:id).pluck(:cache, :cache_refreshed)
-    Distillator::FetchService.expects(:fetch_result).once.returns(response(@fr.url, "<urlset/>").merge(status: :abort, http_code: 503))
+    Distillator::FetchService.expects(:fetch_result).twice.returns(response(@fr.url, "<urlset/>").merge(status: :abort, http_code: 503))
     @probe.expects(:call).never
     assert_raises(ResourceLists::CoordinatedRefresh::Invalid) { refresh }
     assert_equal before, Statement.order(:id).pluck(:cache, :cache_refreshed)
@@ -318,7 +328,8 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     probe(dates)
     run = refresh
     assert_equal "imported_with_issues", run.status
-    assert_equal 2, @website.webpages.event_pages.count
+    assert_equal 4, @website.webpages.event_pages.count
+    assert_equal 2, @website.webpages.event_pages.resolved_identity.count
     assert_equal %w[fr en].map { |lang| event_url(lang, "b") }.sort, run.details.fetch("held_candidates").keys.sort
     assert_empty @website.resource_list_exclusions
   end
@@ -353,8 +364,10 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
       rdf_uri: "http://kg.footlight.io/resource/sitemap-calendar_a")
     capture
     probe(good_dates)
-    assert_raises(ResourceLists::CoordinatedRefresh::Invalid) { refresh }
-    assert_empty @website.webpages.event_pages
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    assert_acquired_without_association(@website.webpages.where(url: [event_url("en", "a"), event_url("fr", "a")]))
+    assert_equal 2, @website.webpages.event_pages.resolved_identity.count
   end
 
   test "existing undated pages are archived and their statements are preserved" do
@@ -362,7 +375,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
       rdf_uri: "footlight:sitemap-calendar_a")
     capture
     probe(good_dates.transform_values { [] }, past: true)
-    assert_no_difference("Webpage.count") { refresh }
+    assert_difference("Webpage.count", 3) { refresh }
     assert existing.reload.archive_date < Time.current
     assert @website.resource_list_exclusions.exists?(url: existing.url)
     existing.destroy!
@@ -385,7 +398,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     probe(good_dates.select { |(language, _key), _value| language == "fr" })
     ResourceLists::CoordinatedRefresh.any_instance.expects(:probe_budget_exhausted?).times(3).returns(false, false, true)
     before = Statement.order(:id).pluck(:cache)
-    assert_no_difference("Webpage.event_pages.count") do
+    assert_difference("Webpage.event_pages.count", 4) do
       assert_equal "awaiting_dates", refresh.status
     end
     assert_equal before, Statement.order(:id).pluck(:cache)
@@ -394,7 +407,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     capture
     probe(good_dates.select { |(language, _key), _value| language == "en" })
     ResourceLists::CoordinatedRefresh.any_instance.stubs(:probe_budget_exhausted?).returns(false)
-    assert_difference("Webpage.event_pages.count", 4) { assert_equal "imported", refresh.status }
+    assert_no_difference("Webpage.event_pages.count") { assert_equal "imported", refresh.status }
     assert_equal 4, @website.resource_list_date_evidences.count
   end
 
@@ -404,8 +417,9 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     probe(good_dates)
     run = refresh
     assert_equal "imported_with_issues", run.status
-    assert_equal 2, @website.webpages.event_pages.count
-    assert_empty @website.webpages.where(url: [event_url("en", "a"), event_url("fr", "a")])
+    assert_equal 4, @website.webpages.event_pages.count
+    assert_equal 2, @website.webpages.event_pages.resolved_identity.count
+    assert_acquired_without_association(@website.webpages.where(url: [event_url("en", "a"), event_url("fr", "a")]))
     assert run.details.fetch("held_candidates").key?(event_url("en", "a"))
   end
 
@@ -466,9 +480,8 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
   end
 
   test "direct refresh and Statement refresh share the atomic publisher and keep capture receipts" do
-    @probe = ResourceLists::EventDatesProbe
+    ResourceLists::EventDatesProbe.expects(:call).never
     capture
-    probe(good_dates)
     assert_equal [], Distillator::RefreshRunner.call(webpage: @fr, refresh_helper: ApplicationController.helpers)
     statement = @fr.statements.joins(source: :property).find_by!(properties: { label: "Webpage URL List" })
     assert_equal "saved", statement.fetch_provenance.dig("saved", "result")
@@ -488,7 +501,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     end
     run = refresh
     assert_equal "imported_with_issues", run.status
-    assert_empty @website.webpages.event_pages
+    assert_acquired_without_association
     assert_equal 2, run.details.fetch("held_candidates").size
     assert_empty @website.resource_list_exclusions
   end
@@ -579,8 +592,8 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert event.reload.archive_date.future?
     assert_equal before, statement.reload.attributes
     assert_equal "footlight:reviewed-date-owner", event.rdf_uri
-    assert_nil @website.webpages.find_by(url: event_url("en", "hello"))
-    assert_equal 3, @website.webpages.event_pages.count
+    assert @website.webpages.find_by!(url: event_url("en", "hello")).resource_list_identity_pending?
+    assert_equal 4, @website.webpages.event_pages.count
   end
 
   test "normal JSON URL DSL is executed without fetching an unused root or requiring XML" do
@@ -603,7 +616,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     capture_ordered(fr: %w[bonjour], en: %w[hello hi])
     run = refresh
     assert_equal "imported_with_issues", run.status
-    assert_empty @website.webpages.event_pages
+    assert_acquired_without_association
     assert_equal 3, run.details.fetch("held_candidates").size
     assert run.details.fetch("held_candidates").values.any? { |issue| issue.include?("ordering_disruption") }
   end
@@ -615,7 +628,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     capture_ordered
     run = refresh
     assert_equal "imported_with_issues", run.status
-    assert_empty @website.webpages.event_pages
+    assert_acquired_without_association
     assert run.details.fetch("held_candidates").values.all? { |issue| issue.include?("ambiguous_dates") }
   end
 
@@ -625,7 +638,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     capture_ordered(en: %w[hi hello])
     first = refresh
     assert_equal "imported_with_issues", first.status
-    assert_empty @website.webpages.event_pages
+    assert_acquired_without_association
     audit = ResourceLists::StoredPairingAudit.call(website: @website)
     digest = ResourceLists::PairingReview.inventory_digest(audit)
     [["hello", "bonjour"], ["hi", "salut"]].each do |en, fr|
@@ -712,7 +725,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal "complete_capture", run.details.dig("snapshot", "status")
     assert_equal "imported_with_issues", run.status
     assert_equal 4, run.details.fetch("held_candidates").size
-    assert_empty @website.webpages.event_pages
+    assert_acquired_without_association
     assert_equal "ambiguous", run.details.dig("reconciliation", "rows").first.fetch("status")
   end
 
@@ -727,7 +740,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal "imported_with_issues", run.status, run.error_message
     assert_equal "keyed", run.details.fetch("pairing_mode")
     assert_equal 4, run.details.fetch("held_candidates").size
-    assert_empty @website.webpages.event_pages
+    assert_acquired_without_association
   end
 
   test "a changed ordered inventory requires revalidation rather than silently restoring automatic pairing" do
@@ -741,7 +754,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     run = refresh
     assert_equal "imported_with_issues", run.status
     assert run.details.fetch("held_candidates").fetch(event_url("en", "hello")).include?("changed since review")
-    assert_empty @website.webpages.where(url: [event_url("en", "hello"), event_url("fr", "bonjour")])
+    assert_acquired_without_association(@website.webpages.where(url: [event_url("en", "hello"), event_url("fr", "bonjour")]))
   end
 
   test "default unplanned correspondence uses natural order when no shared keys are supplied" do
@@ -768,7 +781,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     table = ResourceLists::PairingAuditTable.call(comparison: ResourceLists::PairingComparison.for_audit(website: @website, audit: audit), filter: "needs_review")
     assert_equal 1, table.filtered_count
     assert_equal event_url("fr", "bonjour"), table.rows.first[:fr].first[:url]
-    assert_empty @website.webpages.where(url: event_url("fr", "bonjour"))
+    assert_acquired_without_association(@website.webpages.where(url: event_url("fr", "bonjour")))
     assert_empty @website.resource_list_exclusions
   end
 
@@ -807,7 +820,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     unique_ordered_dates
     before = Statement.order(:id).pluck(:id, :cache, :manual, :selected_individual)
     body = '<html><head><title>Pardon Our Interruption</title><meta name="robots" content="noindex"></head><body>We thought you were a bot. Please enable cookies and JavaScript.</body></html>'
-    Distillator::FetchService.expects(:fetch_result).once.with { |**args| args[:url] == @fr.url }.returns(response(@fr.url, body))
+    Distillator::FetchService.expects(:fetch_result).twice.returns(response(@fr.url, body))
     assert_raises(ResourceLists::CoordinatedRefresh::Invalid) { refresh }
     assert_equal before, Statement.order(:id).pluck(:id, :cache, :manual, :selected_individual)
     assert_empty @website.webpages.event_pages

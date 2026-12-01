@@ -22,6 +22,17 @@ module ResourceLists
       Digest::SHA256.hexdigest(JSON.generate(canonical.call(payload.except("digest"))))
     end
 
+    def self.from_h(payload)
+      raise ArgumentError, "Discovery snapshot digest mismatch" unless payload["digest"] == digest_for(payload)
+      instance = allocate
+      instance.instance_variable_set(:@payload, payload.deep_dup)
+      instance.instance_variable_set(:@digest, payload.fetch("digest"))
+      instance.instance_variable_set(:@status, payload.fetch("status"))
+      instance.instance_variable_set(:@errors, payload.fetch("errors"))
+      instance.instance_variable_set(:@candidates, payload.fetch("candidates").map { |item| Candidate.new(**item.symbolize_keys) })
+      instance.freeze
+    end
+
     def initialize(website_id:, configuration_digest:, pages:, proofs:, errors: [])
       @website_id = website_id
       @configuration_digest = configuration_digest

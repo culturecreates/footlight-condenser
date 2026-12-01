@@ -1,7 +1,7 @@
 # Coordinated discovery and bilingual event import
 
 This is the opt-in ordinary write path. Install migrations `20261130090000`
-and `20261130100000`. Enable automatic pairing, past-event suppression, or an
+`20261130100000`, and `20261201220000`. Enable automatic pairing, past-event suppression, or an
 active-language mode in the existing Website settings. An extra collection plan
 is **optional**; existing sites with none of these options retain their legacy path.
 
@@ -28,21 +28,50 @@ Existing saved explicit traversal plans keep their previous keyed default.
 The existing **Check pairing** reconciliation table is also used by ordinary
 import. It reports missing counterparts, divergent Dates, ordering disruptions,
 ambiguous keys and RDF ownership conflicts. Existing reviewed pair/unpair decisions
-apply to this same comparison on the next refresh. Unchanged captures preserve
+apply to this same comparison during reevaluation without fetching again. Unchanged captures preserve
 review decisions; changed ordered inventories make them stale and hold affected
 rows. A reviewed correspondence cannot override conflicting Dates or existing RDF
 owners. No separate pairing engine or review screen is required.
 
-Automatic import requires complete collected inputs and independently extracted,
-matching nonempty EN/FR Dates. Missing or uncertain Dates hold affected rows while
-unrelated verified pairs may import. Existing Event identities are authoritative,
-including when a newly proposed URI differs; two established conflicting owners
-are never merged. Selected manually reviewed Statements remain unchanged.
-Reviewed Dates that conflict with extraction or a past-event marker prevent
-suppression and hold the candidate. The final transaction rechecks configuration,
-review decisions, reviewed Dates and URL/RDF ownership before creating missing
-counterparts and publishing aligned URL/URI caches. Non-Event ResourceLists retain
-their ordinary class-specific import behavior.
+## Acquisition does not depend on pairing
+
+Every eligible Event URL successfully emitted by the URL List DSL is retained
+as a Webpage and queued through the normal `RefreshWebpageJob` and Statement
+extraction pipeline. Missing counterparts, shifted ordering, ambiguous keys,
+Date collisions and review holds never deny fetching. Successful URL output also
+survives a failed URI DSL or another ResourceList's interrupted fetch. Incomplete
+collection still preserves last-good published URL/URI lists and reports failure;
+its independently acquired Webpages continue progressing.
+
+Newly acquired pages have separate private provisional identities and a persisted
+pending flag. They are visible for extraction/review but cannot publish as combined
+Events. Existing RDF identities are never replaced with provisional identities.
+Selected manually reviewed Statements keep their values, flags and ownership.
+Only provisional, unreviewed pages may be attached to a verified existing owner or
+a qualified new Event identity. Conflicting established owners remain separate.
+
+After each normal Event refresh, the existing coordinated job reevaluates the
+same discovery snapshot using saved per-page Dates and fetch evidence. Review
+changes also queue this reevaluation. No ResourceList or Event HTTP read occurs
+during reconciliation. A delayed or failed page does not prevent independent
+pairs from resolving. Completed extraction is reused for 48 hours while its Event
+Source/library configuration is unchanged. Per-page worker admission, retryable
+refresh timestamps and idempotent creation protect overlapping or interrupted
+jobs. Ordinary cache/fetch retry semantics remain authoritative.
+
+Language-independent Sources can supply independent extraction evidence on a
+provisional non-default page without selecting duplicate neutral Statements for
+publication. Reconciliation does not refresh, rewrite or manufacture Statements.
+Unknown or failed Dates hold association; they do not exclude the Webpage.
+Reviewed Dates conflicting with extraction or past-event evidence prevent past
+suppression. Fresh positive past-event receipts remain retryable eligibility
+rules, independently of correspondence confidence.
+
+Identity association requires complete collected inputs and independently saved,
+matching nonempty EN/FR Dates. The existing natural/keyed table and review journal
+provide correspondence and uncertainty findings. The final transaction rechecks
+configuration, reviews, current Date evidence and URL/RDF ownership. Non-Event
+ResourceLists retain their ordinary class-specific import behavior.
 
 ## Optional additional traversal
 
@@ -126,14 +155,15 @@ changes, or through **Check again**. Existing confirmed-past records are archive
 with Statements retained. No automatic deletion occurs. Normal URL/URI publication
 omits only these positively confirmed past pages.
 
-Date checks persist separate non-authorizing candidate evidence for up to 48 hours.
-Each job performs at most 100 fresh checks or three minutes of checking, then
-continues automatically. Every continuation recollects the complete current lists;
-no partial inventory is published. Source/plan/library changes invalidate cached
+Normal reconciliation records non-authorizing evidence from completed Webpage
+Statement extraction; it does not perform Date fetches. Explicit QA probes retain
+their bounded 100-check/three-minute continuation behavior. No partial inventory
+is published. Source/plan/library changes invalidate cached
 evidence. Failed/unknown checks are review findings, not successful corroboration;
 the operator can retry them immediately. The final transaction rechecks evidence
-currency and configuration under locks. Worker loss leaves no partial import;
-the next execution fails its interrupted receipt and reuses current date evidence.
+currency and configuration under locks. Worker loss preserves acquired pages and last-good extraction. The next execution
+fails its interrupted receipt and reuses current evidence; retryable individual
+refresh jobs continue independently.
 
 ## Reversible language mode and integrated QA journey (PR #31)
 

@@ -32,14 +32,7 @@ module ResourceLists
       raise ArgumentError, "Untrusted Event document" if Distillator::PageEvidence.call(body: response[:body]).flagged?
       evidence = { source_id: source.id, checked_at: Time.current.iso8601(6),
         fetch: Statements::FetchProvenance.document(response_url, response) }
-      own_html = response_url == candidate.fetch_url && response[:body].match?(/<html\b/i)
-      evidence[:language_links] = PairedEventLinkAudit.document(url: candidate.fetch_url, html: response.fetch(:body), language: language) if own_html
-      if own_html && (website.seedurl == "placedesarts-com" || website.test_copy_of_website&.seedurl == "placedesarts-com")
-        document = Nokogiri::HTML(response.fetch(:body))
-        status_tag = language == "en" ? "past_event" : "evenement_passe"
-        marker = document.at_xpath("//*[contains(concat(' ', normalize-space(@class), ' '), ' info__wrapper ')]/*[@data-tag='#{status_tag}']")
-        evidence[:past_event] = { kind: "site_past_event_marker", marker: "data-tag=#{status_tag}" } if marker
-      end
+      evidence.merge!(document_evidence(website: website, url: candidate.fetch_url, language: language, response: response, response_url: response_url))
       return Result.new(status: "undated", dates: [], evidence: evidence) if raw == []
       raise ArgumentError, "Dates extraction aborted or returned no result" if raw.nil? ||
         (raw.is_a?(Array) && raw.first == "abort_update")
@@ -47,5 +40,20 @@ module ResourceLists
       raise ArgumentError, "Invalid Event Dates" unless parsed && parsed[:date_count] <= StrictPairingVerification::MAX_DATES
       Result.new(status: "dated", dates: parsed.fetch(:date_values), evidence: evidence)
     end
+    def self.document_evidence(website:, url:, language:, response:, response_url:)
+      return {} unless response && response[:status].to_s == "ok" && response[:http_code].to_i.between?(200, 299) &&
+        response[:body].is_a?(String) && !Distillator::PageEvidence.call(body: response[:body]).flagged?
+      evidence = {}
+      own_html = response_url == url && response[:body].match?(/<html\b/i)
+      evidence[:language_links] = PairedEventLinkAudit.document(url: url, html: response.fetch(:body), language: language) if own_html
+      if own_html && (website.seedurl == "placedesarts-com" || website.test_copy_of_website&.seedurl == "placedesarts-com")
+        document = Nokogiri::HTML(response.fetch(:body))
+        status_tag = language == "en" ? "past_event" : "evenement_passe"
+        marker = document.at_xpath("//*[contains(concat(' ', normalize-space(@class), ' '), ' info__wrapper ')]/*[@data-tag='#{status_tag}']")
+        evidence[:past_event] = { kind: "site_past_event_marker", marker: "data-tag=#{status_tag}" } if marker
+      end
+      evidence
+    end
+
   end
 end

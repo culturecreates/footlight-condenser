@@ -6,7 +6,7 @@ module Events
     SOURCE_LANGUAGE_SQL = "LOWER(COALESCE(sources.language, ''))".freeze
 
     def initialize(pages)
-      @pages = pages.reorder(nil)
+      @pages = pages.resolved_identity.reorder(nil)
     end
 
     def publishable_resources

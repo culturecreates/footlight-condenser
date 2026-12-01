@@ -35,7 +35,8 @@ module ResourceLists
         item = candidates.find { |candidate| candidate[:url] == page.url }
         issues << "Existing URL class or language conflicts with discovery" unless page.rdfs_class.name == "Event" && page.language == item[:language]
       end
-      established = pages.map(&:rdf_uri).uniq
+      issues << "Reviewed acquisition identity needs explicit review" if pages.any? { |page| page.resource_list_identity_pending? && page.statements.where(manual: true, selected_individual: true).exists? }
+      established = pages.reject(&:resource_list_identity_pending?).map(&:rdf_uri).uniq
       issues << "Existing EN/FR RDF identities conflict" if established.map { |key| identity(key) }.uniq.size > 1
       proposal = candidates.find { |item| item[:language] == website.default_language } || candidates.first
       chosen = established.first || proposal&.fetch(:key)

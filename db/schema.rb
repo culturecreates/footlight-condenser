@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_30_100000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_01_220000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -506,6 +506,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_30_100000) do
     t.datetime "archive_date", precision: nil
     t.bigint "jsonld_output_id"
     t.bigint "discovery_target_website_id"
+    t.boolean "resource_list_identity_pending", default: false, null: false
+    t.datetime "resource_list_refresh_requested_at"
+    t.datetime "resource_list_refreshed_at"
+    t.string "resource_list_extraction_digest"
+    t.jsonb "resource_list_fetch_evidence", default: {}, null: false
     t.index ["discovery_target_website_id"], name: "index_webpages_on_discovery_target_website_id"
     t.index ["jsonld_output_id"], name: "index_webpages_on_jsonld_output_id"
     t.index ["rdfs_class_id"], name: "index_webpages_on_rdfs_class_id"

@@ -4,6 +4,16 @@ module ResourceLists
   # One currency check for live discovery and its consumers. Include linked
   # ResourceList owners, library revisions and protected selected overrides.
   module DiscoveryConfiguration
+    def self.event_extraction_digest(page)
+      copy = page.dup
+      copy.resource_list_identity_pending = true
+      sources = Statements::RefreshWebpageStatementsService.sources_for_webpage(copy, default_language: page.website.default_language)
+      Digest::SHA256.hexdigest(JSON.generate([
+        sources.sort_by(&:id).map { |source| [source.id, source.algorithm_value, source.selected, source.render_js, source.property.attributes] },
+        DslLibraryEntry.order(:id).pluck(:id, :updated_at)
+      ]))
+    end
+
     def self.digest(website)
       lists = Distillator::TransitionEventInventory.list_pages(website.id).order(:id).to_a
       owners = ([website.id] + lists.map(&:website_id)).uniq.sort

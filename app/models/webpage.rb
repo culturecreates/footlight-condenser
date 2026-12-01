@@ -9,6 +9,7 @@ class Webpage < ApplicationRecord
   validate :validate_discovery_target
   belongs_to :jsonld_output, optional: true
   has_many :statements, dependent: :destroy
+  scope :resolved_identity, -> { where(resource_list_identity_pending: false) }
   scope :public_source_urls, -> { where(PUBLIC_SOURCE_URL_SQL) }
   scope :internal_uris, -> { where.not(id: public_source_urls.select(:id)) }
   scope :active, ->(at = Time.zone.now) { where("archive_date IS NULL OR archive_date > ?", at) }
@@ -63,7 +64,7 @@ class Webpage < ApplicationRecord
     dates_statement_webpage_ids = publishable_statement_webpage_ids_for("Dates")
       .where("LENGTH(COALESCE(statements.cache, '')) > 3")
 
-    event_pages
+    event_pages.resolved_identity
       .where(id: title_statement_webpage_ids)
       .where(id: location_statement_webpage_ids)
       .where(id: dates_statement_webpage_ids)

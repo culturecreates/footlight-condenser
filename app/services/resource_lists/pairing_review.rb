@@ -95,7 +95,7 @@ module ResourceLists
 
           # A review must not reinterpret contradictory persisted graph identity
           # as a completed correction. Require a separate reviewed migration.
-          pages = @website.webpages.event_pages.where(url: [@en_url, @fr_url]).pluck(:url, :rdf_uri).to_h
+          pages = @website.webpages.event_pages.where(resource_list_identity_pending: false, url: [@en_url, @fr_url]).pluck(:url, :rdf_uri).to_h
           if pages[@en_url].present? && pages[@fr_url].present? && ReviewedImportManifest.identity(pages[@en_url]) != ReviewedImportManifest.identity(pages[@fr_url])
             raise Invalid, "Existing EN/FR RDF identities conflict. Review migration impact before pairing"
           end

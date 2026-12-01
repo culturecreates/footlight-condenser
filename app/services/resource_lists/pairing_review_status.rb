@@ -27,7 +27,7 @@ module ResourceLists
       paired_urls = reviewed.select { |decision| decision.action == "pair" }
       fr_counts = paired_urls.group_by(&:fr_url).transform_values(&:size)
       urls = reviewed.flat_map { |decision| [decision.en_url, decision.fr_url] }.compact.uniq
-      stored = @website.webpages.event_pages.where(url: urls).pluck(:url, :rdf_uri).to_h
+      stored = @website.webpages.event_pages.where(resource_list_identity_pending: false, url: urls).pluck(:url, :rdf_uri).to_h
 
       @decisions.transform_values do |decision|
         next Result.new(status: "automatic", issues: []) if decision.action == "automatic"

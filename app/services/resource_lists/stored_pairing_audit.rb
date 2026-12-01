@@ -16,7 +16,7 @@ module ResourceLists
       run = website.resource_list_refresh_runs.where(status: %w[imported imported_with_issues failed]).order(id: :desc).first
       snapshot = run&.details&.fetch("snapshot", nil)
       if run&.completed_at && run.completed_at >= 48.hours.ago && snapshot &&
-          snapshot["status"] == "complete_capture" && snapshot["configuration_digest"] == DiscoveryConfiguration.digest(website) && snapshot["digest"] == DiscoverySnapshot.digest_for(snapshot)
+          snapshot["pages"].present? && snapshot["configuration_digest"] == DiscoveryConfiguration.digest(website) && snapshot["digest"] == DiscoverySnapshot.digest_for(snapshot)
         return from_snapshot(website: website, snapshot: snapshot, held_candidates: run.details.fetch("held_candidates", {}), excluded_urls: run.details.fetch("excluded_urls", []))
       end
       new(website: website).call
@@ -26,12 +26,15 @@ module ResourceLists
       audit = new(website: website)
       pages = snapshot.fetch("pages")
       sources = pages.group_by { |page| page.fetch("webpage_id") }.map do |id, captures|
-        pairs = captures.flat_map { |page| page.fetch("results").fetch("Webpage URL List").fetch("values").zip(page.fetch("results").fetch("URI List").fetch("values")) }.uniq
+        pairs = captures.flat_map do |page|
+          urls = page.dig("results", "Webpage URL List", "status") == "passed" ? Array(page.dig("results", "Webpage URL List", "values")) : []
+          urls.zip(Array(page.dig("results", "URI List", "values")))
+        end.uniq
         list = Webpage.find(id)
         { id: id, language: captures.first.fetch("language"), page_url: list.url,
-          pairing_keys_supplied: PairingComparison.supplied_keys?(Source.find(captures.first.fetch("results").fetch("URI List").fetch("source_id"))),
-          owner: list.website.seedurl, valid: captures.all? { |page| page["status"] == "passed" }, keyed: true, errors: [],
-          refreshed_at: Time.iso8601(captures.first.fetch("fetch").fetch("source_fetched_at")),
+          pairing_keys_supplied: PairingComparison.supplied_keys?(Source.find_by(id: captures.first.dig("results", "URI List", "source_id"))),
+          owner: list.website.seedurl, valid: snapshot["status"] == "complete_capture" && captures.all? { |page| page["status"] == "passed" }, keyed: true, errors: [],
+          refreshed_at: (Time.iso8601(captures.first.dig("fetch", "source_fetched_at")) if captures.first.dig("fetch", "source_fetched_at")),
           cards: pairs.map { |url, key| { url: url, key: key } } }
       end
       metadata = audit.send(:selected_event_metadata, sources.flat_map { |source| source[:cards].map { |card| card[:url] } }, [])
@@ -43,8 +46,10 @@ module ResourceLists
       end
       input = sources.to_h { |source| [[source[:language], source[:id].to_s], { status: "observed", problems: [], cards: source[:cards] }] }
       natural, keyed = %i[natural keyed].map { |mode| PairingComparison.call(pages: input, expected_pages: input.keys, mode: mode, metadata_by_url: metadata, allow_single_language: true) }
+      incomplete = snapshot["status"] != "complete_capture"
+      [natural, keyed].each { |comparison| comparison.status = "unverified_inventory" } if incomplete
       result = Result.new(status: input.keys.map(&:first).uniq.size == 2 ? "ready_for_visual_check" : "missing_language", natural: natural, keyed: keyed, sources: sources,
-        warnings: [], destination_website_id: website.id)
+        warnings: (incomplete ? ["Incomplete inventory; acquired pages continue refreshing"] : []), destination_website_id: website.id)
       result.natural = PairingReview.apply(website: website, audit: result, comparison: natural)
       result.keyed = PairingReview.apply(website: website, audit: result, comparison: keyed)
       [result.natural, result.keyed].compact.each do |comparison|
@@ -294,10 +299,11 @@ module ResourceLists
         .pluck(:webpage_id, :cache).group_by(&:first)
       dates = SavedEventDates.for_webpages(website: @website,
         webpages: rows.map { |id, url, _language, _rdf_uri| [id, url] })
+      pending_ids = @website.webpages.where(id: rows.map(&:first), resource_list_identity_pending: true).pluck(:id)
       metadata = rows.to_h do |id, url, _language, rdf_uri|
         candidates = Array(titles[id]).map(&:last).reject(&:blank?).uniq
         date = dates.fetch(url, {})
-        [url, { rdf_uri: rdf_uri, event_webpage_id: id, title: candidates.one? ? candidates.first : nil }
+        [url, { rdf_uri: (rdf_uri unless pending_ids.include?(id)), event_webpage_id: id, title: candidates.one? ? candidates.first : nil }
           .merge(date).merge(date.empty? ? {} : { date_provenance: "direct" })]
       end
 

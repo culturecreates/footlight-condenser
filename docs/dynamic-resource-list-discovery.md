@@ -7,7 +7,9 @@ write path, resumable Dates checks, identity-preserving import, review holds and
 Place des Arts setup. Missing Dates or archive dates alone never exclude a page.
 Ordinary lists need no collection-plan JSON: their existing DSL supplies links
 and order. The shared natural/keyed comparison and existing review journal feed
-identity-safe import. Only additional traversal needs explicit configuration.
+identity-safe association. Webpage acquisition and normal extraction proceed
+independently of pairing confidence, including successfully emitted URLs from a
+partial collection. Only additional traversal needs explicit configuration.
 
 The historical pagination diagnostic contract below remains read-only and cannot
 authorize imports. Its adapter restrictions apply to explicit extra traversal,

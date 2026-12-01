@@ -212,6 +212,10 @@ class WebsitesController < ApplicationController
       en_url: params[:en_url], fr_url: params[:review_action] == "pair" ? params[:fr_url] : nil,
       action: params[:review_action], reviewer: reviewer, note: params[:note],
       expected_digest: params[:inventory_digest])
+    if @website.coordinated_resource_list_refresh?
+      run = @website.resource_list_refresh_runs.order(id: :desc).first
+      CoordinatedResourceListRefreshJob.perform_later(@website.id, nil, run.id) if run&.details&.dig("snapshot")
+    end
     session[:pairing_reviewer] = reviewer
     redirect_to check_pairing_website_path(@website), notice: "Pairing review decision saved; RDF identities unchanged.", status: :see_other
   rescue ResourceLists::PairingReview::Invalid, ActiveRecord::RecordInvalid => error

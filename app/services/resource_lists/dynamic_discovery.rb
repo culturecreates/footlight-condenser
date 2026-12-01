@@ -28,8 +28,13 @@ module ResourceLists
       # configuration change discards qualification of the whole snapshot.
       prepared = @plan.pages.to_h { |page| [page.id, prepare_sources(page)] }
       @plan.pages.each do |page|
-        collect(page, prepared.fetch(page.id))
-        break if @errors.any?
+        begin
+          collect(page, prepared.fetch(page.id))
+        rescue StandardError => error
+          raise unless @fetch_mode.nil?
+          @errors << redacted(error)
+          break if @qa_pacer&.halt_reason
+        end
       end
       @errors << "configuration_changed_during_discovery" unless
         DiscoveryConfiguration.digest(@website) == fingerprint
@@ -54,37 +59,43 @@ module ResourceLists
           properties: { label: GroupTest::REQUIRED_LABELS, rdfs_class_id: page.rdfs_class_id }).includes(source: :property).to_a
       rows.select! { |row| row.source.language.blank? || row.source.language == page.language }
       GroupTest::REQUIRED_LABELS.to_h do |label|
-        selected = rows.select { |row| row.source.property.label == label }
-        raise Invalid, "ResourceList ##{page.id}: expected one selected #{label}" unless selected.one?
-        statement = selected.first
-        source = statement.source
-        raise Invalid, "ResourceList ##{page.id}: #{label} language does not match" unless
-          source.language.blank? || source.language == page.language
-        if label == "RDF Class" && source.algorithm_value.to_s.strip.start_with?("manual=")
-          resolved = DiscoveryClass.resolve([statement], website_id: page.website_id, class_names: RdfsClass.pluck(:name))
-          raise Invalid, "ResourceList ##{page.id}: invalid fixed RDF Class (#{resolved.reason})" if resolved.reason
-          raise Invalid, "ResourceList ##{page.id}: expected Event discovery" unless resolved.class_name == "Event"
-          [label, { source: source, statement_id: statement.id, fixed: ["Event"] }]
-        else
-          raise Invalid, "ResourceList ##{page.id}: manual Statement override" if statement.manual?
-          steps = if dsl_defined && @fetch_mode.nil?
-            Dsl::LibraryExpander.call(source.algorithm_value.to_s).fetch(:steps)
+        statement = source = nil
+        begin
+          selected = rows.select { |row| row.source.property.label == label }
+          raise Invalid, "ResourceList ##{page.id}: expected one selected #{label}" unless selected.one?
+          statement = selected.first
+          source = statement.source
+          raise Invalid, "ResourceList ##{page.id}: #{label} language does not match" unless
+            source.language.blank? || source.language == page.language
+          if label == "RDF Class" && source.algorithm_value.to_s.strip.start_with?("manual=")
+            resolved = DiscoveryClass.resolve([statement], website_id: page.website_id, class_names: RdfsClass.pluck(:name))
+            raise Invalid, "ResourceList ##{page.id}: invalid fixed RDF Class (#{resolved.reason})" if resolved.reason
+            raise Invalid, "ResourceList ##{page.id}: expected Event discovery" unless resolved.class_name == "Event"
+            [label, { source: source, statement_id: statement.id, fixed: ["Event"] }]
           else
-            DiagnosticExtraction.validate!(source, allow_manual: false)
+            raise Invalid, "ResourceList ##{page.id}: manual Statement override" if statement.manual?
+            steps = if dsl_defined && @fetch_mode.nil?
+              Dsl::LibraryExpander.call(source.algorithm_value.to_s).fetch(:steps)
+            else
+              DiagnosticExtraction.validate!(source, allow_manual: false)
+            end
+            unless dsl_defined || steps.all? { |step| SNAPSHOT_STEPS.include?(step.partition("=").first) }
+              raise Invalid, "ResourceList ##{page.id}: multi-document DSL requires explicit dependency support"
+            end
+            if steps.include?("%%RL-URL%%") && (label != "URI List" || steps.first != "%%RL-URL%%")
+              raise Invalid, "%%RL-URL%% must begin the URI List DSL"
+            end
+            if steps.any? { |step| step.partition("=").first == "uri" } && label != "URI List"
+              raise Invalid, "uri= only valid for URI List"
+            end
+            if steps.any? { |step| step.partition("=").first == "url_xpath" } && label != "Webpage URL List"
+              raise Invalid, "url_xpath= only valid for Webpage URL List"
+            end
+            [label, { source: source, statement_id: statement.id, steps: steps }]
           end
-          unless dsl_defined || steps.all? { |step| SNAPSHOT_STEPS.include?(step.partition("=").first) }
-            raise Invalid, "ResourceList ##{page.id}: multi-document DSL requires explicit dependency support"
-          end
-          if steps.include?("%%RL-URL%%") && (label != "URI List" || steps.first != "%%RL-URL%%")
-            raise Invalid, "%%RL-URL%% must begin the URI List DSL"
-          end
-          if steps.any? { |step| step.partition("=").first == "uri" } && label != "URI List"
-            raise Invalid, "uri= only valid for URI List"
-          end
-          if steps.any? { |step| step.partition("=").first == "url_xpath" } && label != "Webpage URL List"
-            raise Invalid, "url_xpath= only valid for Webpage URL List"
-          end
-          [label, { source: source, statement_id: statement.id, steps: steps }]
+        rescue StandardError => error
+          raise unless label == "URI List" && @fetch_mode.nil?
+          [label, { source: source, statement_id: statement&.id, preparation_error: redacted(error) }]
         end
       end
     end
@@ -94,7 +105,7 @@ module ResourceLists
     def collect_dsl(page, sources, kind: "dsl")
       detail = { webpage_id: page.id, owner_website_id: page.website_id, language: page.language,
         capture_index: 1, url: page.url, status: "failed", terminal: true, errors: [],
-        results: sources.to_h { |label, entry| [label, { source_id: entry[:source].id, statement_id: entry[:statement_id], status: "not_evaluated" }] } }
+        results: sources.to_h { |label, entry| [label, { source_id: entry[:source]&.id, statement_id: entry[:statement_id], status: "not_evaluated" }] } }
       current_label = nil
       fetch = DiagnosticExtraction.page_fetch(page)
       fetch.observe_statement!
@@ -105,6 +116,7 @@ module ResourceLists
       end
       sources.each do |label, entry|
         current_label = label
+        raise Invalid, entry[:preparation_error] if entry[:preparation_error]
         options = { force_scrape: true, page_fetch: fetch }
         options[:rl_urls] = detail[:results].dig("Webpage URL List", :values) if entry[:steps]&.include?("%%RL-URL%%")
         if entry[:steps]&.any? { |step| step.partition("=").first == "uri" }
@@ -191,7 +203,7 @@ module ResourceLists
     def capture_page(page, sources, url, index, config, pagination)
       detail = { webpage_id: page.id, owner_website_id: page.website_id, language: page.language,
         capture_index: index + 1, url: url, status: "failed", errors: [],
-        results: sources.to_h { |label, entry| [label, { source_id: entry[:source].id,
+        results: sources.to_h { |label, entry| [label, { source_id: entry[:source]&.id,
           statement_id: entry[:statement_id], status: "not_evaluated" }] } }
       current_label = nil
       raise Invalid, "discovery_time_budget_exceeded" if Time.current - @started_at > MAX_SKEW

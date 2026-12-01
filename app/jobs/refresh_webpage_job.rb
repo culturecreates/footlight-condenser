@@ -52,6 +52,16 @@ class RefreshWebpageJob < ApplicationJob
     end
     scheduled_at = Time.iso8601(schedule_stamp) if schedule_stamp
     webpages.each do |webpage|
+      lease = false
+      if webpage.resource_list_refresh_requested_at
+        connection = Webpage.connection
+        lease_key = "hashtextextended(#{connection.quote("resource_list_acquisition:#{webpage.id}")}, 0)"
+        lease = connection.select_value("SELECT pg_try_advisory_lock(#{lease_key})")
+        unless lease
+          self.class.set(wait: 5.seconds).perform_later(webpage.id, options, schedule_stamp)
+          next
+        end
+      end
       target = webpage.discovery_target_website || webpage.website
       if target.coordinated_resource_list_refresh? &&
           Distillator::TransitionEventInventory.list_pages(target.id).where(id: webpage.id).exists? && ResourceLists::DiscoveryClass.coordinated_event_list?(webpage)
@@ -66,18 +76,34 @@ class RefreshWebpageJob < ApplicationJob
         scrape_options: extract_scrape_options(options)
       )
 
+      if webpage.resource_list_refresh_requested_at
+        requested_at, digest = webpage.resource_list_refresh_requested_at, webpage.resource_list_extraction_digest
+        if digest == ResourceLists::DiscoveryConfiguration.event_extraction_digest(webpage)
+          Webpage.where(id: webpage.id, resource_list_refresh_requested_at: requested_at, resource_list_extraction_digest: digest)
+            .update_all(resource_list_refreshed_at: Time.current)
+        end
+        run = webpage.website.resource_list_refresh_runs.order(id: :desc).first
+        CoordinatedResourceListRefreshJob.perform_later(webpage.website_id, nil, run.id) if run&.details&.dig("snapshot")
+      end
       removal_candidate = Distillator::WebpageRemovalCandidate.call(
         webpage,
         include_fragment: extract_scrape_options(options)[:include_fragment]
       )
-      if removal_candidate.delete?
+      if removal_candidate.delete? && !webpage.resource_list_identity_pending?
         webpage.destroy
       elsif scheduled_at
         @resource_list_observation = Monitoring::ResourceListRefresh.refreshed(webpage, scheduled_at: scheduled_at, started_at: started_at)
       end
     rescue StandardError => error
+      if webpage&.persisted? && webpage.resource_list_refresh_requested_at
+        webpage.update!(resource_list_refreshed_at: nil)
+        run = webpage.website.resource_list_refresh_runs.order(id: :desc).first
+        CoordinatedResourceListRefreshJob.perform_later(webpage.website_id, nil, run.id) if run&.details&.dig("snapshot")
+      end
       Monitoring::ResourceListRefresh.failed(webpage, scheduled_at: scheduled_at, phase: :refresh, error: error) if scheduled_at
       raise
+    ensure
+      connection.execute("SELECT pg_advisory_unlock(#{lease_key})") if lease
     end
   end
   

@@ -2,7 +2,7 @@ module Statements
   class RefreshWebpageStatementsService
     def self.sources_for_webpage(webpage, default_language: "en", property_ids: nil)
       languages = [webpage.language]
-      languages << "" if webpage.language == default_language
+      languages << "" if webpage.language == default_language || webpage.resource_list_identity_pending?
 
       scoped_property_ids = property_ids_for_class_name(webpage.rdfs_class.name, [])
       if property_ids.present?
@@ -45,7 +45,7 @@ module Statements
         stat = Statement.find_or_initialize_by(webpage_id: webpage.id, source_id: src.id)
         if stat.new_record?
           # A DSL manual= literal belongs to its source and does not lock the statement.
-          stat.selected_individual = src.selected
+          stat.selected_individual = src.selected && !(webpage.resource_list_identity_pending? && src.language.blank? && webpage.language != default_language)
           stat.status = "initial"
           stat.status_origin = "condenser_create"
         end
