@@ -50,4 +50,10 @@ class ResourceLists::QaCopyUriListShortcutTest < ActiveSupport::TestCase
     end
   end
 
+  test "publisher slugs beginning with hyphen retain their exact QA identity" do
+    raw = "footlight:dansedansetest-ca_-rencontre-brel-brassens-et-ferre"
+    assert_equal ["http://kg.footlight.io/resource/dansedansetest-ca_-rencontre-brel-brassens-et-ferre"],
+      ResourceLists::QaCopyUriList.call(website: copy, values: [raw])
+  end
+
 end

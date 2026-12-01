@@ -71,4 +71,14 @@ class ResourceListShortcutsTest < ActiveSupport::TestCase
     end
   end
 
+  test "Cogeco leading hyphen slug is preserved and malformed key bytes remain rejected" do
+    url = "https://www.amphitheatrecogeco.com/en/shows/-rencontre-brel-brassens-et-ferre"
+    assert_equal ["footlight:amphitheatrecogeco-com_-rencontre-brel-brassens-et-ferre"],
+      runner(seedurl: "amphitheatrecogeco-com", rl_urls: [url]).run('%%RL-URL%%;uri="footlight"')
+    ["", ".", "..", "-bad%xy", "-bad/key"].each do |key|
+      result = runner(seedurl: "example-org", rl_urls: [url], rl_identity_keys: [key]).run('%%RL-URL%%;uri="footlight"')
+      assert_equal "abort_update", result.first
+    end
+  end
+
 end
