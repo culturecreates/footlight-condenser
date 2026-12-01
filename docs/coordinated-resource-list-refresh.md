@@ -187,6 +187,14 @@ observed invariance/coverage for Dates, Price and linked Location, and a
 sorted complete Event fingerprint multiset comparison. No chronological or
 ResourceList positional alignment is assumed.
 
+The per-property `coverage_reasons` breaks down each language's Event
+Statements into `usable`, `no_statement`, `source_not_selected`,
+`statement_not_selected`, `multiple_selected_statements`,
+`statement_not_ok`, and `invalid_or_empty_cache`. It emits counts
+only, no private values or URLs. In particular, 8/8 existing EN/FR RDF
+pairs do not imply that 8/8 English counterparts have refreshed, selected
+Date/Price/Location evidence.
+
 The report status is `consistent` only with sufficiently many verified
 stored pairs, complete neutral-property values and matching inventories;
 `insufficient_evidence` means missing or contradictory source coverage
