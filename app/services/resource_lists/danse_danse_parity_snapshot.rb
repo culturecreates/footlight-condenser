@@ -25,7 +25,8 @@ module ResourceLists
             "property_attributes" => source.property.attributes.except("id", "rdfs_class_id", "created_at", "updated_at"),
             "selected" => source.selected?, "render_js" => source.render_js?,
             "property" => source.property.label, "class" => source.property.rdfs_class.name,
-            # Do not leak credentials potentially embedded in Source DSL.
+            # Private local snapshot intentionally retains DSL for replay;
+            # algorithms may contain credentials and must never be published.
             "algorithm_sha256" => Digest::SHA256.hexdigest(source.algorithm_value.to_s),
             "algorithm" => source.algorithm_value
           }
