@@ -175,6 +175,28 @@ seedurl string substitution would be incorrect. The companion virgin-copy
 integration regression exercises single → bilingual → single → bilingual →
 all → bilingual, past-event exclusions and repeated refresh.
 
+## Default-language transition and optional Price regression checks
+
+The regular Event Source selector allows the neutral language (`language=""`)
+only on the Event Webpage matching `Website.default_language`. The ResourceList
+language mode controls list discovery separately. In bilingual mode, switching
+the default from FR to EN changes future extraction eligibility but **does not
+retire already selected FR neutral-property Statements**. An EN refresh may
+therefore leave *both* FR and EN selected neutral Statements under one RDF
+identity. This is an export correctness risk, not automatic evidence that a
+published JSON-LD graph changed: duplicate identical triples may be deduplicated
+by the graph layer. The read-only `NeutralStatementOwnershipAudit` reports
+collisions for Dates, Price and Location by RDF Event identity, without
+publishing or changing the selected flags. Regression tests cover this
+risk, but no automatic ownership transfer or export migration is authorized.
+
+A selected, successful Price cache `[]` is a **known empty Price** for
+parity purposes. Both languages successfully returning `[]` agree;
+`[]` versus a numeric Price disagrees. A missing Statement, failed
+extraction, malformed cache, or unselected Source remains **unknown**, not
+an empty Price. A real-site FR/EN QA acceptance check must retain
+independent fetch provenance rather than comparing shared bilingual cache.
+
 ## Real Danse Danse snapshot: independent language parity
 
 The guarded `bash script/run_danse_danse_snapshot_matrix.sh` now also
