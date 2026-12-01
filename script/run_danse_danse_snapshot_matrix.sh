@@ -14,7 +14,7 @@ directory="$PWD/tmp/danse-danse-parity"
   exit 1
 }
 mapfile -t files < <(find "$directory" -maxdepth 1 -type f -name 'original-*.json' -print | sort -r)
-(("${#files[@]}" > 0)) || {
+((${#files[@]} > 0)) || {
   echo "No original Danse Danse JSON under tmp/danse-danse-parity." >&2
   exit 1
 }
