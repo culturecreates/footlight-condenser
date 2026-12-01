@@ -35,7 +35,14 @@ module Distillator
       response
     end
 
-    def self.fetch_result(
+    def self.fetch_result(**arguments)
+      options = arguments[:scrape_options] || {}
+      website = arguments[:website] || arguments[:website_id] || options[:website] || options[:website_id] ||
+        arguments.dig(:log_context, :website_id) || Distillator::Pacing::Context.website
+      Distillator::Pacing::Context.with_website(website) { fetch_result_for_request(**arguments) }
+    end
+
+    def self.fetch_result_for_request(
       url:,
       render_js: false,
       scrape_options: {},

@@ -7,6 +7,8 @@ class Website < ApplicationRecord
   has_many :transition_runs, class_name: "Distillator::TransitionRun", dependent: :destroy
   has_many :webpages, dependent: :destroy
   has_many :sources, dependent: :destroy
+  has_many :fetch_host_sites, class_name: "Distillator::FetchHostSite", dependent: :delete_all
+  has_many :refresh_cycles, class_name: "Distillator::RefreshCycle", dependent: :destroy
   has_many :transition_evidences,
            class_name: "Distillator::TransitionEvidence",
            dependent: :destroy,
@@ -19,6 +21,8 @@ class Website < ApplicationRecord
   validates :graph_name, presence: true, format: { with: /\Ahttp.*\..*\w\z/ } # must start with http, contain a "." and not end with "/"
   validates :default_language, inclusion: { in: %w(en fr) }
   validates :distillator_mode, inclusion: { in: DISTILLATOR_MODES }
+  validates :fetch_pacing_mode, inclusion: { in: %w[off observe enforce] }
+  validates :fetch_pacing_min_delay_ms, numericality: { only_integer: true, greater_than_or_equal_to: 1000, less_than_or_equal_to: 60000 }, allow_nil: true
 
   before_save :default_values
   before_validation :auto_set_monitorable

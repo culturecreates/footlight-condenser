@@ -1,2 +1,56 @@
 class ApplicationJob < ActiveJob::Base
+  TRACKED_REFRESH_JOBS = %w[RefreshWebpageJob AddWebpagesJob RefreshPreprocessingStatementJob].freeze
+  attr_accessor :refresh_cycle_id, :pacing_retry_keys
+  before_enqueue do
+    self.refresh_cycle_id ||= Distillator::Pacing::Context.current&.cycle_id if self.class.name.in?(TRACKED_REFRESH_JOBS)
+    Distillator::RefreshTask.register!(self) if refresh_cycle_id
+  end
+  after_enqueue do |job|
+    raise Distillator::RefreshCycle::RefreshFailed, "Queue did not accept refresh work" if refresh_cycle_id && !job.successfully_enqueued?
+  end
+
+  around_perform do |job, perform|
+    Distillator::Pacing::Context.with_job(job) do
+      task = Distillator::RefreshTask.find_by(active_job_id: job.job_id) if refresh_cycle_id
+      raise Distillator::RefreshCycle::RefreshFailed, "Refresh task registration is missing" if refresh_cycle_id && !task
+      operation = lambda do
+        next if task&.reload&.status == "succeeded"
+        task&.update!(status: "running")
+        Distillator::FetchDeferredJob.where(active_job_id: job.job_id).update_all(status: "running", updated_at: Time.current)
+        begin
+          perform.call
+          raise Distillator::Pacing::Context.current.deferral if Distillator::Pacing::Context.current.deferral
+          Distillator::FetchDeferredJob.where(active_job_id: job.job_id).update_all(status: "completed", updated_at: Time.current)
+          task&.finish!("succeeded")
+          begin
+            Distillator::FetchPacingReceipt.where(active_job_id: job.job_id).update_all(completed_at: Time.current)
+          rescue StandardError => error
+            Rails.logger.warn(event: "pacing.receipt_cleanup_deferred", error_class: error.class.name)
+          end
+        rescue StandardError => error
+          task&.finish!("failed", error: error)
+          raise
+        end
+      end
+      task ? task.with_execution_lock(&operation) : operation.call
+    end
+  end
+
+  rescue_from Distillator::Pacing::Deferred do |error|
+    self.pacing_retry_keys = (Array(pacing_retry_keys) + [error.request_key]).compact.uniq
+    record = Distillator::FetchDeferredJob.record!(self, error)
+    task = Distillator::RefreshTask.find_by(active_job_id: job_id) if refresh_cycle_id
+    task&.finish!(record.status == "waiting" ? "deferred" : "suspended", error: error, retry_at: record.retry_at)
+    retry_job(wait_until: record.retry_at + rand * 0.5) if record.status == "waiting"
+  end
+
+  def serialize
+    super.merge("distillator_refresh_cycle_id" => refresh_cycle_id, "pacing_retry_keys" => pacing_retry_keys)
+  end
+
+  def deserialize(data)
+    super
+    self.refresh_cycle_id = data["distillator_refresh_cycle_id"]
+    self.pacing_retry_keys = data["pacing_retry_keys"]
+  end
 end

@@ -31,6 +31,12 @@ Rails.application.routes.draw do
   end
 
   namespace :distillator do
+    resources :fetch_pacing, only: [:index, :update], controller: "fetch_pacing" do
+      post :resume, on: :member
+      post :restart_job, on: :collection
+      post :retry_task, on: :collection
+      post :retry_roots, on: :collection
+    end
     get :capabilities, to: "capabilities#index", as: :capabilities
     get :shadow_report, to: "shadow_reports#index", as: :shadow_report
     get "shadow_report/:id", to: "shadow_reports#show", as: :shadow_report_site

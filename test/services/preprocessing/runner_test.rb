@@ -4,6 +4,33 @@ class PreprocessingRunnerTest < ActiveJob::TestCase
   include PreprocessingTestSupport
   setup { build_preprocessing_fixture }
 
+  test "fetch pacing deferral rolls back statement writes and preserves the original queued run" do
+    run = queued_preprocessing_run
+    helper = mock
+    deadline = 2.minutes.from_now
+    helper.expects(:refresh_statement_helper).raises(Distillator::Pacing::Deferred.new(reason: "host_cooldown", retry_at: deadline))
+    assert_raises(Distillator::Pacing::Deferred) { Preprocessing::Runner.call(@policy.id, run.id, helper: helper) }
+    assert_equal "queued", run.reload.status
+    assert_nil run.started_at
+    assert_equal run.id, @policy.reload.active_run_id
+    assert_operator @policy.lease_expires_at, :>, deadline
+    assert_equal "old value", @target.reload.cache
+    assert_nil @policy.last_success_at
+  end
+
+  test "a failed preprocessing job cannot complete a tracked publishing cycle" do
+    @source.update!(algorithm_value: "ruby=['abort_update', {error: 'Mapping unavailable'}]")
+    run = queued_preprocessing_run
+    cycle = Distillator::RefreshCycle.create!(website: @website, root_url: "https://condenser.example", status: "running", queue_completed_at: Time.current)
+    job = RefreshPreprocessingStatementJob.new(@policy.id, run.id)
+    job.refresh_cycle_id = cycle.id
+    job.enqueue
+    assert_raises(Distillator::RefreshCycle::RefreshFailed) { job.perform_now }
+    assert_equal "failed", run.reload.status
+    assert_equal "failed", cycle.tasks.first.status
+    assert_equal "blocked", cycle.reload.status
+  end
+
   test "real DSL saves one exact statement and unchanged output still refreshes successfully" do
     run = queued_preprocessing_run
     other = statements(:one)

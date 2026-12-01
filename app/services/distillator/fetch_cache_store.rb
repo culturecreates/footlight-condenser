@@ -165,7 +165,7 @@ module Distillator
       profile_mismatch = cache.present? && stored_profile != requested_profile
       decision = self.class.refresh_decision(
         cache: cache,
-        force_scrape: force_scrape,
+        force_scrape: force_scrape || Distillator::Pacing::Context.force_retry?(uri),
         force_scrape_every_hrs: force_scrape_every_hrs,
         clock: clock
       )

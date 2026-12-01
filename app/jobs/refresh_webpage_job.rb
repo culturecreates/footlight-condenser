@@ -5,10 +5,11 @@ class RefreshWebpageJob < ApplicationJob
   after_perform do |job|
     if job.arguments[1] == "resource_list"
       if @resource_list_observation
-        AddWebpagesJob.perform_later(job.arguments.first, monitoring_observation: @resource_list_observation)
+        child = AddWebpagesJob.perform_later(job.arguments.first, monitoring_observation: @resource_list_observation)
       else
-        AddWebpagesJob.perform_later(job.arguments.first)
+        child = AddWebpagesJob.perform_later(job.arguments.first)
       end
+      raise Distillator::RefreshCycle::RefreshFailed, "Queue did not accept discovery work" if refresh_cycle_id && !child
     end
   end
 
@@ -18,11 +19,13 @@ class RefreshWebpageJob < ApplicationJob
     scheduled_at = Time.iso8601(schedule_stamp) if schedule_stamp
     webpages.each do |webpage|
       started_at = Time.current.floor(6)
-      Distillator::RefreshRunner.call(
+      errors = Distillator::RefreshRunner.call(
         webpage: webpage,
         refresh_helper: ApplicationController.helpers,
         scrape_options: extract_scrape_options(options)
       )
+      raise Distillator::Pacing::Context.current.deferral if Distillator::Pacing::Context.current&.deferral
+      raise Distillator::RefreshCycle::RefreshFailed, "Webpage refresh reported extraction errors" if refresh_cycle_id && errors.present?
 
       removal_candidate = Distillator::WebpageRemovalCandidate.call(
         webpage,
