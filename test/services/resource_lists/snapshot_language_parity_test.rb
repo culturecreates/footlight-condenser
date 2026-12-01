@@ -42,6 +42,19 @@ module ResourceLists
       assert_equal "observed_invariant", report.dig("invariants", "Location", "status")
     end
 
+    test "source inventory separates EN-specific Sources from shared fallback without exposing DSL" do
+      data = snapshot
+      data["sources"].find { |row| row["property"] == "Dates" }["language"] = ""
+      data["sources"].find { |row| row["property"] == "Price" }["language"] = "fr"
+      data["sources"].find { |row| row["property"] == "Location" }["language"] = "en"
+      report = SnapshotLanguageParity.call(snapshot: data)
+      assert_equal 1, report.dig("source_inventory", "Dates", "en", "selected_shared")
+      assert_equal true, report.dig("source_inventory", "Dates", "en", "fallback_to_shared")
+      assert_equal 0, report.dig("source_inventory", "Price", "en", "effective_source_count")
+      assert_equal 1, report.dig("source_inventory", "Location", "en", "selected_specific")
+      refute report.to_json.include?("xpath=")
+    end
+
     test "single vetted pair is not enough to establish general language invariance" do
       report = SnapshotLanguageParity.call(snapshot: snapshot(pairs: 1))
       assert_equal "insufficient_evidence", report.fetch("status")
