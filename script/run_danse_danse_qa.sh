@@ -6,13 +6,14 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 usage() {
   cat <<'HELP'
-Usage: bash script/run_danse_danse_qa.sh [--status|--locate|--inspect] [--db NAME] [--pgport PORT]
+Usage: bash script/run_danse_danse_qa.sh [--status|--locate|--inspect|--snapshot] [--db NAME] [--pgport PORT]
 
 Automatically searches local project PostgreSQL databases for exactly one
 unscheduled shadow dansedansetest-ca copy linked to dansedanse-ca.
 By default, checks both local ports 5433 and 5432 (or only
 CONDENSER_PGPORT when set); specify --pgport to use a particular LOCAL cluster. --status checks selection only (no Rails or network fetching).
 --inspect prints current QA ResourceList and Dates configuration without changing it.
+--snapshot exports the original Danse Danse Website to a private JSON in tmp/.
 --locate emits only the verified database and local port for the guarded QA
 schema upgrade script, even when feature migrations are pending.
 --db is an optional disambiguation override, with identical identity checks.
@@ -25,11 +26,13 @@ PORT="${CONDENSER_PGPORT:-}"
 STATUS=false
 LOCATE=false
 INSPECT=false
+SNAPSHOT=false
 while (($#)); do
   case "$1" in
-    --status) { $STATUS || $LOCATE || $INSPECT; } && { echo "Choose only one diagnostic mode" >&2; exit 2; }; STATUS=true; shift;;
-    --locate) { $STATUS || $LOCATE || $INSPECT; } && { echo "Choose only one diagnostic mode" >&2; exit 2; }; LOCATE=true; shift;;
-    --inspect) { $STATUS || $LOCATE || $INSPECT; } && { echo "Choose only one diagnostic mode" >&2; exit 2; }; INSPECT=true; shift;;
+    --status) { $STATUS || $LOCATE || $INSPECT || $SNAPSHOT; } && { echo "Choose only one diagnostic mode" >&2; exit 2; }; STATUS=true; shift;;
+    --locate) { $STATUS || $LOCATE || $INSPECT || $SNAPSHOT; } && { echo "Choose only one diagnostic mode" >&2; exit 2; }; LOCATE=true; shift;;
+    --inspect) { $STATUS || $LOCATE || $INSPECT || $SNAPSHOT; } && { echo "Choose only one diagnostic mode" >&2; exit 2; }; INSPECT=true; shift;;
+    --snapshot) { $STATUS || $LOCATE || $INSPECT || $SNAPSHOT; } && { echo "Choose only one diagnostic mode" >&2; exit 2; }; SNAPSHOT=true; shift;;
     --db|--pgport)
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $1" >&2; exit 2; }
       if [[ "$1" == --db ]]; then DB="$2"; else PORT="$2"; fi
@@ -171,6 +174,7 @@ fi
 if $STATUS; then echo READY; exit 0; fi
 runner_args=()
 if $INSPECT; then runner_args+=(--inspect); fi
+if $SNAPSHOT; then runner_args+=(--snapshot); fi
 
 env -u PGHOSTADDR -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
   -u DATABASE_URL -u TEST_DATABASE_URL \
