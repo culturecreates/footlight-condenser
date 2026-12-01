@@ -149,6 +149,37 @@ without the user's explicit approval. Follow with
 `bash script/run_danse_danse_qa.sh --status` and the regular live acceptance
 only after the migration result is reviewed.
 
+## Original Danse Danse baseline JSON and parity regression
+
+The guarded QA wrapper verifies the selected local development database and
+the original/QA relationship, then saves the original Danse Danse Website's
+Source DSL, Webpages, RDF identities, Statements and caches as a private,
+timestamped JSON in the ignored tmp/danse-danse-parity/ directory:
+
+    bash script/run_danse_danse_qa.sh --snapshot
+
+The file has mode 0600 in a 0700 directory. It contains actual Source DSL
+and cached Event content; do not commit, upload, or share it. No DB writes
+or jobs are performed by the exporter.
+
+To select the latest local JSON and replay it in the existing branch-isolated
+test database (never the persistent QA database):
+
+    bash script/run_danse_danse_snapshot_matrix.sh
+
+The opt-in test reconstructs dansedanse-ca from JSON in a test transaction,
+then creates dansedansetest-ca through Websites::CreateTestCopy. Comparisons
+remap Source/Webpage IDs and the hashed QA RDF URI identities, preserving
+selected/manual Statement flags and historical Event values. Simple
+seedurl string substitution would be incorrect. The companion virgin-copy
+integration regression exercises single → bilingual → single → bilingual →
+all → bilingual, past-event exclusions and repeated refresh.
+
+Replay fails closed on unsupported cross-Website references, malformed or
+oversized inventories and identity inconsistencies. Database JSON does not
+capture live HTTP bodies: dynamic pagination, live selectors and independent
+EN/FR Dates still require their own captured HTML and site-specific tests.
+
 ## Virgin Danse Danse lifecycle regression in the isolated test database
 
 The automated integration regression creates a minimal `dansedanse-ca`
