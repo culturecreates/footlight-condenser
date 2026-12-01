@@ -190,6 +190,15 @@ collisions for Dates, Price and Location by RDF Event identity, without
 publishing or changing the selected flags. Regression tests cover this
 risk, but no automatic ownership transfer or export migration is authorized.
 
+The focused default-language regression now also uses the real
+`JsonldGenerator.load_all_statements` and `build_graph` paths to check an
+Event before and after switching the default. Identical FR/EN selected Dates
+collapse to one RDF value; different Dates remain two distinct values, while
+the separate `Resource`/ownership checks flag duplicate selected neutral
+properties. This is an isolated test-DB exercise, not a live production
+publication or an automatic data fix. The production export pipeline retains
+its existing behavior pending parity approval.
+
 A selected, successful Price cache `[]` is a **known empty Price** for
 parity purposes. Both languages successfully returning `[]` agree;
 `[]` versus a numeric Price disagrees. A missing Statement, failed
