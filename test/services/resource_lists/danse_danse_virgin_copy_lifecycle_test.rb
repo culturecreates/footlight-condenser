@@ -161,6 +161,29 @@ module ResourceLists
       # its baseline equality is checked only immediately after cloning.
       # Every historical Event and Source identity remains covered separately.
 
+      # After both languages have been collected, compare independently
+      # completed single-language refresh receipts. Changing the default
+      # language must not change the number of current Events or their sorted
+      # Dates lists, even when the URL order differs by language.
+      qa.update!(resource_list_language_mode: "single", default_language: "fr")
+      install_fetches(qa)
+      fr_run = CoordinatedRefresh.call(website: qa, probe: dates_probe)
+      assert_equal "imported", fr_run.status
+
+      qa.update!(resource_list_language_mode: "single", default_language: "en")
+      install_fetches(qa)
+      en_run = CoordinatedRefresh.call(website: qa, probe: dates_probe)
+      assert_equal "imported", en_run.status
+
+      parity = LanguageRefreshParity.call(fr_run: fr_run, en_run: en_run)
+      assert parity.passed?, parity.errors.inspect
+      assert_equal 2, parity.counts.fetch(:fr)
+      assert_equal 2, parity.counts.fetch(:en)
+      assert_equal parity.dates.fetch(:fr), parity.dates.fetch(:en)
+      assert_equal ids, qa.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+
+      qa.update!(resource_list_language_mode: "bilingual", default_language: "fr")
+
       # Neither the source's RL Statements nor any of its Event identities
       # were modified by multiple import/replay cycles on the new QA copy.
       assert_equal 0, @source.webpages.event_pages.count
