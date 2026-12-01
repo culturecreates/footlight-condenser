@@ -175,6 +175,43 @@ seedurl string substitution would be incorrect. The companion virgin-copy
 integration regression exercises single → bilingual → single → bilingual →
 all → bilingual, past-event exclusions and repeated refresh.
 
+## Local production-snapshot acceptance preparation (not live acceptance)
+
+The local DB restore and cache audit are **offline QA utilities**, not part of
+normal coordinated refresh or a replacement for independent live extraction.
+
+1. An authorized operator obtains complete Condenser and Wringer
+   \`pg_dump -Fc\` files separately. Never commit dumps or fixture HTML.
+2. Run the **read-only preflight**:
+   \`bash script/restore_acceptance_snapshots.sh --condenser /private/condenser.dump --wringer /private/wringer.dump --tag pda_qa01 --status\`
+3. After inspecting the exact local targets, explicitly run:
+   \`bash script/restore_acceptance_snapshots.sh --condenser /private/condenser.dump --wringer /private/wringer.dump --tag pda_qa01 --confirm "RESTORE QA pda_qa01"\`
+   Existing databases are refused. No DROP, migration, or network fetch is
+   performed; only new local DBs are created. The restored Condenser working
+   copy has schedules and monitoring disabled and environment set to
+   development. Do **not** start background workers or publishing on it.
+4. Review schema/migration compatibility before using this application on
+   a snapshot. The restore script deliberately does **not** auto-migrate.
+5. With an installed matching Ruby/PG environment, run the read-only quality
+   audit (no refresh or export):
+   \`RAILS_ENV=development PGHOST=/var/run/postgresql PGPORT=5433 FOOTLIGHT_CONDENSER_DB_DEV=footlight_condenser_acceptance_pda_qa01 bundle exec ruby script/audit_acceptance_cache.rb pda_qa01 placedesarts-com\`
+
+The audit selects initial **publishable RDF identities using the actual
+EventsController.publishable_events API**, inspects all stored Event language
+counterparts for those identities, and looks up their cached Wringer HTML
+by exact URL/raw-escaped cache key. It reports only aggregate coverage:
+presence, HTTP status, byte-size outliers, structural signals and challenge
+evidence. Its \`candidate\` result means *plausible historical HTML*, not
+confirmed extraction parity or a current-source success.
+
+Historical caches are never admitted as fresh ResourceList receipts.
+QA isolation namespaces the current Distillator cache separately; restoring
+Wringer alone does not automatically make those pages available to the QA
+fetcher. A **separate offline replay adapter/runner** is still required before
+performing the full FR-only / EN-only / bilingual / reversed-default matrix
+without live network calls. The original publishable identity set must remain
+fixed throughout that matrix even if later publishability changes.
+
 ## Rate-limited real-site QA fetching
 
 Real-site acceptance runs can opt into `ResourceLists::QaFetchPacer`
