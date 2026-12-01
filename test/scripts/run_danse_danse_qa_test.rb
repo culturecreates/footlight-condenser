@@ -154,6 +154,24 @@ class RunDanseDanseQaScriptTest < Minitest::Test
     refute calls.any? { |entry| entry["command"] == "bundle" }
   end
 
+  def test_snapshot_runs_only_through_verified_development_database
+    _, err, status = run_script("--snapshot")
+    assert status.success?, err
+    executions = calls.select { |entry| entry["command"] == "bundle" }
+    assert_equal 1, executions.length
+    assert_equal "footlight-condenser_development", executions.first["safe_db"]
+    assert_equal ["exec", "ruby", "script/support/run_danse_danse_qa.rb", "--snapshot"], executions.first["args"]
+  end
+
+  def test_snapshot_refuses_missing_feature_schema
+    _, err, status = run_script("--snapshot", env: {
+      "FAKE_MISSING_COLUMNS" => "resource_list_refresh_plan"
+    })
+    assert_equal 1, status.exitstatus
+    assert_match(/NOT READY/, err)
+    refute calls.any? { |entry| entry["command"] == "bundle" }
+  end
+
   def test_no_match_fails_without_running_rails
     _, err, status = run_script(env: { "FAKE_MATCHES" => "" })
     assert_equal 1, status.exitstatus
