@@ -175,6 +175,36 @@ seedurl string substitution would be incorrect. The companion virgin-copy
 integration regression exercises single → bilingual → single → bilingual →
 all → bilingual, past-event exclusions and repeated refresh.
 
+## Rate-limited real-site QA fetching
+
+Real-site acceptance runs can opt into `ResourceLists::QaFetchPacer`
+(default 3 seconds plus up to 1 second of jitter between requests to the
+same HTTPS origin; 80 requests maximum per pacer instance). Pass the
+pacer explicitly to `CoordinatedRefresh.call(website: unscheduled_qa_copy,
+qa_pacer: pacer)` to pace ResourceList document requests and independent
+Dates probes together. No normal production scheduling, DSL, or legacy cache
+path is changed. The QA-copy guard rejects non-copy/scheduled websites.
+
+The pacer stops **without automatically retrying** on HTTP 429, 403, or
+503 with Retry-After; it records the supplied Retry-After value. HTTP
+5xx/network errors without rate-limit direction are counted as failures and
+the existing fetch-verification gate rejects their results. A pacing stop
+fails the import before list publication; it must not become a false
+`undated`, confirmed-past exclusion, or apparent FR/EN parity result.
+Challenge pages returned with HTTP 200 are not necessarily valid Event HTML:
+freshness checks and DSL/Date evidence are still required, and a suspicious
+200 response requires review. No CAPTCHA solving, proxy rotation, identity
+masking, or automated bypass is performed.
+
+The existing 3-minute/100-probe per-job limit makes multi-batch processing
+normal for large Place des Arts inventories. In paced QA, the existing
+five-second automatic follow-up scheduling is deliberately disabled:
+otherwise follow-up workers would run **unpaced**. A future checkpointed
+acceptance runner must explicitly resume with a new capped pacer while
+reusing the persisted Date/exclusion evidence. This opt-in pacing is
+transport protection, **not** the complete automated Cogeco/PdA runner
+or independent Price/Location extraction.
+
 ## Default-language transition and optional Price regression checks
 
 The regular Event Source selector allows the neutral language (`language=""`)
