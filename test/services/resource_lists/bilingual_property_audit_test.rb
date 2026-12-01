@@ -127,6 +127,25 @@ module ResourceLists
       assert_equal "incomplete", result.composite.fetch("status")
     end
 
+    test "diagnostic distinguishes no EN Statement from an unselected one" do
+      fr = pair("fr", 17)
+      en = pair("en", 17)
+      en["webpages"].first["statements"].reject! { |entry| entry["source_id"] == 2 }
+      result = BilingualPropertyAudit.compare(fr_snapshot: fr, en_snapshot: en)
+      assert_equal 1, result.properties.dig("Price", "coverage_reasons", "en", "no_statement")
+      assert_equal 1, result.properties.dig("Price", "coverage_reasons", "fr", "usable")
+
+      en = pair("en", 17)
+      en["webpages"].first["statements"].find { |entry| entry["source_id"] == 2 }["selected_individual"] = false
+      result = BilingualPropertyAudit.compare(fr_snapshot: fr, en_snapshot: en)
+      assert_equal 1, result.properties.dig("Price", "coverage_reasons", "en", "statement_not_selected")
+
+      en = pair("en", 17)
+      en["sources"].find { |source| source["property"] == "Price" }["selected"] = false
+      result = BilingualPropertyAudit.compare(fr_snapshot: fr, en_snapshot: en)
+      assert_equal 1, result.properties.dig("Price", "coverage_reasons", "en", "source_not_selected")
+    end
+
     test "insufficient vetted pairs cannot establish a parity policy" do
       fr = pair("fr", 17)
       en = pair("en", [17])
