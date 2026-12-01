@@ -16,6 +16,8 @@ abort "Refusing development DB configuration #{configured.inspect}; expected #{e
 require_relative "../../config/environment"
 if ARGV == ["--inspect"]
   load Rails.root.join("script/inspect_danse_danse_qa.rb")
+elsif ARGV == ["--snapshot"]
+  load Rails.root.join("script/export_danse_danse_parity_snapshot.rb")
 elsif ARGV.empty?
   load Rails.root.join("script/check_danse_danse_qa.rb")
 else
