@@ -1,103 +1,126 @@
-# PR #31 acceptance checkpoint — December 1, 2026
+# PR #31 acceptance assessment — December 1, 2026
 
-**Status: partial evidence, not release acceptance.** Follow the [outcome-based goals](place-des-arts-immediate-bilingual-qa-test-plan-2026-12-01.md). The operator prioritizes 100–150 verified pairs and safe one-language → bilingual → one-language transitions over whole-site completeness.
+**The bounded PdA pairing/language lifecycle and both sites' ResourceList collectors pass. Full publication acceptance remains FAIL/INCONCLUSIVE. Keep PR #31 draft.** No staging/production writes, Artsdata publication, deployment or merge occurred. This supersedes the interrupted-executor checkpoint and follows the [operator's outcome-based scope](place-des-arts-immediate-bilingual-qa-test-plan-2026-12-01.md).
 
-The execution environment became unavailable during final validation. This commit preserves the tested pairing/DSL safeguards and this checkpoint. The larger replay harness, default-language effective-selection changes and detailed private artifacts remain in the existing acceptance workspace; they are **not included in this commit**. Final adversarial replay, final full-suite results, artifact packaging and complete publication acceptance remain unfinished.
+## Evidence and isolation
 
-## Independently observed baseline
+Reused the installed Ruby 3.4.12, PostgreSQL 17.12, gems, existing isolated staging restore and saved baseline captures. Restored the recovered English QA dump only into a new isolated original and disposable work copy. Original databases are read-only; the staging original's seven core-table signatures still equal the previous recorded signatures. QA trial rollback additionally compares original Event pages, archive dates, every existing Event Statement's value/status/manual/selected flags, Sources and website configuration.
 
-- The supplied PostgreSQL 17 QA archive was verified by SHA-256: `f44b36cb655426bf5661b8980103b482362c2fcd7ece09e951570b526c798d5e`. It was restored into a new isolated original, set read-only, then cloned for write experiments. No valued QA database, staging, production or Artsdata was changed.
-- `placedesartstest-com`: **964 EN Event webpages, 964 distinct Event RDF identities, 0 FR Event webpages and 0 bilingual identities**.
-- **Exact URL-set equality PASS** between those 964 webpages and the two cached EN Event sitemap shards: zero missing, extra or duplicate URLs. This proves that subset, not whole-site completeness.
-- 963 of the 964 English Event records initially had HTML. An empty body was kept distinct from an absent counterpart. Separately recorded, paced public GETs supplied missing evidence; offline DSL replay continued to block unrecorded requests.
-- The verified 962-row candidate CSV and its documented unmatched FR URL establish the operator's 963-FR subset. Shared images, lastmod and XML order were never sufficient pairing authority.
-- Historical Wringer FR shards also total 963, but **29 URLs differ in each direction** from the current operator subset. Those populations must not be conflated.
+All supplied input hashes are enforced by `BilingualAcceptance::Inputs`, including the immutable RDF exports, Wringer CSV, Condenser dump, English QA dump and 962-row candidate CSV. Private configuration, SQL dumps, raw HTML and per-Event evidence are excluded from Git. The accompanying private evidence bundle contains the machine report, complete graph differences, every exported identity's accounting, recorded documents, capture timestamps/hashes and regression logs.
 
-## Completed 150-pair lifecycle
+Offline extraction uses the existing Source DSL, `DiagnosticExtraction`, `PageFetch`, datatype formatting and thread-scoped `FetchReplay` loader. HTTP, DNS, sockets and subprocess fallbacks are blocked during replay. Missing documents escape legacy rescue-to-empty paths and remain INCONCLUSIVE. Retained HTML after HTTP 404 is labelled separately from its latest failed status; it is never silently converted into a fresh successful fetch. Separately recorded public GETs fill missing Cogeco evidence only; they do not replace historical baselines or write remote data.
 
-The cohort was selected deterministically from pairs with reciprocal own-page publisher links, independently equal normalized Dates, existing English ownership and no positive past-event markers. URI extraction used the publisher's actual XML language relationship to find the existing English owner; it did not mint replacement Event identities from the expected-answer list.
+## PdA real-data pairing and language transitions: PASS
 
-| Observed stage | EN pages retained | FR pages added/retained | Distinct Event identities | Correct cohort pairs | Duplicate language owners |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| EN only | 964 | 0 | 964 | 150 expected owners retained | 0 |
-| Bilingual, FR default | 964 | 150 | 964 | 150 | 0 |
-| FR only discovery | 964 | 150 | 964 | 150 | 0 |
-| Bilingual, EN default | 964 | 150 | 964 | 150 | 0 |
-| Return to EN only discovery | 964 | 150 | 964 | 150 | 0 |
+The QA snapshot contains **964 English Event pages, 964 distinct Event identities, no French Event pages**. Its two cached English XML shards contain exactly the same 964 URLs: zero missing, extra or duplicate URLs. **963 English Event bodies are present; one is empty.** The missing body does not prove that a French or English counterpart is absent.
 
-**PASS in every observed stage:** existing English webpage IDs, URLs, RDF identities and archive dates; all existing Event Statement cache/status/manual/selected values; exact expected pairing; no new logical Event identities. A repeated import created no duplicate webpages. The disposable trial rolled back successfully.
+Among the supplied 962 candidate pairs, **925 have verified reciprocal own-page language links**, 37 remain unverified, and **201** meet the independent equal-Dates/no-positive-past-marker qualification used for the bounded cohort. Shared images, timestamps and XML position are never pairing authority. Historical and operator sitemap populations remain separate.
 
-Single-language discovery retains inactive counterpart records and history. The trial stopped queued asynchronous Event-refresh jobs; it therefore proves pairing/import and preservation, **not** a complete bilingual refresh of every property or successful whole-site publication.
+The deterministic **150-pair cohort** uses each XML document's declared English alternate to find the existing English owner. Expected-answer mappings are assertions, not URI DSL input.
 
-A subsequent run added real-data adversarial cases: swapping two pairs with identical Dates before French creation, and adding an undated pair without a past marker. Its final result was not retrieved before the environment outage: **INCONCLUSIVE**, not PASS. Focused regression tests for contradictory links did pass.
+| Stage | Event pages | Logical identities | Correct cohort pairs | Result |
+| --- | ---: | ---: | ---: | --- |
+| English only | 964 | 964 | 150 original owners retained | PASS |
+| Bilingual, French default | 1,114 | 964 | 150 | PASS |
+| French only | 1,114 | 964 | 150 | PASS |
+| Bilingual, English default | 1,114 | 964 | 150 | PASS |
+| Return to English only | 1,114 | 964 | 150 | PASS |
 
-## Dates findings and safe corrections
+Every stage preserves all original owners, archive states, existing Event Statement history and publishable identities. No duplicate `(identity, language)` owner appears. Repeat imports are idempotent; stored-output RDF has zero missing or extra triples in every mode. Inactive counterparts are retained. The complete experiment rolls back.
 
-The original staging Dates DSL and the QA copy's selected Source #10832 are different; their results must not be combined.
+The real-data adversarial trial deliberately swaps two pair assignments with **identical Dates**, before any French counterpart exists. All four conflicting URLs are held by the publisher-link guard. A separate real undated pair is held, receives no past exclusion, and creates no counterpart. All six URLs remain reviewable; no Event is reassigned or invented.
 
-Against the 964 English pages, including the separately labelled missing-body supplement:
+## Dates and historical exclusions
 
-| Algorithm | Parseable Dates | Empty Dates | Malformed nonempty results |
-| --- | ---: | ---: | ---: |
-| Existing QA global pairing/year-window DSL | 272 | 690 | 2 |
-| Performance-row recipe | 298 | 666 | 0 |
+| PdA English result, all 964 pages | Actual selected Source #10832 | Row-scoped recipe |
+| --- | ---: | ---: |
+| Valid normalized Dates | 272 | 298 |
+| Successfully extracted empty, not past proof | 689 | 665 |
+| Malformed nonempty Dates | 2 | 0 |
+| Missing HTML | 1 | 1 |
 
-Parseability alone is insufficient: the QA algorithm also extracted a recommendation's 2026 date instead of the Event's 2025 performances. Its 2026–2027 filter broke two Events with 2028 performances. The row recipe reads complete performance rows, handles additional CSS classes and either node order, has no year window, and aborts incomplete or ambiguous rows. Regression fixtures cover these cases, French 24-hour times and English a.m./p.m.
+The recipe excludes recommendation cards and responsive header duplicates, accepts year boundaries and extra CSS classes, and aborts incomplete/ambiguous performance rows. It is tested in disposable configuration only.
 
-On the initial 962-candidate historical FR replay, the existing DSL produced 272 parseable results and the row recipe 296; 29 documents lacked matching historical evidence. Later live supplements were kept separate. Six independently extracted FR/EN performance lists disagreed and were held for review rather than treated as expired or silently copied.
+The full **963-URL historical French discovery population** was imported through `CoordinatedRefresh` with both original and improved Dates DSL:
 
-## Safeguards preserved in this commit
+- Preserve the earlier **705 confirmed-past / 17 review-hold observation** as historical evidence, not a target to force.
+- Current original DSL: **702 exclusions and 20 holds**. Seventeen holds are undated without a past marker; three marker-positive pages conflict with the original DSL's recommendation-derived future Dates.
+- Improved row-scoped DSL: **705 marker-backed exclusions and 16 undated holds**. The three conflicts are resolved by the actual 2025 performance rows: Cambodian cultural celebration, Grand Bill en musique, and Quiz musical — Nature dans la musique classique.
+- The seventeenth previously undated case, **ORB**, has its own FR/EN performance row on October 1, 2024. Recovering that Date removes its undated hold; it is **not automatically excluded** because it lacks the separate publisher past-event marker. An old Date/archive value alone is not substituted for that policy evidence.
 
-- Date probes record language-link evidence from the same fetched page. PdA automatic pairing requires valid reciprocal links; matching Dates cannot override a publisher-declared mismatch.
-- Older PdA Date evidence without the required links is rechecked for automatic pairing.
-- Unicode publisher IRIs are normalized to their encoded URL representation without guessing translated slugs.
-- `uri="footlight"` and native QA URI handling accept valid percent-encoded keys verbatim, preserving existing URI bytes, and reject malformed escapes.
-- Missing Dates still cannot create a permanent exclusion. Existing past-event marker and retry rules remain intact.
+Both trials preserve existing Event identities and Statement history, exclude only positive markers, keep unknown Dates out of exclusion receipts, recheck expired receipts, prevent a deleted confirmed-past page from reappearing, and import idempotently. All data and Source changes roll back. Receipts remain retryable, never permanent page bans.
 
-The earlier completed ordinary FR import trial classified **705 positive-marker past exclusions and 17 review holds** from its historical 963-URL inventory. It verified unknown Dates were not excluded, receipt expiry caused rechecking, confirmed-past deletion did not cause reappearance, repeat import was idempotent, and existing Statement history survived. These are evidence-backed historical classifications, not target totals for another snapshot.
+## Cogeco: collector PASS; pairing/publication INCONCLUSIVE
 
-## Published-baseline reconciliation and unresolved exports
+The actual four calendar documents in each language yield **45 FR + 45 EN candidates across eight verified pages**, including explicit terminal-page evidence. The ordinary `DynamicDiscovery` collector reproduces the same inventory on repeat. A disposable unscheduled website fixture holds the two consolidated list definitions; all original website/page/Statement configuration remains unchanged. These candidate URI keys are proposals, not approved pairings.
 
-All 218 PdA and 98 Cogeco frozen roots were retained in the accounting.
+Of **55 English Event URLs declared by historical French pages**, controlled public reads produced **37 usable HTTP 200 documents and 18 HTTP 404 documents**. The other five declared URLs are `/en/404` cases; they do not establish a valid counterpart. Across all 98 frozen roots, missing/unusable English and French documents are accounted individually.
 
-| Site | Frozen roots | Snapshot publishable | Both | Frozen only | Snapshot only |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| PdA | 218 | 202 | 198 | 20 | 4 |
-| Cogeco | 98 | 97 | 97 | 1 | 0 |
+The actual shared Dates Source #1845 rejects French `Porte` text but retains English `Doors`, selecting doors-opening time. All 37 comparable original EN results differ from FR. The opt-in `CogecoRecipe` extracts labelled **Show/Spectacle** time per block, removes both Doors/Portes, deduplicates responsive copies and rejects incomplete/ambiguous blocks and date ranges. It never turns a range into one guessed performance. Price fingerprints agree for all 37 comparable pairs.
 
-PdA's 20 frozen-only identities consist of 16 absent from the snapshot and four stored Events failing Dates publishability; one of those also lacks usable Location. Cogeco's differing identity is absent from its snapshot. Publication timestamps remain unknown, so timing is a possible explanation, **not a proven cause**.
+Two exceptional pages, **Évangéline** and **Notre-Dame de Paris symphonique**, expose range/year issues: historical French extraction yields 2027, while current English HTML says 2026. Fresh French counterchecks still display the 2027 ranges. They require individual performance evidence; the recipe holds them rather than accepting a single endpoint. The other 35 comparable pages have equal independent Dates after the recipe correction.
 
-Four PdA snapshot-only EventSeries fail the original exporter:
+The 37 English documents lack reciprocal French alternate declarations. Therefore this evidence does **not** prove an operational Cogeco bilingual import lifecycle. Independent resolved Location fingerprints also remain unavailable; equal venue labels are not substituted for Artsdata URIs. Existing generic collector/pairing/reversal tests pass, but real-data Cogeco pairing and comprehensive language-specific publication remain INCONCLUSIVE.
 
-| Identity suffix | Starts | Locations | Unresolved condition |
-| --- | ---: | ---: | --- |
-| bach-entre-ombre-et-lumiere | 2 | 3 | Ambiguous venue reconciliation candidates |
-| louis-jose-houde-jusqua-fin-labeaute | 13 | 2 | Multiple venues without per-performance assignment |
-| morin-leroux-arts-vivants | 5 | 2 | Building/room reconciliation alternatives, including a manual addition |
-| semaine-relache | 5 | 2 | Multiple venues without verified performance mapping |
+## Identity reconciliation and RDF
 
-These remain **FAIL**, not accepted legacy exceptions. The QA copy independently has 11 pre-existing EventSeries conversion failures among 68 publishable identities; that is a different population.
+All **218 PdA and 98 Cogeco frozen published root identities** have individual reconciliation records and complete original/final triple differences. Expected RDF was not regenerated or altered.
 
-Earlier completed original-versus-migrated graph comparisons had zero missing/extra triples for both sites. Frozen-versus-snapshot comparisons remained **FAIL**: PdA 1,109 missing / 313 extra triples, Cogeco 113 / 37. They were identical before and after migration, so they were not introduced by that migration. Final-tree graph validation remains **INCONCLUSIVE**; a partial component union is never represented as a successful complete export.
+| Comparison | PdA | Cogeco |
+| --- | --- | --- |
+| Frozen published roots | 218 | 98 |
+| Snapshot publishable identities | 202 | 97 |
+| Publishable in both | 198 | 97 |
+| Frozen identities absent from snapshot | 16 | 1 |
+| Frozen identities stored but not publishable | 4 | 0 |
+| Snapshot-only publishable identities | 4 | 0 |
+| Original snapshot vs final snapshot RDF | PASS: 0 missing / 0 extra | PASS: 0 missing / 0 extra |
+| Frozen RDF vs either snapshot | FAIL: 1,109 missing / 313 extra triples | FAIL: 113 missing / 37 extra triples |
 
-## Validation actually observed
+The four stored-but-unpublishable PdA identities are nurse-john, pierre-lapointe, pierre-lapointe-amphitheatre-fernand-lindsay and sam-breton. The per-identity JSON lists every absent URI and URL match. The absent Cogeco identity is cirque-du-soleil-leonard-cohen-trois-rivieres. Snapshot timing is plausible but **not established**, because the frozen exports' publication timestamps are unknown.
 
-The local focused guard run completed **58 tests, 378 assertions, 0 failures/errors/skips**:
+Four original PdA EventSeries still fail the actual bulk export guard:
 
-```sh
-bundle exec ruby bin/rails test \
-  test/services/resource_lists/coordinated_refresh_test.rb \
-  test/services/resource_lists/event_dates_probe_test.rb \
-  test/services/dsl/resource_list_shortcuts_test.rb \
-  test/services/resource_lists/qa_copy_uri_list_shortcut_test.rb \
-  test/services/resource_lists/place_des_arts_recipe_test.rb \
-  test/services/resource_lists/paired_event_link_audit_test.rb
+| Identity suffix | Starts / locations | Unresolved data requirement |
+| --- | --- | --- |
+| bach-entre-ombre-et-lumiere | 2 / 3 | Ambiguous broad venue reconciliation, including similarly named Studio Hydro-Québec locations |
+| louis-jose-houde-jusqua-fin-labeaute | 13 / 2 | Correct performance-to-venue assignment |
+| morin-leroux-arts-vivants | 5 / 2 | Correct performance-to-venue assignment, preserving the manually reviewed venue |
+| semaine-relache | 5 / 2 | Correct performance-to-venue assignment |
+
+Do not pick the first venue, discard a reviewed choice, or accept these failures merely because they predate migration. Their diagnostic component union is explicitly partial. The separate English QA population has eleven pre-existing Series export failures, unchanged in all five modes; those are not conflated with the four original-site failures.
+
+The existing-data graph preservation checks do not execute all queued asynchronous Event refresh jobs. They demonstrate preservation of stored semantics, not completed French Title/Description enrichment or comprehensive independently reconciled Price/Location publication.
+
+## Reproduction and regression commands
+
+One data-acceptance entry point, after supplying the six original files in a private directory and a local PostgreSQL 17 server:
+
+```bash
+script/run_bilingual_acceptance.sh --inputs /private/inputs --output /private/run \
+  --tag acceptance1 --qa-tag englishqa1 --pghost /var/run/postgresql --pgport 5433 \
+  --cogeco-evidence /private/cogeco-event-captures.json \
+  --cogeco-calendars /private/cogeco-calendar-captures.json
 ```
 
-Use a guarded isolated test DB and `DISABLE_SPRING=1`. These results precede the outage; they are not a claim of a full CI run on this GitHub commit.
+Tags must name **new, nonexistent** databases. Originals are restored once, made read-only, and cloned for writes. The script refuses overwrites and preserves repository `db/schema.rb`. In this executor, Unix socket binding is unavailable; the explicitly opted-in `--pghost 127.0.0.1 --pgport 55433 --executor-loopback` transport was used. The socket-only plan gate remains INCONCLUSIVE. Separate `capture_missing_html.py` collection is never an automatic replay fallback.
 
-JavaScript: **42 passed, 0 failed** using `node --test test/javascript/*.mjs`. The package's direct esbuild command passed using the existing dependencies.
+Exact broad non-browser regression command used in the recovered environment:
 
-An earlier broader implementation run passed 3,184 Rails tests / 20,242 assertions with one existing ticket-extraction drift skip. It does not validate the final guard changes. The final full run was restarted using `bundle exec ruby bin/rails test 'test/**/*_test.rb'` to reuse the setup and avoid an unnecessary Yarn installation; its outcome was not retrieved. Final autoload, complete graph comparison, final private report bundle and post-commit full verification remain **INCONCLUSIVE / NOT RUN**.
+```bash
+RAILS_ENV=test CONDENSER_LOCAL_TEST_DB=footlight_condenser_pr31_test \
+  env 'FOOTLIGHT-CONDENSER-DB_TEST=footlight_condenser_pr31_test' \
+  bundle exec ruby bin/rails test test/controllers test/docs test/helpers \
+  test/integration test/jobs test/mailers test/models test/presenters test/queries \
+  test/scripts test/serializers test/services test/shared test/tasks \
+  test/test_hygiene test/foreign_key_ordered_fixtures_test.rb
+node --test test/javascript/*.mjs
+./node_modules/.bin/esbuild app/javascript/application.js --bundle --sourcemap \
+  --format=esm --outdir=app/assets/builds --public-path=/assets
+```
 
-PR #31 must remain draft. No merge, deployment or publication is authorized by this checkpoint.
+The final machine report and validation manifest record the observed pass/assertion counts. JavaScript: **42 passing**, zero failures. Asset build: PASS. The sole existing Rails skip is `DslContractTest`'s ticket extraction drift sentinel; it was not weakened or removed. Browser system tests were not completed: Selenium's driver-manager download failed during setup. That attempt is not counted as passing browser coverage.
+
+## Deployment decision
+
+The scoped real PdA pairing/reversal, identity/Statement preservation, retry/exclusion and dynamic collection capabilities are demonstrated. Remaining release blockers are the frozen-publication discrepancies, four original PdA export failures, Cogeco reciprocal/individual-performance evidence, and full newly extracted bilingual RDF enrichment with independent resolved Locations. **Do not merge, deploy or publish on this assessment.**

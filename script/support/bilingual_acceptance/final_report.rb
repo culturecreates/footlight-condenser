@@ -59,6 +59,8 @@ if report["language_graphs"]
     end
   end
 end
+improved_path = File.join(output, "improved-historical/import-trial.json")
+report["improved_historical_import"] = read.call(improved_path) if File.exist?(improved_path)
 report["historical_cohort"] = { "original_observation" => { "confirmed_past" => 705, "review_holds" => 17 },
   "original_evidence_file" => "previous/import-trial.json", "final_observation" => report["historical_import"]&.slice("exclusions", "held_candidates"),
   "interpretation" => "Historical evidence is retained; changed classifications require explanation, never forced target counts" }
@@ -67,6 +69,21 @@ report["limits"] = ["Frozen-published versus snapshot differences remain failure
   "QA cohort graph comparison preserves stored output; queued full Event refresh jobs are not executed",
   "No independent resolved Location fingerprint has been established; venue names are not substituted for Artsdata URIs",
   "Whole-site completeness is outside the operator's bounded pairing acceptance scope"]
+validation_path = File.join(output, "validation.json")
+report["validation"] = read.call(validation_path) if File.exist?(validation_path)
+report["acceptance_gates"] = {
+  "1_inputs" => { "status" => "PASS", "reason" => "all_supplied_frozen_hashes_verified" },
+  "2_isolation" => { "status" => "PASS", "socket_only_transport" => "INCONCLUSIVE", "reason" => "explicit_local_loopback_disposable_databases_readonly_originals" },
+  "3_reconciliation" => { "status" => "PASS", "accounted_frozen_roots" => 316, "timing_causation" => "INCONCLUSIVE" },
+  "4_coverage" => { "status" => "PASS", "meaning" => "complete_missing_and_present_document_accounting_not_complete_site_HTML" },
+  "5_offline_dsl" => { "status" => "PASS", "meaning" => "real_DSL_and_formatting_without_network_fallback" },
+  "6_independent_fingerprints" => { "status" => "INCONCLUSIVE", "reason" => "resolved_Locations_and_Cogeco_reciprocal_links_and_range_performances_missing" },
+  "7_language_lifecycle" => { "status" => "INCONCLUSIVE", "pda" => report.dig("pda", "lifecycle", "status"), "cogeco_operational_pairing" => "INCONCLUSIVE" },
+  "8_dynamic_resource_lists" => { "status" => report.dig("cogeco_discovery", "status"), "pda_real_cohort" => report.dig("pda", "lifecycle", "status"),
+    "confirmed_past_receipts" => report.dig("improved_historical_import", "exclusions"), "review_holds" => report.dig("improved_historical_import", "held_candidates") },
+  "9_publication" => { "status" => "FAIL", "original_vs_migrated" => "PASS", "reason" => "unresolved_frozen_RDF_differences_and_original_PdA_Series_export_failures" },
+  "10_regressions_report" => { "status" => report.dig("validation", "rails", "status") || "INCONCLUSIVE" }
+}
 File.write(File.join(output, "report.json"), JSON.pretty_generate(report) + "\n")
 puts JSON.generate({ status: report["status"], roots: report["sites"].transform_values { |s| s["accounted_frozen_roots"] },
   pda_lifecycle: report.dig("pda", "lifecycle", "status"), cogeco_discovery: report.dig("cogeco_discovery", "status") })

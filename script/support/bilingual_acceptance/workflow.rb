@@ -29,6 +29,9 @@ module BilingualAcceptance
       database.command!([RbConfig.ruby, File.join(__dir__, "discovery_phase.rb"), "--inputs", inputs.directory, "--output", output], env: database.env_for(database.work))
       database.command!([RbConfig.ruby, File.join(__dir__, "lifecycle_phase.rb"), "--output", output], env: database.env_for(database.work))
       database.command!([RbConfig.ruby, File.join(__dir__, "import_phase.rb"), "--inputs", inputs.directory, "--output", output], env: database.env_for(database.work))
+      improved_output = File.join(output, "improved-historical")
+      FileUtils.mkdir_p(improved_output, mode: 0o700)
+      database.command!([RbConfig.ruby, File.join(__dir__, "import_phase.rb"), "--dates-recipe", "--inputs", inputs.directory, "--output", improved_output], env: database.env_for(database.work))
       database.verify_unchanged!
       evidence.merge("baseline_code_commit" => BASELINE_REF)
     end
