@@ -111,6 +111,34 @@ module Websites
       assert_equal "single", @original.reload.resource_list_language_mode
     end
 
+    test "original JSON baseline preserves all existing Webpages Sources and Event Statements across QA modifications" do
+      baseline = ResourceLists::DanseDanseParitySnapshot.capture(website: @original)
+      assert_equal "dansedanse-ca", baseline.fetch("seedurl")
+      copy_result = CreateTestCopy.call(source: @original)
+      copy = copy_result.website
+      clone_baseline = ResourceLists::DanseDanseParitySnapshot.capture(website: copy)
+      assert ResourceLists::DanseDanseParitySnapshot.assert_cloned_original!(
+        original: baseline, qa: clone_baseline, copy_result: copy_result)
+
+      # Simulate independently changing the QA collection configuration.
+      # The original snapshot must remain the oracle for existing Event data.
+      copy.update!(auto_pair_events: false, exclude_past_events: false)
+      refute_equal baseline.fetch("seedurl"), clone_baseline.fetch("seedurl")
+      assert ResourceLists::DanseDanseParitySnapshot.assert_existing_event_statements!(
+        before: clone_baseline,
+        after: ResourceLists::DanseDanseParitySnapshot.capture(website: copy))
+      assert_equal baseline, ResourceLists::DanseDanseParitySnapshot.capture(website: @original)
+
+      # A loss of historical Statements must never count as parity.
+      Statement.where(webpage_id: copy_result.webpage_map.fetch(@fr.id)).delete_all
+      error = assert_raises(RuntimeError) do
+        ResourceLists::DanseDanseParitySnapshot.assert_existing_event_statements!(
+          before: clone_baseline,
+          after: ResourceLists::DanseDanseParitySnapshot.capture(website: copy))
+      end
+      assert_match(/Lost Event Statement/, error.message)
+    end
+
     test "duplicate seedurl rolls back and never changes the original" do
       CreateTestCopy.call(source: @original)
       count = Website.count
