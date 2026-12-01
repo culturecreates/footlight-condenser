@@ -92,7 +92,7 @@ xpath=//h6[@class='sb-performance__date'] | //span[@class='hour']
 
 - `xpath` union yields **document order**, not selector-order. Verify matched `<h6>`/`<span>` sequence on each page template. Correct parity (`even?`) alone does not guarantee `[time, date]`.
 - Odd count auto-drops the first value; only safe if that first node is proven to be a redundant time. Otherwise this can hide a missing partner or lose a real Date.
-- `[0-9],\\s202[6-7]` deliberately limits years to 2026–2027; future/year-old events may be excluded. `\.m\.` in the user input is a **regex with unescaped dots** (wildcards), not a literal `a.m.`/`p.m.` indicator. Check false positives and explicit parseability.
+- The date filter is limited to years 2026–2027 (`/[0-9],\s202[6-7]/`), so otherwise valid dates outside this window can disappear. The time regex `/\.m\./` **does escape both dots correctly**, but also accepts any text containing `.m.`; verify it captures the intended `a.m.`/`p.m.` values and ignores non-time strings. Confirm resulting date strings parse into the expected normalized Event DateTimes.
 - `@class='sb-performance__date'` is an exact class equality; page variants may have additional classes. Check DOM variants, date ranges, and canceled/past pages. Do not broaden selectors without tests.
 - Validate *actual normalized performance DateTime/zone and EventSeries subevents* through the production parsing contract; string output alone is not a successful extraction. Require parse success and count comparisons, not just nonempty strings.
 
