@@ -82,6 +82,48 @@ module Statements
       assert_equal @fr.rdf_uri, @en.reload.rdf_uri
     end
 
+    test "actual RDF graph combines selected shared Dates from both language pages after default switch" do
+      property = @shared.fetch("Dates").property
+      property.update!(uri: "http://schema.org/startDate", value_datatype: "xsd:dateTime")
+      first_date = "2027-02-05T20:00:00-05:00"
+      second_date = "2027-02-06T20:00:00-05:00"
+      @fr.statements.create!(source: @shared.fetch("Dates"), selected_individual: true,
+        status: "ok", cache: JSON.generate([first_date]))
+
+      # Use the real Artsdata export Statement loader and RDF graph builder:
+      # a duplicate selected Statement is not automatically retired just
+      # because the website default is changed.
+      values_for_export = lambda do
+        source_rows = JsonldGenerator.load_all_statements([@fr.rdf_uri]).fetch(@fr.rdf_uri)
+        prepared = source_rows.map do |statement|
+          JsonldGenerator.adjust_labels_for_api(statement,
+            subject: statement.webpage.rdf_uri, webpage_class_name: "Event")
+        end
+        graph = JsonldGenerator.build_graph(prepared, for_artsdata: true)
+        subject = RDF::URI(JsonldGenerator.full_uri(@fr.rdf_uri))
+        predicate = RDF::URI("http://schema.org/startDate")
+        graph.query([subject, predicate, nil]).map { |triple| triple.object.to_s }.sort
+      end
+
+      assert_equal [first_date], values_for_export.call
+      @website.update!(default_language: "en")
+      @en.statements.create!(source: @shared.fetch("Dates"), selected_individual: true,
+        status: "ok", cache: JSON.generate([first_date]))
+      # Identical selected RDF triples coalesce, but the duplicate selection
+      # still exists and must be flagged by the ownership diagnostic.
+      assert_equal [first_date], values_for_export.call
+      assert_equal "collision", ResourceLists::NeutralStatementOwnershipAudit.call(
+        snapshot: ResourceLists::DanseDanseParitySnapshot.capture(website: @website)).fetch("status")
+
+      # With conflicting independent extraction, the actual graph can contain
+      # two Dates for a single Event identity. Never silently choose one.
+      @en.statements.find_by!(source: @shared.fetch("Dates")).update!(cache: JSON.generate([second_date]))
+      assert_equal [first_date, second_date], values_for_export.call
+      # The snippet path also detects duplicate selected *unlanguaged*
+      # property keys, regardless of whether the values happen to be equal.
+      assert_equal "problem", Resource.new(@fr.rdf_uri).statements.fetch("dates").fetch(:status)
+    end
+
     test "ResourceList single mode selects default language; non-default single mode needs a default switch" do
       assert @website.active_resource_list_language?("fr")
       assert @website.active_resource_list_language?("en"), "Legacy all mode selects both"
