@@ -73,7 +73,7 @@ begin
     aggregate = conn.exec_params(sql, [pattern]).first
     median = aggregate.fetch("median_bytes")&.to_i
     small = if median && median.positive?
-      conn.exec_params("SELECT COUNT(*) AS n FROM websites WHERE uri ILIKE $1 AND NULLIF(html,'') IS NOT NULL AND octet_length(html) < $2", [pattern, median * 0.4]).first.fetch("n").to_i
+      conn.exec_params("SELECT COUNT(*) AS n FROM websites WHERE uri ILIKE $1 AND NULLIF(html,'') IS NOT NULL AND octet_length(html) < $2::numeric", [pattern, median * 0.4]).first.fetch("n").to_i
     else
       0
     end
