@@ -178,7 +178,7 @@ all → bilingual, past-event exclusions and repeated refresh.
 ## Rate-limited real-site QA fetching
 
 Real-site acceptance runs can opt into `ResourceLists::QaFetchPacer`
-(default 3 seconds plus up to 1 second of jitter between requests to the
+(default fixed 2-second minimum spacing between request starts to the
 same HTTPS origin; 80 requests maximum per pacer instance). Pass the
 pacer explicitly to `CoordinatedRefresh.call(website: unscheduled_qa_copy,
 qa_pacer: pacer)` to pace ResourceList document requests and independent
