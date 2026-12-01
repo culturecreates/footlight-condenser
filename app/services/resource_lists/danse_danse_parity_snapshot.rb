@@ -14,9 +14,15 @@ module ResourceLists
       sources = website.sources.includes(property: :rdfs_class).order(:id).to_a
       {
         "version" => VERSION, "seedurl" => website.seedurl,
+        "website" => website.attributes.slice("name", "graph_name", "default_language",
+          "pairing_verification_mode", "resource_list_refresh_plan", "auto_pair_events",
+          "exclude_past_events"),
         "sources" => sources.map do |source|
           {
             "id" => source.id, "language" => source.language,
+            "attributes" => source.attributes.except("id", "website_id", "property_id", "created_at", "updated_at"),
+            "property_ref" => source.property_id,
+            "property_attributes" => source.property.attributes.except("id", "rdfs_class_id", "created_at", "updated_at"),
             "selected" => source.selected?, "render_js" => source.render_js?,
             "property" => source.property.label, "class" => source.property.rdfs_class.name,
             # Do not leak credentials potentially embedded in Source DSL.
@@ -27,10 +33,14 @@ module ResourceLists
         "webpages" => pages.map do |page|
           {
             "id" => page.id, "url" => page.url, "language" => page.language,
+            "attributes" => page.attributes.except("id", "website_id", "rdfs_class_id",
+              "jsonld_output_id", "discovery_target_website_id", "created_at", "updated_at"),
+            "has_external_refs" => page.discovery_target_website_id.present? || page.jsonld_output_id.present?,
             "class" => page.rdfs_class.name, "rdf_uri" => page.rdf_uri,
             "statements" => page.statements.map do |statement|
               {
                 "id" => statement.id, "source_id" => statement.source_id,
+                "attributes" => statement.attributes.except("id", "webpage_id", "source_id", "created_at", "updated_at"),
                 "property" => statement.source.property.label,
                 "selected_individual" => statement.selected_individual?,
                 "manual" => statement.manual?, "status" => statement.status,
