@@ -7,6 +7,7 @@
 require "json"
 require "cgi"
 require "pg"
+require "etc"
 
 tag = ARGV.fetch(0) { abort "Usage: ruby script/audit_acceptance_cache.rb QA_TAG [seedurl...]" }
 abort "Invalid QA tag" unless tag.match?(/\A[a-z0-9_]{1,18}\z/)
@@ -33,7 +34,8 @@ abort "Restored Condenser is not quarantined" unless ActiveRecord::Base.connecti
 abort "Scheduled websites present in restored Condenser" unless Website.where.not(schedule_every_days: nil).none? &&
   Website.where.not(schedule_time: nil).none?
 
-wr = PG.connect(host: socket, port: port, dbname: expected_wr, user: ENV.fetch("USER", Etc.getlogin))
+begin
+  wr = PG.connect(host: socket, port: port, dbname: expected_wr, user: Etc.getpwuid.name)
 wr.exec("SET default_transaction_read_only = on")
 abort "Not a read-only Wringer session" unless wr.exec("SHOW default_transaction_read_only").getvalue(0, 0) == "on"
 abort "Missing Wringer cache table" unless wr.exec("SELECT to_regclass('public.websites')").getvalue(0, 0)
@@ -76,3 +78,4 @@ end
 puts JSON.pretty_generate(output)
 ensure
   wr&.close unless wr&.finished?
+end
