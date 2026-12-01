@@ -175,6 +175,33 @@ seedurl string substitution would be incorrect. The companion virgin-copy
 integration regression exercises single → bilingual → single → bilingual →
 all → bilingual, past-event exclusions and repeated refresh.
 
+## Refreshed single-language Event and Dates parity
+
+When both FR and EN have actually been refreshed from complete, independently
+collected ResourceLists, the number of current Event candidates and their
+ordered normalized Dates should match. The new
+`ResourceLists::LanguageRefreshParity` comparator evaluates **two actual
+`imported` single-language refresh receipts**, not only the Website's
+`default_language` flag or the total number of retained Webpages. The
+receipts must belong to the same Website and be fresh and reasonably close
+in time. Captures with held candidates, missing/invalid Dates, incomplete
+discovery, stale evidence, or different confirmed-past exclusions cannot pass.
+
+It compares both the fully sorted date sequence for the entire language
+inventory and the multiset of *per-Event* ordered Dates lists. Equal total
+Dates alone is insufficient (two events could redistribute performances).
+This is a **completeness/parity check**, not proof of correspondence:
+independent URI identity keys and EN/FR Dates are still required by the
+automatic pairing gate. A one-language source with no proven English
+inventory cannot be declared bilingual-ready by just flipping its default.
+
+A deterministic virgin-clone integration test now runs FR-only then EN-only
+refreshes after the bilingual import and compares the resulting receipts.
+Focused unit tests cover unequal counts, missing Dates, per-event date
+redistributions, stale/partial receipts and mismatched exclusions. The
+original real-data JSON configuration matrix remains separate from this
+synthetic-network functional test.
+
 For originally one-language websites, the matrix also toggles the QA copy's
 `default_language` between `fr` and `en` while retaining `single` mode.
 The active ResourceList changes, but existing Event Webpages, historical
