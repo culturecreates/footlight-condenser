@@ -84,8 +84,12 @@ module ResourceLists
     end
 
     test "virgin clone preserves source and runs full reversible bilingual import with proven-past filtering" do
+      original_snapshot = DanseDanseParitySnapshot.capture(website: @source)
       copy_result = Websites::CreateTestCopy.call(source: @source)
       qa = copy_result.website.reload
+      assert DanseDanseParitySnapshot.assert_cloned_original!(
+        original: original_snapshot, qa: DanseDanseParitySnapshot.capture(website: qa),
+        copy_result: copy_result)
       assert_equal "dansedansetest-ca", qa.seedurl
       assert DanseDanseKeyedPreview.eligible?(qa)
       assert_equal "shadow", qa.distillator_mode
@@ -138,6 +142,24 @@ module ResourceLists
       assert_equal "imported", CoordinatedRefresh.call(website: qa, probe: dates_probe).status
       assert_equal previous_calls, calls.length, "Unchanged bilingual config must reuse verified Dates"
       assert_equal ids, qa.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+
+      # The default "all" setting is another legacy-compatible collection
+      # perspective: both selected ResourceLists remain active and the identity
+      # relation must be identical to the bilingual mode.
+      qa.update!(resource_list_language_mode: "all")
+      install_fetches(qa)
+      assert_equal "imported", CoordinatedRefresh.call(website: qa, probe: dates_probe).status
+      assert_equal ids, qa.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+
+      qa.update!(resource_list_language_mode: "bilingual")
+      install_fetches(qa)
+      assert_equal "imported", CoordinatedRefresh.call(website: qa, probe: dates_probe).status
+      assert_equal ids, qa.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
+      assert_equal original_snapshot, DanseDanseParitySnapshot.capture(website: @source),
+        "Changing the QA language mode must not alter the original site"
+      assert DanseDanseParitySnapshot.assert_cloned_original!(
+        original: original_snapshot, qa: DanseDanseParitySnapshot.capture(website: qa),
+        copy_result: copy_result)
 
       # Neither the source's RL Statements nor any of its Event identities
       # were modified by multiple import/replay cycles on the new QA copy.
