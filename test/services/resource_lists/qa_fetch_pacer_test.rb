@@ -7,7 +7,7 @@ module ResourceLists
     def pacer(max_requests: 4)
       @time = 100.0
       @slept = []
-      QaFetchPacer.new(min_interval: 3, jitter: 0, max_requests: max_requests,
+      QaFetchPacer.new(max_requests: max_requests,
         clock: -> { @time },
         sleeper: ->(seconds) { @slept << seconds; @time += seconds },
         random: -> { 0.0 })
@@ -18,9 +18,9 @@ module ResourceLists
       assert limiter.before_fetch!("https://venue.example/fr/index")
       assert_empty @slept
       assert limiter.before_fetch!("https://venue.example/en/index")
-      assert_equal [3.0], @slept
+      assert_equal [2.0], @slept
       assert limiter.before_fetch!("https://other.example/index")
-      assert_equal [3.0], @slept
+      assert_equal [2.0], @slept
       assert_equal 3, limiter.request_count
     end
 
