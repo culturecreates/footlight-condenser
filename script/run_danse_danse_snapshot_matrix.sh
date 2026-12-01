@@ -29,6 +29,7 @@ DANSE_DANSE_BASELINE_JSON="$snapshot" bash script/run_local_tests.sh -- \
   test/services/resource_lists/bilingual_property_audit_test.rb \
   test/services/resource_lists/independent_language_fingerprint_parity_test.rb \
   test/services/resource_lists/qa_fetch_pacer_test.rb \
+  test/services/resource_lists/offline_cached_page_audit_test.rb \
   test/services/statements/default_language_shared_source_selection_test.rb \
   test/services/resource_lists/danse_danse_virgin_copy_lifecycle_test.rb \
   test/services/websites/create_test_copy_test.rb
