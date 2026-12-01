@@ -9,6 +9,18 @@ require "fileutils"
 abort "Use bash script/run_danse_danse_qa.sh --snapshot" unless
   Rails.env.development? && ENV["CONDENSER_DANSE_DANSE_QA_DB"].present?
 
+expected_database = ENV.fetch("CONDENSER_DANSE_DANSE_QA_DB")
+connection = ActiveRecord::Base.connection
+actual = connection.select_one(<<~SQL)
+  SELECT current_database() AS database, current_user AS owner,
+    current_setting('port') AS port,
+    (inet_server_addr() IS NULL OR inet_server_addr() IN ('127.0.0.1', '::1')) AS local_connection
+SQL
+abort "Refusing unexpected database connection for original baseline export" unless
+  actual["database"] == expected_database &&
+  actual["owner"] == ENV.fetch("PGUSER") && actual["port"] == ENV.fetch("PGPORT") &&
+  actual["local_connection"] && connection.raw_connection.host == ENV.fetch("PGHOST")
+
 qa = Website.find_by!(seedurl: "dansedansetest-ca")
 abort "QA website is not the expected unscheduled shadow copy" unless
   ResourceLists::DanseDanseKeyedPreview.eligible?(qa)
