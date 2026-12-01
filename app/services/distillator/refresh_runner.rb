@@ -4,7 +4,7 @@ module Distillator
 
     def self.call(webpage:, refresh_helper:, scrape_options: {})
       target = webpage.discovery_target_website || webpage.website
-      if webpage.rdfs_class.name == "ResourceList" && target.coordinated_resource_list_refresh?
+      if webpage.rdfs_class.name == "ResourceList" && target.coordinated_resource_list_refresh? && ResourceLists::DiscoveryClass.coordinated_event_list?(webpage)
         ResourceLists::CoordinatedRefresh.call(website: target)
         return []
       end

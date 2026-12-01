@@ -24,23 +24,31 @@ module ResourceLists
 
     def initialize(website:, data:)
       raise Invalid, "Dynamic discovery configuration must be a bounded JSON object" unless
-        data.is_a?(Hash) && data.any? && JSON.generate(data).bytesize <= MAX_BYTES
+        data.is_a?(Hash) && JSON.generate(data).bytesize <= MAX_BYTES
       @pages = Distillator::TransitionEventInventory.list_pages(website.id).includes(:website).order(:id).to_a
+      relevant_ids = @pages.map { |page| page.id.to_s }
+      @pages.select! { |page| DiscoveryClass.coordinated_event_list?(page) }
       language_mode = data.fetch("__language_mode", "all")
       raise Invalid, "Unknown ResourceList language mode" unless Website::RESOURCE_LIST_LANGUAGE_MODES.include?(language_mode)
-      configs = data.except("__language_mode")
+      pairing_mode = data.fetch("__pairing_mode", website.resource_list_pairing_mode)
+      raise Invalid, "Unknown pairing correspondence" unless Website::RESOURCE_LIST_PAIRING_MODES.include?(pairing_mode)
+      configs = data.except("__language_mode", "__pairing_mode")
       raise Invalid, "Expected 1–#{GroupTest::MAX_LISTS} relevant ResourceLists" unless
         @pages.size.between?(1, GroupTest::MAX_LISTS)
-      raise Invalid, "Configure every relevant ResourceList by its Webpage ID" unless
-        configs.keys.sort == @pages.map { |page| page.id.to_s }.sort
+      raise Invalid, "Collection settings refer to an unknown ResourceList" unless
+        (configs.keys - relevant_ids).empty?
 
       @lists = @pages.to_h do |page|
-        config = configs.fetch(page.id.to_s)
+        config = configs.fetch(page.id.to_s, { "mode" => "dsl" })
         unless config.is_a?(Hash) && (config.keys - KEYS).empty?
           raise Invalid, "Unknown dynamic discovery settings for ResourceList ##{page.id}"
         end
         mode = config.fetch("mode", "numbered")
-        raise Invalid, "Unknown discovery mode" unless %w[numbered single sitemap_index].include?(mode)
+        raise Invalid, "Unknown discovery mode" unless %w[dsl numbered single sitemap_index].include?(mode)
+        if mode == "dsl"
+          raise Invalid, "DSL collection needs no traversal settings" unless (config.keys - %w[mode]).empty?
+          next [page.id.to_s, { "mode" => "dsl", "max_pages" => 1 }]
+        end
         if mode != "numbered"
           allowed = mode == "single" ? %w[mode max_pages] : %w[mode sitemap_xpath max_pages]
           raise Invalid, "Unexpected #{mode} settings" if (config.keys - allowed).any?

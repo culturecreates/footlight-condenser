@@ -25,8 +25,11 @@ class ResourceLists::DiscoverySnapshotTest < ActiveSupport::TestCase
     assert_equal "incomplete", conflict.status
     assert conflict.errors.any? { |error| error.include?("conflicting_keys_for_url") }
     collision = snapshot([page([url, "https://example.org/other"], %w[urn:a urn:a])])
-    assert_equal "incomplete", collision.status
-    assert collision.errors.any? { |error| error.include?("conflicting_urls_for_key") }
+    assert_equal "complete_capture", collision.status
+    assert_equal 2, collision.candidates.size
+    review = ResourceLists::KeyedCalendarReview.call(streams: { "en" => collision.candidates.map { |item| { url: item.discovered_url, key: item.proposed_rdf_uri } }, "fr" => [{ url: "https://example.org/fr/event", key: "urn:a" }] })
+    assert_equal "ambiguous", review.groups.first.status
+    assert_empty review.candidates
   end
 
   test "language variants and meaningful query values remain distinct candidates" do

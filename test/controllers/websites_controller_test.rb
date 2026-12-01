@@ -345,7 +345,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#website-check-pairing.pairing-review-page--tight", 1
     assert_select "#live-diagnostic-pairing th .pairing-density-switch", text: /Relaxed/, count: 1
-    assert_select "h2", text: /Saved ResourceList audit/
+    assert_select "h2", text: /ResourceList reconciliation/
     assert_includes response.body, "not the saved Statement caches"
     assert_includes response.body, "Import authorized: No"
   end

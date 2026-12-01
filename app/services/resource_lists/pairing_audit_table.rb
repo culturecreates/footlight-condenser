@@ -49,7 +49,7 @@ module ResourceLists
       raise ArgumentError, "Comparison is required" unless @comparison&.rows.is_a?(Array)
 
       annotated = @comparison.rows.map do |row|
-        row.merge(review_flags: flags_for(row),
+        row.merge(status: (row[:excluded_from_import] ? "confirmed_past" : row[:status]), review_flags: flags_for(row),
           position_comparable: position_comparable?(row),
           position_difference: position_difference?(row))
       end
@@ -74,24 +74,35 @@ module ResourceLists
     private
 
     def flags_for(row)
-      # Natural rows are unrelated EN/FR positions, not proposed pairs. Never
-      # interpret missing positions or different stored identities as review
-      # failures; only keyed pair groups can establish pairing-level issues.
-      return [] if %w[natural observed].include?(@comparison.mode.to_s)
+      return [] if @comparison.mode.to_s == "observed" || row[:status] == "visual_only" || row[:excluded_from_import]
 
-      flags = []
+      flags = Array(row[:review_issues]) + Array(row[:import_issues])
+      flags << "excluded_by_review" if row[:review_action] == "unpair"
+      flags << "ordering_disruption" if @comparison.mode.to_s == "natural" && @comparison.counts.values.uniq.size > 1 && !row[:single_language] && row[:review_action] != "pair"
       en, fr = row.fetch(:en), row.fetch(:fr)
-      flags << "missing_counterpart" if en.empty? || fr.empty?
+      flags << "missing_counterpart" if (en.empty? || fr.empty?) && !row[:single_language]
       flags << "ambiguous_or_unkeyed" if row[:status].to_s.match?(/ambiguous|unkeyed|collision|duplicate/)
       flags << "key_or_stored_identity_conflict" if row[:status].to_s.match?(/conflict|disagrees/)
       if en.one? && fr.one?
+        en_dates, fr_dates = [en, fr].map { |items| items.first.dig(:metadata, :date_values) }
+        if [en, fr].any? { |items| items.first.dig(:metadata, :date_provenance) == "direct" && items.first.dig(:metadata, :date_values).blank? }
+          flags << "independent_dates_missing"
+        end
+        flags << "divergent_dates" if en_dates.present? && fr_dates.present? && en_dates != fr_dates
+        flags << "divergent_dates" if [en, fr].any? { |items| items.first.dig(:metadata, :date_conflict) }
         en_uri = en.first.dig(:metadata, :rdf_uri).presence
         fr_uri = fr.first.dig(:metadata, :rdf_uri).presence
-        if en_uri && fr_uri && en_uri != fr_uri
+        if en_uri && fr_uri && ReviewedImportManifest.identity(en_uri) != ReviewedImportManifest.identity(fr_uri)
           flags << "existing_identity_conflict"
         elsif en_uri.present? != fr_uri.present?
           flags << "one_existing_identity"
         end
+      end
+      if @comparison.mode.to_s == "natural" && en.one? && fr.one? && row[:review_action] != "pair"
+        dates = en.first.dig(:metadata, :date_values)
+        duplicates = @comparison.rows.count { |other| other[:en].one? && other[:en].first.dig(:metadata, :date_values) == dates }
+        flags << "ambiguous_dates" if dates.present? && duplicates > 1 &&
+          !(en.first.dig(:metadata, :rdf_uri).present? && ReviewedImportManifest.identity(en.first.dig(:metadata, :rdf_uri)) == ReviewedImportManifest.identity(fr.first.dig(:metadata, :rdf_uri)))
       end
       flags.uniq
     end
@@ -106,7 +117,7 @@ module ResourceLists
 
     def position_difference?(row)
       position_comparable?(row) &&
-        row.fetch(:en).first.dig(:metadata, :rdf_uri) != row.fetch(:fr).first.dig(:metadata, :rdf_uri)
+        ReviewedImportManifest.identity(row.fetch(:en).first.dig(:metadata, :rdf_uri)) != ReviewedImportManifest.identity(row.fetch(:fr).first.dig(:metadata, :rdf_uri))
     end
 
     def matches_filter?(row)

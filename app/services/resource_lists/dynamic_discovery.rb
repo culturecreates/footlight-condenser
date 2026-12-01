@@ -48,6 +48,7 @@ module ResourceLists
     end
 
     def prepare_sources(page)
+      dsl_defined = %w[dsl single].include?(@plan.lists.fetch(page.id.to_s)["mode"])
       rows = page.statements.joins(source: :property)
         .where(selected_individual: true, sources: { selected: true, website_id: page.website_id },
           properties: { label: GroupTest::REQUIRED_LABELS, rdfs_class_id: page.rdfs_class_id }).includes(source: :property).to_a
@@ -66,8 +67,12 @@ module ResourceLists
           [label, { source: source, statement_id: statement.id, fixed: ["Event"] }]
         else
           raise Invalid, "ResourceList ##{page.id}: manual Statement override" if statement.manual?
-          steps = DiagnosticExtraction.validate!(source, allow_manual: false)
-          unless steps.all? { |step| SNAPSHOT_STEPS.include?(step.partition("=").first) }
+          steps = if dsl_defined && @fetch_mode.nil?
+            Dsl::LibraryExpander.call(source.algorithm_value.to_s).fetch(:steps)
+          else
+            DiagnosticExtraction.validate!(source, allow_manual: false)
+          end
+          unless dsl_defined || steps.all? { |step| SNAPSHOT_STEPS.include?(step.partition("=").first) }
             raise Invalid, "ResourceList ##{page.id}: multi-document DSL requires explicit dependency support"
           end
           if steps.include?("%%RL-URL%%") && (label != "URI List" || steps.first != "%%RL-URL%%")
@@ -84,8 +89,59 @@ module ResourceLists
       end
     end
 
+    # Normal collection runs the existing DSL, including JSON and explicit URL
+    # steps, without imposing a second description of the source document.
+    def collect_dsl(page, sources, kind: "dsl")
+      detail = { webpage_id: page.id, owner_website_id: page.website_id, language: page.language,
+        capture_index: 1, url: page.url, status: "failed", terminal: true, errors: [],
+        results: sources.to_h { |label, entry| [label, { source_id: entry[:source].id, statement_id: entry[:statement_id], status: "not_evaluated" }] } }
+      current_label = nil
+      fetch = DiagnosticExtraction.page_fetch(page)
+      fetch.observe_statement!
+      fetch.before_fetch = @qa_pacer&.method(:before_fetch!)
+      fetch.after_fetch = lambda do |result|
+        @qa_pacer&.observe!(response: result)
+        raise Invalid, "Untrusted DSL document; preserve last good lists" if Distillator::PageEvidence.call(body: result[:body]).flagged?
+      end
+      sources.each do |label, entry|
+        current_label = label
+        options = { force_scrape: true, page_fetch: fetch }
+        options[:rl_urls] = detail[:results].dig("Webpage URL List", :values) if entry[:steps]&.include?("%%RL-URL%%")
+        if entry[:steps]&.any? { |step| step.partition("=").first == "uri" }
+          options.merge!(website: @website, website_id: @website.id)
+        end
+        values = entry[:fixed] || runner(page, page.url, render_js: fetch.render_js, options: options).run(entry.fetch(:steps).join(";"))
+        values = DiscoveryValues.normalize(values, label: label, website: @website, allow_empty: label != "RDF Class", allow_duplicates: true)
+        detail[:results][label].merge!(status: "passed", count: values.size, values: values)
+      end
+      urls = detail[:results].fetch("Webpage URL List").fetch(:values)
+      raise Invalid, "URL and URI counts differ" unless urls.size == detail[:results].dig("URI List", :values)&.size
+      raise Invalid, "Expected Event RDF Class" unless detail[:results].dig("RDF Class", :values) == ["Event"]
+      evidence = fetch.observation.snapshot(result: "saved", recorded_at: Time.current)
+      documents = [evidence["primary"], *evidence["dependencies"]].compact
+      documents.each do |document|
+        value = document.with_indifferent_access
+        time = Time.iso8601(value.fetch(:source_fetched_at))
+        raise Invalid, "Fresh successful DSL fetch not confirmed" unless value[:result] == "ok" && value[:http_status].to_i.between?(200, 299) &&
+          value[:usage] == "fetched" && time >= @started_at - 1.second && time <= Time.current + 1.second
+      end
+      detail[:fetch] = documents.first || { result: "configured", source_fetched_at: @started_at.iso8601(6) }
+      detail[:fetch_provenance] = evidence
+      @record_count += urls.size
+      raise Invalid, "discovery_record_budget_exceeded" if @record_count > MAX_RECORDS
+      detail[:status] = "passed"
+      @proofs << { webpage_id: page.id, status: "complete", kind: kind, pages: 1 }
+    rescue StandardError => error
+      detail[:errors] << redacted(error)
+      detail[:results][current_label]&.merge!(status: "failed", errors: [redacted(error)]) if current_label
+      raise
+    ensure
+      @pages << detail
+    end
+
     def collect(page, sources)
       config = @plan.lists.fetch(page.id.to_s)
+      return collect_dsl(page, sources, kind: config["mode"]) if %w[dsl single].include?(config["mode"])
       return collect_documents(page, sources, config) if %w[single sitemap_index].include?(config["mode"])
       pagination = NumberedPageURL.build(start_url: page.url, parameter: config.fetch("page_parameter"))
       captures = []
@@ -147,10 +203,6 @@ module ResourceLists
         validate_document_fetch!(fetched, url)
       end
       html = fetched.fetch(:body)
-      if pagination.nil?
-        xml = Nokogiri::XML(html) { |options| options.strict.nonet }
-        raise Invalid, "Expected a sitemap urlset document" unless xml.root&.name == "urlset" && !xml.internal_subset
-      end
       sources.each do |label, entry|
         current_label = label
         same_run_urls = detail[:results].dig("Webpage URL List", :values) if entry[:steps]&.include?("%%RL-URL%%")

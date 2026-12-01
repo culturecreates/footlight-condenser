@@ -1,23 +1,56 @@
 # Coordinated discovery and bilingual event import
 
-This is the opt-in **ordinary write path**, separate from ResourceList diagnostics.
-Install migrations `20261130090000` and `20261130100000`. Existing websites retain
-their current refresh behavior until a collection plan is saved.
+This is the opt-in ordinary write path. Install migrations `20261130090000`
+and `20261130100000`. Enable automatic pairing, past-event suppression, or an
+active-language mode in the existing Website settings. An extra collection plan
+is **optional**; existing sites with none of these options retain their legacy path.
 
-## Behavior
+## One DSL-defined inventory and reconciliation workflow
 
-Website settings expose a ResourceList collection plan, automatic EN/FR pairing,
-and confirmed-past-event suppression. The existing scheduled/new-page actions and
-already queued ResourceList refresh/import jobs use the same coordinator when
-the destination website has a plan. Website serving mode, QA fetch isolation,
-normal selected Event Statement refreshes, exports and migration gates remain
-authoritative. Diagnostic IDs cannot authorize import.
+The selected URL List and URI List DSL define the extracted links, supplied keys
+and order. Ordinary lists need no per-list JSON plan and no XML wrapper. HTML,
+XML, JSON endpoints and existing multi-document/API DSL use the same extraction
+runner and fetch/cache services. The collector observes actual fetched documents;
+it does not fetch an unused root just to manufacture HTML evidence. Failed or
+challenge responses preserve the last good lists. Read-only diagnostics retain
+their network-operation restrictions.
 
-Supported plans, keyed by the configured ResourceList Webpage IDs:
+The existing correspondence setting defaults to **Automatic**: shared supplied
+URI List keys select keyed correspondence, including disjoint keys that need
+review. The generic `uri="footlight"` shortcut mints identities from URLs rather
+than declaring correspondence; otherwise natural correspondence uses
+the post-DSL FR/EN order. Operators may explicitly select natural or keyed mode.
+Keyed ambiguity or missing counterparts never silently fall back to positional
+matches. Natural comparison does not sort by Dates, title or URL numbering.
+Repeated sightings retain provenance without inventing additional Events.
+Existing saved explicit traversal plans keep their previous keyed default.
+
+The existing **Check pairing** reconciliation table is also used by ordinary
+import. It reports missing counterparts, divergent Dates, ordering disruptions,
+ambiguous keys and RDF ownership conflicts. Existing reviewed pair/unpair decisions
+apply to this same comparison on the next refresh. Unchanged captures preserve
+review decisions; changed ordered inventories make them stale and hold affected
+rows. A reviewed correspondence cannot override conflicting Dates or existing RDF
+owners. No separate pairing engine or review screen is required.
+
+Automatic import requires complete collected inputs and independently extracted,
+matching nonempty EN/FR Dates. Missing or uncertain Dates hold affected rows while
+unrelated verified pairs may import. Existing Event identities are authoritative,
+including when a newly proposed URI differs; two established conflicting owners
+are never merged. Selected manually reviewed Statements remain unchanged.
+Reviewed Dates that conflict with extraction or a past-event marker prevent
+suppression and hold the candidate. The final transaction rechecks configuration,
+review decisions, reviewed Dates and URL/RDF ownership before creating missing
+counterparts and publishing aligned URL/URI caches. Non-Event ResourceLists retain
+their ordinary class-specific import behavior.
+
+## Optional additional traversal
+
+Only configure behavior the existing DSL does not already describe, keyed by
+ResourceList Webpage ID:
 
 ```json
 {
-  "123": { "mode": "single" },
   "456": {
     "mode": "sitemap_index",
     "sitemap_xpath": "/*[local-name()='sitemapindex']/*[local-name()='sitemap']/*[local-name()='loc']",
@@ -26,34 +59,13 @@ Supported plans, keyed by the configured ResourceList Webpage IDs:
 }
 ```
 
-`single` requires a valid XML `urlset`; `sitemap_index` requires an observed XML
-index and valid same-origin HTTPS `urlset` children. A reviewed XPath may restrict
-an index to Event shards. No shard filenames are guessed. Numbered HTML plans
-retain the existing `page_parameter`, `next_xpath`, `terminal_xpath`, `max_pages`
-contract. JSON/AJAX/load-more adapters remain unsupported by this collector;
-they must not be represented as complete single-page calendars.
-
-The collector executes the existing URL/URI Source DSL on each fresh response,
-retains overlap provenance, and rejects conflicting URL/key proposals. Fetch,
-navigation, extraction or identity errors preserve the last good published lists
-and existing Event identities. Selected URL/URI caches, missing-page creation,
-past-event receipts and the import receipt commit together. Existing Event
-Statements are refreshed through their ordinary jobs after commit.
-
-Automatic pairing uses explicit common URI List keys plus independently extracted
-complete normalized Dates. It never uses list position, title similarity,
-`archive_date`, or a date alone as an identity key. Existing common identities
-are preserved. Conflicting existing owners, foreign ownership, duplicate language
-owners and explicit incompatible review decisions stop the transaction.
-
-Dates issues are different from ResourceList/identity failure. Missing, malformed,
-failed or disagreeing Dates hold the affected pair for review while valid pairs
-can import. Held URLs **remain in discovery** and existing Webpages/Statements
-are retained. The Website report identifies them and offers **Check Dates again**.
-The run reports `imported_with_issues`; monitoring does not claim missing held
-Webpages have been imported. New unverified counterparts are not silently attached
-to an existing Event. Strict diagnostics and their `calendar_agree` findings remain
-separate; this write path requires exact normalized Dates for new automatic pairs.
+Unspecified lists execute their DSL once (`dsl`; legacy `single` is compatible).
+Explicit `sitemap_index` traversal validates observed same-origin HTTPS XML shards;
+numbered pagination retains its `page_parameter`, `next_xpath`, `terminal_xpath`
+and `max_pages` contract. Completion and safety limits remain mandatory for extra
+traversal. A missing Next link, page cap or guessed filename is not completion.
+If the DSL already fetches all required documents, do not duplicate that traversal
+in a collection plan. Diagnostic results never authorize an import by themselves.
 
 ## Past events are not missing Dates
 
@@ -97,7 +109,7 @@ The Website settings form now provides **Active ResourceList languages**:
   reuses those identities and imports only missing counterparts.
 
 The mode is stored in the collection-plan JSON under reserved
-`"__language_mode"`; the per-ResourceList entries must **all remain present**.
+`"__language_mode"`; only lists needing additional traversal require entries.
 The collector validates the full plan, then filters active languages. A bilingual
 mode is rejected unless both languages have lists and auto-pairing is enabled.
 Already queued legacy AddWebpages jobs cannot import from an inactive language.
@@ -360,8 +372,8 @@ It compares both the fully sorted date sequence for the entire language
 inventory and the multiset of *per-Event* ordered Dates lists. Equal total
 Dates alone is insufficient (two events could redistribute performances).
 This is a **completeness/parity check**, not proof of correspondence:
-independent URI identity keys and EN/FR Dates are still required by the
-automatic pairing gate. A one-language source with no proven English
+reviewed or unambiguous natural/keyed correspondence and EN/FR Dates are still
+required by the automatic pairing gate. A one-language source with no proven English
 inventory cannot be declared bilingual-ready by just flipping its default.
 
 A deterministic virgin-clone integration test now runs FR-only then EN-only

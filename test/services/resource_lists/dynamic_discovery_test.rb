@@ -236,9 +236,9 @@ class ResourceLists::DynamicDiscoveryTest < ActiveSupport::TestCase
     assert_equal false, tested.details.fetch(:import_authorized)
   end
 
-  test "empty, oversized and malformed plans never fall back to a configured-page test" do
+  test "oversized and malformed traversal plans never fall back to normal DSL" do
     Distillator::FetchService.expects(:fetch_result).never
-    ["", " ", "not json", "{}", "x" * (ResourceLists::DynamicDiscoveryPlan::MAX_BYTES + 1), {}].each do |value|
+    ["", " ", "not json", "x" * (ResourceLists::DynamicDiscoveryPlan::MAX_BYTES + 1)].each do |value|
       assert_raises(ResourceLists::DynamicDiscoveryPlan::Invalid) do
         ResourceLists::GroupTest.call(website: @website, dynamic_lists: value)
       end

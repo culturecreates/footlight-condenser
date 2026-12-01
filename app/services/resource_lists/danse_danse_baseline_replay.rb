@@ -68,7 +68,7 @@ module ResourceLists
         original_plan = data.fetch("resource_list_refresh_plan", {})
         if original_plan.is_a?(Hash) && original_plan.any?
           mapped_plan = original_plan.to_h do |id, config|
-            [id == "__language_mode" ? id : webpage_map.fetch(Integer(id, 10)).to_s, config]
+            [%w[__language_mode __pairing_mode].include?(id) ? id : webpage_map.fetch(Integer(id, 10)).to_s, config]
           end
           original.update!(resource_list_refresh_plan: mapped_plan,
             auto_pair_events: data.fetch("auto_pair_events", false),

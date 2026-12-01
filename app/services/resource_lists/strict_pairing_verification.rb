@@ -48,10 +48,10 @@ module ResourceLists
       end
       # Reuse the authoritative extraction configuration/library fingerprint.
       # Approval and stored identity drift must not leave old evidence current.
-      pairing = audit.keyed&.rows&.map do |row|
-        [row[:key], row[:status], %i[en fr].map { |lang| row.fetch(lang).map { |item| item.dig(:metadata, :rdf_uri) } }]
+      pairing = PairingComparison.for_audit(website: website, audit: audit)&.rows&.map do |row|
+        [row[:key], row[:status], row[:review_decision_id], row[:review_issues], %i[en fr].map { |lang| row.fetch(lang).map { |item| [item[:url], item.dig(:metadata, :rdf_uri)] } }]
       end
-      inputs = ["strict_pairing_v2", website.id,
+      inputs = ["strict_pairing_v3", website.id, website.resource_list_pairing_mode,
         Distillator::TransitionFingerprint.configuration(website), lists, configs, pairing]
       inputs << audit.snapshot_digest if audit.respond_to?(:snapshot_digest)
       Digest::SHA256.hexdigest(JSON.generate(inputs))
@@ -68,14 +68,15 @@ module ResourceLists
       sources = self.class.date_sources(@website)
       digest = self.class.snapshot_digest(website: @website, audit: audit, sources: sources)
       lists = audit.sources
+      comparison = PairingComparison.for_audit(website: @website, audit: audit)
       return result("inconclusive", digest, "Both selected EN/FR ResourceLists are required") unless
-        audit.keyed && audit.keyed.status == "comparison_ready" && lists.any? && lists.all? { |item| item[:valid] && item[:keyed] }
+        comparison && comparison.status == "comparison_ready" && lists.map { |item| item[:language] }.uniq.sort == %w[en fr] && lists.any? && lists.all? { |item| item[:valid] && item[:keyed] }
       timestamps = lists.flat_map { |item| [item[:refreshed_at], item[:uri_refreshed_at]] }
       return result("inconclusive", digest, "EN/FR URL and URI Lists are not refreshed together") if
         timestamps.any?(&:nil?) || timestamps.max - timestamps.min > MAX_LIST_SKEW
       return result("inconclusive", digest, "ResourceList evidence is stale") if
         timestamps.min < Time.current - MAX_LIST_AGE
-      rows = audit.keyed.rows
+      rows = comparison.rows
       return result("blocked", digest, "No bounded one-to-one candidate inventory") if
         rows.empty? || rows.size > MAX_PAIRS || rows.any? { |r| r[:status] != "candidate_pair" ||
           !r[:en].one? || !r[:fr].one? }

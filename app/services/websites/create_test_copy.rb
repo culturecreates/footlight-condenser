@@ -105,9 +105,9 @@ module Websites
         end
         # A QA copy must retain the reversible collection plan, with mapped
         # ResourceList IDs. Never carry across the production job schedule.
-        if @source.coordinated_resource_list_refresh?
+        if @source.coordinated_resource_list_refresh? || @source.resource_list_refresh_plan.present?
           mapped_plan = @source.resource_list_refresh_plan.to_h do |id, config|
-            [id == "__language_mode" ? id : page_map.fetch(Integer(id, 10)).to_s, config]
+            [%w[__language_mode __pairing_mode].include?(id) ? id : page_map.fetch(Integer(id, 10)).to_s, config]
           end
           copy.update!(resource_list_refresh_plan: mapped_plan,
             auto_pair_events: @source.auto_pair_events?, exclude_past_events: @source.exclude_past_events?)

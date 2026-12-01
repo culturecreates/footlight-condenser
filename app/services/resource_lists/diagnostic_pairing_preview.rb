@@ -16,12 +16,30 @@ module ResourceLists
       details = run.details || {}
       return nil unless details.dig("verdicts", "extraction") == "passed"
       return nil unless details["configuration_digest"] == DiscoveryConfiguration.digest(website)
-      comparison = comparison_for_pages(details["pages"])
+      comparison = for_collection(website: website, pages: details["pages"], snapshot: details["snapshot"])
       return nil unless comparison
       Result.new(comparison: comparison, run_id: run.id, completed_at: run.completed_at)
     end
 
-    def self.comparison_for_pages(source_pages)
+    def self.for_collection(website:, pages:, snapshot: nil)
+      if snapshot&.fetch("status", nil) == "complete_capture"
+        audit = StoredPairingAudit.from_snapshot(website: website, snapshot: snapshot)
+        PairingComparison.for_audit(website: website, audit: audit)
+      else
+        natural = comparison_for_pages(pages, mode: :natural)
+        keyed = comparison_for_pages(pages, mode: :keyed)
+        sources = %w[en fr].map do |language|
+          { language: language, keyed: true,
+            pairing_keys_supplied: Array(pages).select { |page| page["language"] == language }.any? do |page|
+              PairingComparison.supplied_keys?(Source.find_by(id: page.dig("results", "URI List", "source_id")))
+            end, cards: Array(natural&.rows).flat_map { |row| row.fetch(language.to_sym) }.map { |item| item.slice(:url, :key) } }
+        end
+        audit = StoredPairingAudit::Result.new(natural: natural, keyed: keyed, sources: sources)
+        PairingComparison.for_audit(website: website, audit: audit)
+      end
+    end
+
+    def self.comparison_for_pages(source_pages, mode: :keyed)
       return nil unless source_pages.is_a?(Array) && source_pages.size.between?(2, DynamicDiscoveryPlan::MAX_TOTAL_PAGES)
 
       pages = {}
@@ -51,7 +69,7 @@ module ResourceLists
       end
       return nil unless expected.map(&:first).uniq.sort == %w[en fr]
 
-      comparison = PairingComparison.call(pages: pages, expected_pages: expected, mode: :keyed)
+      comparison = PairingComparison.call(pages: pages, expected_pages: expected, mode: mode)
       return nil unless comparison.status == "comparison_ready"
 
       comparison

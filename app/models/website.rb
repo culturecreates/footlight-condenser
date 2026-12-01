@@ -3,6 +3,7 @@ class Website < ApplicationRecord
   # They intentionally do not expose Distillator's internal execution naming.
   DISTILLATOR_MODES = %w[legacy shadow active].freeze
   PAIRING_VERIFICATION_MODES = %w[fast strict].freeze
+  RESOURCE_LIST_PAIRING_MODES = %w[auto natural keyed].freeze
   RESOURCE_LIST_LANGUAGE_MODES = %w[all single bilingual].freeze
 
   belongs_to :test_copy_of_website, class_name: "Website", optional: true
@@ -40,6 +41,13 @@ class Website < ApplicationRecord
   # update! supplying both values cannot silently discard the mode change.
   def assign_attributes(attributes)
     return super unless attributes.respond_to?(:key?)
+    pairing_key = attributes.key?("resource_list_pairing_mode") ? "resource_list_pairing_mode" : :resource_list_pairing_mode
+    if attributes.key?(pairing_key)
+      pairing_mode = attributes[pairing_key]
+      assign_attributes(attributes.except(pairing_key))
+      self.resource_list_pairing_mode = pairing_mode
+      return
+    end
     mode_key = if attributes.key?("resource_list_language_mode")
       "resource_list_language_mode"
     elsif attributes.key?(:resource_list_language_mode)
@@ -74,8 +82,20 @@ class Website < ApplicationRecord
     end
   end
 
+  def resource_list_pairing_mode
+    return "auto" unless resource_list_refresh_plan.is_a?(Hash)
+    # Retain the correspondence contract of previously saved explicit plans.
+    resource_list_refresh_plan.fetch("__pairing_mode") { resource_list_refresh_plan.keys.any? { |id| id.match?(/\A\d+\z/) } ? "keyed" : "auto" }
+  end
+
+  def resource_list_pairing_mode=(mode)
+    return unless resource_list_refresh_plan.is_a?(Hash)
+    self.resource_list_refresh_plan = resource_list_refresh_plan.merge("__pairing_mode" => mode)
+  end
+
   def coordinated_resource_list_refresh?
-    resource_list_refresh_plan.is_a?(Hash) && resource_list_refresh_plan.keys.any? { |id| id.match?(/\A\d+\z/) }
+    auto_pair_events? || exclude_past_events? || resource_list_language_mode != "all" ||
+      (resource_list_refresh_plan.is_a?(Hash) && resource_list_refresh_plan.keys.any? { |id| id.match?(/\A\d+\z/) })
   end
 
   def resource_list_refresh_plan=(value)
@@ -89,10 +109,11 @@ class Website < ApplicationRecord
       errors.add(:resource_list_language_mode, "must be all, single or bilingual")
       return
     end
-    if (auto_pair_events? || exclude_past_events? || resource_list_language_mode != "all") && !coordinated_resource_list_refresh?
-      errors.add(:resource_list_refresh_plan, "is required for automatic pairing and undated-page exclusion")
+    unless RESOURCE_LIST_PAIRING_MODES.include?(resource_list_pairing_mode)
+      errors.add(:resource_list_pairing_mode, "must be auto, natural or keyed")
+      return
     end
-    return if resource_list_refresh_plan == {}
+    return if resource_list_refresh_plan.is_a?(Hash) && (resource_list_refresh_plan.keys - %w[__language_mode __pairing_mode]).empty? && !coordinated_resource_list_refresh?
     if resource_list_language_mode == "bilingual" && !auto_pair_events?
       errors.add(:auto_pair_events, "must be enabled for bilingual ResourceList mode")
     end

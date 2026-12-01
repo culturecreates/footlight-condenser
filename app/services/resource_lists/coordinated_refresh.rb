@@ -29,6 +29,7 @@ module ResourceLists
       @scheduled_at = scheduled_at
       @probes, @excluded, @created, @held = {}, {}, [], {}
       @fresh_probe_count = 0
+      @reviewed_date_holds = []
     end
 
     def call
@@ -48,7 +49,7 @@ module ResourceLists
 
     def execute
       @website.reload
-      raise Invalid, "Save a coordinated ResourceList refresh plan first" unless @website.coordinated_resource_list_refresh?
+      raise Invalid, "Enable coordinated ResourceList discovery first" unless @website.coordinated_resource_list_refresh?
       # Possession of the session lock proves an earlier worker has stopped.
       @website.resource_list_refresh_runs.where(status: "running").update_all(status: "failed",
         completed_at: Time.current, error_message: "Worker interrupted before atomic import")
@@ -63,8 +64,12 @@ module ResourceLists
         raise Invalid, "Incomplete ResourceList collection: #{@snapshot.errors.join(', ')}"
       end
       candidates = vet_candidates
+      @audit = StoredPairingAudit.from_snapshot(website: @website, snapshot: @snapshot.to_h, date_evidence: @probes)
+      @comparison = PairingComparison.for_audit(website: @website, audit: @audit)
+      raise Invalid, "Invalid reconciliation inputs: #{@comparison.errors.join(', ')}" if @comparison&.status == "invalid_records"
       validate_date_presence
       groups = import_groups(candidates)
+      annotate_reconciliation
       # All network/DSL work precedes the database transaction. No partially
       # refreshed selected list can be consumed by another importer.
       @website.with_lock do
@@ -83,11 +88,12 @@ module ResourceLists
         raise Invalid, "Pairing review changed during refresh" unless @review_state == review_state
         raise Invalid, "ResourceList capture expired during vetting" if @run.created_at < Time.current - DynamicDiscovery::MAX_SKEW
         validate_current_date_evidence!
+        raise Invalid, "Reviewed Event Dates changed during reconciliation" unless reviewed_date_state(lock: true) == @reviewed_date_state
         apply_exclusions
         groups.each { |group| import_group(group) }
         publish_lists
         @run.update!(status: @held.empty? ? "imported" : "imported_with_issues", completed_at: Time.current,
-          details: { snapshot: @snapshot.to_h, created_webpage_ids: @created.map(&:id),
+          details: { reconciliation: (@comparison&.to_h), pairing_mode: (@comparison&.mode || @website.resource_list_pairing_mode), snapshot: @snapshot.to_h, created_webpage_ids: @created.map(&:id),
             excluded_urls: @excluded.keys, held_candidates: @held, date_evidence: @probes.transform_values(&:to_h) })
       end
       # Receipt commits before enqueue. A retry refresh also queues all current
@@ -102,7 +108,9 @@ module ResourceLists
           configuration_digest: @digest, fresh_probe_count: @fresh_probe_count })
       @run
     rescue StandardError => error
+      annotate_reconciliation if @comparison
       @run&.update!(status: "failed", completed_at: Time.current,
+        details: { snapshot: @snapshot&.to_h, reconciliation: @comparison&.to_h, held_candidates: @held },
         error_message: Distillator::PhantomjsRedaction.new(nil).call("#{error.class}: #{error.message}").first(1000)) unless @run&.reload&.status.in?(%w[imported imported_with_issues])
       if @scheduled_at && @plan
         @plan.pages.each do |page|
@@ -135,19 +143,21 @@ module ResourceLists
     end
 
     def vet_candidates
+      @reviewed_date_rows = reviewed_date_rows.to_a
+      @reviewed_date_state = reviewed_date_state
+      @reviewed_dates_by_url = @reviewed_date_rows.group_by { |row| row.webpage.url }
       exclusions = @website.resource_list_exclusions.index_by(&:url)
       saved_dates = @website.resource_list_date_evidences.index_by { |row| [row.url, row.language] }
       require_dates = @website.exclude_past_events? || @website.auto_pair_events?
       @snapshot.candidates.reject do |candidate|
         receipt = exclusions[candidate.discovered_url]
-        if @website.exclude_past_events? && receipt&.current?(@digest)
+        if @website.exclude_past_events? && receipt&.current?(@digest) && @reviewed_dates_by_url.fetch(candidate.discovered_url, []).empty?
           @excluded[candidate.discovered_url] = { candidate: candidate, receipt: receipt }
           next true
         end
         next false unless require_dates
         saved = saved_dates[[candidate.discovered_url, candidate.language]]
-        links_current = !publisher_links_required? || saved&.evidence&.fetch("language_links", nil).is_a?(Hash)
-        if saved&.current?(@digest) && links_current && !(receipt && receipt.retry_at <= Time.current && saved.checked_at <= receipt.checked_at)
+        if saved&.current?(@digest) && @reviewed_dates_by_url.fetch(candidate.discovered_url, []).none? { |row| row.updated_at > saved.checked_at } && !(receipt && receipt.retry_at <= Time.current && saved.checked_at <= receipt.checked_at)
           evidence = saved.result
         else
           raise DatesPending if probe_budget_exhausted?
@@ -178,6 +188,16 @@ module ResourceLists
         raise Invalid, "Unconfirmed Event Dates" unless %w[dated undated].include?(evidence.status)
         @probes[candidate.discovered_url] = evidence
         past = evidence.evidence.with_indifferent_access[:past_event]
+        reviewed = @reviewed_dates_by_url.fetch(candidate.discovered_url, [])
+        unless reviewed.empty?
+          parsed = reviewed.map { |row| SavedEventDates.parse(row.cache) }
+          values = parsed.all? ? parsed.flat_map { |value| value.fetch(:date_values) }.sort : nil
+          if values.nil? || values != evidence.dates || (past.present? && values.any? { |value| Date.iso8601(value[0, 10]) >= Time.zone.today })
+            @held[candidate.discovered_url] = "Reviewed Dates conflict with current extraction or past-event status"
+            @reviewed_date_holds << candidate.discovered_url
+            next false
+          end
+        end
         if @website.exclude_past_events? && past.present? && (evidence.dates.empty? ||
             evidence.dates.all? { |value| Date.iso8601(value[0, 10]) < Time.zone.today })
           @excluded[candidate.discovered_url] = { candidate: candidate, evidence: evidence }
@@ -190,13 +210,24 @@ module ResourceLists
       end
     end
 
+    def reviewed_date_rows
+      Statement.joins(:webpage, source: :property).where(webpages: { website_id: @website.id },
+        properties: { label: "Dates" }, manual: true, selected_individual: true).includes(:webpage).order(:id)
+    end
+
+    def reviewed_date_state(lock: false)
+      rows = reviewed_date_rows
+      rows = rows.lock if lock
+      rows.map { |row| [row.id, row.webpage_id, row.source_id, row.cache, row.status, row.manual, row.selected_individual] }
+    end
+
     def probe_budget_exhausted?
       @fresh_probe_count >= MAX_PROBES_PER_JOB || Time.current - @probe_started_at > PROBE_TIME_BUDGET
     end
 
     def validate_date_presence
       return unless @website.auto_pair_events?
-      @snapshot.candidates.group_by { |candidate| identity(candidate.proposed_rdf_uri) }.each_value do |group|
+      reconciliation_groups.each do |group|
         next unless group.size == 2 && group.map(&:language).sort == %w[en fr]
         excluded = group.count { |candidate| @excluded.key?(candidate.discovered_url) }
         if excluded == 1
@@ -208,39 +239,76 @@ module ResourceLists
       end
     end
 
+    def reconciliation_groups
+      return @snapshot.candidates.map { |candidate| [candidate] } unless @comparison
+      by_url = @snapshot.candidates.index_by(&:discovered_url)
+      @comparison.rows.map { |row| (row[:en] + row[:fr]).filter_map { |entry| by_url[entry[:url]] } }
+    end
+
     def import_groups(candidates)
       raise Invalid, "Unsupported Event language" unless candidates.all? { |candidate| %w[en fr].include?(candidate.language) }
-      if !@website.auto_pair_events?
-        raise Invalid, "Strict bilingual import requires automatic pairing" if @website.strict_pairing_verification? &&
-          @plan.pages.map(&:language).uniq.size > 1
-        return candidates.reject { |candidate| @held.key?(candidate.discovered_url) }.map { |candidate| [candidate] }
+      @resolved_identities = {}
+      groups = if !@website.auto_pair_events? || @plan.pages.map(&:language).uniq.one?
+        raise Invalid, "Strict bilingual import requires automatic pairing" if !@website.auto_pair_events? && @website.strict_pairing_verification? && @plan.pages.map(&:language).uniq.size > 1
+        candidates.map { |candidate| [candidate] }
+      else
+        raise Invalid, "Bilingual reconciliation unavailable" unless @comparison
+        table = PairingAuditTable.call(comparison: @comparison)
+        table.filtered_rows.each do |row|
+          blockers = row[:review_flags] - ["one_existing_identity"]
+          next if blockers.empty? || (row[:en] + row[:fr]).all? { |entry| @excluded.key?(entry[:url]) }
+          (row[:en] + row[:fr]).each { |entry| @held[entry[:url]] ||= blockers.join(", ") }
+        end
+        reconciliation_groups
       end
-      # Group by the explicit URI DSL key, independently of traversal order.
-      candidates.group_by { |candidate| identity(candidate.proposed_rdf_uri) }.values.reject do |group|
-        raise Invalid, "Ambiguous Event pairing key" unless group.map(&:language).uniq.size == group.size && group.size <= 2
-        if group.any? { |candidate| @held.key?(candidate.discovered_url) }
-          group.each { |candidate| @held[candidate.discovered_url] ||= "Counterpart needs Dates review" }
-          next true
+      groups.filter_map do |group|
+        next if group.all? { |candidate| @excluded.key?(candidate.discovered_url) }
+        if group.any? { |candidate| @held.key?(candidate.discovered_url) || @excluded.key?(candidate.discovered_url) }
+          group.each { |candidate| @held[candidate.discovered_url] ||= "Counterpart needs review" }
+          next
         end
-        next false unless group.size == 2
-        en = group.find { |candidate| candidate.language == "en" }
-        fr = group.find { |candidate| candidate.language == "fr" }
-        unless declared_pair_consistent?(en, fr)
-          group.each { |candidate| @held[candidate.discovered_url] = "Declared language alternatives do not confirm this pair" }
-          next true
+        if @website.auto_pair_events? && @plan.pages.map(&:language).uniq.size > 1
+          unless group.size == 2 && group.map(&:language).sort == %w[en fr]
+            group.each { |candidate| @held[candidate.discovered_url] = "Missing or ambiguous counterpart" }
+            next
+          end
+          en, fr = %w[en fr].map { |language| group.find { |candidate| candidate.language == language } }
+          reviewed = @comparison.rows.any? { |row| row[:review_action] == "pair" && Array(row[:review_issues]).empty? &&
+            row[:en].one? && row[:fr].one? && row[:en].first[:url] == en.discovered_url && row[:fr].first[:url] == fr.discovered_url }
+          unless reviewed || declared_pair_consistent?(en, fr)
+            group.each { |candidate| @held[candidate.discovered_url] = "Declared language alternatives conflict with this pair" }
+            next
+          end
+          dates = group.map { |candidate| @probes.fetch(candidate.discovered_url).dates }
+          if dates.first.blank? || dates.first != dates.last
+            group.each { |candidate| @held[candidate.discovered_url] = "Independent EN/FR Dates disagree" }
+            next
+          end
         end
-        decision = @decisions[en.discovered_url]
-        if decision && (decision.action == "unpair" ||
-            (decision.action == "pair" && decision.fr_url != fr.discovered_url))
-          raise Invalid, "Automatic pairing conflicts with a saved review decision"
+        resolved = resolve_group(group)
+        if resolved[:blockers].any? { |issue| issue.include?("cross-website") }
+          group.each { |candidate| @held[candidate.discovered_url] = resolved[:blockers].join(", ") }
+          raise Invalid, resolved[:blockers].join(", ")
         end
-        dates = group.map { |candidate| @probes.fetch(candidate.discovered_url).dates }
-        if dates.first.blank? || dates.first != dates.last
-          group.each { |candidate| @held[candidate.discovered_url] = "Independent EN/FR Dates disagree" }
-          true
-        else
-          false
+        if resolved[:blockers].any?
+          group.each { |candidate| @held[candidate.discovered_url] = resolved[:blockers].join(", ") }
+          next
         end
+        group.each { |candidate| @resolved_identities[candidate.discovered_url] = resolved[:rdf_uri] }
+        group
+      end
+    end
+
+    def resolve_group(group, lock: false)
+      ReviewedImportManifest.resolve_identity(website: @website, lock: lock,
+        candidates: group.map { |candidate| { url: candidate.discovered_url, language: candidate.language, key: candidate.proposed_rdf_uri } })
+    end
+
+    def annotate_reconciliation
+      @comparison&.rows&.each do |row|
+        urls = (row[:en] + row[:fr]).map { |item| item[:url] }
+        row[:import_issues] = urls.filter_map { |url| @held[url] }.uniq
+        row[:excluded_from_import] = urls.any? && urls.all? { |url| @excluded.key?(url) }
       end
     end
 
@@ -248,62 +316,25 @@ module ResourceLists
       @website.pairing_review_decisions.order(:id).pluck(:id, :en_url, :fr_url, :action)
     end
 
-    def publisher_links_required?
-      @website.auto_pair_events? && (@website.seedurl == "placedesarts-com" || @website.test_copy_of_website&.seedurl == "placedesarts-com")
-    end
-
     def declared_pair_consistent?(en, fr)
-      entries = [en, fr].to_h do |candidate|
-        [candidate.language, @probes.fetch(candidate.discovered_url).evidence.with_indifferent_access[:language_links]]
-      end
-      declared = entries.any? do |language, entry|
-        entry && entry.with_indifferent_access.dig(:alternates, language == "en" ? "fr" : "en").present?
-      end
-      return true unless publisher_links_required? || declared
       [en, fr].all? do |candidate|
         other = candidate.language == "en" ? fr : en
-        entry = entries[candidate.language]&.with_indifferent_access
-        target = Addressable::URI.parse(other.discovered_url).normalize.to_s
-        entry && entry[:valid] && Array(entry.dig(:alternates, other.language)) == [target]
+        entry = @probes.fetch(candidate.discovered_url).evidence.with_indifferent_access[:language_links]&.with_indifferent_access
+        next true unless entry
+        links = Array(entry.dig(:alternates, other.language))
+        strong_conflict = Array(entry[:reasons]).any? { |reason| %w[untrusted_page_content wrong_html_language canonical_identity_mismatch].include?(reason) }
+        !strong_conflict && (links.empty? || links == [Addressable::URI.parse(other.discovered_url).normalize.to_s])
       end
     rescue URI::InvalidURIError, Addressable::URI::InvalidURIError
       false
     end
 
-    def identity(value)
-      value.sub(/\Afootlight:/, "http://kg.footlight.io/resource/")
-    end
-
     def import_group(group)
       urls = group.map(&:discovered_url)
-      keys = group.map { |candidate| identity(candidate.proposed_rdf_uri) }.uniq
-      raise Invalid, "Incompatible pairing identities" unless keys.one?
-      pages = @website.webpages.where(url: urls).lock.to_a
-      pages.each do |page|
-        candidate = group.find { |entry| entry.discovered_url == page.url }
-        raise Invalid, "Existing URL class, language or identity conflicts with discovery" unless
-          page.rdfs_class.name == "Event" && page.language == candidate.language
-      end
-      stored_keys = pages.map(&:rdf_uri).uniq
-      raise Invalid, "Existing bilingual RDF identities conflict" if stored_keys.size > 1
-      unless pages.size == 2 && group.size == 2
-        raise Invalid, "Existing RDF identity disagrees with the proposed key" if pages.any? && identity(stored_keys.first) != keys.first
-      end
-      # Include CURIE owners and foreign websites. Never silently join a third
-      # page, reassign an old identity, or merge two already distinct Events.
-      aliases = (keys + stored_keys.map { |key| identity(key) }).uniq.flat_map do |key|
-        [key, key.sub("http://kg.footlight.io/resource/", "footlight:")]
-      end.uniq
-      owners = Webpage.where(rdf_uri: aliases).lock.to_a
-      # Switching back to one language preserves the previous counterpart.
-      owners.each do |owner|
-        next if owner.website_id == @website.id && urls.include?(owner.url)
-        same_event = owner.website_id == @website.id && owner.rdfs_class.name == "Event" &&
-          group.size == 1 && owner.language != group.first.language && pages.one?
-        raise Invalid, "RDF identity already has an unrelated owner" unless same_event
-      end
-      raise Invalid, "RDF identity has duplicate language owners" if owners.group_by(&:language).values.any? { |entries| entries.size > 1 }
-      key = stored_keys.first || owners.first&.rdf_uri || keys.first
+      resolved = resolve_group(group, lock: true)
+      raise Invalid, resolved[:blockers].join(", ") if resolved[:blockers].any?
+      pages, key = resolved.values_at(:pages, :rdf_uri)
+      raise Invalid, "RDF ownership changed during reconciliation" unless group.all? { |candidate| @resolved_identities[candidate.discovered_url] == key }
       event_class = RdfsClass.find_by!(name: "Event")
       group.each do |candidate|
         next if pages.any? { |page| page.url == candidate.discovered_url }
@@ -321,7 +352,10 @@ module ResourceLists
     end
 
     def apply_exclusions
-      @website.resource_list_exclusions.where(url: @held.keys).delete_all
+      @website.resource_list_exclusions.where(url: @held.keys - @reviewed_date_holds).delete_all
+      # Keep an expired provenance receipt so a later verified recovery can
+      # reverse policy archival without treating a review hold as suppression.
+      @website.resource_list_exclusions.where(url: @reviewed_date_holds).update_all(retry_at: Time.current)
       @excluded.each do |url, entry|
         candidate = entry.fetch(:candidate)
         unless entry[:receipt]
@@ -349,7 +383,7 @@ module ResourceLists
               page.fetch("results").fetch("Webpage URL List").fetch("values")
                 .zip(page.fetch("results").fetch("URI List").fetch("values"))
             end.uniq.reject { |url, _key| @excluded.key?(url) }
-            values = pairs.map { |pair| pair[label == "URI List" ? 1 : 0] }
+            values = pairs.map { |url, key| label == "URI List" ? (@resolved_identities[url] || key) : url }
           end
           statement = Statement.lock.find(captures.first.fetch("results").fetch(label).fetch("statement_id"))
           next if label == "RDF Class" # fixed class configuration stays untouched
@@ -357,10 +391,14 @@ module ResourceLists
           stamp = Time.current.floor(6)
           index = @snapshot.to_h.fetch("proofs").find { |proof| proof["webpage_id"] == captures.first.fetch("webpage_id") && proof["kind"] == "sitemap_index" }
           primary = index ? index.fetch("fetch") : captures.first.fetch("fetch")
-          dependencies = captures.map { |capture| capture.fetch("fetch") }.uniq.reject { |fetch| fetch == primary }
+          documents = captures.flat_map do |capture|
+            evidence = capture.fetch("fetch_provenance", {})
+            [capture.fetch("fetch"), evidence["primary"], *Array(evidence["dependencies"])].compact
+          end
+          dependencies = documents.uniq.reject { |fetch| fetch == primary }
           proof = { recorded_at: stamp.utc.iso8601(6), result: "saved", primary: primary,
             dependencies: dependencies.first(Statements::FetchProvenance::MAX_DEPENDENCIES),
-            dependencies_incomplete: dependencies.size > Statements::FetchProvenance::MAX_DEPENDENCIES,
+            dependencies_incomplete: dependencies.size > Statements::FetchProvenance::MAX_DEPENDENCIES || captures.any? { |capture| capture.dig("fetch_provenance", "dependencies_incomplete") },
             resource_list_refresh_run_id: @run.id, discovery_snapshot_digest: @snapshot.digest }
           statement.update!(cache: JSON.generate(values), cache_refreshed: stamp, status: "ok",
             fetch_provenance: { saved: proof, attempt: proof })

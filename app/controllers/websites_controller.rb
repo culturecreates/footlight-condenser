@@ -11,7 +11,7 @@ class WebsitesController < ApplicationController
 
   # POST /websites/:id/copy_for_qa — creates a disabled, unpublished website.
   def refresh_resource_lists
-    return redirect_to edit_website_path(@website), alert: "Save a ResourceList refresh plan first.", status: :see_other unless
+    return redirect_to edit_website_path(@website), alert: "Enable automatic pairing or past-event handling in Website settings first.", status: :see_other unless
       @website.coordinated_resource_list_refresh?
     CoordinatedResourceListRefreshJob.perform_later(@website.id)
     redirect_to website_path(@website), notice: "ResourceList collection and event import queued.", status: :see_other
@@ -101,10 +101,11 @@ class WebsitesController < ApplicationController
   # GET /websites/:id/check_pairing — uses saved selected ResourceList caches.
   # Available before and after AddWebpages. No fetching, import or persistence.
   def check_pairing
-    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+    unless @website.coordinated_resource_list_refresh? || Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
       return head :forbidden
     end
 
+    @pairing_refresh_run = @website.resource_list_refresh_runs.order(id: :desc).first
     @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
     @live_pairing_preview = ResourceLists::DiagnosticPairingPreview.call(
       website: @website, run: ResourceListTestRun.latest_for(@website))
@@ -202,7 +203,7 @@ class WebsitesController < ApplicationController
   # POST /websites/:id/review_pairing — records reviewer metadata only.
   # It never changes Webpages, statements, ResourceLists or RDF identity.
   def review_pairing
-    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+    unless @website.coordinated_resource_list_refresh? || Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
       return head :forbidden
     end
 
@@ -613,7 +614,7 @@ class WebsitesController < ApplicationController
 
   # Never trust parameters from the scary internet, only allow the white list through.
   def website_params
-    params.require(:website).permit(:name, :seedurl, :graph_name, :default_language, :schedule_every_days, :schedule_time, :last_refresh, :distillator_mode, :pairing_verification_mode, :monitorable, :resource_list_refresh_plan, :auto_pair_events, :exclude_past_events, :resource_list_language_mode)
+    params.require(:website).permit(:name, :seedurl, :graph_name, :default_language, :schedule_every_days, :schedule_time, :last_refresh, :distillator_mode, :pairing_verification_mode, :monitorable, :resource_list_refresh_plan, :auto_pair_events, :exclude_past_events, :resource_list_language_mode, :resource_list_pairing_mode)
   end
 
   def configure_dashboard

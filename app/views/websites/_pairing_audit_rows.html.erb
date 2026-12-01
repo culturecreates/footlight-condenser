@@ -1,11 +1,12 @@
 <% table.rows.each do |row| %>
   <% detail_id = "pairing-#{mode}-detail-#{table.page}-#{row[:index]}" %>
   <% en_item = row[:en].one? ? row[:en].first : nil %>
+  <% operation_item = en_item || (row[:fr].one? ? row[:fr].first : nil) %>
   <% decision = en_item && @pairing_decisions[en_item[:url]] %>
   <% reviewed = decision && decision.action != "automatic" %>
   <% review_status = reviewed && @pairing_review_statuses[decision.en_url] %>
   <% flagged = row[:review_flags].any? || review_status&.status == "needs_revalidation" %>
-  <% natural_position = mode != "keyed" %>
+  <% natural_position = %w[observed observed_date].include?(mode) || row[:status] == "visual_only" %>
   <tr class="website-index-row pairing-review-row" data-review-flagged="<%= flagged %>">
     <td class="website-index-number"><%= row[:index] %></td>
     <% %i[en fr].each do |language| %>
@@ -119,6 +120,9 @@
               <p>Sorting does not infer a correspondence. Inspect saved dates and choose a French counterpart deliberately.</p>
             <% end %>
           <% end %>
+          <% if operation_item && @pairing_refresh_run&.details&.fetch("held_candidates", {})&.key?(operation_item[:url]) %>
+            <%= button_to "Check Dates again", retry_resource_list_dates_website_path(@website), method: :post, params: { candidate_url: operation_item[:url] } %>
+          <% end %>
           <% if row[:key].present? %><p>Candidate key: <code class="pairing-review-long"><%= row[:key] %></code></p><% end %>
           <% if row[:identity_note].present? %>
             <p><strong>Identity preservation:</strong> <%= row[:identity_note] %>.
@@ -137,13 +141,13 @@
           <% if %w[observed observed_date].include?(mode) %>
             <p>Observed entries are evidence, not reviewed URL pairs. Review against the selected URL List inventory before confirming any counterpart.</p>
           <% elsif en_item %>
-            <p>To review a pair, deliberately select its French counterpart; list position is not a suggestion.</p>
+            <p>The French counterpart is proposed from the selected correspondence. Confirm it or choose a different page; refresh rechecks Dates and RDF ownership.</p>
             <%= form_with url: review_pairing_website_path(@website), method: :post, class: "pairing-review-operation" do |form| %>
               <%= form.hidden_field :en_url, value: en_item[:url] %>
               <%= form.hidden_field :inventory_digest, value: @pairing_digest %>
               <div><%= form.label :fr_url, "French counterpart", for: "pairing-fr-#{detail_id}" %>
                 <%= form.text_field :fr_url,
-                  value: decision&.action == "pair" ? decision.fr_url : (mode == "keyed" && row[:fr].one? ? row[:fr].first[:url] : nil),
+                  value: decision&.action == "pair" ? decision.fr_url : (%w[natural keyed].include?(mode) && row[:fr].one? ? row[:fr].first[:url] : nil),
                   list: "pairing-fr-candidates", id: "pairing-fr-#{detail_id}" %></div>
               <div><%= form.label :reviewer, "Reviewer", for: "pairing-reviewer-#{detail_id}" %>
                 <%= form.text_field :reviewer, value: @pairing_reviewer || decision&.reviewer,
@@ -152,7 +156,7 @@
                 <%= form.select :review_action,
                   [["Choose action", ""], ["Review pair", "pair"], ["Mark unpaired", "unpair"], ["Restore automatic", "automatic"]],
                   {}, required: true, id: "pairing-action-#{detail_id}" %></div>
-              <%= form.submit "Save review note" %>
+              <%= form.submit "Save pairing decision" %>
             <% end %>
           <% else %>
             <p>Manual review requires exactly one English candidate.</p>

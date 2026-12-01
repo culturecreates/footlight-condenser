@@ -1,11 +1,17 @@
 # Dynamic discovery: one inventory for collection and bilingual verification
 
-## Ordinary refresh and import are now available by explicit configuration
+## Ordinary DSL-driven refresh and import
 
 See [coordinated refresh](coordinated-resource-list-refresh.md) for the implemented
 write path, resumable Dates checks, identity-preserving import, review holds and
 Place des Arts setup. Missing Dates or archive dates alone never exclude a page.
-The diagnostic contract below remains read-only and cannot authorize imports.
+Ordinary lists need no collection-plan JSON: their existing DSL supplies links
+and order. The shared natural/keyed comparison and existing review journal feed
+identity-safe import. Only additional traversal needs explicit configuration.
+
+The historical pagination diagnostic contract below remains read-only and cannot
+authorize imports. Its adapter restrictions apply to explicit extra traversal,
+not ordinary DSL execution.
 
 ## Diagnostic collection on the integration branch
 
@@ -15,7 +21,7 @@ scheduled refresh/import behavior remain unchanged. No migration is required.
 
 The new path executes a real bounded collection, rather than an offline probe:
 
-1. Validate a plan for every relevant ResourceList, including explicitly linked
+1. Validate optional additional traversal for relevant ResourceLists, including explicitly linked
    ResourceList websites. Pin the currently selected URL, URI and RDF Class Sources
    and expanded library instructions before fetching anything.
 2. Fetch each observed page once through the normal fetch/cache pipeline, forcing
@@ -27,7 +33,7 @@ The new path executes a real bounded collection, rather than an offline probe:
    missing Next link, empty response or challenge cannot certify completion.
 5. Save the diagnostic's immutable **DiscoverySnapshot**. Exact duplicate sightings
    retain every source/page/position receipt. Conflicting URL/key mappings fail.
-6. Reuse the existing keyed comparison to display EN/FR candidates. A complete,
+6. Reuse the selected existing natural/keyed comparison to display EN/FR candidates. A complete,
    current bilingual snapshot can feed **independent Event Dates verification**
    through the existing Strict job, before Event Webpages exist.
 

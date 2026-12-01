@@ -30,7 +30,7 @@ class ResourceLists::PairingComparisonTest < ActiveSupport::TestCase
   test "natural mode preserves each language's source order without promising a translation" do
     result = compare(mode: :natural)
     assert_equal "comparison_ready", result.status
-    assert_equal ["visual_only", "visual_only"], result.rows.map { |r| r[:status] }
+    assert_equal ["candidate_pair", "candidate_pair"], result.rows.map { |r| r[:status] }
     assert_equal [EN_A, EN_B], result.rows.map { |r| r[:en].first[:url] }
     assert_equal [FR_B, FR_A], result.rows.map { |r| r[:fr].first[:url] }
     assert_equal %w[1 2], result.rows.map { |r| r[:en].first[:page] }
@@ -153,4 +153,14 @@ class ResourceLists::PairingComparisonTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { compare(mode: :natural, expected_pages: [%w[en 1]]) }
     assert_raises(ArgumentError) { compare(mode: :unknown) }
   end
+  test "natural overlap keeps the first DSL position and every occurrence without shifting later pairs" do
+    source = pages
+    source[%w[en 2]][:cards] << { key: "A", url: EN_A }
+    result = compare(mode: :natural, pages: source)
+    assert_equal [EN_A, EN_B], result.rows.map { |row| row[:en].first[:url] }
+    assert_equal 2, result.counts["en"]
+    assert_equal [{ page: "1", position: 1 }, { page: "2", position: 2 }], result.rows.first[:en].first[:occurrences]
+    refute result.import_authorized
+  end
+
 end

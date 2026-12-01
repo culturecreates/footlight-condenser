@@ -114,16 +114,16 @@
       </details>
     </section>
   <% end %>
-  <h2>Saved ResourceList audit</h2>
-  <p>Historical selected Statement caches; separate from the recent live test above.</p>
-  <% primary_mode = @pairing_audit.keyed ? "keyed" : "natural" %>
+  <h2>ResourceList reconciliation</h2>
+  <p>Correspondence from the selected DSL, current review decisions and the latest completed collection. Checking this page performs no fetch or import.</p>
+  <% primary_mode = ResourceLists::PairingComparison.for_audit(website: @website, audit: @pairing_audit)&.mode || "natural" %>
   <% primary_table = @pairing_tables[primary_mode] %>
   <p><strong><% if primary_table %>
-      <%= primary_table.total_rows %> <%= primary_mode == "natural" ? "source positions" : "keyed pairing rows" %> ·
-      <%= primary_mode == "natural" ? "Saved URI-key pairing not assessed" : "#{primary_table.issue_counts.fetch("needs_review")} pairing issues flagged" %>
+      <%= primary_table.total_rows %> <%= primary_mode == "natural" ? "ordered pairing proposals" : "keyed pairing rows" %> ·
+      <%= primary_table.issue_counts.fetch("needs_review") %> pairing issues flagged
     <% else %>
       <%= @pairing_audit.status.humanize %>
-    <% end %></strong> · Saved ResourceLists only. <strong>Discovery completeness unverified · Import disabled.</strong></p>
+    <% end %></strong> · Proposals only. <strong>Refresh verifies Dates and RDF ownership before import.</strong></p>
   <% if @pairing_audit.warnings.any? %>
     <details id="pairing-warnings" <%= "open" unless @pairing_audit.status == "ready_for_visual_check" %>>
       <summary>Input warnings (<%= @pairing_audit.warnings.size %>)</summary>
@@ -174,7 +174,7 @@
 
   <% visual_mode = visual_order == "date" ? "observed_date" : "observed" %>
   <% visual_label = visual_order == "date" ? "Observed events ordered by saved date" : "Observed website order (pre-DSL)" %>
-  <% [["keyed", "Pairing by URI key"], [visual_mode, visual_label], ["natural", "Saved URL List order (post-DSL diagnostic)"]].each do |mode, label| %>
+  <% [["keyed", "Pairing by URI key"], [visual_mode, visual_label], ["natural", "Pairing by preserved URL List order"]].each do |mode, label| %>
     <% comparison = @pairing_audit.public_send(mode) %>
     <% next unless comparison %>
     <% table = @pairing_tables.fetch(mode) %>
@@ -188,7 +188,7 @@
       <p><%= mode == "keyed" ? "Matching cached URI keys are proposed pairs, not verified translations." :
         (mode == "observed" ? "Original href XPath order captured before DSL transformations, independently for each language; positions are not pairings." :
           (mode == "observed_date" ? "Languages are independently sorted by saved Event Dates; missing dates appear last. Equal dates do not establish identity." :
-          "Saved post-DSL URL positions, NOT necessarily original website order. Positions are not pairings.")) %></p>
+          "The preserved URL List DSL order proposes natural counterparts. Missing pages, Date disagreements and RDF conflicts require reconciliation before import.")) %></p>
       <% if mode == visual_mode && @pairing_audit.observed %>
         <p><strong>Order:</strong>
           <% if visual_order == "date" %>
@@ -292,8 +292,7 @@
   <section id="pairing-import-manifest">
     <details>
       <summary><strong>Pre-import technical preview</strong> · <%= @pairing_import_manifest.entries.size %> reviewed decisions · <%= pluralize(@pairing_import_manifest.blockers.size, "blocker") %></summary>
-    <p><strong>Import authorized: No.</strong> This is an identity and impact preview only. Independent
-      pagination completeness has not been established, and no Webpage is created or changed.</p>
+    <p><strong>Import authorized: No.</strong> This is an identity and impact preview only. This GET never creates or changes Webpages. Refresh collects the DSL inventory, applies current reviewed correspondence, and rechecks Dates and RDF owners before writing.</p>
     <p><strong>Manifest:</strong> <%= @pairing_import_manifest.status.humanize %> ·
       <%= @pairing_import_manifest.entries.size %> reviewed decisions ·
       <%= @pairing_import_manifest.unreviewed_en_count %> EN and
@@ -328,9 +327,9 @@
     <p><strong>Saved URI-key comparison unavailable.</strong>
       <% if @pairing_audit.warnings.any? %><a href="#pairing-warnings">See the saved-list warnings</a> for the causes.<% end %>
       <% unless @live_pairing_preview %>Run Test ResourceLists to see fresh, read-only key candidates.<% end %>
-      No import or reviewed decision is inferred from list positions.</p>
+      Natural correspondence remains available from preserved URL List order; explicit keys replace positional correspondence when selected.</p>
   <% end %>
 
-  <p>GET Check pairing does not modify data. POST Save review note changes only the append-only pairing review journal; no data is refreshed, imported, archived or published, and no RDF identity is changed.
-    Inventory completeness and identity compatibility still require independent verification.</p>
+  <p>GET Check pairing does not modify data. POST Save pairing decision changes only the append-only pairing review journal; no data is refreshed, imported, archived or published, and no RDF identity is changed.
+    The next ordinary refresh applies current reviewed correspondence and independently verifies Dates and identity compatibility.</p>
 </section>

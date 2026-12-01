@@ -7,6 +7,19 @@ The integration is a QA/review candidate, not production authorization.
 No deployed website, migration evidence, Source, Statement or schedule was
 changed while consolidating the code.
 
+## Current ordinary workflow: DSL order, keys and reviewed import
+
+The [current write-path contract](coordinated-resource-list-refresh.md) is the
+operator reference. Existing DSL alone defines links and order. Ordinary lists
+need no collection-plan JSON; only additional traversal requires configuration.
+The existing natural/keyed reconciliation and review journal now feed the same
+identity-safe importer. Missing counterparts, ordering disruptions, Date issues
+and RDF conflicts remain visible there. Reviewed Statements and established Event
+identities remain authoritative through reversible language changes.
+
+The dated sections below record earlier milestones and test evidence; their
+mandatory-plan and diagnostic-only boundaries are superseded by this contract.
+
 ## November 30 completion: opt-in ordinary refresh and import
 
 [The current write-path contract](coordinated-resource-list-refresh.md) supersedes

@@ -7,6 +7,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
 
   setup do
     @site = Website.create!(name: "Bilingual QA", seedurl: "paired-qa", graph_name: "https://example.org/graph", default_language: "en")
+    @site.update!(resource_list_pairing_mode: "keyed")
     @event_class = RdfsClass.find_or_create_by!(name: "Event")
     @list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
     @urls = { "en" => %w[https://example.org/en/b https://example.org/en/a],
@@ -209,7 +210,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "reordered bilingual lists show positional differences without false review or identity conflicts" do
+  test "keyed correspondence remains valid while contradictory natural proposals are flagged" do
     %w[en fr].each do |language|
       @urls.fetch(language).zip(@rdf.fetch(language)).each do |url, rdf_uri|
         Webpage.create!(website: @site, rdfs_class: @event_class, language: language, url: url, rdf_uri: rdf_uri)
@@ -219,9 +220,9 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     get check_pairing_website_path(@site)
     assert_response :success
     assert_select "#check-pairing-keyed .pairing-review-row[data-review-flagged='false']", count: 2
-    assert_select "#check-pairing-natural .pairing-review-row[data-review-flagged='false']", count: 2
-    assert_select "#check-pairing-natural .pairing-review-detail-row", text: /Different stored RDF URIs at this position/
-    assert_select "#check-pairing-natural .pairing-review-row .pairing-review-flag", count: 0
+    assert_select "#check-pairing-natural .pairing-review-row[data-review-flagged='true']", count: 2
+    assert_select "#check-pairing-natural .pairing-review-detail-row", text: /existing.identity.conflict/i
+    assert_select "#check-pairing-natural .pairing-review-row .pairing-review-flag", count: 2
     assert_match(/2 of 2 comparable positions have different stored RDF URIs/, response.body)
     assert_equal before, [Webpage.count, Statement.count, Source.count, PairingReviewDecision.count]
   end
@@ -320,7 +321,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert result.warnings.any? { |warning| warning.include?("not aligned") }
   end
 
-  test "numbered ResourceList pages are compared 2 before 10 while preserving card order" do
+  test "separate ResourceList definitions preserve their configured order rather than guessing from URL numbers" do
     [10, 2].each do |number|
       page = Webpage.create!(website: @site, rdfs_class: @list_class, language: "en",
         url: "https://example.org/en/calendar?page=#{number}", rdf_uri: "urn:list:en:#{number}")
@@ -330,7 +331,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
         cache: JSON.generate(["https://example.org/en/page-#{number}"]), cache_refreshed: Time.current)
     end
     result = ResourceLists::StoredPairingAudit.call(website: @site)
-    assert_equal %w[b a page-2 page-10],
+    assert_equal %w[b a page-10 page-2],
       result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
     assert result.warnings.any? { |w| w.include?("not verified live traversal") }
   end
@@ -347,7 +348,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal ["en"], result.sources.map { |item| item[:language] }
   end
 
-  test "path-numbered ResourceLists preserve numerical order" do
+  test "path numbering does not reorder separately configured ResourceList definitions" do
     root = @site.webpages.where(language: "en", rdfs_class: @list_class).first
     root.update!(url: root.url + "/")
     [10, 2].each do |number|
@@ -359,10 +360,10 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
         cache: JSON.generate(["https://example.org/en/path-#{number}"]), cache_refreshed: Time.current)
     end
     result = ResourceLists::StoredPairingAudit.call(website: @site)
-    assert_equal %w[b a path-2 path-10], result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
+    assert_equal %w[b a path-10 path-2], result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
   end
 
-  test "query-numbered ResourceLists retain filter grouping and numerical order" do
+  test "query numbering and filters do not reorder configured ResourceList definitions" do
     [10, 2].each do |number|
       page = Webpage.create!(website: @site, rdfs_class: @list_class, language: "en",
         url: "https://example.org/en/calendar?category=dance&page=#{number}", rdf_uri: "urn:list:filtered:#{number}")
@@ -372,7 +373,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
         cache: JSON.generate(["https://example.org/en/filtered-#{number}"]), cache_refreshed: Time.current)
     end
     result = ResourceLists::StoredPairingAudit.call(website: @site)
-    assert_equal %w[b a filtered-2 filtered-10], result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
+    assert_equal %w[b a filtered-10 filtered-2], result.natural.rows.map { |row| row[:en].first[:url].split("/").last }
   end
 
   test "missing paired refresh timestamps disables keys while preserving URL-only comparison" do
@@ -528,14 +529,15 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert audit.warnings.any? { |warning| warning.include?("Different saved EN/FR Dates") }
   end
 
-  test "post-import RDF identity disagreement is flagged without changing the Webpage" do
+  test "an existing RDF owner remains authoritative when its proposed key changes" do
     page = Webpage.create!(website: @site, rdfs_class: @event_class, language: "en",
       url: @urls.fetch("en").last, rdf_uri: "urn:unexpected:identity")
     result = ResourceLists::StoredPairingAudit.call(website: @site)
     row = result.keyed.rows.find { |entry| entry[:key] == "urn:event:a" }
-    assert_equal "stored_identity_disagrees_with_uri_list", row[:status]
+    assert_equal "candidate_pair", row[:status]
+    assert_match(/preserved RDF identity/, row[:identity_note])
     assert_equal "urn:unexpected:identity", page.reload.rdf_uri
-    assert result.warnings.any? { |message| message.include?("Stored RDF identity differs") }
+    assert result.warnings.any? { |message| message.include?("preserve authoritative identities") }
   end
   test "audit UI filters, pages and exports without changing event identity" do
     source = Statement.joins(source: :property)
@@ -649,15 +651,14 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
     ResourceLists::PairingReview.call(website: @site, en_url: en, fr_url: fr,
       action: "pair", reviewer: "QA", expected_digest: digest)
-    # Changing a selected cache timestamp invalidates old form submissions,
-    # but does not discard a previously reviewed decision.
+    # An unchanged correspondence survives a new capture timestamp.
     url_statement = Statement.joins(source: :property).where(properties: { label: "Webpage URL List" }).first
     url_statement.update!(cache_refreshed: 2.seconds.from_now)
     assert_equal "pair", PairingReviewDecision.latest_for(@site).fetch(en).action
     get check_pairing_website_path(@site)
     assert_response :success
-    assert_select "#pairing-reviewed-decisions", text: /Needs revalidation/
-    assert_select "#pairing-reviewed-decisions", text: /Selected-list snapshot changed since review/
+    assert_select "#pairing-reviewed-decisions", text: /Current review/
+    assert_equal digest, ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
     new_digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
     assert_difference "PairingReviewDecision.count", 1 do
       post review_pairing_website_path(@site), params: {
@@ -688,7 +689,8 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
       }
       assert_response :see_other
     end
-    Statement.joins(source: :property).where(properties: { label: "Webpage URL List" }).first.update!(cache_refreshed: 1.minute.from_now)
+    changed = Statement.joins(source: :property).where(properties: { label: "Webpage URL List" }).first
+    changed.update!(cache: JSON.generate(JSON.parse(changed.cache).reverse), cache_refreshed: 1.minute.from_now)
     assert_no_difference "PairingReviewDecision.count" do
       post review_pairing_website_path(@site), params: {
         review_action: "unpair", en_url: en, inventory_digest: digest, reviewer: "QA"
@@ -824,5 +826,40 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     assert_equal 1, PairingReviewDecision.where(website: @site).count
   end
 
+
+  test "natural strict diagnostics and their currency follow reviewed correspondence rather than URI grouping" do
+    @site.update!(resource_list_pairing_mode: "natural")
+    audit = ResourceLists::StoredPairingAudit.call(website: @site)
+    before = ResourceLists::StrictPairingVerification.current_digest(@site, audit: audit)
+    token = ResourceLists::PairingReview.inventory_digest(audit)
+    ResourceLists::PairingReview.call(website: @site, en_url: @urls["en"].first, fr_url: @urls["fr"].last,
+      action: "pair", reviewer: "QA", expected_digest: token)
+    after = ResourceLists::StrictPairingVerification.current_digest(@site)
+    refute_equal before, after
+    assert_equal @urls["fr"].last, ResourceLists::StoredPairingAudit.call(website: @site).natural.rows.find { |row| row[:review_action] == "pair" }[:fr].first[:url]
+  end
+
+  test "authenticated production operators can reconcile an opted in normal workflow" do
+    @site.update!(auto_pair_events: true)
+    ApplicationController.any_instance.stubs(:authenticate).returns(true)
+    Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("production"))
+    Distillator::TransitionRuntime.stubs(:staging?).returns(false)
+    get check_pairing_website_path(@site)
+    assert_response :success
+    token = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @site))
+    assert_difference "PairingReviewDecision.count", 1 do
+      post review_pairing_website_path(@site), params: { review_action: "pair", en_url: @urls["en"].first,
+        fr_url: @urls["fr"].last, reviewer: "Operator", inventory_digest: token }
+      assert_response :see_other
+    end
+  end
+
+  test "unconfigured production diagnostics retain their previous access boundary" do
+    ApplicationController.any_instance.stubs(:authenticate).returns(true)
+    Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("production"))
+    Distillator::TransitionRuntime.stubs(:staging?).returns(false)
+    get check_pairing_website_path(@site)
+    assert_response :forbidden
+  end
 
 end

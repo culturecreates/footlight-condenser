@@ -15,14 +15,36 @@ module ResourceLists
       :missing_pages, :extra_pages, :unverified_pages, :empty_languages,
       :inventory_authoritative, :import_authorized, keyword_init: true)
 
-    def self.call(pages:, expected_pages:, mode:, metadata_by_url: {})
-      new(pages: pages, expected_pages: expected_pages, mode: mode,
-        metadata_by_url: metadata_by_url).call
+    def self.for_audit(website:, audit:)
+      mode = website.resource_list_pairing_mode
+      if mode == "auto"
+        keys = LANGUAGES.map do |language|
+          audit.sources.select { |source| source[:language] == language && source[:keyed] }
+            .flat_map { |source| source.fetch(:cards, []).map { |card| card[:key].presence } }.compact
+        end
+        supplied = audit.sources.any? { |source| source[:pairing_keys_supplied] }
+        mode = supplied || (keys.first & keys.last).any? ? "keyed" : "natural"
+      end
+      audit.respond_to?(mode) ? audit.public_send(mode) : audit.keyed
     end
 
-    def initialize(pages:, expected_pages:, mode:, metadata_by_url:)
+    # The URI shortcut mints URL-derived identities; custom URI DSL supplies
+    # correspondence keys, even when none currently match the other language.
+    def self.supplied_keys?(source)
+      return false unless source
+      steps = Dsl::LibraryExpander.call(source.algorithm_value.to_s).fetch(:steps)
+      steps.none? { |step| step.partition("=").first == "uri" }
+    end
+
+    def self.call(pages:, expected_pages:, mode:, metadata_by_url: {}, allow_single_language: false)
+      new(pages: pages, expected_pages: expected_pages, mode: mode,
+        metadata_by_url: metadata_by_url, allow_single_language: allow_single_language).call
+    end
+
+    def initialize(pages:, expected_pages:, mode:, metadata_by_url:, allow_single_language: false)
       @pages, @expected_pages, @mode = pages, expected_pages, mode.to_s
       @metadata_by_url = metadata_by_url
+      @allow_single_language = allow_single_language
     end
 
     def call
@@ -65,11 +87,13 @@ module ResourceLists
         end
       end
 
+      records.transform_values! { |items| entries_for(items, items.map { |item| item[:url] }.uniq) } if @mode == "natural"
       empty_languages = LANGUAGES.select { |language| records.fetch(language).empty? }
       valid_capture = missing.empty? && extra.empty? && unverified.empty? &&
         empty_languages.empty? && errors.empty?
 
       rows = @mode == "keyed" ? keyed_rows(records, errors) : natural_rows(records)
+      rows.each { |row| row[:single_language] = true } if @allow_single_language && @expected_pages.map(&:first).uniq.one?
       status = if errors.any?
         "invalid_records"
       elsif !valid_capture
@@ -95,7 +119,7 @@ module ResourceLists
           @expected_pages.uniq.size == @expected_pages.size &&
           @expected_pages.all? { |tuple| tuple.is_a?(Array) && tuple.size == 2 &&
             LANGUAGES.include?(tuple.first) && (tuple.last.is_a?(String) || tuple.last.is_a?(Integer)) } &&
-          @expected_pages.map(&:first).uniq.sort == LANGUAGES
+          (@allow_single_language || @expected_pages.map(&:first).uniq.sort == LANGUAGES)
         raise ArgumentError, "Expected ordered, unique EN/FR page tuples"
       end
     end
@@ -131,7 +155,7 @@ module ResourceLists
     def natural_rows(records)
       length = records.values.map(&:length).max.to_i
       Array.new(length) do |index|
-        { index: index + 1, key: nil, status: "visual_only",
+        { index: index + 1, key: nil, status: @mode == "natural" ? (records["en"][index] && records["fr"][index] ? "candidate_pair" : "unmatched") : "visual_only",
           en: records["en"][index] ? [records["en"][index]] : [],
           fr: records["fr"][index] ? [records["fr"][index]] : [] }
       end

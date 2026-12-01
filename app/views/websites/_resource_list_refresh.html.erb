@@ -17,17 +17,7 @@
           <details open>
             <summary>Dates or pairing review needed (<%= held.size %> pages)</summary>
             <p>These pages remain in discovery. Their existing records are retained; automatic pairing waits for review.</p>
-            <table>
-              <thead><tr><th>Page</th><th>Issue</th><th></th></tr></thead>
-              <tbody>
-                <% held.first(20).each do |url, issue| %>
-                  <tr><td><%= url %></td><td><%= issue %></td><td>
-                    <%= button_to "Check Dates again", retry_resource_list_dates_website_path(website), method: :post,
-                      params: { candidate_url: url } %>
-                  </td></tr>
-                <% end %>
-              </tbody>
-            </table>
+            <p><%= link_to "Reconcile held pages in Check pairing", check_pairing_website_path(website, status_filter: "needs_review") %></p>
           </details>
         <% end %>
       <% end %>

@@ -310,12 +310,16 @@ module Dsl
         new_url = resolve_url_only(code, arr, step: 'api')
         return new_url if abort_structure?(new_url)
 
+        @page_fetch&.before_fetch&.call(new_url)
         begin
           data = HTTParty.get(new_url)
         ensure
           if (observation = @page_fetch&.observation)
             code = data&.code
-            result = { status: (code.to_i.in?(200..299) ? :ok : :abort), body: data&.body, http_code: code }
+            result = { status: (code.to_i.in?(200..299) ? :ok : :abort), body: data&.body, http_code: code,
+              headers: data&.headers, wringer: { source_fetched_at: Time.current.iso8601(6), cache_hit: false, backend: "api" } }
+            @page_fetch.record_response(new_url, result)
+            @page_fetch.after_fetch&.call(result)
             observation.observe(Statements::FetchProvenance.document(new_url, result), primary: false)
           end
         end
@@ -728,12 +732,15 @@ module Dsl
     end
 
     def fetch_result_for(url:, render_js:, scrape_options:, observe: true)
+      @page_fetch&.before_fetch&.call(url)
       options, log_context = sanitized_scrape_options(scrape_options)
       result = if use_wringer_compatibility_client?(options)
         wringer_client.fetch(url: url, render_js: render_js, scrape_options: options)
       else
         fetch_result_from_cache(url: url, render_js: render_js, scrape_options: options, log_context: log_context)
       end
+      @page_fetch&.record_response(url, result)
+      @page_fetch&.after_fetch&.call(result)
       if @page_fetch && (!observe || @page_fetch.observation)
         provenance = Statements::FetchProvenance.document(url, result)
         @page_fetch.observation&.observe(provenance, primary: false) if observe

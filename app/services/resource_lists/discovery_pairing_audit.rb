@@ -5,7 +5,7 @@ module ResourceLists
   # discovery snapshot can feed the existing independent Dates verifier before
   # Webpages exist. Saved audit/review decisions remain a separate contract.
   class DiscoveryPairingAudit
-    Result = Struct.new(:keyed, :sources, :snapshot_digest, keyword_init: true)
+    Result = Struct.new(:keyed, :natural, :sources, :snapshot_digest, keyword_init: true)
 
     def self.call(website:, run:)
       snapshot = run&.details&.fetch("snapshot", nil)
@@ -25,7 +25,7 @@ module ResourceLists
             .zip(page.fetch("results").fetch("URI List").fetch("values"))
             .map { |url, key| { url: url, key: key } } }
       end
-      Result.new(keyed: preview.comparison, sources: sources, snapshot_digest: snapshot.fetch("digest"))
+      Result.new(keyed: preview.comparison, natural: preview.comparison, sources: sources, snapshot_digest: snapshot.fetch("digest"))
     rescue ArgumentError, KeyError, TypeError
       nil
     end

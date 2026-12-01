@@ -323,17 +323,17 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_empty @website.resource_list_exclusions
   end
 
-  test "an existing identity conflict rolls back earlier missing-page creations and exclusions" do
-    conflicting = @website.webpages.create!(url: event_url("en", "b"), language: "en", rdfs_class: @event_class,
-      rdf_uri: "urn:old:identity")
+  test "conflicting established identities stay held while unrelated valid pairs import" do
+    en = @website.webpages.create!(url: event_url("en", "b"), language: "en", rdfs_class: @event_class, rdf_uri: "urn:old:en")
+    fr = @website.webpages.create!(url: event_url("fr", "b"), language: "fr", rdfs_class: @event_class, rdf_uri: "urn:old:fr")
     capture
     probe(good_dates)
-    before = Statement.order(:id).pluck(:cache)
-    assert_no_difference("Webpage.count") do
-      assert_raises(ResourceLists::CoordinatedRefresh::Invalid) { refresh }
-    end
-    assert_equal before, Statement.order(:id).pluck(:cache)
-    assert_equal "urn:old:identity", conflicting.reload.rdf_uri
+    run = nil
+    assert_difference("Webpage.count", 2) { run = refresh }
+    assert_equal "imported_with_issues", run.status
+    assert_equal [en.url, fr.url].sort, run.details.fetch("held_candidates").keys.sort
+    assert_equal "urn:old:en", en.reload.rdf_uri
+    assert_equal "urn:old:fr", fr.reload.rdf_uri
     assert_empty @website.resource_list_exclusions
   end
 
@@ -402,8 +402,11 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     @website.pairing_review_decisions.create!(en_url: event_url("en", "a"), action: "unpair", reviewer: "reviewer")
     capture
     probe(good_dates)
-    assert_raises(ResourceLists::CoordinatedRefresh::Invalid) { refresh }
-    assert_empty @website.webpages.event_pages
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    assert_equal 2, @website.webpages.event_pages.count
+    assert_empty @website.webpages.where(url: [event_url("en", "a"), event_url("fr", "a")])
+    assert run.details.fetch("held_candidates").key?(event_url("en", "a"))
   end
 
   test "missing Dates and identical past archive dates never exclude or archive pages" do
@@ -501,6 +504,313 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal "imported", refresh.status
     assert_equal 2, @website.webpages.event_pages.count
     assert_equal 1, @website.webpages.event_pages.distinct.count(:rdf_uri)
+  end
+
+  def use_ordered_html
+    @website.sources.joins(:property).where(properties: { label: "Webpage URL List" }).update_all(algorithm_value: "xpath=//a/@href;ruby=$array.reverse")
+    @website.sources.joins(:property).where(properties: { label: "URI List" }).update_all(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    @website.update!(resource_list_refresh_plan: {}, resource_list_pairing_mode: "natural", auto_pair_events: true, exclude_past_events: false)
+    @date_values = {}
+    @probe = Object.new
+    values = @date_values
+    @probe.define_singleton_method(:call) do |website:, candidate:|
+      dates = values.fetch(candidate.discovered_url)
+      ResourceLists::EventDatesProbe::Result.new(status: dates.empty? ? "undated" : "dated", dates: dates, evidence: {})
+    end
+  end
+
+  def capture_ordered(fr: %w[bonjour salut], en: %w[hello hi])
+    { @fr => fr, @en => en }.each do |page, keys|
+      next unless @website.active_resource_list_language?(page.language)
+      # DSL reversal, not DOM order, defines the array used for correspondence.
+      body = "<html><body>#{keys.reverse.map { |key| "<a href='#{event_url(page.language, key)}'>Event</a>" }.join}</body></html>"
+      Distillator::FetchService.expects(:fetch_result).once.with { |**args| args[:url] == page.url }.returns(response(page.url, body))
+    end
+  end
+
+  def unique_ordered_dates
+    %w[bonjour hello].each { |key| @date_values[event_url(key == "bonjour" ? "fr" : "en", key)] = ["2027-03-01T20:00:00-05:00"] }
+    %w[salut hi].each { |key| @date_values[event_url(key == "salut" ? "fr" : "en", key)] = ["2027-03-02T20:00:00-05:00"] }
+  end
+
+  test "normal HTML lists need no collection plan and pair in post DSL order under existing owners" do
+    use_ordered_html
+    unique_ordered_dates
+    en = @website.webpages.create!(url: event_url("en", "hello"), language: "en", rdf_uri: "footlight:sitemap-calendar_reviewed-original", rdfs_class: @event_class)
+    property = Property.create!(rdfs_class: @event_class, label: "Title", uri: "urn:title")
+    source = @website.sources.create!(property: property, selected: true, language: "en", algorithm_value: "xpath=//h1")
+    manual = en.statements.create!(source: source, cache: "Reviewed title", manual: true, selected_individual: true, status: "ok")
+    before = manual.reload.attributes
+    capture_ordered
+    run = refresh
+    assert_equal "imported", run.status, run.details.inspect
+    assert_equal en.rdf_uri, @website.webpages.find_by!(url: event_url("fr", "bonjour")).rdf_uri
+    assert_equal [event_url("en", "hello"), event_url("en", "hi")], run.details.dig("snapshot", "pages").find { |page| page["language"] == "en" }.dig("results", "Webpage URL List", "values")
+    assert_equal before, manual.reload.attributes
+    assert_equal 2, @website.webpages.event_pages.distinct.count(:rdf_uri)
+    assert @website.resource_list_refresh_plan.keys.none? { |key| key.match?(/\A\d+\z/) }
+    capture_ordered
+    assert_no_difference("Webpage.count") { assert_equal "imported", refresh.status }
+  end
+
+  test "reviewed future Dates prevent past suppression and remain authoritative" do
+    use_ordered_html
+    unique_ordered_dates
+    @website.update!(exclude_past_events: true)
+    event = @website.webpages.create!(url: event_url("fr", "bonjour"), language: "fr", rdf_uri: "footlight:reviewed-date-owner", rdfs_class: @event_class,
+      archive_date: Time.current.next_year)
+    property = Property.create!(rdfs_class: @event_class, label: "Dates", uri: "urn:event:dates")
+    source = @website.sources.create!(property: property, selected: false, algorithm_value: "manual=unused")
+    statement = event.statements.create!(source: source, cache: JSON.generate(@date_values.fetch(event.url)), manual: true,
+      selected_individual: true, status: "ok")
+    before = statement.reload.attributes
+    @probe = Object.new
+    values = @date_values
+    @probe.define_singleton_method(:call) do |website:, candidate:|
+      old = candidate.discovered_url.end_with?("bonjour")
+      ResourceLists::EventDatesProbe::Result.new(status: old ? "undated" : "dated",
+        dates: old ? [] : values.fetch(candidate.discovered_url), evidence: old ? { past_event: { kind: "site_past_event_marker" } } : {})
+    end
+    capture_ordered
+    run = refresh
+    assert_equal "imported_with_issues", run.status, run.error_message
+    assert_match(/Reviewed Dates/, run.details.fetch("held_candidates").fetch(event.url))
+    assert_empty @website.resource_list_exclusions
+    assert event.reload.archive_date.future?
+    assert_equal before, statement.reload.attributes
+    assert_equal "footlight:reviewed-date-owner", event.rdf_uri
+    assert_nil @website.webpages.find_by(url: event_url("en", "hello"))
+    assert_equal 3, @website.webpages.event_pages.count
+  end
+
+  test "normal JSON URL DSL is executed without fetching an unused root or requiring XML" do
+    use_ordered_html
+    unique_ordered_dates
+    @website.sources.joins(:property).where(properties: { label: "Webpage URL List" }).each do |source|
+      language = source.language
+      source.update!(algorithm_value: "json_url=\"https://example.org/#{language}/api\";json=$json['events'];ruby=$array.flatten")
+      keys = language == "fr" ? %w[bonjour salut] : %w[hello hi]
+      url = "https://example.org/#{language}/api"
+      Distillator::FetchService.expects(:fetch_result).once.with { |**args| args[:url] == url }.returns(response(url, JSON.generate(events: keys.map { |key| event_url(language, key) })))
+    end
+    assert_equal "imported", refresh.status
+    assert_equal 2, @website.webpages.event_pages.distinct.count(:rdf_uri)
+  end
+
+  test "missing ordered counterpart holds natural proposals without inventing an offset pair" do
+    use_ordered_html
+    unique_ordered_dates
+    capture_ordered(fr: %w[bonjour], en: %w[hello hi])
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    assert_empty @website.webpages.event_pages
+    assert_equal 3, run.details.fetch("held_candidates").size
+    assert run.details.fetch("held_candidates").values.any? { |issue| issue.include?("ordering_disruption") }
+  end
+
+  test "natural date collisions require review even when all Dates are equal" do
+    use_ordered_html
+    unique_ordered_dates
+    @date_values.transform_values! { ["2027-03-01T20:00:00-05:00"] }
+    capture_ordered
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    assert_empty @website.webpages.event_pages
+    assert run.details.fetch("held_candidates").values.all? { |issue| issue.include?("ambiguous_dates") }
+  end
+
+  test "reviewed correspondence corrects ordering and survives an unchanged fresh collection" do
+    use_ordered_html
+    unique_ordered_dates
+    capture_ordered(en: %w[hi hello])
+    first = refresh
+    assert_equal "imported_with_issues", first.status
+    assert_empty @website.webpages.event_pages
+    audit = ResourceLists::StoredPairingAudit.call(website: @website)
+    digest = ResourceLists::PairingReview.inventory_digest(audit)
+    [["hello", "bonjour"], ["hi", "salut"]].each do |en, fr|
+      ResourceLists::PairingReview.call(website: @website, en_url: event_url("en", en), fr_url: event_url("fr", fr), action: "pair", reviewer: "QA", expected_digest: digest)
+    end
+    capture_ordered(en: %w[hi hello])
+    assert_equal "imported", refresh.status
+    assert_equal @website.webpages.find_by!(url: event_url("en", "hello")).rdf_uri, @website.webpages.find_by!(url: event_url("fr", "bonjour")).rdf_uri
+    capture_ordered(en: %w[hi hello])
+    assert_no_difference("Webpage.count") { assert_equal "imported", refresh.status }
+    statuses = ResourceLists::PairingReviewStatus.call(website: @website, audit: ResourceLists::StoredPairingAudit.call(website: @website), decisions: PairingReviewDecision.latest_for(@website))
+    assert statuses.values.all? { |value| value.status == "current_review" }
+  end
+
+  test "contradictory established natural owners are held and their Statements remain authoritative" do
+    use_ordered_html
+    unique_ordered_dates
+    en = @website.webpages.create!(url: event_url("en", "hello"), language: "en", rdf_uri: "footlight:sitemap-calendar_old-en", rdfs_class: @event_class)
+    fr = @website.webpages.create!(url: event_url("fr", "bonjour"), language: "fr", rdf_uri: "footlight:sitemap-calendar_old-fr", rdfs_class: @event_class)
+    capture_ordered
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    assert run.details.fetch("held_candidates").keys.include?(en.url)
+    assert_equal "footlight:sitemap-calendar_old-en", en.reload.rdf_uri
+    assert_equal "footlight:sitemap-calendar_old-fr", fr.reload.rdf_uri
+    assert_equal 1, @website.webpages.where(url: en.url).count
+  end
+
+  test "normal DSL XML collection has no required per-list configuration" do
+    @website.update!(resource_list_refresh_plan: {})
+    capture
+    probe(good_dates)
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal "keyed", run.details["pairing_mode"]
+    assert_equal 4, @website.webpages.event_pages.count
+    assert run.details.dig("snapshot", "proofs").all? { |proof| proof["kind"] == "dsl" }
+  end
+
+  test "explicit operator keys replace natural order without reordering DSL output" do
+    use_ordered_html
+    unique_ordered_dates
+    @website.update!(resource_list_pairing_mode: "keyed")
+    keys = { "bonjour" => "one", "hello" => "one", "salut" => "two", "hi" => "two" }
+    @website.sources.joins(:property).where(properties: { label: "URI List" }).update_all(
+      algorithm_value: "%%RL-URL%%;ruby=$array.map { |url| \"footlight:sitemap-calendar_\" + #{keys.inspect}.fetch(url.split('/').last) }")
+    capture_ordered(en: %w[hi hello])
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal "footlight:sitemap-calendar_one", @website.webpages.find_by!(url: event_url("en", "hello")).rdf_uri
+    assert_equal "footlight:sitemap-calendar_one", @website.webpages.find_by!(url: event_url("fr", "bonjour")).rdf_uri
+    assert_equal [event_url("en", "hi"), event_url("en", "hello")], run.details.dig("snapshot", "pages").find { |page| page["language"] == "en" }.dig("results", "Webpage URL List", "values")
+  end
+
+  test "unplanned natural workflow reverses one to two to one languages without changing old owners" do
+    use_ordered_html
+    unique_ordered_dates
+    @website.update!(default_language: "en", resource_list_language_mode: "single")
+    capture_ordered
+    assert_equal "imported", refresh.status
+    old = @website.webpages.event_pages.order(:id).pluck(:id, :url, :rdf_uri, :archive_date)
+    assert_equal 2, old.size
+    @website.update!(default_language: "fr", resource_list_language_mode: "bilingual")
+    capture_ordered
+    assert_equal "imported", refresh.status
+    assert_equal 4, @website.webpages.event_pages.count
+    @website.update!(resource_list_language_mode: "single")
+    capture_ordered
+    assert_equal "imported", refresh.status
+    assert_equal old, @website.webpages.where(id: old.map(&:first)).order(:id).pluck(:id, :url, :rdf_uri, :archive_date)
+    @website.update!(default_language: "en", resource_list_language_mode: "bilingual")
+    capture_ordered
+    assert_no_difference("Webpage.count") { assert_equal "imported", refresh.status }
+    assert_equal 2, @website.webpages.event_pages.distinct.count(:rdf_uri)
+  end
+
+  test "ambiguous supplied keys remain fully collected and held in the existing reconciliation" do
+    use_ordered_html
+    unique_ordered_dates
+    @website.update!(resource_list_pairing_mode: "keyed")
+    @website.sources.joins(:property).where(properties: { label: "URI List" }).update_all(algorithm_value: '%%RL-URL%%;ruby=$array.map { "footlight:sitemap-calendar_collision" }')
+    capture_ordered
+    run = refresh
+    assert_equal "complete_capture", run.details.dig("snapshot", "status")
+    assert_equal "imported_with_issues", run.status
+    assert_equal 4, run.details.fetch("held_candidates").size
+    assert_empty @website.webpages.event_pages
+    assert_equal "ambiguous", run.details.dig("reconciliation", "rows").first.fetch("status")
+  end
+
+  test "automatic correspondence never falls back to position for disjoint supplied keys" do
+    use_ordered_html
+    unique_ordered_dates
+    @website.update!(resource_list_refresh_plan: {})
+    @website.sources.joins(:property).where(properties: { label: "URI List" }).update_all(
+      algorithm_value: '%%RL-URL%%;ruby=$array.map { |url| "footlight:sitemap-calendar_custom_#{url.split("/").last}" }')
+    capture_ordered
+    run = refresh
+    assert_equal "imported_with_issues", run.status, run.error_message
+    assert_equal "keyed", run.details.fetch("pairing_mode")
+    assert_equal 4, run.details.fetch("held_candidates").size
+    assert_empty @website.webpages.event_pages
+  end
+
+  test "a changed ordered inventory requires revalidation rather than silently restoring automatic pairing" do
+    use_ordered_html
+    unique_ordered_dates
+    capture_ordered(en: %w[hi hello])
+    refresh
+    digest = ResourceLists::PairingReview.inventory_digest(ResourceLists::StoredPairingAudit.call(website: @website))
+    ResourceLists::PairingReview.call(website: @website, en_url: event_url("en", "hello"), fr_url: event_url("fr", "bonjour"), action: "pair", reviewer: "QA", expected_digest: digest)
+    capture_ordered
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    assert run.details.fetch("held_candidates").fetch(event_url("en", "hello")).include?("changed since review")
+    assert_empty @website.webpages.where(url: [event_url("en", "hello"), event_url("fr", "bonjour")])
+  end
+
+  test "default unplanned correspondence uses natural order when no shared keys are supplied" do
+    use_ordered_html
+    unique_ordered_dates
+    @website.update!(resource_list_refresh_plan: {})
+    assert_equal "auto", @website.resource_list_pairing_mode
+    capture_ordered
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal "natural", run.details["pairing_mode"]
+    assert_equal 2, @website.webpages.event_pages.distinct.count(:rdf_uri)
+  end
+
+  test "single language Date holds remain visible and retryable in the same reconciliation table" do
+    use_ordered_html
+    unique_ordered_dates
+    @website.update!(resource_list_language_mode: "single", default_language: "fr")
+    @date_values[event_url("fr", "bonjour")] = []
+    capture_ordered
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    audit = ResourceLists::StoredPairingAudit.call(website: @website)
+    table = ResourceLists::PairingAuditTable.call(comparison: ResourceLists::PairingComparison.for_audit(website: @website, audit: audit), filter: "needs_review")
+    assert_equal 1, table.filtered_count
+    assert_equal event_url("fr", "bonjour"), table.rows.first[:fr].first[:url]
+    assert_empty @website.webpages.where(url: event_url("fr", "bonjour"))
+    assert_empty @website.resource_list_exclusions
+  end
+
+  test "a confirmed Place ResourceList retains its own workflow on a bilingual Event website" do
+    use_ordered_html
+    unique_ordered_dates
+    RdfsClass.find_or_create_by!(name: "Place")
+    other = @website.webpages.create!(url: "https://example.org/places", language: "fr", rdf_uri: "urn:place-list", rdfs_class: @list_class)
+    source = @website.sources.create!(property: @properties.fetch("RDF Class"), selected: true, language: "fr", algorithm_value: "manual=Place")
+    statement = other.statements.create!(source: source, selected_individual: true, cache: "Place", status: "ok")
+    before = statement.reload.attributes
+    capture_ordered
+    assert_equal "imported", refresh.status
+    assert_equal before, statement.reload.attributes
+    refute ResourceLists::DiscoveryClass.coordinated_event_list?(other)
+  end
+
+  test "normal API DSL remains authoritative without fetching an unused ResourceList root" do
+    use_ordered_html
+    unique_ordered_dates
+    @website.sources.joins(:property).where(properties: { label: "Webpage URL List" }).each do |source|
+      language = source.language
+      source.update!(algorithm_value: "api=\"https://example.org/#{language}/api\";ruby=$array['events']")
+      keys = language == "fr" ? %w[bonjour salut] : %w[hello hi]
+      endpoint = "https://example.org/#{language}/api"
+      result = stub("API response", code: 200, body: JSON.generate(events: keys.map { |key| event_url(language, key) }), headers: {})
+      HTTParty.expects(:get).with(endpoint).once.returns(result)
+    end
+    Distillator::FetchService.expects(:fetch_result).never
+    assert_equal "imported", refresh.status
+    assert_equal 2, @website.webpages.event_pages.distinct.count(:rdf_uri)
+  end
+
+  test "a normal HTML challenge cannot erase last good URL lists by extracting an empty array" do
+    use_ordered_html
+    unique_ordered_dates
+    before = Statement.order(:id).pluck(:id, :cache, :manual, :selected_individual)
+    body = '<html><head><title>Pardon Our Interruption</title><meta name="robots" content="noindex"></head><body>We thought you were a bot. Please enable cookies and JavaScript.</body></html>'
+    Distillator::FetchService.expects(:fetch_result).once.with { |**args| args[:url] == @fr.url }.returns(response(@fr.url, body))
+    assert_raises(ResourceLists::CoordinatedRefresh::Invalid) { refresh }
+    assert_equal before, Statement.order(:id).pluck(:id, :cache, :manual, :selected_individual)
+    assert_empty @website.webpages.event_pages
   end
 
 end

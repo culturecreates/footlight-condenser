@@ -4,6 +4,14 @@ module ResourceLists
     DATA_ONLY = "None".freeze
     Result = Struct.new(:class_name, :extracted_statement, :warning, :reason, keyword_init: true)
 
+    # Unknown declarations stay in coordinated validation and fail closed.
+    # Confirmed non-Event lists retain their ordinary extraction/import path.
+    def self.coordinated_event_list?(webpage)
+      statements = webpage.statements.joins(source: :property).where(properties: { label: LABEL }).includes(source: :property).to_a
+      result = resolve(statements, website_id: webpage.website_id, class_names: RdfsClass.pluck(:name))
+      result.class_name.nil? || result.class_name == "Event"
+    end
+
     def self.resolve(statements, website_id:, class_names:)
       return Result.new(reason: "missing_discovery_class") if statements.empty?
 

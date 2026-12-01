@@ -27,23 +27,21 @@ module ResourceLists
       @configuration_digest = configuration_digest
       @pages, @proofs = pages.deep_dup, proofs.deep_dup
       @errors = errors.dup
-      by_url, by_identity = {}, {}
+      by_url = {}
       @pages.each do |page|
         next unless page[:status] == "passed"
         urls = page.dig(:results, "Webpage URL List", :values)
         keys = page.dig(:results, "URI List", :values)
         next unless urls.is_a?(Array) && keys.is_a?(Array) && urls.size == keys.size
         urls.zip(keys).each_with_index do |(url, key), index|
-          url_key, identity_key = [page[:language], url], [page[:language], key]
+          url_key = [page[:language], url]
           existing = by_url[url_key]
           if existing && existing[:proposed_rdf_uri] != key
             @errors << "conflicting_keys_for_url:#{page[:language]}:#{url}"
             next
           end
-          if by_identity.key?(identity_key) && by_identity[identity_key] != url
-            @errors << "conflicting_urls_for_key:#{page[:language]}:#{key}"
-          end
-          by_identity[identity_key] = url
+          # Repeated keys across distinct URLs are reconciliation ambiguities,
+          # not a lost/partial collection. Preserve both for the existing table.
           entry = by_url[url_key] ||= { language: page[:language], discovered_url: url,
             identity_url: nil, fetch_url: url, proposed_rdf_uri: key, context: {}, observations: [] }
           entry[:observations] << { resource_list_webpage_id: page[:webpage_id],

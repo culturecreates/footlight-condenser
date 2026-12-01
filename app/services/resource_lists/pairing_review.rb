@@ -15,9 +15,35 @@ module ResourceLists
     def self.inventory_digest(audit)
       entries = Array(audit.sources).map do |source|
         [source.fetch(:id), source.fetch(:language), source[:page_url], source[:valid],
-          source[:refreshed_at]&.iso8601(6), source.fetch(:cards).map { |c| [c[:url], c[:key]] }]
+          source.fetch(:cards).map { |c| [c[:url], c[:key]] }]
       end
       Digest::SHA256.hexdigest(JSON.generate(entries))
+    end
+
+    # Apply the existing append-only journal to either comparison. Selection
+    # changes correspondence only; this never changes stored graph ownership.
+    def self.apply(website:, audit:, comparison:, decisions: PairingReviewDecision.latest_for(website))
+      return comparison unless comparison
+      statuses = PairingReviewStatus.call(website: website, audit: audit, decisions: decisions)
+      active = decisions.values.reject { |decision| decision.action == "automatic" }
+      return comparison if active.empty?
+      records = %i[en fr].to_h { |lang| [lang, comparison.rows.flat_map { |row| row.fetch(lang) }.index_by { |item| item[:url] }] }
+      indexes = comparison.rows.flat_map { |row| row[:en].map { |item| [item[:url], row[:index]] } }.to_h
+      reserved = active.flat_map { |decision| [decision.en_url, decision.fr_url] }.compact
+      rows = comparison.rows.filter_map do |row|
+        copy = row.merge(en: row[:en].reject { |item| reserved.include?(item[:url]) }, fr: row[:fr].reject { |item| reserved.include?(item[:url]) })
+        copy unless copy[:en].empty? && copy[:fr].empty?
+      end
+      active.each do |decision|
+        en = records[:en][decision.en_url]
+        fr = records[:fr][decision.fr_url]
+        next unless en || fr
+        status = statuses.fetch(decision.en_url)
+        rows << { index: indexes.fetch(decision.en_url, comparison.rows.size + 1), key: nil, status: status.status == "current_review" && decision.action == "pair" ? "candidate_pair" : "review_held",
+          en: [en].compact, fr: [fr].compact, review_action: decision.action, review_decision_id: decision.id,
+          review_issues: status.issues.map { |issue| "review: #{issue}" } }
+      end
+      PairingComparison::Result.new(**comparison.to_h.merge(rows: rows.sort_by { |row| row[:index] }))
     end
 
     def self.call(website:, en_url:, fr_url: nil, action:, reviewer:, note: nil, expected_digest:)
@@ -70,7 +96,7 @@ module ResourceLists
           # A review must not reinterpret contradictory persisted graph identity
           # as a completed correction. Require a separate reviewed migration.
           pages = @website.webpages.event_pages.where(url: [@en_url, @fr_url]).pluck(:url, :rdf_uri).to_h
-          if pages[@en_url].present? && pages[@fr_url].present? && pages[@en_url] != pages[@fr_url]
+          if pages[@en_url].present? && pages[@fr_url].present? && ReviewedImportManifest.identity(pages[@en_url]) != ReviewedImportManifest.identity(pages[@fr_url])
             raise Invalid, "Existing EN/FR RDF identities conflict. Review migration impact before pairing"
           end
         end

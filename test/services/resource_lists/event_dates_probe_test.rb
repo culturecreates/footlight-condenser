@@ -79,4 +79,30 @@ class ResourceLists::EventDatesProbeTest < ActiveSupport::TestCase
     assert_equal "undated", result.status
     assert_equal "data-tag=past_event", result.evidence.dig(:past_event, :marker)
   end
+  test "a Dates DSL may fetch its own JSON endpoint without an unused HTML request" do
+    @source.update!(algorithm_value: 'json_url="https://example.org/api/event";json=$json["dates"];ruby=$array.flatten')
+    body = JSON.generate(dates: ["2027-03-01T20:00:00-05:00"])
+    Distillator::FetchService.expects(:fetch_result).once.with { |**args| args[:url] == "https://example.org/api/event" }.returns(
+      { status: :ok, http_code: 200, body: body, raw_body: body, final_url: "https://example.org/api/event", headers: {}, redirect_chain: [], wringer: {} })
+    result = probe
+    assert_equal "dated", result.status
+    assert_equal ["2027-03-01T20:00:00-05:00"], result.dates
+    refute result.evidence.key?(:language_links)
+    refute result.evidence.key?(:past_event)
+  end
+
+  test "paced Dates obey a rate limit from a nested DSL endpoint instead of becoming empty Dates" do
+    @source.update!(algorithm_value: 'json_url="https://example.org/api/event";json=$json["dates"]')
+    Distillator::FetchService.expects(:fetch_result).once.with { |**args| args[:url] == "https://example.org/api/event" }.returns(
+      { status: :abort, http_code: 429, body: "Too many requests", raw_body: "Too many requests", final_url: "https://example.org/api/event",
+        headers: { "Retry-After" => "60" }, redirect_chain: [], wringer: {} })
+    pacer = ResourceLists::QaFetchPacer.new(min_interval: 1, sleeper: ->(_) {})
+    assert_raises(ResourceLists::QaFetchPacer::Stopped) do
+      ResourceLists::EventDatesProbe.call(website: @website, candidate: @candidate, qa_pacer: pacer)
+    end
+    assert_equal "rate_limited", pacer.halt_reason
+    assert_equal 1, pacer.request_count
+    assert_empty @website.webpages.event_pages
+  end
+
 end

@@ -13,7 +13,7 @@ module ResourceLists
     Result = Struct.new(:status, :details, keyword_init: true)
 
     def self.call(website:, extractor: nil, dynamic_lists: nil)
-      return dynamic_result(website, dynamic_lists) unless dynamic_lists.nil?
+      return dynamic_result(website, dynamic_lists || website.resource_list_refresh_plan) if !dynamic_lists.nil? || (extractor.nil? && website.coordinated_resource_list_refresh?)
       new(website: website, extractor: extractor).call
     end
 
@@ -21,7 +21,7 @@ module ResourceLists
       plan = DynamicDiscoveryPlan.parse(website: website, raw: dynamic_lists)
       snapshot = DynamicDiscovery.call(website: website, plan: plan).to_h
       pages = snapshot.fetch("pages")
-      comparison = DiagnosticPairingPreview.comparison_for_pages(pages)
+      comparison = DiagnosticPairingPreview.for_collection(website: website, pages: pages, snapshot: snapshot) if plan.pages.map(&:language).uniq.sort == %w[en fr]
       passed = snapshot["status"] == "complete_capture"
       source_statuses = pages.flat_map { |page| page.fetch("results").values.map { |value| value["status"] } }
       extraction = if source_statuses.include?("failed")
@@ -32,7 +32,7 @@ module ResourceLists
         "passed"
       end
       pairing = if comparison
-        comparison.rows.all? { |row| row[:status] == "candidate_pair" } ? "candidate_alignment" : "inconclusive"
+        comparison.status == "comparison_ready" && comparison.rows.any? && comparison.rows.all? { |row| row[:status] == "candidate_pair" && row[:en].one? && row[:fr].one? } ? "candidate_alignment" : "inconclusive"
       else
         plan.pages.map(&:language).uniq.sort == %w[en fr] ? "inconclusive" : "not_applicable"
       end

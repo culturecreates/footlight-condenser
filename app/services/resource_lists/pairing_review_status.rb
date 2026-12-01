@@ -38,7 +38,7 @@ module ResourceLists
           issues << "FR URL missing from current selected inventory" unless inventories["fr"].include?(decision.fr_url)
           issues << "FR counterpart assigned more than once" if fr_counts.fetch(decision.fr_url, 0) > 1
           if stored[decision.en_url].present? && stored[decision.fr_url].present? &&
-              stored[decision.en_url] != stored[decision.fr_url]
+              ReviewedImportManifest.identity(stored[decision.en_url]) != ReviewedImportManifest.identity(stored[decision.fr_url])
             issues << "Existing RDF identities conflict"
           end
         end

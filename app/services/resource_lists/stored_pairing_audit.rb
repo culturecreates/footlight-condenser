@@ -13,7 +13,48 @@ module ResourceLists
       :destination_website_id, keyword_init: true)
 
     def self.call(website:)
+      run = website.resource_list_refresh_runs.where(status: %w[imported imported_with_issues failed]).order(id: :desc).first
+      snapshot = run&.details&.fetch("snapshot", nil)
+      if run&.completed_at && run.completed_at >= 48.hours.ago && snapshot &&
+          snapshot["status"] == "complete_capture" && snapshot["configuration_digest"] == DiscoveryConfiguration.digest(website) && snapshot["digest"] == DiscoverySnapshot.digest_for(snapshot)
+        return from_snapshot(website: website, snapshot: snapshot, held_candidates: run.details.fetch("held_candidates", {}), excluded_urls: run.details.fetch("excluded_urls", []))
+      end
       new(website: website).call
+    end
+
+    def self.from_snapshot(website:, snapshot:, date_evidence: {}, held_candidates: {}, excluded_urls: [])
+      audit = new(website: website)
+      pages = snapshot.fetch("pages")
+      sources = pages.group_by { |page| page.fetch("webpage_id") }.map do |id, captures|
+        pairs = captures.flat_map { |page| page.fetch("results").fetch("Webpage URL List").fetch("values").zip(page.fetch("results").fetch("URI List").fetch("values")) }.uniq
+        list = Webpage.find(id)
+        { id: id, language: captures.first.fetch("language"), page_url: list.url,
+          pairing_keys_supplied: PairingComparison.supplied_keys?(Source.find(captures.first.fetch("results").fetch("URI List").fetch("source_id"))),
+          owner: list.website.seedurl, valid: captures.all? { |page| page["status"] == "passed" }, keyed: true, errors: [],
+          refreshed_at: Time.iso8601(captures.first.fetch("fetch").fetch("source_fetched_at")),
+          cards: pairs.map { |url, key| { url: url, key: key } } }
+      end
+      metadata = audit.send(:selected_event_metadata, sources.flat_map { |source| source[:cards].map { |card| card[:url] } }, [])
+      if date_evidence.empty?
+        date_evidence = website.resource_list_date_evidences.select { |row| row.current?(snapshot.fetch("configuration_digest")) }.to_h { |row| [row.url, row.result] }
+      end
+      date_evidence.each do |url, value|
+        metadata[url] = (metadata[url] || {}).merge(date_values: value.dates, date_provenance: "direct", date_conflict: false)
+      end
+      input = sources.to_h { |source| [[source[:language], source[:id].to_s], { status: "observed", problems: [], cards: source[:cards] }] }
+      natural, keyed = %i[natural keyed].map { |mode| PairingComparison.call(pages: input, expected_pages: input.keys, mode: mode, metadata_by_url: metadata, allow_single_language: true) }
+      result = Result.new(status: input.keys.map(&:first).uniq.size == 2 ? "ready_for_visual_check" : "missing_language", natural: natural, keyed: keyed, sources: sources,
+        warnings: [], destination_website_id: website.id)
+      result.natural = PairingReview.apply(website: website, audit: result, comparison: natural)
+      result.keyed = PairingReview.apply(website: website, audit: result, comparison: keyed)
+      [result.natural, result.keyed].compact.each do |comparison|
+        comparison.rows.each do |row|
+          urls = (row[:en] + row[:fr]).map { |item| item[:url] }
+          row[:import_issues] = urls.filter_map { |url| held_candidates[url] }.uniq
+          row[:excluded_from_import] = urls.any? && (urls - excluded_urls).empty?
+        end
+      end
+      result
     end
 
     def initialize(website:)
@@ -44,10 +85,10 @@ module ResourceLists
           warnings: warnings + ["No event ResourceLists among the selected inputs"],
           destination_website_id: @website.id)
       end
-      # Order conventional numbered pages numerically; fallback is stable URL
-      # ordering for other site-specific schemes. None proves complete discovery.
-      ordered = inputs.sort_by { |entry| [entry[:language], *page_order(entry[:page_url])] }
-      warnings << "Configured ResourceList page order is heuristic, not verified live traversal" if lists.size > 2
+      # Match ordinary collection's definition order. Event URL arrays retain
+      # the DSL's order; URL spelling and saved Dates never reorder them.
+      ordered = inputs
+      warnings << "URL numbering is not verified live traversal; separate ResourceList definitions retain their configured order" if lists.size > 2
       pages = {}
       expected = []
       ordered.each do |entry|
@@ -82,32 +123,26 @@ module ResourceLists
           en_uri = row[:en].one? ? row[:en].first.dig(:metadata, :rdf_uri).presence : nil
           fr_uri = row[:fr].one? ? row[:fr].first.dig(:metadata, :rdf_uri).presence : nil
           uris = [en_uri, fr_uri].compact.uniq
-          if uris.size > 1
+          if uris.map { |uri| ReviewedImportManifest.identity(uri) }.uniq.size > 1
             row[:status] = "existing_rdf_uri_conflict"
             warnings << "Stored EN/FR RDF identities conflict for key #{row[:key]}"
-          elsif uris.any? && uris.first != row[:key]
-            if en_uri.present? && fr_uri.present? && en_uri == fr_uri
-              # Pairing is corroborated by the *same existing RDF identity*.
-              # A different proposed URI is a migration/minting question,
-              # not evidence that EN and FR are mismatched. Import remains
-              # blocked by ReviewedImportManifest until separately reviewed.
-              row[:identity_note] = "Selected URI List key differs from the shared, preserved RDF identity; do not remint"
-              preserved_identity_mismatches += 1
-            else
-              row[:status] = "stored_identity_disagrees_with_uri_list"
-              warnings << "Stored RDF identity differs from cached URI List key #{row[:key]}"
-            end
+          elsif uris.any? && ReviewedImportManifest.identity(uris.first) != ReviewedImportManifest.identity(row[:key])
+            row[:identity_note] = "Selected URI List key differs from the preserved RDF identity; do not remint"
+            preserved_identity_mismatches += 1
           end
         end
         if preserved_identity_mismatches.positive?
-          warnings << "#{preserved_identity_mismatches} existing EN/FR pairs share RDF identity but propose different URI List keys; preserve identities and review import compatibility separately"
+          warnings << "#{preserved_identity_mismatches} existing Event rows propose different URI List keys; preserve authoritative identities during import"
         end
       end
 
-      Result.new(status: natural.status == "comparison_ready" ? "ready_for_visual_check" : natural.status,
+      result = Result.new(status: natural.status == "comparison_ready" ? "ready_for_visual_check" : natural.status,
         natural: natural, keyed: keyed, observed: observed, observed_date: observed_date,
         sources: ordered, warnings: warnings.uniq,
         destination_website_id: @website.id)
+      result.natural = PairingReview.apply(website: @website, audit: result, comparison: natural)
+      result.keyed = PairingReview.apply(website: @website, audit: result, comparison: keyed)
+      result
     end
 
     private
@@ -169,25 +204,6 @@ module ResourceLists
         mode: :observed, metadata_by_url: metadata)
     end
 
-    def page_order(value)
-      uri = URI.parse(value)
-      query = URI.decode_www_form(uri.query.to_s)
-      page_params = query.select { |key, _| key == "page" }
-      path = uri.path.sub(%r{/+\z}, "")
-      path_match = %r{(/page/)(\d+)\z}i.match(path)
-      # Ambiguous page addresses keep stable URL order, never guessed traversal.
-      if page_params.size > 1 || (path_match && page_params.any?)
-        return [uri.host.to_s, path, query.sort, 1, value]
-      end
-      page_param = page_params.first&.last
-      number = page_param || path_match&.[](2)
-      page_number = number&.match?(/\A(?:0|[1-9]\d*)\z/) ? number.to_i : 1
-      base_path = path_match ? path[0...path_match.begin(0)] : path
-      [uri.host.to_s, base_path, query.reject { |key, _| key == "page" }.sort, page_number, value]
-    rescue URI::InvalidURIError, ArgumentError
-      ["", value, [], 0, value]
-    end
-
     def extract_list(page, statements, warnings)
       entry = { id: page.id, language: page.language, page_url: page.url, owner: page.website.seedurl,
         valid: false, keyed: false, cards: [], errors: [] }
@@ -225,6 +241,7 @@ module ResourceLists
       uris = nil if key_issues[:errors].any?
       warnings.concat(key_issues[:errors].map { |error| "List #{page.id}: #{error}" })
       entry[:keyed] = !!uris
+      entry[:pairing_keys_supplied] = PairingComparison.supplied_keys?(selected_uri&.source)
       entry[:cards] = urls.each_with_index.map do |url, index|
         { url: url, key: uris ? uris[index] : "" }
       end

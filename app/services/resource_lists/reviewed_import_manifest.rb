@@ -19,6 +19,45 @@ module ResourceLists
     Result = Struct.new(:status, :entries, :blockers, :unreviewed_en_count,
       :unreviewed_fr_count, :digest, :import_authorized, keyword_init: true)
 
+    def self.identity(value) = value.to_s.sub(/\Afootlight:/, "http://kg.footlight.io/resource/")
+
+    # Shared by the reconciliation preview and the atomic importer. A URI
+    # Source proposes keys; an existing Event always owns its established URI.
+    def self.resolve_identity(website:, candidates:, lock: false)
+      urls = candidates.map { |item| item.fetch(:url) }
+      scope = website.webpages.where(url: urls).includes(:rdfs_class).order(:id)
+      scope = scope.lock if lock
+      pages = scope.to_a
+      issues = []
+      issues << "Multiple incompatible URI List keys were saved for one URL" if candidates.any? { |item| item[:key] == :conflict }
+      issues << "Duplicate existing URL owners" if pages.group_by(&:url).any? { |_, rows| rows.size > 1 }
+      pages.each do |page|
+        item = candidates.find { |candidate| candidate[:url] == page.url }
+        issues << "Existing URL class or language conflicts with discovery" unless page.rdfs_class.name == "Event" && page.language == item[:language]
+      end
+      established = pages.map(&:rdf_uri).uniq
+      issues << "Existing EN/FR RDF identities conflict" if established.map { |key| identity(key) }.uniq.size > 1
+      proposal = candidates.find { |item| item[:language] == website.default_language } || candidates.first
+      chosen = established.first || proposal&.fetch(:key)
+      issues << "No unambiguous RDF identity available" if chosen.blank?
+      keys = (candidates.map { |item| item[:key] } + established).compact.map { |key| identity(key) }.uniq
+      aliases = keys.flat_map { |key| [key, key.sub("http://kg.footlight.io/resource/", "footlight:")] }.uniq
+      owners = Webpage.where(rdf_uri: aliases).order(:id)
+      owners = owners.lock if lock
+      owners = owners.to_a
+      owners.each do |owner|
+        next if owner.website_id == website.id && urls.include?(owner.url)
+        retained = owner.website_id == website.id && owner.rdfs_class.name == "Event" && candidates.one? && pages.one? &&
+          owner.language != candidates.first[:language] && identity(owner.rdf_uri) == identity(chosen)
+        unless retained
+          issues << (owner.website_id != website.id ? "RDF identity is present on another website; cross-website ownership needs review" : "RDF identity already has an unrelated owner")
+        end
+      end
+      chosen_owners = owners.select { |owner| identity(owner.rdf_uri) == identity(chosen) }
+      issues << "RDF identity has duplicate language owners" if chosen_owners.group_by(&:language).any? { |_, rows| rows.size > 1 }
+      { rdf_uri: chosen, pages: pages, blockers: issues.uniq }
+    end
+
     def self.call(website:, audit: nil, decisions: nil, statuses: nil)
       audit ||= StoredPairingAudit.call(website: website)
       decisions ||= PairingReviewDecision.latest_for(website)
@@ -53,15 +92,6 @@ module ResourceLists
       urls = current.flat_map { |decision| [decision.en_url, decision.fr_url] }.compact.uniq
       # Include non-Event pages to catch existing URL ownership, not just Event rows.
       known_pages = @website.webpages.where(url: urls).includes(:rdfs_class).index_by(&:url)
-      candidate_keys = current.filter_map do |decision|
-        next unless decision.action == "pair"
-        [key_for(sources, "en", decision.en_url), key_for(sources, "fr", decision.fr_url)]
-      end.flatten.compact.uniq
-      known_owners = @website.webpages.where(rdf_uri: candidate_keys + known_pages.values.map(&:rdf_uri))
-        .pluck(:rdf_uri, :url).group_by(&:first)
-      foreign_keys = Webpage.where(rdf_uri: candidate_keys + known_pages.values.map(&:rdf_uri))
-        .where.not(website_id: @website.id).distinct.pluck(:rdf_uri).to_set
-
       entries = current.sort_by(&:id).map do |decision|
         issues = Array(@statuses[decision.en_url]&.issues).dup
         en_url, fr_url = decision.en_url, decision.fr_url
@@ -77,29 +107,12 @@ module ResourceLists
             issues << "Existing #{lang.upcase} URL belongs to a non-Event Webpage" if page && page.rdfs_class&.name != "Event"
             issues << "Existing #{lang.upcase} Webpage has incorrect language" if page && page.language != lang
           end
-          en_key, fr_key = key_for(sources, "en", en_url), key_for(sources, "fr", fr_url)
-          if en_key == :conflict || fr_key == :conflict
-            issues << "Multiple incompatible URI List keys were saved for one URL"
-          elsif en_key.blank? || fr_key.blank?
-            issues << "Both URLs need an unambiguous selected URI List identity before proposing creation" unless en_page && fr_page
-          elsif en_key != fr_key
-            issues << "EN/FR selected URI List identities disagree"
-          end
-
-          identities = [en_page, fr_page].compact.map(&:rdf_uri).reject(&:blank?).uniq
-          issues << "Existing EN/FR RDF identities conflict" if identities.size > 1
-          identity = identities.one? ? identities.first : (en_key if en_key.present? && en_key != :conflict && en_key == fr_key)
-          if identities.one? && en_key.present? && fr_key.present? &&
-              en_key != :conflict && fr_key != :conflict &&
-              (en_key != identity || fr_key != identity)
-            issues << "Selected URI List identity disagrees with preserved existing RDF identity"
-          end
-          issues << "No unambiguous RDF identity available" if identity.blank?
-          if identity.present?
-            owners = known_owners.fetch(identity, []).map(&:last).uniq
-            issues << "RDF identity already belongs to a third URL on this website" if (owners - [en_url, fr_url]).any?
-            issues << "RDF identity is present on another website; cross-website ownership needs review" if foreign_keys.include?(identity)
-          end
+          resolved = self.class.resolve_identity(website: @website, candidates: [
+            { url: en_url, language: "en", key: key_for(sources, "en", en_url) },
+            { url: fr_url, language: "fr", key: key_for(sources, "fr", fr_url) }
+          ])
+          identity = resolved[:rdf_uri]
+          issues.concat(resolved[:blockers])
           state = if issues.any?
             "blocked"
           elsif en_page && fr_page

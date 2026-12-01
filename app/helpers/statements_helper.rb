@@ -291,7 +291,8 @@ module StatementsHelper
     # group publisher as scheduled and transition discovery refreshes.
     target = stat.webpage.discovery_target_website || stat.webpage.website
     if stat.selected_individual? && stat.source.selected? && stat.webpage.rdfs_class.name == "ResourceList" &&
-        stat.source.property.label.in?(["Webpage URL List", "URI List"]) && target.coordinated_resource_list_refresh?
+        stat.source.property.label.in?(["Webpage URL List", "URI List"]) && target.coordinated_resource_list_refresh? &&
+        ResourceLists::DiscoveryClass.coordinated_event_list?(stat.webpage)
       run = ResourceLists::CoordinatedRefresh.call(website: target)
       saved = run&.status.in?(%w[imported imported_with_issues])
       data = JSON.parse(stat.reload.cache) if saved

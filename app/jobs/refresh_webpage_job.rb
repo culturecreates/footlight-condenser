@@ -54,7 +54,7 @@ class RefreshWebpageJob < ApplicationJob
     webpages.each do |webpage|
       target = webpage.discovery_target_website || webpage.website
       if target.coordinated_resource_list_refresh? &&
-          Distillator::TransitionEventInventory.list_pages(target.id).where(id: webpage.id).exists?
+          Distillator::TransitionEventInventory.list_pages(target.id).where(id: webpage.id).exists? && ResourceLists::DiscoveryClass.coordinated_event_list?(webpage)
         @coordinated_refresh = true
         ResourceLists::CoordinatedRefresh.call(website: target, scheduled_at: scheduled_at)
         next
