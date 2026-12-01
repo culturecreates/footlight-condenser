@@ -50,6 +50,38 @@ class Distillator::FetchReplayTest < ActiveSupport::TestCase
     }.merge(extra)
   end
 
+  test "scoped acceptance loader requires replay and restores the ordinary fixture path afterwards" do
+    payload = { "url" => @url, "response" => full_response }
+    loader = ->(url:) { raise "Wrong URL" unless url == @url; payload }
+    Distillator::FetchReplay.with_loader(loader) do
+      assert_nil Distillator::FetchReplay.load(url: @url)
+      enable_replay!
+      assert_equal "<html>fixture</html>", Distillator::FetchReplay.load(url: @url)[:body]
+    end
+    error = assert_raises(RuntimeError) { Distillator::FetchReplay.load(url: @url) }
+    assert_includes error.message, "Missing replay fixture"
+  end
+
+  test "missing historical evidence can escape broad DSL error handlers without becoming empty Dates" do
+    missing = Class.new(Exception)
+    enable_replay!
+    assert_raises(missing) do
+      Distillator::FetchReplay.with_loader(->(url:) { raise missing, "Recorded HTML absent" }) do
+        Distillator::FetchService.fetch(url: @url)
+      end
+    end
+    assert_nil Thread.current[:distillator_fetch_replay_loader]
+  end
+
+  test "acceptance loader is still checked against the replay response contract" do
+    enable_replay!
+    assert_raises(RuntimeError) do
+      Distillator::FetchReplay.with_loader(->(url:) { { "url" => url, "response" => { "body" => "partial" } } }) do
+        Distillator::FetchReplay.load(url: @url)
+      end
+    end
+  end
+
   test "replay returns expected response" do
     ENV["REPLAY_FETCH"] = "true"
     ENV["FETCH_SITE"] = @site

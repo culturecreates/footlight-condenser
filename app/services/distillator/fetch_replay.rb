@@ -14,8 +14,24 @@ module Distillator
     OPTIONAL_RESPONSE_KEYS = %w[duration_ms].freeze
     ALLOWED_RESPONSE_KEYS = (REQUIRED_RESPONSE_KEYS + OPTIONAL_RESPONSE_KEYS).freeze
 
+    # Scoped recorded-input adapter for offline acceptance. Normal fixture
+    # replay remains unchanged; callers still must explicitly enable replay.
+    def self.with_loader(loader)
+      previous = Thread.current[:distillator_fetch_replay_loader]
+      Thread.current[:distillator_fetch_replay_loader] = loader
+      yield
+    ensure
+      Thread.current[:distillator_fetch_replay_loader] = previous
+    end
+
     def self.load(url:)
       return unless ENV["REPLAY_FETCH"].present?
+      if (loader = Thread.current[:distillator_fetch_replay_loader])
+        payload = loader.call(url: url)
+        validate_payload!(payload, path: "recorded-input-adapter", url: url)
+        validate_response!(payload.fetch("response"), path: "recorded-input-adapter", url: url)
+        return normalize_response(payload.fetch("response"))
+      end
 
       site = sanitize_site(ENV["FETCH_SITE"])
       digest = Digest::SHA1.hexdigest(url.to_s)

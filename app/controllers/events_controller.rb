@@ -97,6 +97,7 @@ class EventsController < ApplicationController
         webpages: { archive_date: archive_date_range, rdfs_class_id: RdfsClass.where(name: "Event") }
       )
       .where(selected_individual: true)
+    website_statements = Statements::EffectiveSelection.apply(website_statements)
     
     # Group by event URI
     events_by_uri = Hash.new { |h,k| h[k] = {} }

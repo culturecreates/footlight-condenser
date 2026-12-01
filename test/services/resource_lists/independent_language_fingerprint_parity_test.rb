@@ -12,7 +12,7 @@ module ResourceLists
       @now = Time.current
     end
 
-    def run(language, keys, excluded: [], held: {}, prices: {})
+    def build_run(language, keys, excluded: [], held: {}, prices: {})
       urls = (keys + excluded).uniq.map { |key| "https://example.org/#{language}/#{key}" }
       dates = keys.to_h do |key|
         ["https://example.org/#{language}/#{key}",
@@ -38,8 +38,8 @@ module ResourceLists
     end
 
     test "different URL order matches complete Event fingerprints and known empty Price" do
-      fr, fr_evidence = run("fr", %w[a b], excluded: %w[old])
-      en, en_evidence = run("en", %w[b a], excluded: %w[old])
+      fr, fr_evidence = build_run("fr", %w[a b], excluded: %w[old])
+      en, en_evidence = build_run("en", %w[b a], excluded: %w[old])
       result = IndependentLanguageFingerprintParity.call(fr_run: fr, en_run: en,
         fr_properties: fr_evidence, en_properties: en_evidence, now: @now)
       assert result.passed?, result.errors.inspect
@@ -49,8 +49,8 @@ module ResourceLists
     end
 
     test "unresolved historical URL holds the whole acceptance open" do
-      fr, fr_evidence = run("fr", %w[a], excluded: %w[old])
-      en, en_evidence = run("en", %w[a], held: { "https://example.org/en/old" => "no Dates" })
+      fr, fr_evidence = build_run("fr", %w[a], excluded: %w[old])
+      en, en_evidence = build_run("en", %w[a], held: { "https://example.org/en/old" => "no Dates" })
       result = IndependentLanguageFingerprintParity.call(fr_run: fr, en_run: en,
         fr_properties: fr_evidence, en_properties: en_evidence, now: @now)
       refute result.passed?
@@ -58,8 +58,8 @@ module ResourceLists
     end
 
     test "missing independent Location cannot be silently treated as same as FR" do
-      fr, fr_evidence = run("fr", %w[a])
-      en, en_evidence = run("en", %w[a])
+      fr, fr_evidence = build_run("fr", %w[a])
+      en, en_evidence = build_run("en", %w[a])
       en_evidence.values.first.delete("Location")
       result = IndependentLanguageFingerprintParity.call(fr_run: fr, en_run: en,
         fr_properties: fr_evidence, en_properties: en_evidence, now: @now)
@@ -68,8 +68,8 @@ module ResourceLists
     end
 
     test "independent Price difference fails even if Dates agree" do
-      fr, fr_evidence = run("fr", %w[a])
-      en, en_evidence = run("en", %w[a], prices: { "a" => 17 })
+      fr, fr_evidence = build_run("fr", %w[a])
+      en, en_evidence = build_run("en", %w[a], prices: { "a" => 17 })
       result = IndependentLanguageFingerprintParity.call(fr_run: fr, en_run: en,
         fr_properties: fr_evidence, en_properties: en_evidence, now: @now)
       refute result.passed?
@@ -78,8 +78,8 @@ module ResourceLists
     end
 
     test "wrong-language Property evidence is not independent proof" do
-      fr, fr_evidence = run("fr", %w[a])
-      en, en_evidence = run("en", %w[a])
+      fr, fr_evidence = build_run("fr", %w[a])
+      en, en_evidence = build_run("en", %w[a])
       en_evidence.values.first.fetch("Price")["language"] = "fr"
       result = IndependentLanguageFingerprintParity.call(fr_run: fr, en_run: en,
         fr_properties: fr_evidence, en_properties: en_evidence, now: @now)

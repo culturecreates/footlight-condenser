@@ -82,7 +82,7 @@ module Statements
       assert_equal @fr.rdf_uri, @en.reload.rdf_uri
     end
 
-    test "actual RDF graph combines selected shared Dates from both language pages after default switch" do
+    test "actual RDF graph resolves equivalent shared history and rejects conflicting Dates after default switch" do
       property = @shared.fetch("Dates").property
       property.update!(uri: "http://schema.org/startDate", value_datatype: "xsd:dateTime")
       first_date = "2027-02-05T20:00:00-05:00"
@@ -115,10 +115,10 @@ module Statements
       assert_equal "collision", ResourceLists::NeutralStatementOwnershipAudit.call(
         snapshot: ResourceLists::DanseDanseParitySnapshot.capture(website: @website)).fetch("status")
 
-      # With conflicting independent extraction, the actual graph can contain
-      # two Dates for a single Event identity. Never silently choose one.
+      # Conflicting independent extraction must not manufacture a second
+      # performance or silently prefer the new default language.
       @en.statements.find_by!(source: @shared.fetch("Dates")).update!(cache: JSON.generate([second_date]))
-      assert_equal [first_date, second_date], values_for_export.call
+      assert_raises(Statements::EffectiveSelection::Conflict) { values_for_export.call }
       # The snippet path also detects duplicate selected *unlanguaged*
       # property keys, regardless of whether the values happen to be equal.
       assert_equal "problem", Resource.new(@fr.rdf_uri).statements.fetch("dates").fetch(:status)

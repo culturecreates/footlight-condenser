@@ -98,8 +98,10 @@ class Resource
     @rdfs_class ||= @webpages.first.rdfs_class.name if @webpages.first && @webpages.first.rdfs_class
     @seedurl ||= @webpages.first.website.seedurl if @webpages.first && @webpages.first.website
     @archive_date ||= @webpages.order(:archive_date).last.archive_date if @webpages.any? && @webpages.last
+    effective_ids = Statements::EffectiveSelection.apply(Statement.where(webpage_id: @webpages, selected_individual: true)).pluck(:id)
     @webpages.each do |webpage|
       webpage.statements.each do |statement|
+        next if statement.selected_individual? && !effective_ids.include?(statement.id)
         @statements = build_nested_statement(@statements, statement,  subject: @rdf_uri, webpage_class_name: @rdfs_class )
       end
     end
