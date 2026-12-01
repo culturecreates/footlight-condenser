@@ -35,7 +35,8 @@ module ResourceLists
             "id" => page.id, "url" => page.url, "language" => page.language,
             "attributes" => page.attributes.except("id", "website_id", "rdfs_class_id",
               "jsonld_output_id", "discovery_target_website_id", "created_at", "updated_at"),
-            "has_external_refs" => page.discovery_target_website_id.present? || page.jsonld_output_id.present?,
+            "has_external_refs" => page.discovery_target_website_id.present?,
+            "jsonld_output" => page.jsonld_output&.attributes&.slice("name", "frame"),
             "class" => page.rdfs_class.name, "rdf_uri" => page.rdf_uri,
             "statements" => page.statements.map do |statement|
               {
