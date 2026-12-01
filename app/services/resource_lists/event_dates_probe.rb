@@ -6,7 +6,7 @@ module ResourceLists
   class EventDatesProbe
     Result = Data.define(:status, :dates, :evidence)
 
-    def self.call(website:, candidate:)
+    def self.call(website:, candidate:, qa_pacer: nil)
       language = candidate.language
       sources = StrictPairingVerification.date_sources(website)
       exact = sources.select { |source| source.language == language }
@@ -17,9 +17,11 @@ module ResourceLists
         rdf_uri: candidate.proposed_rdf_uri, rdfs_class: source.property.rdfs_class)
       fetch = DiagnosticExtraction.page_fetch(page, source: source)
       helper = StatementsHelper.build_refresh_proxy(cookies: {})
+      qa_pacer&.before_fetch!(candidate.fetch_url)
       raw = DiagnosticExtraction.call(webpage: page, source: source, page_fetch: fetch,
         allow_manual: false, helper: helper, scrape_options: { force_scrape: true }, fetch_mode: nil)
       response = fetch.result
+      qa_pacer&.observe!(response: response)
       unless response && response[:status].to_s == "ok" && response[:http_code].to_i.between?(200, 299) &&
           response[:body].is_a?(String) && response[:body].present?
         raise ArgumentError, "Successful Event page fetch not confirmed"
