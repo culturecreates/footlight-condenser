@@ -10,13 +10,13 @@ module ResourceLists
     SNAPSHOT_STEPS = %w[xpath url_xpath xpath_sanitize if_xpath unless_xpath css ruby manual time_zone %%RL-URL%% uri].freeze
     Invalid = Class.new(ArgumentError)
 
-    def self.call(website:, plan:, fetch_mode: :internal)
-      new(website: website, plan: plan, fetch_mode: fetch_mode).call
+    def self.call(website:, plan:, fetch_mode: :internal, qa_pacer: nil)
+      new(website: website, plan: plan, fetch_mode: fetch_mode, qa_pacer: qa_pacer).call
     end
 
-    def initialize(website:, plan:, fetch_mode:)
+    def initialize(website:, plan:, fetch_mode:, qa_pacer: nil)
       @website, @plan = website, plan
-      @fetch_mode = fetch_mode
+      @fetch_mode, @qa_pacer = fetch_mode, qa_pacer
       @pages, @proofs, @errors = [], [], []
       @record_count = 0
     end
@@ -188,8 +188,11 @@ module ResourceLists
 
     def fetch_page(page, sources, url)
       render = DiagnosticExtraction.page_fetch(page).render_js || sources.values.any? { |entry| entry[:source].render_js? }
-      runner(page, url, render_js: render, options: { force_scrape: true,
+      @qa_pacer&.before_fetch!(url)
+      result = runner(page, url, render_js: render, options: { force_scrape: true,
         page_fetch: Statements::PageFetch.new(render_js: render, scrape_options: {}) }).refetch_source
+      @qa_pacer&.observe!(response: result)
+      result
     end
 
     def validate_document_fetch!(result, url)
