@@ -4,7 +4,7 @@ This is an opt-in reliability controller, not a scraper speed target. Default we
 
 ## Scope and policy
 
-The controller surrounds Mechanize's HTTP transport, below normal fetch/cache handling. Native GET/HEAD requests, including redirects and explicit retries, use the resolved destination hostname. Schemes and ports share the host profile. Separate hostnames (including `www` aliases) are not guessed to be equivalent. Website membership and stricter minimum delays are persisted for each observed host; all participating websites share the strictest mode. A website set to off cannot bypass another site's enforcing host policy.
+The controller surrounds Mechanize's HTTP transport, below normal fetch/cache handling. Native GET/HEAD requests, including redirects and explicit retries, use the resolved destination hostname. Schemes and ports share the host profile. Separate hostnames (including `www` aliases) are not guessed to be equivalent. Website membership and stricter minimum delays are persisted for each observed host; all participating websites share the strictest mode. A website set to off cannot bypass another site's enforcing host policy. The native transport remains wrapped even when the initial URL is unpaced; each redirect destination independently checks admission.
 
 | Signal | Action |
 | --- | --- |
@@ -43,7 +43,7 @@ A released advisory lock with an unfinished enforced attempt means the prior net
 
 A delayed redirect or secondary DSL fetch must not refetch its primary prefix forever. Job-private receipts preserve completed wire hops and successful logical DSL fetches. Wire continuation is scoped to those DSL fetches; direct background probes keep using actual transport rather than replaying a response into new migration qualification evidence. Wire replay does not create a network observation; logical replay retains original `source_fetched_at`, marks itself cached, and never advances the URL cache timestamp. Request signatures include method, URL, headers, and request body. Logical replay restores the agent’s cookies from the non-executable cookies.txt format, including session cookies and their original expiration constraints. Replayed wire cookies have their remaining Max-Age reduced by elapsed time. A changed signature or expired continuation suspends for a deliberate restart, rather than silently replaying different work.
 
-Receipts use typed JSON and Base64 for response bytes, not executable object deserialization. Limits are 8 MiB per receipt, 32 MiB per job, and 24 hours of resumable age. These are conservative operational limits: an unusually large or very long refresh may require review. Failed URLs are forced to retry after admission so an ordinary failure-cache interval cannot substitute for the intended retry.
+Receipts use typed JSON and Base64 for response bytes, not executable object deserialization. Limits are 8 MiB per receipt, 32 MiB per job, and 24 hours of resumable age. These are conservative operational limits: an unusually large or very long refresh may require review. Failed URLs are forced to retry after admission so an ordinary failure-cache interval cannot substitute for the intended retry. Redirected HTTP failures and network errors retain the original logical cache URL as their retry key, while host feedback continues to use the actual wire destination.
 
 ## Completion-aware publishing
 

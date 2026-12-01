@@ -154,7 +154,7 @@ module Distillator
           @connection.execute("INSERT INTO distillator_fetch_attempts (profile_id, website_id, token, mode, status, started_at, created_at, updated_at) VALUES (#{profile.fetch('id')}, #{@connection.quote(@website_id)}, #{@connection.quote(token)}, #{@connection.quote(mode)}, 'running', #{@connection.quote(now)}, #{@connection.quote(now)}, #{@connection.quote(now)})")
         end
 
-        def finish(url:, status: nil, body: nil, headers: {}, error: nil, exact_attempt: true, method: "GET")
+        def finish(url:, logical_url: url, status: nil, body: nil, headers: {}, error: nil, exact_attempt: true, method: "GET")
           outcome = Policy.classify(status: status, body: body, headers: headers, url: url, error: error, method: method)
           duration = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - @started) * 1000
           @connection.transaction do
@@ -170,7 +170,7 @@ module Distillator
             redirect_wait = status.to_i.between?(300, 399) && updated["cooldown_until"] && updated["cooldown_until"] > now
             if mode == "enforce" && (redirect_wait || %w[forbidden challenge content_issue throttled unavailable server_error timeout network_error].include?(outcome))
               @deferral = Deferred.new(profile_id: profile["id"], reason: redirect_wait ? "redirect_cooldown" : outcome,
-                retry_at: (updated["cooldown_until"] unless updated["suspended_at"]), request_key: (Context.url_key(url) unless redirect_wait))
+                retry_at: (updated["cooldown_until"] unless updated["suspended_at"]), request_key: (Context.url_key(logical_url) unless redirect_wait))
               Context.current.deferral = @deferral if Context.current
             end
           end

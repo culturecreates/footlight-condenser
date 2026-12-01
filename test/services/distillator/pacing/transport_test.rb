@@ -8,6 +8,7 @@ class Distillator::Pacing::TransportTest < ActiveSupport::TestCase
   setup do
     @site = websites(:one)
     @old_mode = @site.fetch_pacing_mode
+    @old_global_mode = ENV.delete("DISTILLATOR_FETCH_PACING_MODE")
     @site.update!(fetch_pacing_mode: "enforce")
     @url = "https://pacing-wire.example/start"
     @job = RefreshWebpageJob.new(42, { "force_scrape" => true })
@@ -16,6 +17,7 @@ class Distillator::Pacing::TransportTest < ActiveSupport::TestCase
   end
   teardown do
     @site.update!(fetch_pacing_mode: @old_mode)
+    ENV["DISTILLATOR_FETCH_PACING_MODE"] = @old_global_mode
     Distillator::FetchHostProfile.where(host: %w[pacing-wire.example pacing-other.example]).destroy_all
     Distillator::FetchPacingReceipt.where(active_job_id: @job.job_id).delete_all
     Distillator::FetchCache.where("normalized_url LIKE ?", "https://pacing-%").delete_all
@@ -191,7 +193,122 @@ class Distillator::Pacing::TransportTest < ActiveSupport::TestCase
     assert_equal 2, profile.requests_count
   end
 
+  test "an unpaced origin still admits a redirect host enforced by another website" do
+    @site.update!(fetch_pacing_mode: "off")
+    other = websites(:two)
+    previous_mode = other.fetch_pacing_mode
+    other.update!(fetch_pacing_mode: "enforce")
+    destination_profile = Distillator::FetchHostProfile.create!(host: "pacing-other.example")
+    destination_profile.sites.create!(website: other)
+    origin = stub_request(:get, @url).to_return(status: 302, headers: { "Location" => "https://pacing-other.example/event" })
+    destination = stub_request(:get, "https://pacing-other.example/event").to_return(status: 200, body: "<html><title>Event</title></html>")
+
+    assert_equal :ok, Context.with_website(@site) { fetch }[:status]
+    assert_requested origin, times: 1
+    assert_requested destination, times: 1
+    assert_not Distillator::FetchHostProfile.exists?(host: "pacing-wire.example")
+    assert_equal 1, destination_profile.reload.requests_count
+    assert_not_nil destination_profile.last_enforced_at
+  ensure
+    other&.update!(fetch_pacing_mode: previous_mode) if previous_mode
+  end
+
+  test "a redirect from an unpaced origin respects the destination cooldown" do
+    @site.update!(fetch_pacing_mode: "off")
+    destination_profile = Distillator::FetchHostProfile.create!(host: "pacing-other.example", mode: "enforce", cooldown_until: 2.minutes.from_now)
+    origin = stub_request(:get, @url).to_return(status: 302, headers: { "Location" => "https://pacing-other.example/event" })
+    destination = stub_request(:get, "https://pacing-other.example/event").to_return(status: 200, body: "<html>Event</html>")
+
+    error = assert_raises(Distillator::Pacing::Deferred) { in_job { fetch } }
+    assert_equal "host_cooldown", error.reason
+    assert_equal destination_profile.id, error.profile_id
+    assert_requested origin, times: 1
+    assert_not_requested destination
+    assert_equal 0, destination_profile.reload.requests_count
+    assert_not Distillator::FetchHostProfile.exists?(host: "pacing-wire.example")
+  end
+
+  test "a redirect from an unpaced origin cannot bypass destination suspension" do
+    @site.update!(fetch_pacing_mode: "off")
+    destination_profile = Distillator::FetchHostProfile.create!(host: "pacing-other.example", mode: "enforce",
+      suspended_at: Time.current, suspension_reason: "operator_review")
+    stub_request(:get, @url).to_return(status: 302, headers: { "Location" => "https://pacing-other.example/event" })
+    destination = stub_request(:get, "https://pacing-other.example/event").to_return(status: 200, body: "<html>Event</html>")
+
+    error = assert_raises(Distillator::Pacing::Deferred) { in_job { fetch } }
+    assert_equal "operator_review", error.reason
+    assert_equal destination_profile.id, error.profile_id
+    assert_not_requested destination
+    assert_equal 0, destination_profile.reload.requests_count
+  end
+
+  test "a redirect from an unpaced origin respects a destination request in flight" do
+    @site.update!(fetch_pacing_mode: "off")
+    destination_url = "https://pacing-other.example/event"
+    Distillator::FetchHostProfile.create!(host: "pacing-other.example", mode: "enforce")
+    ticket = Context.with_website(@site) { Distillator::Pacing::Controller.admit(url: destination_url, method: "GET") }
+    stub_request(:get, @url).to_return(status: 302, headers: { "Location" => destination_url })
+    destination = stub_request(:get, destination_url).to_return(status: 200, body: "<html>Event</html>")
+
+    error = assert_raises(Distillator::Pacing::Deferred) { in_job { fetch } }
+    assert_equal "host_request_in_flight", error.reason
+    assert_not_requested destination
+  ensure
+    ticket&.finish(url: destination_url, status: 200, body: "<html>Event</html>")
+  end
+
+  test "redirected 429 retries the logical cache URL instead of serving its fresh failure" do
+    assert_redirect_failure_retry(status: 429)
+  end
+
+  test "redirected 503 retries the logical cache URL instead of serving its fresh failure" do
+    assert_redirect_failure_retry(status: 503)
+  end
+
+  test "a redirected timeout retries the logical cache URL instead of serving its fresh failure" do
+    assert_redirect_failure_retry(timeout: true)
+  end
+
   private
+  def assert_redirect_failure_retry(status: nil, timeout: false)
+    destination_url = "https://pacing-other.example/event"
+    last_good = "<html><title>Last good</title><body>Event</body></html>"
+    stub_request(:get, @url).to_return(status: 302, headers: { "Location" => destination_url })
+    stub_request(:get, destination_url).to_return(status: 200, body: last_good)
+    assert Context.with_website(@site) { cached_fetch }.content_success?
+    allow_next
+    Distillator::FetchHostProfile.find_by!(host: "pacing-other.example").update!(next_request_at: 1.second.ago)
+    WebMock.reset!
+
+    stub_request(:get, @url).to_return(status: 302, headers: { "Location" => destination_url })
+    failed_request = stub_request(:get, destination_url)
+    timeout ? failed_request.to_timeout : failed_request.to_return(status: status, body: "Retry later", headers: { "Retry-After" => "120" })
+    result, error = in_job { [cached_fetch(force_scrape: true), Context.current.deferral] }
+    assert_equal(timeout ? "timeout" : status == 429 ? "throttled" : "unavailable", error.reason)
+    assert_equal Context.url_key(@url), error.request_key
+    assert_not_equal Context.url_key(destination_url), error.request_key
+    assert_equal last_good, Distillator::FetchCache.find_by!(normalized_url: @url).html
+    assert_equal status, result.http_response_code unless timeout
+    assert_requested failed_request, times: 1
+
+    @job.pacing_retry_keys = [error.request_key]
+    Context.with_job(@job) do
+      assert Context.force_retry?(@url)
+      assert_not Context.force_retry?(destination_url)
+    end
+    # Advance the authoritative admission clock, while the ordinary failed
+    # cache remains fresh. The retry key must be what permits the new fetch.
+    Distillator::Pacing::Store.stubs(:now).returns(error.retry_at + 1.second)
+    WebMock.reset!
+    prefix = stub_request(:get, @url).to_return(status: 302, headers: { "Location" => destination_url })
+    recovered_request = stub_request(:get, destination_url).to_return(status: 200, body: "<html><title>Recovered</title></html>")
+    recovered = in_job { cached_fetch }
+    assert_not recovered.cache_hit
+    assert recovered.content_success?
+    assert_equal "<html><title>Recovered</title></html>", recovered.html
+    assert_not_requested prefix
+    assert_requested recovered_request, times: 1
+  end
   def in_job(&block)
     Context.with_website(@site) do
       Context.with_job(@job) do
