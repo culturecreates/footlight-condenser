@@ -79,6 +79,54 @@ module ResourceLists
         en_snapshot: en, learned: learned).status
     end
 
+    test "Date Price Location composite ignores discovery order but catches swapped price-location associations" do
+      fr = snapshot(language: "fr", values: [
+        { dates: ["2027-05-01"], price: 17 },
+        { dates: ["2027-06-01"], price: 22 }
+      ])
+      en = snapshot(language: "en", values: [
+        { dates: ["2027-06-01"], price: 22 },
+        { dates: ["2027-05-01"], price: 17 }
+      ])
+      add_location = lambda do |snap, locations|
+        snap["sources"] << { "id" => 3, "selected" => true, "property" => "Location" }
+        snap["webpages"].zip(locations).each do |page, uri|
+          page["statements"] << { "source_id" => 3, "selected_individual" => true,
+            "status" => "ok", "cache" => JSON.generate(["Venue", "Place", ["Salle", uri]]) }
+        end
+      end
+      add_location.call(fr, %w[footlight:place-a footlight:place-b])
+      add_location.call(en, %w[footlight:place-b footlight:place-a])
+      options = { fr_snapshot: fr, en_snapshot: en, properties: %w[Dates Price Location] }
+      result = BilingualPropertyAudit.compare(**options)
+      assert_equal "consistent", result.status
+      assert_equal "equal", result.composite.fetch("status")
+      assert_equal 0, result.composite.fetch("unmatched_fr")
+
+      en["webpages"][0]["statements"][1]["cache"] = JSON.generate(17)
+      en["webpages"][1]["statements"][1]["cache"] = JSON.generate(22)
+      changed = BilingualPropertyAudit.compare(**options)
+      assert_equal "needs_review", changed.status
+      assert_equal "equal", changed.properties.dig("Price", "status")
+      assert_equal "different", changed.composite.fetch("status"),
+        "Independent Price sets can be equal while joint fingerprints disagree"
+    end
+
+    test "unresolved location link cannot yield a composite parity pass" do
+      fr = pair("fr", 17)
+      en = pair("en", 17)
+      [fr, en].each do |snap|
+        snap["sources"] << { "id" => 3, "selected" => true, "property" => "Location" }
+        snap["webpages"].first["statements"] << { "source_id" => 3,
+          "selected_individual" => true, "status" => "ok", "cache" => JSON.generate(["Unmatched", "Place"]) }
+      end
+      result = BilingualPropertyAudit.compare(fr_snapshot: fr, en_snapshot: en,
+        properties: %w[Dates Price Location])
+      assert_equal "needs_review", result.status
+      assert_equal "incomplete", result.properties.dig("Location", "status")
+      assert_equal "incomplete", result.composite.fetch("status")
+    end
+
     test "insufficient vetted pairs cannot establish a parity policy" do
       fr = pair("fr", 17)
       en = pair("en", [17])
