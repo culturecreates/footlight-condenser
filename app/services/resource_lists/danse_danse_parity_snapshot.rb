@@ -109,10 +109,39 @@ module ResourceLists
           %w[property selected_individual manual status].each do |field|
             fail "Changed Statement #{page.fetch('url')} #{field}" unless copied.fetch(field) == statement.fetch(field)
           end
-          # Cache references to original RDF URIs are rewritten when cloned.
+          expected_cache = cloned_cache(statement.fetch("cache"), copy_result.rdf_uri_map)
+          event_list = page.fetch("class") == "ResourceList" &&
+            page.fetch("statements").any? { |row| row["property"] == "RDF Class" && row["cache"] == "Event" }
+          if event_list && statement.fetch("property") == "URI List" && expected_cache.present?
+            begin
+              parsed = JSON.parse(expected_cache)
+              expected_cache = JSON.generate(QaCopyUriList.call(website: copy_result.website, values: parsed)) if
+                parsed.is_a?(Array)
+            rescue JSON::ParserError
+              # The clone retains malformed historical payloads verbatim.
+            end
+          end
+          fail "Changed cloned Statement cache for #{page.fetch('url')}" unless
+            copied.fetch("cache") == expected_cache
         end
       end
       true
+    end
+
+    def self.cloned_cache(cache, uri_map)
+      return cache if cache.nil?
+      data = JSON.parse(cache)
+      translate = lambda do |value|
+        case value
+        when String then uri_map.fetch(value, value)
+        when Array then value.map { |part| translate.call(part) }
+        when Hash then value.transform_values { |part| translate.call(part) }
+        else value
+        end
+      end
+      JSON.generate(translate.call(data))
+    rescue JSON::ParserError
+      uri_map.fetch(cache, cache)
     end
 
     # Once copied, all existing Event Statements (including manual/selected
