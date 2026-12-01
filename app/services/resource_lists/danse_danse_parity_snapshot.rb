@@ -1,0 +1,83 @@
+# frozen_string_literal: true
+
+require "digest"
+require "json"
+
+module ResourceLists
+  # Stable, source-neutral evidence for Danse Danse QA parity. JSON lives in
+  # local tmp/; never commit a real-site export. No database writes or fetching.
+  class DanseDanseParitySnapshot
+    VERSION = 1
+
+    def self.capture(website:)
+      pages = website.webpages.includes(:rdfs_class, statements: { source: :property }).order(:id).to_a
+      sources = website.sources.includes(property: :rdfs_class).order(:id).to_a
+      {
+        "version" => VERSION, "seedurl" => website.seedurl,
+        "sources" => sources.map do |source|
+          {
+            "id" => source.id, "language" => source.language,
+            "selected" => source.selected?, "render_js" => source.render_js?,
+            "property" => source.property.label, "class" => source.property.rdfs_class.name,
+            # Do not leak credentials potentially embedded in Source DSL.
+            "algorithm_sha256" => Digest::SHA256.hexdigest(source.algorithm_value.to_s)
+          }
+        end.sort_by { |row| row.fetch("id") },
+        "webpages" => pages.map do |page|
+          {
+            "id" => page.id, "url" => page.url, "language" => page.language,
+            "class" => page.rdfs_class.name, "rdf_uri" => page.rdf_uri,
+            "statements" => page.statements.map do |statement|
+              {
+                "id" => statement.id, "source_id" => statement.source_id,
+                "property" => statement.source.property.label,
+                "selected_individual" => statement.selected_individual?,
+                "manual" => statement.manual?, "status" => statement.status,
+                # Local JSON retains actual statement output so lost values,
+                # changed types and ordering can be detected, not just counts.
+                "cache" => statement.cache
+              }
+            end.sort_by { |row| [row.fetch("source_id"), row.fetch("id")] }
+          }
+        end.sort_by { |row| [row.fetch("class"), row.fetch("language").to_s, row.fetch("url")] }
+      }
+    end
+
+    # The clone hashes *the original full URI*, rather than simply replacing
+    # dansedanse-ca with dansedansetest-ca. Preserve shared FR/EN identities.
+    def self.assert_cloned_existing_pages!(original:, qa:, qa_seedurl:)
+      fail "Not the expected baseline" unless original.fetch("version") == VERSION &&
+        original.fetch("seedurl") == "dansedanse-ca" && qa.fetch("version") == VERSION &&
+        qa.fetch("seedurl") == qa_seedurl
+      by_url = qa.fetch("webpages").index_by { |row| row.fetch("url") }
+      original.fetch("webpages").each do |before|
+        after = by_url.fetch(before.fetch("url")) { fail "Lost original webpage #{before.fetch('url')}" }
+        expected = Websites::CreateTestCopy.test_uri(before.fetch("rdf_uri"), seedurl: qa_seedurl)
+        fail "Changed RDF identity for #{before.fetch('url')}" unless after.fetch("rdf_uri") == expected
+        fail "Changed language/class for #{before.fetch('url')}" unless
+          before.values_at("language", "class") == after.values_at("language", "class")
+      end
+      true
+    end
+
+    # Once copied, all existing Event Statements (including manual/selected
+    # flags and exact cached values) must survive every scenario, regardless of
+    # active language or subsequent ResourceList discovery/import.
+    def self.assert_existing_event_statements!(before:, after:)
+      expected = before.fetch("webpages").select { |row| row.fetch("class") == "Event" }
+      actual = after.fetch("webpages").index_by { |row| row.fetch("url") }
+      expected.each do |page|
+        current = actual.fetch(page.fetch("url")) { fail "Lost Event #{page.fetch('url')}" }
+        fail "Event identity changed #{page.fetch('url')}" unless current.fetch("rdf_uri") == page.fetch("rdf_uri")
+        fail "Event language changed #{page.fetch('url')}" unless current.fetch("language") == page.fetch("language")
+        original_statements = page.fetch("statements")
+        by_id = current.fetch("statements").index_by { |entry| entry.fetch("id") }
+        original_statements.each do |record|
+          now = by_id.fetch(record.fetch("id")) { fail "Lost Event Statement #{record.fetch('id')}" }
+          fail "Event Statement modified #{record.fetch('id')}" unless now == record
+        end
+      end
+      true
+    end
+  end
+end
