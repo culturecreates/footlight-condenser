@@ -64,7 +64,20 @@ module ResourceLists
     # Map original Source IDs with the real cloning result; QA Source IDs are
     # database-generated and cannot be compared literally to the originals.
     def self.assert_cloned_original!(original:, qa:, copy_result:)
-      assert_cloned_existing_pages!(original: original, qa: qa, qa_seedurl: qa.fetch("seedurl"))
+      fail "Not an original Danse Danse snapshot" unless original.fetch("seedurl") == "dansedanse-ca" &&
+        original.fetch("version") == VERSION && qa.fetch("version") == VERSION
+      by_pages = qa.fetch("webpages").index_by { |row| row.fetch("id") }
+      original.fetch("webpages").each do |page|
+        cloned = by_pages.fetch(copy_result.webpage_map.fetch(page.fetch("id"))) do
+          fail "Lost original Webpage #{page.fetch('id')}"
+        end
+        expected_uri = copy_result.rdf_uri_map.fetch(page.fetch("rdf_uri"))
+        expected_url = page.fetch("url") == page.fetch("rdf_uri") ? expected_uri : page.fetch("url")
+        fail "Changed cloned Webpage URL/RDF identity #{page.fetch('id')}" unless
+          cloned.fetch("url") == expected_url && cloned.fetch("rdf_uri") == expected_uri
+        fail "Changed cloned Webpage language/class #{page.fetch('id')}" unless
+          cloned.values_at("language", "class") == page.values_at("language", "class")
+      end
       by_id = qa.fetch("sources").index_by { |row| row.fetch("id") }
       original.fetch("sources").each do |source|
         target = by_id.fetch(copy_result.source_map.fetch(source.fetch("id"))) do
@@ -74,9 +87,8 @@ module ResourceLists
           fail "Changed cloned Source #{source.fetch('id')} #{key}" unless source.fetch(key) == target.fetch(key)
         end
       end
-      copied_pages = qa.fetch("webpages").index_by { |row| row.fetch("url") }
       original.fetch("webpages").each do |page|
-        copied_statements = copied_pages.fetch(page.fetch("url")).fetch("statements")
+        copied_statements = by_pages.fetch(copy_result.webpage_map.fetch(page.fetch("id"))).fetch("statements")
           .index_by { |row| row.fetch("source_id") }
         page.fetch("statements").each do |statement|
           mapped_id = copy_result.source_map.fetch(statement.fetch("source_id"))
