@@ -8,8 +8,8 @@ module ResourceLists
   # a future QA runner must not start parallel workers for one origin.
   class QaFetchPacer
     Stopped = Class.new(StandardError)
-    DEFAULT_INTERVAL = 3.0
-    DEFAULT_JITTER = 1.0
+    DEFAULT_INTERVAL = 2.0
+    DEFAULT_JITTER = 0.0
     DEFAULT_MAX_REQUESTS = 80
     attr_reader :request_count, :halt_reason, :retry_after, :failed_fetches
 
