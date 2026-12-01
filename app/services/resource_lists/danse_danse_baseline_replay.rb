@@ -39,9 +39,16 @@ module ResourceLists
           source = original.sources.create!(row.fetch("attributes").merge(property: property))
           [row.fetch("id"), source.id]
         end
+        output_map = {}
         webpage_map = pages.to_h do |row|
+          output = row["jsonld_output"]
+          jsonld = if output
+            key = JSON.generate(output)
+            output_map[key] ||= JsonldOutput.create!(output)
+          end
           page = original.webpages.create!(
-            row.fetch("attributes").merge(rdfs_class: find_class.call(row.fetch("class"))))
+            row.fetch("attributes").merge(rdfs_class: find_class.call(row.fetch("class")),
+              jsonld_output: jsonld))
           # Preserve historical archive dates, including nil, across test replay.
           page.update_column(:archive_date, row.fetch("attributes").fetch("archive_date"))
           [row.fetch("id"), page.id]
