@@ -83,6 +83,15 @@ module ResourceLists
       [impl, calls]
     end
 
+    test "paced coordinated QA refresh refuses the original website before network or mutation" do
+      pacer = QaFetchPacer.new(min_interval: 3, jitter: 0, max_requests: 2)
+      assert_raises(CoordinatedRefresh::Invalid) do
+        CoordinatedRefresh.call(website: @source, qa_pacer: pacer)
+      end
+      assert_equal 0, pacer.request_count
+      assert_equal 0, @source.resource_list_refresh_runs.count
+    end
+
     test "virgin clone preserves source and runs full reversible bilingual import with proven-past filtering" do
       original_snapshot = DanseDanseParitySnapshot.capture(website: @source)
       copy_result = Websites::CreateTestCopy.call(source: @source)
