@@ -120,6 +120,13 @@ module ResourceLists
     end
     private_class_method :compare_fingerprints
 
+    # Reuse exactly the same numeric Price / resolved Location normalization
+    # for independently extracted QA evidence; no stored Statement required.
+    def self.normalize_value(property, cache)
+      validate_properties!([property])
+      normalized(property, cache)
+    end
+
     def self.validate_properties!(properties)
       raise ArgumentError, "Unsupported neutral property" unless
         properties.is_a?(Array) && properties.any? && properties.uniq.size == properties.size && (properties - SUPPORTED).empty?
