@@ -11,16 +11,19 @@ module ResourceLists
     PROBE_TIME_BUDGET = 3.minutes
     DatesPending = Class.new(StandardError)
 
-    def self.call(website:, probe: EventDatesProbe, scheduled_at: nil)
-      result = new(website: website, probe: probe, scheduled_at: scheduled_at).call
+    def self.call(website:, probe: EventDatesProbe, scheduled_at: nil, qa_pacer: nil)
+      if qa_pacer && (!website.test_copy_of_website_id.present? || website.refresh_scheduled?)
+        raise Invalid, "Paced QA refresh is restricted to an unscheduled website copy"
+      end
+      result = new(website: website, probe: probe, scheduled_at: scheduled_at, qa_pacer: qa_pacer).call
       if result&.status == "awaiting_dates"
         CoordinatedResourceListRefreshJob.set(wait: 5.seconds).perform_later(website.id, scheduled_at&.iso8601(6))
       end
       result
     end
 
-    def initialize(website:, probe:, scheduled_at:)
-      @website, @probe = website, probe
+    def initialize(website:, probe:, scheduled_at:, qa_pacer: nil)
+      @website, @probe, @qa_pacer = website, probe, qa_pacer
       @scheduled_at = scheduled_at
       @probes, @excluded, @created, @held = {}, {}, [], {}
       @fresh_probe_count = 0
@@ -51,7 +54,7 @@ module ResourceLists
       @review_state = review_state
       @decisions = PairingReviewDecision.latest_for(@website)
       @plan = DynamicDiscoveryPlan.parse(website: @website, raw: @website.resource_list_refresh_plan)
-      @snapshot = DynamicDiscovery.call(website: @website, plan: @plan, fetch_mode: nil)
+      @snapshot = DynamicDiscovery.call(website: @website, plan: @plan, fetch_mode: nil, qa_pacer: @qa_pacer)
       @probe_started_at = Time.current
       @digest = @snapshot.to_h.fetch("configuration_digest")
       unless %w[complete_capture no_event_discovery].include?(@snapshot.status)
@@ -146,7 +149,7 @@ module ResourceLists
         else
           raise DatesPending if probe_budget_exhausted?
           begin
-            evidence = @probe.call(website: @website, candidate: candidate)
+            evidence = @probe.call(website: @website, candidate: candidate, **(@qa_pacer ? { qa_pacer: @qa_pacer } : {}))
           rescue StandardError => error
             @held[candidate.discovered_url] = "Dates extraction unavailable (#{error.class.name})"
             @website.resource_list_date_evidences.find_or_initialize_by(url: candidate.discovered_url, language: candidate.language)
