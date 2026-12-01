@@ -182,7 +182,11 @@ module ResourceLists
         # Retain multiplicity: [17, 17] != [17].
         parsed = JSON.parse(cache)
         numbers = parsed.is_a?(Array) ? parsed : [parsed]
-        return nil if numbers.empty? || numbers.length > 100
+        # A successfully saved, selected empty array means the site has no
+        # published Price. It is a *known empty value*, unlike a missing,
+        # failing or unselected Statement (which remains unknown).
+        return [] if numbers.empty?
+        return nil if numbers.length > 100
         return nil unless numbers.all? do |v|
           v.is_a?(Numeric) || (v.is_a?(String) && v.match?(/\A-?\d+(?:\.\d+)?\z/))
         end
