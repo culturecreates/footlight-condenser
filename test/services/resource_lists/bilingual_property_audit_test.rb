@@ -54,11 +54,24 @@ module ResourceLists
     end
 
     test "empty or nonnumeric Price is incomplete, never an equality" do
-      [[], ["regular", 17], { "price" => 17 }, nil].each do |bad|
+      [["regular", 17], { "price" => 17 }, nil].each do |bad|
         result = BilingualPropertyAudit.compare(fr_snapshot: pair("fr", bad),
           en_snapshot: pair("en", bad))
         assert_equal "incomplete", result.properties.dig("Price", "status")
       end
+    end
+
+    test "known empty Price agrees across languages, but missing Price is inconclusive" do
+      fr = pair("fr", [])
+      en = pair("en", [])
+      equal = BilingualPropertyAudit.compare(fr_snapshot: fr, en_snapshot: en)
+      assert_equal "consistent", equal.status
+      assert_equal "equal", equal.properties.dig("Price", "status")
+      assert_equal "equal", equal.composite.fetch("status")
+      en.fetch("webpages").first.fetch("statements").reject! { |row| row["source_id"] == 2 }
+      missing = BilingualPropertyAudit.compare(fr_snapshot: fr, en_snapshot: en)
+      assert_equal "needs_review", missing.status
+      assert_equal "incomplete", missing.properties.dig("Price", "status")
     end
 
     test "a vetted bilingual sample can demonstrate observed invariance" do
