@@ -2,6 +2,7 @@
 
 require "nokogiri"
 require "uri"
+require "addressable/uri"
 
 module ResourceLists
   # Read-only, site-neutral post-pair audit of existing EN/FR URL assignments.
@@ -14,6 +15,14 @@ module ResourceLists
 
     def self.call(urls:, html_by_language:)
       new(urls: urls, html_by_language: html_by_language).call
+    end
+
+    def self.document(url:, html:, language:)
+      new(urls: {}, html_by_language: {}).inspect_document(url: url, html: html, language: language)
+    end
+
+    def inspect_document(url:, html:, language:)
+      inspect_html(url, html, language).slice(:valid, :alternates, :reasons)
     end
 
     def initialize(urls:, html_by_language:)
@@ -67,11 +76,14 @@ module ResourceLists
 
     def normalized_url(value, base = nil)
       return nil unless value.is_a?(String) && !value.empty?
-      uri = base ? URI.join(base, value) : URI.parse(value)
+      # Publisher hreflang attributes may contain an IRI (for example œ).
+      # Percent-encode that declared URL; never infer a translated slug.
+      encoded = base ? Addressable::URI.join(base, value).normalize.to_s : Addressable::URI.parse(value).normalize.to_s
+      uri = URI.parse(encoded)
       return nil unless %w[http https].include?(uri.scheme) && uri.host && uri.userinfo.nil? &&
         uri.fragment.nil?
       uri.normalize.to_s
-    rescue URI::InvalidURIError
+    rescue URI::InvalidURIError, Addressable::URI::InvalidURIError
       nil
     end
 

@@ -38,4 +38,26 @@ class ResourceLists::PlaceDesArtsRecipeTest < ActiveSupport::TestCase
       '<div class="sb-performance__infos"><span class="hour">20h00</span></div>')
     assert_equal "abort_update", result.first
   end
+  test "class tokens node order and dates after 2027 preserve the complete row" do
+    html = <<~HTML
+      <h6>Abonnement saison 2029</h6><span class="hour">10:00 a.m.</span>
+      <div class="extra sb-performance__infos"><h6 class="extra sb-performance__date">Monday January 1, 2029</h6>
+        <span class="hour extra">8:00 p.m.</span></div>
+    HTML
+    assert_equal ["Monday January 1, 2029, 8:00 p.m."], execute(ResourceLists::PlaceDesArtsRecipe::DATES_DSL, html)
+  end
+
+  test "ambiguous rows abort without silently choosing one performance time" do
+    html = '<div class="sb-performance__infos"><h6 class="sb-performance__date">Monday January 1, 2029</h6><span class="hour">8:00 p.m.</span><span class="hour">9:00 p.m.</span></div>'
+    assert_equal "abort_update", execute(ResourceLists::PlaceDesArtsRecipe::DATES_DSL, html).first
+  end
+
+  test "historical performance rows cannot be replaced by recommendation dates in a newer year" do
+    html = <<~HTML
+      <div class="sb-performance__infos"><span class="hour">10:00 a.m.</span><h6 class="sb-performance__date">Saturday May 24, 2025</h6></div>
+      <section class="recommendations"><span class="hour">1:30 p.m.</span><h6 class="sb-performance__date">Thursday December 10, 2026</h6></section>
+    HTML
+    assert_equal ["Saturday May 24, 2025, 10:00 a.m."], execute(ResourceLists::PlaceDesArtsRecipe::DATES_DSL, html)
+  end
+
 end

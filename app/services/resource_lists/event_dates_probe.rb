@@ -28,6 +28,7 @@ module ResourceLists
       end
       evidence = { source_id: source.id, checked_at: Time.current.iso8601(6),
         fetch: Statements::FetchProvenance.document(candidate.fetch_url, response) }
+      evidence[:language_links] = PairedEventLinkAudit.document(url: candidate.fetch_url, html: response.fetch(:body), language: language)
       if website.seedurl == "placedesarts-com" || website.test_copy_of_website&.seedurl == "placedesarts-com"
         document = Nokogiri::HTML(response.fetch(:body))
         status_tag = language == "en" ? "past_event" : "evenement_passe"

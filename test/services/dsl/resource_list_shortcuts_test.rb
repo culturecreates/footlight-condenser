@@ -61,4 +61,14 @@ class ResourceListShortcutsTest < ActiveSupport::TestCase
     assert_equal "abort_update", actual.first
     assert_match(/Non-HTTP/, actual.last.fetch(:error))
   end
+  test "encoded non ASCII Event slugs preserve their established URI bytes" do
+    urls = ["https://www.example.org/events/chef-d-%C5%93uvre", "https://www.example.org/events/%C3%89v%C3%A9nement"]
+    actual = runner(seedurl: "example-org", rl_urls: urls).run('%%RL-URL%%;uri="footlight"')
+    assert_equal ["footlight:example-org_chef-d-%C5%93uvre", "footlight:example-org_%C3%89v%C3%A9nement"], actual
+    %w[bad% bad%xy bad%2].each do |key|
+      result = runner(seedurl: "example-org", rl_urls: [urls.first], rl_identity_keys: [key]).run('%%RL-URL%%;uri="footlight"')
+      assert_equal "abort_update", result.first
+    end
+  end
+
 end

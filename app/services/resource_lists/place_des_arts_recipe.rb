@@ -29,10 +29,11 @@ module ResourceLists
     DATES_DSL = <<~'DSL'.strip.freeze
       xpath=//*[contains(concat(' ', normalize-space(@class), ' '), ' sb-performance__infos ')]
       ;ruby=@page.xpath("//*[contains(concat(' ', normalize-space(@class), ' '), ' sb-performance__infos ')]").filter_map { |row|
-        date = row.at_xpath("./h6[contains(@class, 'sb-performance__date')]")&.text.to_s.strip
-        time = row.at_xpath(".//span[@class='hour']")&.text.to_s.strip
+        dates = row.xpath("./h6[contains(concat(' ', normalize-space(@class), ' '), ' sb-performance__date ')]").map { |node| node.text.strip }.reject(&:empty?)
+        times = row.xpath(".//span[contains(concat(' ', normalize-space(@class), ' '), ' hour ')]").map { |node| node.text.strip }.reject(&:empty?)
+        date, time = dates.first.to_s, times.first.to_s
         next if date.empty? && time.empty?
-        raise 'Incomplete performance date/time row' if date.empty? || time.empty?
+        raise 'Incomplete or ambiguous performance date/time row' unless dates.one? && times.one?
         "#{date}, #{time}"
       }
     DSL

@@ -146,7 +146,8 @@ module ResourceLists
         end
         next false unless require_dates
         saved = saved_dates[[candidate.discovered_url, candidate.language]]
-        if saved&.current?(@digest) && !(receipt && receipt.retry_at <= Time.current && saved.checked_at <= receipt.checked_at)
+        links_current = !publisher_links_required? || saved&.evidence&.fetch("language_links", nil).is_a?(Hash)
+        if saved&.current?(@digest) && links_current && !(receipt && receipt.retry_at <= Time.current && saved.checked_at <= receipt.checked_at)
           evidence = saved.result
         else
           raise DatesPending if probe_budget_exhausted?
@@ -224,6 +225,10 @@ module ResourceLists
         next false unless group.size == 2
         en = group.find { |candidate| candidate.language == "en" }
         fr = group.find { |candidate| candidate.language == "fr" }
+        unless declared_pair_consistent?(en, fr)
+          group.each { |candidate| @held[candidate.discovered_url] = "Declared language alternatives do not confirm this pair" }
+          next true
+        end
         decision = @decisions[en.discovered_url]
         if decision && (decision.action == "unpair" ||
             (decision.action == "pair" && decision.fr_url != fr.discovered_url))
@@ -241,6 +246,28 @@ module ResourceLists
 
     def review_state
       @website.pairing_review_decisions.order(:id).pluck(:id, :en_url, :fr_url, :action)
+    end
+
+    def publisher_links_required?
+      @website.auto_pair_events? && (@website.seedurl == "placedesarts-com" || @website.test_copy_of_website&.seedurl == "placedesarts-com")
+    end
+
+    def declared_pair_consistent?(en, fr)
+      entries = [en, fr].to_h do |candidate|
+        [candidate.language, @probes.fetch(candidate.discovered_url).evidence.with_indifferent_access[:language_links]]
+      end
+      declared = entries.any? do |language, entry|
+        entry && entry.with_indifferent_access.dig(:alternates, language == "en" ? "fr" : "en").present?
+      end
+      return true unless publisher_links_required? || declared
+      [en, fr].all? do |candidate|
+        other = candidate.language == "en" ? fr : en
+        entry = entries[candidate.language]&.with_indifferent_access
+        target = Addressable::URI.parse(other.discovered_url).normalize.to_s
+        entry && entry[:valid] && Array(entry.dig(:alternates, other.language)) == [target]
+      end
+    rescue URI::InvalidURIError, Addressable::URI::InvalidURIError
+      false
     end
 
     def identity(value)

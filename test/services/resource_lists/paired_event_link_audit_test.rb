@@ -97,4 +97,13 @@ class ResourceLists::PairedEventLinkAuditTest < ActiveSupport::TestCase
     assert_equal "conflict", result.status
     assert_includes result.reasons, "en:counterpart_mismatch"
   end
+  test "unicode publisher alternates match their encoded Event URL without guessing slugs" do
+    fr = "https://example.org/fr/chef-d-%C5%93uvre"
+    en_html = html("en", counterpart: "https://example.org/fr/chef-d-œuvre")
+    fr_html = html("fr", canonical: "https://example.org/fr/chef-d-œuvre").gsub(FR, fr)
+    result = ResourceLists::PairedEventLinkAudit.call(urls: { "en" => EN, "fr" => fr },
+      html_by_language: { "en" => en_html, "fr" => fr_html })
+    assert_equal "verified_reciprocal_links", result.status, result.reasons.inspect
+  end
+
 end

@@ -475,4 +475,32 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert result[:saved], result.inspect
     assert_equal [event_url("fr", "a"), event_url("fr", "b")], result[:data]
   end
+  test "equal Dates cannot override contradictory declared language counterparts" do
+    capture(fr: ["a"], en: ["a"])
+    %w[fr en].each do |language|
+      opposite = language == "fr" ? "en" : "fr"
+      @probe.expects(:call).with { |website:, candidate:| candidate.language == language }.returns(
+        ResourceLists::EventDatesProbe::Result.new(status: "dated", dates: ["2027-01-01T20:00:00-05:00"],
+          evidence: { language_links: { valid: true, alternates: { opposite => [event_url(opposite, "wrong")] } } }))
+    end
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    assert_empty @website.webpages.event_pages
+    assert_equal 2, run.details.fetch("held_candidates").size
+    assert_empty @website.resource_list_exclusions
+  end
+
+  test "reciprocal own-page language relationships corroborate matching Dates" do
+    capture(fr: ["a"], en: ["a"])
+    %w[fr en].each do |language|
+      opposite = language == "fr" ? "en" : "fr"
+      @probe.expects(:call).with { |website:, candidate:| candidate.language == language }.returns(
+        ResourceLists::EventDatesProbe::Result.new(status: "dated", dates: ["2027-01-01T20:00:00-05:00"],
+          evidence: { language_links: { valid: true, alternates: { opposite => [event_url(opposite, "a")] } } }))
+    end
+    assert_equal "imported", refresh.status
+    assert_equal 2, @website.webpages.event_pages.count
+    assert_equal 1, @website.webpages.event_pages.distinct.count(:rdf_uri)
+  end
+
 end

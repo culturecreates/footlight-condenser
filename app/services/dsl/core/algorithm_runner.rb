@@ -345,7 +345,9 @@ module Dsl
         raise ArgumentError, 'URI keys must align with URLs' if keys && (!keys.is_a?(Array) || keys.size != arr.size)
         arr.each_with_index.map do |event_url, index|
           key = keys ? keys[index] : footlight_event_key(event_url)
-          raise ArgumentError, 'Missing Footlight identity key' unless key.is_a?(String) && key.match?(/\A[a-zA-Z0-9][a-zA-Z0-9_.-]*\z/)
+          # Preserve URL-encoded slugs verbatim, including established RDF
+          # identities such as chef-d-%C5%93uvre. Reject malformed escapes.
+          raise ArgumentError, 'Missing Footlight identity key' unless Distillator::FootlightIdentityKey.valid?(key)
           "footlight:#{seedurl}_#{key}"
         end
 

@@ -42,4 +42,12 @@ class ResourceLists::QaCopyUriListShortcutTest < ActiveSupport::TestCase
       end
     end
   end
+  test "encoded native QA keys retain their original RDF bytes" do
+    assert_equal ["http://kg.footlight.io/resource/dansedansetest-ca_chef-d-%C5%93uvre"],
+      ResourceLists::QaCopyUriList.call(website: copy, values: ["footlight:dansedansetest-ca_chef-d-%C5%93uvre"])
+    assert_raises(ResourceLists::QaCopyUriList::InvalidIdentity) do
+      ResourceLists::QaCopyUriList.call(website: copy, values: ["footlight:dansedansetest-ca_bad%zz"])
+    end
+  end
+
 end
