@@ -20,7 +20,7 @@ module ResourceLists
               { "source_id" => 1, "selected_individual" => true, "status" => "ok",
                 "cache" => JSON.generate(["2027-04-#{(index + 1).to_s.rjust(2, '0')}T20:00:00-04:00"]) },
               { "source_id" => 2, "selected_individual" => true, "status" => "ok",
-                "cache" => JSON.generate(missing_price && language == "fr" ? [] : price) },
+                "cache" => JSON.generate(missing_price && language == "fr" && index.zero? ? [] : price) },
               { "source_id" => 3, "selected_individual" => true, "status" => "ok",
                 "cache" => JSON.generate([language == "fr" ? "Salle" : "Hall", "Place",
                   [language == "fr" ? "Scène" : "Stage", "footlight:venue-#{index}"]]) }
