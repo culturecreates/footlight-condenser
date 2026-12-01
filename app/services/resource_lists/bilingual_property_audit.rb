@@ -1,0 +1,128 @@
+# frozen_string_literal: true
+
+require "bigdecimal"
+require "json"
+
+module ResourceLists
+  # Compare selected, previously saved, language-neutral values. Observed
+  # agreement on established EN/FR RDF pairs is evidence for regression
+  # parity, NEVER authority to pair unrelated Event identities.
+  class BilingualPropertyAudit
+    CANDIDATES = %w[Dates Price].freeze
+    MIN_PAIRS = 2
+    Result = Data.define(:status, :event_counts, :properties, :warnings)
+
+    def self.learn(snapshot:, properties: CANDIDATES, min_pairs: MIN_PAIRS)
+      raise ArgumentError, "min_pairs must be positive" unless min_pairs.is_a?(Integer) && min_pairs.positive?
+      validate_properties!(properties)
+      grouped = event_rows(snapshot).group_by { |row| row.fetch("rdf_uri") }
+      pairs = grouped.values.filter_map do |rows|
+        languages = rows.map { |row| row["language"] }.sort
+        [rows.find { |row| row["language"] == "fr" }, rows.find { |row| row["language"] == "en" }] if languages == %w[en fr]
+      end
+      selected = sources(snapshot)
+      properties.to_h do |property|
+        observations = pairs.map do |fr, en|
+          left = value(fr, property, selected)
+          right = value(en, property, selected)
+          left.nil? || right.nil? ? :missing : left == right ? :equal : :different
+        end
+        equal = observations.count(:equal)
+        different = observations.count(:different)
+        missing = observations.count(:missing)
+        status = if pairs.size < min_pairs
+          "insufficient_pairs"
+        elsif equal == pairs.size
+          "observed_invariant"
+        else
+          "not_demonstrated"
+        end
+        [property, { "status" => status, "pairs" => pairs.size, "equal" => equal,
+          "different" => different, "missing_or_ambiguous" => missing }]
+      end
+    end
+
+    def self.compare(fr_snapshot:, en_snapshot:, learned: nil, properties: CANDIDATES)
+      validate_properties!(properties)
+      fr = event_rows(fr_snapshot).select { |row| row["language"] == "fr" }
+      en = event_rows(en_snapshot).select { |row| row["language"] == "en" }
+      warnings = []
+      warnings << "Different Event counts" unless fr.size == en.size
+      warnings << "Empty Event inventory" if fr.empty? || en.empty?
+      s_fr = sources(fr_snapshot)
+      s_en = sources(en_snapshot)
+      reports = properties.to_h do |property|
+        left = fr.map { |row| value(row, property, s_fr) }
+        right = en.map { |row| value(row, property, s_en) }
+        coverage = { "fr" => left.count { |v| !v.nil? }, "en" => right.count { |v| !v.nil? } }
+        basis = learned&.dig(property, "status")
+        status = if basis && basis != "observed_invariant"
+          "not_established"
+        elsif left.any?(&:nil?) || right.any?(&:nil?)
+          "incomplete"
+        elsif left.map { |v| JSON.generate(v) }.sort == right.map { |v| JSON.generate(v) }.sort
+          "equal"
+        else
+          "different"
+        end
+        warnings << "#{property}: #{status}" unless status == "equal"
+        [property, { "status" => status, "coverage" => coverage, "learned_status" => basis }]
+      end
+      Result.new(status: warnings.empty? ? "consistent" : "needs_review",
+        event_counts: { fr: fr.size, en: en.size }, properties: reports, warnings: warnings)
+    end
+
+    def self.validate_properties!(properties)
+      raise ArgumentError, "Unsupported neutral property" unless
+        properties.is_a?(Array) && properties.any? && (properties - CANDIDATES).empty?
+    end
+    private_class_method :validate_properties!
+
+    def self.event_rows(snapshot)
+      raise ArgumentError, "Invalid original snapshot" unless snapshot.is_a?(Hash) &&
+        snapshot["version"] == 1 && snapshot["webpages"].is_a?(Array) &&
+        snapshot["sources"].is_a?(Array)
+      snapshot.fetch("webpages").select { |row| row["class"] == "Event" }
+    end
+    private_class_method :event_rows
+
+    def self.sources(snapshot)
+      snapshot.fetch("sources").index_by { |row| row.fetch("id") }
+    end
+    private_class_method :sources
+
+    def self.value(page, property, sources)
+      matching = page.fetch("statements").select do |row|
+        source = sources[row["source_id"]]
+        source && source["selected"] && source["property"] == property && row["selected_individual"]
+      end
+      return nil unless matching.one?
+      statement = matching.first
+      return nil unless %w[ok updated].include?(statement["status"])
+
+      normalized(property, statement["cache"])
+    end
+    private_class_method :value
+
+    def self.normalized(property, cache)
+      case property
+      when "Dates"
+        SavedEventDates.parse(cache)&.fetch(:date_values)
+      when "Price"
+        # Footlight Price is a NUMBER or an ARRAY OF NUMBERS, not Offer JSON.
+        # Normalize [17.00, 22] and [22, 17] identically; treat 17 == [17].
+        # Retain multiplicity: [17, 17] != [17].
+        parsed = JSON.parse(cache)
+        numbers = parsed.is_a?(Array) ? parsed : [parsed]
+        return nil if numbers.empty? || numbers.length > 100
+        return nil unless numbers.all? do |v|
+          v.is_a?(Numeric) || (v.is_a?(String) && v.match?(/\A-?\d+(?:\.\d+)?\z/))
+        end
+        numbers.map { |v| BigDecimal(v.to_s).to_s("F") }.sort
+      end
+    rescue JSON::ParserError, ArgumentError, TypeError, FloatDomainError
+      nil
+    end
+    private_class_method :normalized
+  end
+end
