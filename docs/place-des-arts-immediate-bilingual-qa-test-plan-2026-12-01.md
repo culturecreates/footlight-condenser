@@ -39,6 +39,14 @@ Validate language-mode and default-language transitions, repeated imports, recov
 
 Confirm that relevant Rails/Distillator/ResourceList/RDF and user-facing behavior remains reliable; the agent decides the focused and wider tests required to justify its claims.
 
+## Existing discovery-to-import layer: verify, do not rebuild
+
+**Implementation already exists in PR #31.** `DiscoverySnapshot` carries candidate language, discovered/fetch URLs, proposed identity keys and discovery provenance and detects duplicate/conflicting candidates. `CoordinatedRefresh` already vets candidates between Dynamic ResourceList collection and Webpage creation, calls `EventDatesProbe`, records review holds, excludes confirmed-past Events, maintains retryable receipts, reconciles EN/FR identity keys, protects existing RDF owners and commits import/list publication atomically. `EventDatesProbe` already recognizes Place des Arts' FR `data-tag="evenement_passe"` and EN `data-tag="past_event"` markers. `PlaceDesArtsRecipe` already contains an XML sitemap recipe, an EN-to-FR alternate-link URI key mapping and a row-scoped Dates DSL candidate. Existing automated tests cover exclusion/retry, incomplete/invalid Dates, conflicting languages and identities, idempotence, missing counterparts, partial-shard rollback and preservation of archived Statements.
+
+**Agent's goal now:** validate those existing mechanisms against the uploaded real local PdA QA snapshot, distinguish source/DSL failures from the interception layer, fix actual defects found, and demonstrate that archived events do not return while uncertain events remain recoverable. Reuse the current path rather than implementing a second filtering/pairing/import engine or rewriting proven contract tests. Do not present a passing unit test as acceptance against real PdA pages.
+
+**Separate Issue #17 work not yet completed:** general site-configurable URL enrichment/transforms, audience/category context propagation and a reusable treatment policy/preview. The candidate type reserves `identity_url` and `context`, but current collection leaves these empty and uses the discovered URL as `fetch_url`. These broader features are **not** prerequisites for PdA's existing confirmed-past interception unless concrete QA evidence demonstrates a missing capability. Preserve current Gatineau and Culture Mauricie preprocessing behavior; assess an incremental Issue #17 implementation separately rather than expanding the immediate PdA migration scope.
+
 ## Working boundaries
 
 - **Protect all source material.** The uploaded dump, local valued `footlight_condenser_dansedanse_qa`, original staging/Wringer snapshots, JSON-LD baselines, staging, production and Artsdata must remain unchanged. Perform state-changing experiments only in clearly identified disposable copies. No deployment, publication, merge or remote-data write.
