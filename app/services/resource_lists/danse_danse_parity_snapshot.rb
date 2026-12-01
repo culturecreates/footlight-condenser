@@ -20,7 +20,8 @@ module ResourceLists
             "selected" => source.selected?, "render_js" => source.render_js?,
             "property" => source.property.label, "class" => source.property.rdfs_class.name,
             # Do not leak credentials potentially embedded in Source DSL.
-            "algorithm_sha256" => Digest::SHA256.hexdigest(source.algorithm_value.to_s)
+            "algorithm_sha256" => Digest::SHA256.hexdigest(source.algorithm_value.to_s),
+            "algorithm" => source.algorithm_value
           }
         end.sort_by { |row| row.fetch("id") },
         "webpages" => pages.map do |page|
@@ -56,6 +57,37 @@ module ResourceLists
         fail "Changed RDF identity for #{before.fetch('url')}" unless after.fetch("rdf_uri") == expected
         fail "Changed language/class for #{before.fetch('url')}" unless
           before.values_at("language", "class") == after.values_at("language", "class")
+      end
+      true
+    end
+
+    # Map original Source IDs with the real cloning result; QA Source IDs are
+    # database-generated and cannot be compared literally to the originals.
+    def self.assert_cloned_original!(original:, qa:, copy_result:)
+      assert_cloned_existing_pages!(original: original, qa: qa, qa_seedurl: qa.fetch("seedurl"))
+      by_id = qa.fetch("sources").index_by { |row| row.fetch("id") }
+      original.fetch("sources").each do |source|
+        target = by_id.fetch(copy_result.source_map.fetch(source.fetch("id"))) do
+          fail "Lost original Source #{source.fetch('id')}"
+        end
+        %w[language selected render_js property class algorithm_sha256].each do |key|
+          fail "Changed cloned Source #{source.fetch('id')} #{key}" unless source.fetch(key) == target.fetch(key)
+        end
+      end
+      copied_pages = qa.fetch("webpages").index_by { |row| row.fetch("url") }
+      original.fetch("webpages").each do |page|
+        copied_statements = copied_pages.fetch(page.fetch("url")).fetch("statements")
+          .index_by { |row| row.fetch("source_id") }
+        page.fetch("statements").each do |statement|
+          mapped_id = copy_result.source_map.fetch(statement.fetch("source_id"))
+          copied = copied_statements.fetch(mapped_id) do
+            fail "Lost Statement for #{page.fetch('url')} Source #{mapped_id}"
+          end
+          %w[property selected_individual manual status].each do |field|
+            fail "Changed Statement #{page.fetch('url')} #{field}" unless copied.fetch(field) == statement.fetch(field)
+          end
+          # Cache references to original RDF URIs are rewritten when cloned.
+        end
       end
       true
     end
