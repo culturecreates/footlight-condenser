@@ -57,6 +57,11 @@ module ResourceLists
         left = fr.map { |row| value(row, property, s_fr) }
         right = en.map { |row| value(row, property, s_en) }
         coverage = { "fr" => left.count { |v| !v.nil? }, "en" => right.count { |v| !v.nil? } }
+        # Count reasons without echoing private URLs, Statement values, or DSL.
+        # A stored EN Event without a selected EN Statement is different from
+        # an EN extraction that returned unusable data.
+        coverage_reasons = { "fr" => fr.map { |page| value_status(page, property, s_fr) }.tally,
+          "en" => en.map { |page| value_status(page, property, s_en) }.tally }
         basis = learned&.dig(property, "status")
         status = if basis && basis != "observed_invariant"
           "not_established"
@@ -68,7 +73,8 @@ module ResourceLists
           "different"
         end
         warnings << "#{property}: #{status}" unless status == "equal"
-        [property, { "status" => status, "coverage" => coverage, "learned_status" => basis }]
+        [property, { "status" => status, "coverage" => coverage,
+          "coverage_reasons" => coverage_reasons, "learned_status" => basis }]
       end
       composite = compare_fingerprints(fr: fr, en: en, fr_sources: s_fr, en_sources: s_en,
         properties: properties, learned: learned)
@@ -132,6 +138,26 @@ module ResourceLists
       snapshot.fetch("sources").index_by { |row| row.fetch("id") }
     end
     private_class_method :sources
+
+    # Explain missing selected values without inventing EN data from the FR
+    # counterpart or from unselected Source/Statement alternatives.
+    def self.value_status(page, property, sources)
+      matches = page.fetch("statements").select do |row|
+        source = sources[row["source_id"]]
+        source && source["property"] == property
+      end
+      return "no_statement" if matches.empty?
+      matches.select! { |row| sources.fetch(row.fetch("source_id"))["selected"] }
+      return "source_not_selected" if matches.empty?
+      matches.select! { |row| row["selected_individual"] }
+      return "statement_not_selected" if matches.empty?
+      return "multiple_selected_statements" unless matches.one?
+      return "statement_not_ok" unless %w[ok updated].include?(matches.first["status"])
+      return "invalid_or_empty_cache" if normalized(property, matches.first["cache"]).nil?
+
+      "usable"
+    end
+    private_class_method :value_status
 
     def self.value(page, property, sources)
       matching = page.fetch("statements").select do |row|
