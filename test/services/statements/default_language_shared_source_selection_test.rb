@@ -63,6 +63,25 @@ module Statements
       assert_equal original_ids, [@fr, @en].map { |page| [page.id, page.reload.rdf_uri] }
     end
 
+    test "bilingual default switch can leave duplicate selected shared property ownership" do
+      @fr.statements.create!(source: @shared.fetch("Dates"), selected_individual: true,
+        status: "ok", cache: '["2027-02-05"]')
+      before = ResourceLists::NeutralStatementOwnershipAudit.call(
+        snapshot: ResourceLists::DanseDanseParitySnapshot.capture(website: @website))
+      assert_equal "no_collision_observed", before.fetch("status")
+      assert_equal 0, before.dig("duplicate_selected_shared_properties", "Dates")
+
+      @website.update!(default_language: "en")
+      @en.statements.create!(source: @shared.fetch("Dates"), selected_individual: true,
+        status: "ok", cache: '["2027-02-05"]')
+      after = ResourceLists::NeutralStatementOwnershipAudit.call(
+        snapshot: ResourceLists::DanseDanseParitySnapshot.capture(website: @website))
+      assert_equal "collision", after.fetch("status")
+      assert_equal 1, after.dig("duplicate_selected_shared_properties", "Dates")
+      assert_equal "footlight:shared-event", @fr.reload.rdf_uri
+      assert_equal @fr.rdf_uri, @en.reload.rdf_uri
+    end
+
     test "ResourceList single mode selects default language; non-default single mode needs a default switch" do
       assert @website.active_resource_list_language?("fr")
       assert @website.active_resource_list_language?("en"), "Legacy all mode selects both"
