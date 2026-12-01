@@ -114,6 +114,36 @@ module ResourceLists
       assert DanseDanseParitySnapshot.assert_existing_event_statements!(
         before: initial, after: DanseDanseParitySnapshot.capture(website: qa))
       assert_equal original_baseline, DanseDanseParitySnapshot.capture(website: original)
+
+      # A monolingual site can still exercise both collection perspectives
+      # without claiming its counterparts were vetted. In single mode,
+      # default_language selects the active ResourceList; it does NOT
+      # translate events or create a verified EN/FR pair.
+      original_language = original.default_language
+      opposite_language = original_language == "fr" ? "en" : "fr"
+      assert_equal %w[en fr], lists.map(&:language).uniq.sort,
+        "Default-language switching needs a configured list in each language"
+      [original_language, opposite_language, original_language, opposite_language, original_language].each_with_index do |language, index|
+        qa.update!(resource_list_refresh_plan: plan, resource_list_language_mode: "single",
+          default_language: language, auto_pair_events: true, exclude_past_events: true)
+        assert_equal language, qa.reload.default_language, "default language toggle #{index}"
+        assert_equal "single", qa.resource_list_language_mode
+        assert_equal [language], lists.select { |list|
+          qa.active_resource_list_language?(list.language)
+        }.map(&:language).uniq, "active ResourceList after toggle #{index}"
+        parsed = DynamicDiscoveryPlan.parse(website: qa, raw: qa.resource_list_refresh_plan)
+        assert_equal [language], parsed.pages.map(&:language).uniq,
+          "collector page scope after default toggle #{index}"
+        current = DanseDanseParitySnapshot.capture(website: qa)
+        assert DanseDanseParitySnapshot.assert_cloned_original!(
+          original: original_baseline, qa: current, copy_result: copy),
+          "Lost a cloned record after default-language toggle #{index}"
+        assert DanseDanseParitySnapshot.assert_existing_event_statements!(
+          before: initial, after: current), "Historical Events changed after default-language toggle #{index}"
+        assert_equal original_baseline, DanseDanseParitySnapshot.capture(website: original),
+          "Original website was changed by QA default-language toggle #{index}"
+      end
+      assert_equal original_language, qa.default_language
     end
 
     # An actual local Danse Danse snapshot is opt-in. The checked-in suite
