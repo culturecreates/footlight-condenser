@@ -175,6 +175,18 @@ seedurl string substitution would be incorrect. The companion virgin-copy
 integration regression exercises single → bilingual → single → bilingual →
 all → bilingual, past-event exclusions and repeated refresh.
 
+The opt-in original-snapshot test additionally checks a **configuration matrix**
+over every captured ResourceList: `single`, `bilingual`, and `all`
+language modes, automatic pairing on/off where valid, confirmed-past
+exclusion on/off, repeated reversible transitions, and invalid bilingual
+pairing settings. After every setting change, it compares the copied
+historic Sources, Webpages, RDF identity mappings, Statements/caches, and
+the untouched original to the baseline. These are **configuration and
+preservation tests**, not live collection or import assertions. The
+temporary `mode: single` configurations verify plan validation only; they
+must not be interpreted as evidence that the real Danse Danse pages are
+XML sitemaps.
+
 Replay fails closed on unsupported cross-Website references, malformed or
 oversized inventories and identity inconsistencies. Database JSON does not
 capture live HTTP bodies: dynamic pagination, live selectors and independent
