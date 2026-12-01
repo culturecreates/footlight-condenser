@@ -175,6 +175,17 @@ seedurl string substitution would be incorrect. The companion virgin-copy
 integration regression exercises single → bilingual → single → bilingual →
 all → bilingual, past-event exclusions and repeated refresh.
 
+For originally one-language websites, the matrix also toggles the QA copy's
+`default_language` between `fr` and `en` while retaining `single` mode.
+The active ResourceList changes, but existing Event Webpages, historical
+Statements and RDF identities must remain unchanged through repeated
+`fr → en → fr → en → fr` transitions. This is a useful **asymmetric
+baseline test**: it checks reversible language selection even though the
+original site does not contain pre-vetted counterparts. It cannot certify
+that the alternative language's Event URLs, independent Dates, or RDF
+pairing identity are correct. Those still require fresh source evidence
+and separately gated import tests.
+
 The opt-in original-snapshot test additionally checks a **configuration matrix**
 over every captured ResourceList: `single`, `bilingual`, and `all`
 language modes, automatic pairing on/off where valid, confirmed-past
