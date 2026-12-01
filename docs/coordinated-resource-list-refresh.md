@@ -175,6 +175,23 @@ seedurl string substitution would be incorrect. The companion virgin-copy
 integration regression exercises single → bilingual → single → bilingual →
 all → bilingual, past-event exclusions and repeated refresh.
 
+## Language-neutral Property parity
+
+`ResourceLists::BilingualPropertyAudit` compares selected, valid Event
+Statements using properties observed to agree in existing vetted EN/FR
+pairs. The initial candidate list is **Dates** and **Price**. Footlight
+`Price` is a numeric scalar or a numeric array; it is **not** an Offer
+object. Numeric normalization treats `17`, `17.0`, and `[17]` equally,
+and compares array values as sorted multisets (duplicates matter).
+Missing, invalid, or unselected values are reported as incomplete, never
+silently discarded. A learned invariant requires two or more complete
+stored bilingual pairs; observed equality is evidence for regression
+parity, not authority to associate two previously unpaired URLs.
+
+This read-only diagnostic complements the fresh FR-only/EN-only
+`LanguageRefreshParity` receipt checks and does not replace independent
+Event Dates and URI-key verification prior to an import.
+
 ## Refreshed single-language Event and Dates parity
 
 When both FR and EN have actually been refreshed from complete, independently
