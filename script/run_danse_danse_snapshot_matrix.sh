@@ -25,5 +25,7 @@ printf 'Danse Danse baseline replay: local snapshot=%s\n' "$snapshot" >&2
 printf 'Using branch-isolated test runner; never touching QA database.\n' >&2
 DANSE_DANSE_BASELINE_JSON="$snapshot" bash script/run_local_tests.sh -- \
   test/services/resource_lists/danse_danse_baseline_replay_test.rb \
+  test/services/resource_lists/snapshot_language_parity_test.rb \
+  test/services/resource_lists/bilingual_property_audit_test.rb \
   test/services/resource_lists/danse_danse_virgin_copy_lifecycle_test.rb \
   test/services/websites/create_test_copy_test.rb
