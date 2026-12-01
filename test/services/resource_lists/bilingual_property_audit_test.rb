@@ -1,0 +1,92 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+module ResourceLists
+  class BilingualPropertyAuditTest < ActiveSupport::TestCase
+    def snapshot(language:, values:, seedurl: "site-ca")
+      sources = %w[Dates Price].each_with_index.map do |property, i|
+        { "id" => i + 1, "selected" => true, "property" => property }
+      end
+      events = values.each_with_index.map do |entry, i|
+        {
+          "id" => i + 1, "class" => "Event", "language" => language,
+          "rdf_uri" => entry.fetch(:rdf_uri, "urn:event:#{i}"),
+          "statements" => [
+            { "source_id" => 1, "selected_individual" => true, "status" => "ok",
+              "cache" => JSON.generate(entry.fetch(:dates)) },
+            { "source_id" => 2, "selected_individual" => true, "status" => "ok",
+              "cache" => JSON.generate(entry.fetch(:price)) }
+          ]
+        }
+      end
+      { "version" => 1, "seedurl" => seedurl, "sources" => sources, "webpages" => events }
+    end
+
+    def pair(language, price, dates = ["2027-05-01T20:00:00-04:00"])
+      snapshot(language: language, values: [{ price: price, dates: dates }])
+    end
+
+    test "scalar numeric Price equals one element numeric array including decimal representation" do
+      fr = pair("fr", 17)
+      en = pair("en", ["17.00"])
+      result = BilingualPropertyAudit.compare(fr_snapshot: fr, en_snapshot: en)
+      assert_equal "consistent", result.status
+      assert_equal "equal", result.properties.dig("Price", "status")
+      assert_equal "equal", result.properties.dig("Dates", "status")
+    end
+
+    test "unordered numeric array compares after sorting and preserving multiplicity" do
+      fr = pair("fr", [17, 22.5, 17])
+      en = pair("en", ["22.50", "17", "17.0"])
+      assert_equal "equal", BilingualPropertyAudit.compare(fr_snapshot: fr, en_snapshot: en)
+        .properties.dig("Price", "status")
+      en = pair("en", [22.5, 17])
+      assert_equal "different", BilingualPropertyAudit.compare(fr_snapshot: fr, en_snapshot: en)
+        .properties.dig("Price", "status")
+    end
+
+    test "different numeric Price values are reported, not paired" do
+      result = BilingualPropertyAudit.compare(fr_snapshot: pair("fr", 17),
+        en_snapshot: pair("en", 18))
+      assert_equal "needs_review", result.status
+      assert_equal "different", result.properties.dig("Price", "status")
+    end
+
+    test "empty or nonnumeric Price is incomplete, never an equality" do
+      [[], ["regular", 17], { "price" => 17 }, nil].each do |bad|
+        result = BilingualPropertyAudit.compare(fr_snapshot: pair("fr", bad),
+          en_snapshot: pair("en", bad))
+        assert_equal "incomplete", result.properties.dig("Price", "status")
+      end
+    end
+
+    test "a vetted bilingual sample can demonstrate observed invariance" do
+      fr = snapshot(language: "fr", values: [
+        { rdf_uri: "urn:pair:a", dates: ["2027-05-01"], price: 17 },
+        { rdf_uri: "urn:pair:b", dates: ["2027-06-01"], price: [22.5, 40] }
+      ])
+      en = snapshot(language: "en", values: [
+        { rdf_uri: "urn:pair:a", dates: ["2027-05-01"], price: [17.0] },
+        { rdf_uri: "urn:pair:b", dates: ["2027-06-01"], price: [40, "22.50"] }
+      ])
+      bilingual = fr.merge("webpages" => fr.fetch("webpages") + en.fetch("webpages"))
+      learned = BilingualPropertyAudit.learn(snapshot: bilingual)
+      assert_equal "observed_invariant", learned.dig("Price", "status")
+      assert_equal "observed_invariant", learned.dig("Dates", "status")
+      assert_equal 2, learned.dig("Price", "pairs")
+      assert_equal "consistent", BilingualPropertyAudit.compare(fr_snapshot: fr,
+        en_snapshot: en, learned: learned).status
+    end
+
+    test "insufficient vetted pairs cannot establish a parity policy" do
+      fr = pair("fr", 17)
+      en = pair("en", [17])
+      learned = BilingualPropertyAudit.learn(snapshot: fr.merge(
+        "webpages" => fr.fetch("webpages") + en.fetch("webpages")))
+      assert_equal "insufficient_pairs", learned.dig("Price", "status")
+      result = BilingualPropertyAudit.compare(fr_snapshot: fr, en_snapshot: en, learned: learned)
+      assert_equal "not_established", result.properties.dig("Price", "status")
+    end
+  end
+end
