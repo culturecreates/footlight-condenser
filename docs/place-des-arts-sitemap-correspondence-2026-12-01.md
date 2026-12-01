@@ -105,3 +105,13 @@ xpath=//h6[@class='sb-performance__date'] | //span[@class='hour']
 5. After repair, rerun pairing, reversible language/default-mode lifecycle, ResourceList stale-page protection, and published RDF graph parity. Report FR and EN Date coverage *before/after*, false positives, mismatched performance counts, and remaining uncertain Events.
 
 This finding does **not** authorize modifying production site DSL, Rails staging data or graph publications; implement/test on authorized disposable local copies and leave PR #31 draft.
+
+### Operator refinement: explicit hour matching (2026-12-01)
+
+The operator prefers recognizing an **hour by a literal `a.m.` or `p.m.` marker** rather than the broad `/\\.m\\./` pattern. Use this **proposed** English filter in the focused DSL test fixtures (not an already-deployed change):
+
+```text
+;ruby=$array.map{|e| e.strip}.select{|e| e =~ /[0-9],\\s202[6-7]|\\b[ap]\\.m\\./i}.reject{|e| e =~ /saison|abonnement/i}
+```
+
+`\\b[ap]\\.m\\.` matches a literal `a.m.` or `p.m.` case-insensitively and avoids unrelated `.m.` text. Preserve every other line of the operator's candidate DSL unless independently tested changes are justified. Still verify whether some valid pages use `AM/PM`, 24-hour time, French labels or no meridiem marker; an unmatched time must be a documented extraction gap, never evidence that the event ended. Validate the XPath document order and orphan-time handling before publishing Dates.
