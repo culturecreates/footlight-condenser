@@ -16,7 +16,9 @@ module ResourceLists
         raise Invalid, "Paced QA refresh is restricted to an unscheduled website copy"
       end
       result = new(website: website, probe: probe, scheduled_at: scheduled_at, qa_pacer: qa_pacer).call
-      if result&.status == "awaiting_dates"
+      # A paced QA run never spawns an unpaced follow-up worker. The operator
+      # or a future checkpointed QA orchestrator must explicitly resume it.
+      if result&.status == "awaiting_dates" && qa_pacer.nil?
         CoordinatedResourceListRefreshJob.set(wait: 5.seconds).perform_later(website.id, scheduled_at&.iso8601(6))
       end
       result
@@ -150,6 +152,10 @@ module ResourceLists
           raise DatesPending if probe_budget_exhausted?
           begin
             evidence = @probe.call(website: @website, candidate: candidate, **(@qa_pacer ? { qa_pacer: @qa_pacer } : {}))
+          rescue QaFetchPacer::Stopped => error
+            # A rate limit, denied access or QA request cap stops the entire
+            # acceptance refresh before the ResourceList import transaction.
+            raise Invalid, error.message
           rescue StandardError => error
             @held[candidate.discovered_url] = "Dates extraction unavailable (#{error.class.name})"
             @website.resource_list_date_evidences.find_or_initialize_by(url: candidate.discovered_url, language: candidate.language)
