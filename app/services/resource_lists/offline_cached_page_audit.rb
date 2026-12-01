@@ -9,11 +9,16 @@ module ResourceLists
     SMALL_RATIO = 0.4
     Result = Data.define(:status, :bytes, :reasons, :http_code)
 
-    def self.call(body:, http_code:, reference_bytes: nil)
+    def self.call(body:, http_code:, reference_bytes: nil, successful_refresh: nil)
       reasons = []
       bytes = body.is_a?(String) ? body.bytesize : 0
       code = http_code.to_i
-      reasons << "http_not_success" unless code.between?(200, 299)
+      # Legacy Wringer retains its last successful HTML after a failed refresh;
+      # http_response_code is the *last attempt*, not necessarily the body status.
+      if !code.between?(200, 299)
+        reasons << (successful_refresh.present? && bytes.positive? ?
+          "last_attempt_failed_last_good_retained" : "http_not_success")
+      end
       reasons << "missing_or_short_html" if bytes < MIN_BODY_BYTES
       reasons << "missing_html_structure" unless body.is_a?(String) &&
         body.match?(/<(?:!doctype|html|head|body|main|article|section|div)\b/i)
@@ -41,11 +46,12 @@ module ResourceLists
       sizes = rows.filter_map do |row|
         body = row[:body]
         body.bytesize if body.is_a?(String) && body.bytesize >= MIN_BODY_BYTES &&
-          row[:http_code].to_i.between?(200, 299)
+          (row[:http_code].to_i.between?(200, 299) || row[:successful_refresh].present?)
       end.sort
       median = sizes.empty? ? nil : sizes[sizes.length / 2]
       checks = rows.map do |row|
-        result = call(body: row[:body], http_code: row[:http_code], reference_bytes: median)
+        result = call(body: row[:body], http_code: row[:http_code], reference_bytes: median,
+          successful_refresh: row[:successful_refresh])
         { language: row[:language], status: result.status, bytes: result.bytes, reasons: result.reasons }
       end
       { "total" => rows.size, "median_candidate_bytes" => median,
