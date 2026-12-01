@@ -32,6 +32,7 @@ module ResourceLists
         "event_webpages" => { "fr" => comparison.event_counts.fetch(:fr), "en" => comparison.event_counts.fetch(:en) },
         "stored_bilingual_pairs" => paired,
         "ambiguous_identity_groups" => ambiguous,
+        "source_inventory" => source_inventory(snapshot, properties),
         "invariants" => learned,
         "comparison" => {
           "status" => comparison.status,
@@ -42,5 +43,26 @@ module ResourceLists
         "note" => "Saved Statement parity only: does not certify fresh HTTP discovery, translation identity or automatic pairing"
       }
     end
+
+    # A Source can be language-specific (en/fr), or shared (language="").
+    # Availability is not confirmation that its DSL works on live EN HTML.
+    # No Source DSL, Statement cache, URI, or private value is disclosed here.
+    def self.source_inventory(snapshot, properties)
+      properties.to_h do |property|
+        sources = snapshot.fetch("sources").select { |source| source["property"] == property }
+        counts = %w[en fr].to_h do |language|
+          specific = sources.select { |source| source["language"] == language }
+          shared = sources.select { |source| source["language"].to_s.empty? }
+          selected_specific = specific.count { |source| source["selected"] }
+          selected_shared = shared.count { |source| source["selected"] }
+          [language, { "selected_specific" => selected_specific,
+            "selected_shared" => selected_shared,
+            "effective_source_count" => selected_specific.positive? ? selected_specific : selected_shared,
+            "fallback_to_shared" => selected_specific.zero? && selected_shared.positive? }]
+        end
+        [property, counts]
+      end
+    end
+    private_class_method :source_inventory
   end
 end
