@@ -67,3 +67,41 @@ CSV original byte count: **376,509**; SHA-256: **`2b84badd7acda5bdaf94dbacf28e4e
 ## Required follow-up evidence
 
 Emit a compact outcome table (candidate / verified reciprocal pair / ambiguous / absent / archived / extraction failure), reproducible per-pair diagnostics only for failures, and a reversible FR-only → bilingual → EN-only → original-mode check. No production/staging database changes; use disposable local test copies. **Reliability and RDF identity preservation outrank recall and optimization.**
+
+## New critical acceptance risk (operator report 2026-12-01): bilingual Dates DSL
+
+**Do not regard the 962 candidate pairs or successful Title @en extraction as proof that Dates are populated.** The operator reports that the existing **French Dates DSL fails on English pages**, and that **many French pages also fail the current French Dates DSL**. Independent FR and EN Date coverage/reliability is now a mandatory investigation and acceptance outcome, not just one example page.
+
+Operator-proposed **better EN Dates DSL** (preserved verbatim; **unverified against representative full-page HTML/replay**):
+
+```text
+xpath=//h6[@class='sb-performance__date'] | //span[@class='hour']
+;ruby=$array.map{|e| e.strip}.select{|e| e =~ /[0-9],\s202[6-7]|\.m\./}.reject{|e| e =~ /saison|abonnement/i}
+;ruby=
+  # If odd, first value is likely an orphan duplicate time
+  arr = $array.length.odd? ? $array.drop(1) : $array
+
+  # Pair as [time, date], output "date, time"
+  arr.each_slice(2).map{|time, date|
+    next nil unless time && date
+    "#{date}, #{time}"
+  }.compact
+```
+
+**Risks to verify, not grounds for silently changing the supplied algorithm:**
+
+- `xpath` union yields **document order**, not selector-order. Verify matched `<h6>`/`<span>` sequence on each page template. Correct parity (`even?`) alone does not guarantee `[time, date]`.
+- Odd count auto-drops the first value; only safe if that first node is proven to be a redundant time. Otherwise this can hide a missing partner or lose a real Date.
+- `[0-9],\\s202[6-7]` deliberately limits years to 2026–2027; future/year-old events may be excluded. `\.m\.` in the user input is a **regex with unescaped dots** (wildcards), not a literal `a.m.`/`p.m.` indicator. Check false positives and explicit parseability.
+- `@class='sb-performance__date'` is an exact class equality; page variants may have additional classes. Check DOM variants, date ranges, and canceled/past pages. Do not broaden selectors without tests.
+- Validate *actual normalized performance DateTime/zone and EventSeries subevents* through the production parsing contract; string output alone is not a successful extraction. Require parse success and count comparisons, not just nonempty strings.
+
+**Required QA (gates 4–9):**
+
+1. Enumerate current date property Sources/DSL for each website and language; capture pre-change FR/EN per-Event Dates results against immutable staging/cache and published baseline. Discriminate no-performance/past events from extraction errors, stale HTML and genuinely missing content.
+2. Replay both languages independently using real Wringer cached HTML (last-good marked as historical) and compare all per-performance DateTimes. Create focused fixtures for one/multiple dates, recurring dates, odd/even selection, orphan duplicate time, missing partner, altered node order, page classes, FR vs EN date formats, old/past events, current-year boundary and 2028+, EventSeries, empty/malformed data, and subscription/season text.
+3. Implement or correct **language-specific FR and EN Dates extraction** for Place des Arts, with a shared normalized output/validation contract where feasible. Preserve genuine previously valid FR Dates; do not simply copy EN output into FR statements or assume bilingual parity.
+4. If a language's date extraction is incomplete, mark FAIL/INCONCLUSIVE with source evidence. **Never use the new missing Date as proof of a past event for automatic archival/exclusion**. Do not promote an XML-only bilingual match into a confirmed Event identity without independently validated content.
+5. After repair, rerun pairing, reversible language/default-mode lifecycle, ResourceList stale-page protection, and published RDF graph parity. Report FR and EN Date coverage *before/after*, false positives, mismatched performance counts, and remaining uncertain Events.
+
+This finding does **not** authorize modifying production site DSL, Rails staging data or graph publications; implement/test on authorized disposable local copies and leave PR #31 draft.
