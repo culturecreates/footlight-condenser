@@ -317,7 +317,7 @@ module Dsl
           if (observation = @page_fetch&.observation)
             code = data&.code
             result = { status: (code.to_i.in?(200..299) ? :ok : :abort), body: data&.body, http_code: code,
-              headers: data&.headers, wringer: { source_fetched_at: Time.current.iso8601(6), cache_hit: false, backend: "api" } }
+              headers: (data.headers if data.respond_to?(:headers)), wringer: { source_fetched_at: Time.current.iso8601(6), cache_hit: false, backend: "api" } }
             @page_fetch.record_response(new_url, result)
             @page_fetch.after_fetch&.call(result)
             observation.observe(Statements::FetchProvenance.document(new_url, result), primary: false)

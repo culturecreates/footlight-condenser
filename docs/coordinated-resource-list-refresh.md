@@ -67,6 +67,45 @@ traversal. A missing Next link, page cap or guessed filename is not completion.
 If the DSL already fetches all required documents, do not duplicate that traversal
 in a collection plan. Diagnostic results never authorize an import by themselves.
 
+## Verification status for the DSL-driven workflow, December 1
+
+The isolated Ruby 3.4.12 / Rails 8.0.2 / PostgreSQL 17.12 environment ran the
+non-browser regression suite: **3,226 tests / 20,447 assertions / 2 failures /
+0 errors / 1 existing ticket-extraction sentinel skip**. The failures exposed
+API responses without a headers accessor and an obsolete identity-warning text
+assertion. Both were corrected. An affected-file rerun then exposed a test-order
+problem: mocking the entire Rails environment could lazily select the production
+Redis Action Cable adapter. The production-access tests now mock only environment
+predicates, retaining the test configuration key.
+
+**Final regression status: INCONCLUSIVE.** The execution environment disconnected
+before the corrected code could be rerun. The later targeted attempt had 49 setup
+errors from that adapter selection; those are not passing extraction results.
+Do not treat the earlier passing subsets or historical real-data reports as a
+final green run of this implementation.
+
+Observed independent checks: **42 JavaScript tests passed**, asset build passed,
+eager loading passed, and whitespace checks passed. The coordinated-refresh
+subset passed **40 tests / 452 assertions** before the API compatibility fix.
+
+Run after executor recovery with the existing isolated test database selected:
+
+```bash
+bundle exec ruby bin/rails test \\
+  test/controllers test/docs test/helpers test/integration test/jobs test/mailers \\
+  test/models test/presenters test/queries test/scripts test/serializers \\
+  test/services test/shared test/tasks test/test_hygiene \\
+  test/foreign_key_ordered_fixtures_test.rb
+node --test test/javascript/*.mjs
+npm run build
+bundle exec ruby bin/rails zeitwerk:check
+git diff --check
+```
+
+Browser tests and the frozen PdA/Cogeco replay were not rerun for this refactor.
+Their earlier reports and unresolved publication gates remain separate. No
+production/staging writes, publication, merge or deployment occurred.
+
 ## Past events are not missing Dates
 
 **Empty Dates, repeated archive dates, an old URL, and sitemap `lastmod` do not

@@ -402,7 +402,7 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
     row = audit.keyed.rows.find { |record| record[:key] == "urn:event:b" }
     assert_equal "candidate_pair", row[:status]
     assert_match(/preserved RDF identity/, row[:identity_note])
-    assert audit.warnings.any? { |warning| warning.include?("share RDF identity") }
+    assert audit.warnings.any? { |warning| warning.include?("preserve authoritative identities") }
     table = ResourceLists::PairingAuditTable.call(comparison: audit.keyed)
     assert_equal 0, table.issue_counts.fetch("needs_review")
     assert_equal 0, table.issue_counts.fetch("identity_conflicts")
@@ -842,7 +842,10 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
   test "authenticated production operators can reconcile an opted in normal workflow" do
     @site.update!(auto_pair_events: true)
     ApplicationController.any_instance.stubs(:authenticate).returns(true)
-    Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("production"))
+    # Exercise production predicates without switching lazily loaded test adapters.
+    Rails.env.stubs(:development?).returns(false)
+    Rails.env.stubs(:test?).returns(false)
+    Rails.env.stubs(:production?).returns(true)
     Distillator::TransitionRuntime.stubs(:staging?).returns(false)
     get check_pairing_website_path(@site)
     assert_response :success
@@ -856,7 +859,10 @@ class StoredPairingAuditTest < ActionDispatch::IntegrationTest
 
   test "unconfigured production diagnostics retain their previous access boundary" do
     ApplicationController.any_instance.stubs(:authenticate).returns(true)
-    Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("production"))
+    # Exercise production predicates without switching lazily loaded test adapters.
+    Rails.env.stubs(:development?).returns(false)
+    Rails.env.stubs(:test?).returns(false)
+    Rails.env.stubs(:production?).returns(true)
     Distillator::TransitionRuntime.stubs(:staging?).returns(false)
     get check_pairing_website_path(@site)
     assert_response :forbidden
