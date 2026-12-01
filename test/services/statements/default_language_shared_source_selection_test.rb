@@ -86,10 +86,13 @@ module Statements
       assert @website.active_resource_list_language?("fr")
       assert @website.active_resource_list_language?("en"), "Legacy all mode selects both"
 
+      # Test the language-selection predicate in isolation. Persisted
+      # single-language mode requires a real ResourceList plan, covered by
+      # the Danse Danse configuration matrix; do not bypass that validation.
       @website.stubs(:resource_list_language_mode).returns("single")
       assert @website.active_resource_list_language?("fr")
       refute @website.active_resource_list_language?("en")
-      @website.update!(default_language: "en")
+      @website.stubs(:default_language).returns("en")
       refute @website.active_resource_list_language?("fr")
       assert @website.active_resource_list_language?("en")
     end
