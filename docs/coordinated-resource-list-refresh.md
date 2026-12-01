@@ -175,7 +175,30 @@ seedurl string substitution would be incorrect. The companion virgin-copy
 integration regression exercises single → bilingual → single → bilingual →
 all → bilingual, past-event exclusions and repeated refresh.
 
-## Language-neutral Property parity
+## Combined Event fingerprint: Dates + Price + Location
+
+For a fully refreshed FR inventory and EN inventory, compare **whole
+per-Event** fingerprints, never ResourceList positional alignments:
+sort Dates within each Event, normalize numeric Price as a sorted multiset
+(retaining repeats), and resolve linked Location to its URI(s) rather than
+comparing translated venue labels. Sort the resulting Event fingerprints
+before comparing FR/EN multisets, retaining duplicate fingerprints.
+
+The `BilingualPropertyAudit.compare` diagnostic accepts
+`properties: %w[Dates Price Location]` and reports composite agreement,
+missing values, unmatched fingerprints and duplicates. Agreement of the
+three independent *property* multisets is not enough; a combination of
+Dates, Price and Location swapped between events is detectable only
+through the combined fingerprint. Missing linked Place URIs, unresolved
+or ambiguous selected Statements and invalid Price/Dates fail closed.
+Matching fingerprints support **language-inventory parity**, not
+unique EN/FR identity decisions: events may share all three values.
+
+The default two-property API stays unchanged for existing tests and
+callers. Full three-property comparison is explicitly selected while
+source coverage and invariance are reviewed per website.
+
+
 
 `ResourceLists::BilingualPropertyAudit` compares selected, valid Event
 Statements using properties observed to agree in existing vetted EN/FR
