@@ -175,6 +175,29 @@ seedurl string substitution would be incorrect. The companion virgin-copy
 integration regression exercises single → bilingual → single → bilingual →
 all → bilingual, past-event exclusions and repeated refresh.
 
+## Real Danse Danse snapshot: independent language parity
+
+The guarded `bash script/run_danse_danse_snapshot_matrix.sh` now also
+reads the locally captured original Website JSON (22 Webpages / 102 Sources /
+396 Statements in the first user-provided capture), separates saved Event
+Webpages into FR/EN, and prints a **value-free diagnostic JSON** labeled
+`Danse Danse saved bilingual parity:`. Its `SnapshotLanguageParity`
+service reports the stored bilingual-pair count, EN/FR Event counts,
+observed invariance/coverage for Dates, Price and linked Location, and a
+sorted complete Event fingerprint multiset comparison. No chronological or
+ResourceList positional alignment is assumed.
+
+The report status is `consistent` only with sufficiently many verified
+stored pairs, complete neutral-property values and matching inventories;
+`insufficient_evidence` means missing or contradictory source coverage
+(e.g. few paired Event Webpages, absent Price, unresolved Place links);
+`needs_review` indicates inventory or identity issues despite available
+invariants. **Do not interpret insufficient saved data as live discovery
+failure, and do not rewrite Event identities to force a match.** The test
+asserts the report is valid and counts are truthful, not that an arbitrary
+historical snapshot must have 100% coverage. The original-clone/history
+regression remains mandatory and unchanged.
+
 ## Combined Event fingerprint: Dates + Price + Location
 
 For a fully refreshed FR inventory and EN inventory, compare **whole
