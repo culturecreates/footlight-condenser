@@ -61,10 +61,11 @@ module ResourceLists
       assert_equal "insufficient_pairs", report.dig("invariants", "Dates", "status")
     end
 
-    test "missing price is reported as incomplete, never passed" do
+    test "known empty Price versus numeric Price is not falsely equivalent" do
       report = SnapshotLanguageParity.call(snapshot: snapshot(missing_price: true))
       assert_equal "insufficient_evidence", report.fetch("status")
       assert_equal "not_demonstrated", report.dig("invariants", "Price", "status")
+      assert_equal 1, report.dig("invariants", "Price", "different")
       assert_equal "not_established", report.dig("comparison", "composite", "status")
     end
 
