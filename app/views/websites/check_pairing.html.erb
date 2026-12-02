@@ -3,7 +3,17 @@
 <% visual_order = params[:visual_order] == "date" && @pairing_audit.observed_date ? "date" : "website" %>
 <section class="website-index operator-workspace pairing-review-page <%= "pairing-review-page--tight" if pairing_density == "tight" %>" id="website-check-pairing" data-pairing-website-id="<%= @website.id %>">
   <h1>Check pairing — <%= @website.name %></h1>
-  <p><%= link_to "Back to website", website_path(@website) %></p>
+  <p><%= link_to "Back to website", website_path(@website) %> ·
+    <%= link_to "Test ResourceLists", resource_list_test_website_path(@website) if Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging? %></p>
+  <section class="pairing-workflow-report" data-workflow-follow
+    data-status-url="<%= check_pairing_website_path(@website, format: :json, follow_after: @pairing_follow_after) %>">
+    <div data-workflow-status><%= render "pairing_progress", progress: @pairing_progress, website: @website, awaiting_run: @pairing_awaiting_run %></div>
+    <p data-workflow-poll-note aria-live="polite"></p>
+    <% if @website.coordinated_resource_list_refresh? %>
+      <%= button_to "Run Event discovery and pairing", refresh_resource_lists_website_path(@website), method: :post %>
+    <% end %>
+    <noscript><p><%= link_to "Refresh pairing progress", check_pairing_website_path(@website, follow_after: @pairing_follow_after) %></p></noscript>
+  </section>
   <section id="pairing-verification-mode">
     <h2>Date verification · <%= @website.pairing_verification_mode.to_s.capitalize %></h2>
     <p><%= @website.strict_pairing_verification? ?
@@ -114,7 +124,7 @@
       </details>
     </section>
   <% end %>
-  <h2>ResourceList reconciliation</h2>
+  <h2 id="pairing-audit-results">ResourceList reconciliation</h2>
   <p>Correspondence from the selected DSL, current review decisions and the latest completed collection. Checking this page performs no fetch or import.</p>
   <% primary_mode = ResourceLists::PairingComparison.for_audit(website: @website, audit: @pairing_audit)&.mode || "natural" %>
   <% primary_table = @pairing_tables[primary_mode] %>
