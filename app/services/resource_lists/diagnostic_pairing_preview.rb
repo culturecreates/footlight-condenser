@@ -31,8 +31,8 @@ module ResourceLists
         sources = %w[en fr].map do |language|
           { language: language, keyed: true,
             pairing_keys_supplied: Array(pages).select { |page| page["language"] == language }.any? do |page|
-              PairingComparison.supplied_keys?(Source.find_by(id: page.dig("results", "URI List", "source_id")))
-            end, cards: Array(natural&.rows).flat_map { |row| row.fetch(language.to_sym) }.map { |item| item.slice(:url, :key) } }
+              page.dig("results", "Pairing Key List") || PairingComparison.supplied_keys?(Source.find_by(id: page.dig("results", "URI List", "source_id")))
+            end, cards: Array(keyed&.rows).flat_map { |row| row.fetch(language.to_sym) }.map { |item| item.slice(:url, :key) } }
         end
         audit = StoredPairingAudit::Result.new(natural: natural, keyed: keyed, sources: sources)
         PairingComparison.for_audit(website: website, audit: audit)
@@ -63,8 +63,11 @@ module ResourceLists
           urls.size == uris.size && urls.size <= GroupTest::MAX_ITEMS && rdf == ["Event"] &&
           urls.all? { |url| url.is_a?(String) } && uris.all? { |uri| uri.is_a?(String) }
 
+        pairing_keys = results.dig("Pairing Key List", "values")
+        return nil if pairing_keys && (!pairing_keys.is_a?(Array) || pairing_keys.size != urls.size)
+        keys = mode == :keyed && pairing_keys ? pairing_keys : uris
         pages[tuple] = { status: "observed", problems: [],
-          cards: urls.zip(uris).map { |url, key| { url: url, key: key } } }
+          cards: urls.zip(keys).map { |url, key| { url: url, key: key } } }
         expected << tuple
       end
       return nil unless expected.map(&:first).uniq.sort == %w[en fr]
