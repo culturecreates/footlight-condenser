@@ -64,6 +64,15 @@ class ResourceLists::WebpageAcquisitionTest < ActiveSupport::TestCase
     ResourceLists::CoordinatedRefresh.call(website: @site, reconcile_run_id: run.id)
   end
 
+  def review_pairs(*pairs)
+    audit = ResourceLists::StoredPairingAudit.call(website: @site)
+    digest = ResourceLists::PairingReview.inventory_digest(audit)
+    pairs.each do |en, fr|
+      ResourceLists::PairingReview.call(website: @site, en_url: url("en", en), fr_url: url("fr", fr),
+        action: "pair", reviewer: "QA", expected_digest: digest)
+    end
+  end
+
   test "partial extraction progresses independently and reconciliation reuses normal saved evidence" do
     run = discover
     assert_equal 4, @site.webpages.event_pages.count
@@ -71,6 +80,9 @@ class ResourceLists::WebpageAcquisitionTest < ActiveSupport::TestCase
     assert_enqueued_jobs 4, only: RefreshWebpageJob
     extract("fr", "bonjour")
     extract("en", "hello")
+    # Dates were extracted independently. The natural-order preview does not
+    # supply an authoritative pairing key; review the correspondence instead.
+    review_pairs(["hello", "bonjour"])
     result = reconcile(run)
     assert_equal "imported_with_issues", result.status
     assert_equal page("fr", "bonjour").rdf_uri, page("en", "hello").rdf_uri
@@ -79,6 +91,7 @@ class ResourceLists::WebpageAcquisitionTest < ActiveSupport::TestCase
     assert_equal 4, @site.webpages.event_pages.count
     extract("fr", "salut", date: "2027-03-02T20:00:00-05:00")
     extract("en", "hi", date: "2027-03-02T20:00:00-05:00")
+    review_pairs(["hi", "salut"])
     assert_equal "imported", reconcile(run).status
     assert_equal 4, Webpage.pages_of_publishable_events.where(website_id: @site.id).count
     before = Statement.order(:id).pluck(:id, :cache, :manual, :selected_individual)
@@ -132,6 +145,7 @@ class ResourceLists::WebpageAcquisitionTest < ActiveSupport::TestCase
     Distillator::RefreshRunner.unstub(:call)
     extract("fr", "bonjour")
     extract("en", "hello")
+    review_pairs(["hello", "bonjour"])
     reconcile(run)
     assert_equal "urn:reviewed:owner", page("en", "hello").rdf_uri
     assert_equal before, manual.reload.attributes
@@ -139,6 +153,7 @@ class ResourceLists::WebpageAcquisitionTest < ActiveSupport::TestCase
     assert page("en", "hi").resource_list_identity_pending?
     extract("en", "hi", date: "2027-03-02T20:00:00-05:00")
     extract("fr", "salut", date: "2027-03-02T20:00:00-05:00")
+    review_pairs(["hi", "salut"])
     assert_equal "imported", reconcile(run).status
     assert_equal before, manual.reload.attributes
   end
