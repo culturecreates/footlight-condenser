@@ -363,11 +363,36 @@ class ResourceLists::DynamicDiscoveryTest < ActiveSupport::TestCase
     assert_equal false, snapshot.to_h.fetch("import_authorized")
   end
 
+  test "optional pairing key Source extracts generic strings without changing RDF identities" do
+    property = Property.create!(rdfs_class: @list_class, label: "Pairing Key List", uri: nil)
+    source = @website.sources.create!(property: property, selected: true, language: "en", label: "Publisher data ID",
+      algorithm_value: "xpath=//article/@data-key")
+    @page.statements.create!(source: source, selected_individual: true, status: "ok", cache: "[]")
+    expect_pages(@page.url => html("en", %w[z a], terminal: true))
+    snapshot = collect
+    assert_equal "complete_capture", snapshot.status, snapshot.errors.inspect
+    assert_equal %w[z a], snapshot.candidates.map { |candidate| candidate.context.fetch("pairing_key") }
+    assert_equal %w[dynamic-calendar_z dynamic-calendar_a],
+      snapshot.candidates.map { |candidate| candidate.proposed_rdf_uri.split("footlight:").last }
+    assert_equal "Publisher data ID", source.label
+  end
+
+  test "optional pairing key Source must retain one value per discovered URL" do
+    property = Property.create!(rdfs_class: @list_class, label: "Pairing Key List", uri: nil)
+    source = @website.sources.create!(property: property, selected: true, language: "en",
+      algorithm_value: "xpath=//article/@data-key;ruby=$array.take(1)")
+    @page.statements.create!(source: source, selected_individual: true, status: "ok", cache: "[]")
+    expect_pages(@page.url => html("en", %w[a b], terminal: true))
+    snapshot = collect
+    assert_equal "incomplete", snapshot.status
+    assert snapshot.errors.any? { |error| error.include?("URL and Pairing Key List counts differ") }, snapshot.errors.inspect
+  end
+
   test "URI shortcut refuses use as a Webpage URL Source" do
     @sources.fetch("Webpage URL List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
     snapshot = collect
     assert_equal "incomplete", snapshot.status
-    assert snapshot.errors.any? { |error| error.include?("%%RL-URL%% must begin the URI List DSL") }, snapshot.errors.inspect
+    assert snapshot.errors.any? { |error| error.include?("%%RL-URL%% must begin the URI List or Pairing Key List DSL") }, snapshot.errors.inspect
   end
 
 end
