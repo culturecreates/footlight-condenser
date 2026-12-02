@@ -34,8 +34,8 @@
         <div>
           <dt>Inventory evidence</dt>
           <dd>
-            <% case workflow_status.configuration_state %>
-            <% when :same %>Same Website/DSL configuration as last completed import; live site may have changed
+            <% case workflow_status.configuration_state
+               when :same %>Same Website/DSL configuration as last completed import; live site may have changed
             <% when :changed %>Settings or DSL changed since last completed import — recheck required
             <% when :unknown %>Configuration currency cannot be confirmed
             <% else %>No completed import to compare

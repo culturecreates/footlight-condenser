@@ -13,6 +13,10 @@ For the opt-in ordinary import path and Place des Arts setup, read
 For the current configured collector, shared candidate contract and remaining
 dependency-ordered TODOs, read [dynamic discovery](dynamic-resource-list-discovery.md).
 
+For Website/Event health definitions and safe diagnostic scope, read
+[Website and Event health](website-event-health.md). It separates source coverage,
+resource/Statement quality and actual delivery evidence.
+
 | When changing… | Read first (as relevant) | Additional references when needed |
 | --- | --- | --- |
 | Wringer-compatible fetches, cache, HTTP/renderer behavior | [Cache compatibility contract](distillator/cache_compatibility_contract.md), [Distillator/Wringer parity](distillator_wringer_parity.md) | [Wringer compatibility matrix](distillator/wringer_compatibility_matrix.md), [Phase 1 readiness](distillator_phase1_wringer_readiness.md) |

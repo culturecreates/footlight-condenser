@@ -1,0 +1,32 @@
+<h1><%= @health_webpage ? "Event" : "Website" %> health evidence — <%= @health_website.name %></h1>
+<p><%= link_to "Back to website", website_path(@health_website) %>
+  <% if @health_webpage %> · <%= link_to "Event webpage and Statements", webpage_path(@health_webpage) %><% end %>
+  · <%= link_to "Refresh diagnostic status", health_path_for(@health_website, @health_webpage, run_id: @selected_diagnostic&.id) %></p>
+<%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage %>
+<% if @selected_diagnostic %>
+  <section id="health-diagnostic-result">
+    <h2>Diagnostic #<%= @selected_diagnostic.id %> · <%= @selected_diagnostic.status.humanize %></h2>
+    <p>Queued <%= @selected_diagnostic.created_at %> · Completed <%= @selected_diagnostic.completed_at || "Not completed" %>.</p>
+    <% unless @diagnostic_comparable %><p class="health-hazard">Unverified: configuration changed. This historical diagnostic is not comparable with the current configuration.</p><% end %>
+    <% if @selected_diagnostic.error_code %><p>Diagnostic did not complete: <%= @selected_diagnostic.error_code.humanize %>. Previous completed evidence is retained.</p><% end %>
+    <% if @selected_diagnostic.status == "completed" %>
+      <% result = @selected_diagnostic.result.deep_symbolize_keys %>
+      <p>Recorded evidence as of <%= result[:as_of] %> · <%= result.dig(:confidence, :inspected_webpages) %>/<%= result.dig(:confidence, :scope_webpages) %> webpages inspected.</p>
+      <% result.fetch(:dimensions, {}).each do |name, item| %><p><strong><%= name.capitalize %> · <%= health_state_label(item[:state]) %>:</strong> <%= item[:finding] %></p><% end %>
+      <details><summary>Recorded denominators and confidence</summary><pre><%= JSON.pretty_generate(result.slice(:cohorts, :confidence, :dimensions)) %></pre></details>
+    <% end %>
+  </section>
+<% end %>
+<section id="health-findings">
+  <h2>Current findings and next checks</h2>
+  <% if @assessment[:findings].empty? %><p>No material issue detected in the inspected saved evidence. Unverified dimensions still need independent evidence.</p><% end %>
+  <% @assessment[:findings].each do |finding| %>
+    <details class="health-hazard health-hazard--<%= finding[:sign] %>">
+      <summary><%= health_state_label(finding[:sign]) %> · <%= finding[:dimension].capitalize %> · <%= finding[:reason] %></summary>
+      <p>Affected <%= finding[:affected] %><% if finding[:denominator] %> of <%= finding[:denominator] %> <%= finding[:unit] %><% end %>.
+        Impact <%= finding[:impact] %>/5. Observed prevalence is an exposure proxy; recurrence probability is unknown.</p>
+      <ul><% finding[:links].each do |link| %><li><%= link_to link[:label], link[:path] %></li><% end %></ul>
+    </details>
+  <% end %>
+  <p><%= @assessment[:next_diagnostic][:reason] %> <%= link_to @assessment[:next_diagnostic][:label], @assessment[:next_diagnostic][:path] %></p>
+</section>

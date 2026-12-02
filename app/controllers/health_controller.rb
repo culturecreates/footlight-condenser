@@ -1,0 +1,48 @@
+class HealthController < ApplicationController
+  before_action :set_scope
+
+  def show
+    @assessment = Health::Assessment.routine(website: @health_website, webpage: @health_webpage)
+    runs = HealthDiagnosticRun.for_scope(@health_website, @health_webpage)
+    @latest_diagnostic = runs.order(id: :desc).first
+    @last_completed_diagnostic = runs.where(status: "completed").order(id: :desc).first
+    @selected_diagnostic = params[:run_id].present? ? runs.find(params[:run_id]) : @last_completed_diagnostic
+    @diagnostic_comparable = @selected_diagnostic&.configuration_digest == @assessment[:configuration_digest]
+    respond_to do |format|
+      format.html
+      format.json { render json: { assessment: @assessment, latest_diagnostic: receipt(@latest_diagnostic),
+        last_completed_diagnostic: receipt(@last_completed_diagnostic), selected_diagnostic: receipt(@selected_diagnostic) } }
+    end
+  end
+
+  def create
+    run = Health::DiagnosticRequest.call(website: @health_website, webpage: @health_webpage)
+    redirect_to health_location(run_id: run.id), status: :see_other, notice: "Saved-evidence diagnostic queued. No source fetch, refresh, repair or publication was requested."
+  rescue StandardError => error
+    Rails.logger.warn(event: "health.enqueue_failed", website_id: @health_website.id, error_class: error.class.name)
+    redirect_to health_location, status: :see_other, alert: "Diagnostic could not be queued. Existing evidence and operational data are unchanged."
+  end
+
+  private
+
+  def set_scope
+    if params[:webpage_id]
+      @health_webpage = Webpage.find(params[:webpage_id])
+      raise ActiveRecord::RecordNotFound unless @health_webpage.rdfs_class.name == "Event"
+      @health_website = @health_webpage.website
+    else
+      @health_website = Website.find(params[:website_id])
+    end
+  end
+
+  def health_location(**options)
+    @health_webpage ? webpage_health_path(@health_webpage, **options) : website_health_path(@health_website, **options)
+  end
+
+  def receipt(run)
+    return unless run
+    { id: run.id, status: run.status, queued_at: run.created_at, started_at: run.started_at,
+      completed_at: run.completed_at, error_code: run.error_code,
+      configuration_comparable: run.configuration_digest == @assessment[:configuration_digest], result: run.result }
+  end
+end

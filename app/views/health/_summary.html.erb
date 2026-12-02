@@ -1,0 +1,37 @@
+<% latest = HealthDiagnosticRun.for_scope(website, webpage).order(id: :desc).first %>
+<% completed = HealthDiagnosticRun.for_scope(website, webpage).where(status: "completed").order(id: :desc).first %>
+<section class="website-show-section health-summary" id="<%= webpage ? 'event-health' : 'website-health' %>" aria-label="<%= webpage ? 'Event health' : 'Website health' %>">
+  <h2><%= webpage ? "Event health" : "Website Health" %></h2>
+  <p><%= webpage ? "This Event and its known language representations; not a site-wide verdict." : "Site-wide collection-to-delivery evidence; Event and Statement findings contribute to this assessment." %></p>
+  <% if (hazard = assessment[:findings].first) %>
+    <p class="health-hazard health-hazard--<%= hazard[:sign] %>"><strong><%= health_state_label(hazard[:sign]) %>:</strong> <%= hazard[:reason] %>
+      <% if hazard[:denominator] %><span>(<%= hazard[:affected] %>/<%= hazard[:denominator] %> <%= hazard[:unit] %>)</span><% end %></p>
+  <% end %>
+  <table class="health-dimensions">
+    <thead><tr><th>Dimension</th><th>Evidence state</th><th>Finding</th></tr></thead>
+    <tbody>
+      <% assessment[:dimensions].each do |name, item| %>
+        <tr data-health-dimension="<%= name %>"><th scope="row"><%= name.capitalize %></th><td><%= health_state_label(item[:state]) %></td><td><%= item[:finding] %></td></tr>
+      <% end %>
+    </tbody>
+  </table>
+  <% cohorts = assessment[:cohorts] %>
+  <p><%= cohorts[:current_resolved_events] || "Unknown" %> assessed current distinct Events ·
+    <%= cohorts[:confirmed_historical_resources] || "Unknown" %> confirmed historical Events + <%= cohorts[:confirmed_historical_candidate_pages] || "Unknown" %> historical candidate pages ·
+    <%= cohorts[:temporally_unresolved_resources] || "Unknown" %> with unresolved time ·
+    <%= cohorts[:pending_identity_pages] || "Unknown" %> pages with unresolved identity.
+    These populations can overlap where a currently listed Event has unknown Dates.</p>
+  <p class="health-evidence">Last source capture: <%= assessment.dig(:dimensions, "freshness", :metrics, :inventory_observed_at) || "Unverified" %>.
+    Assessment calculated <time datetime="<%= assessment[:as_of] %>"><%= assessment[:as_of] %></time> ·
+    Confidence: <%= assessment[:confidence][:inspected_webpages] || "Unknown" %>/<%= assessment[:confidence][:scope_webpages] || "Unknown" %> scope webpages inspected.
+    Unverified does not mean incorrect or healthy. Live accuracy and Artsdata delivery are not proved by this audit.</p>
+  <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %> ·
+    <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %></p>
+  <%= button_to "Run saved-evidence diagnostic", health_path_for(website, webpage), method: :post,
+    disabled: latest&.status.in?(%w[queued running]) %>
+  <p>No network requests, Statement refresh, identity changes, repair or publication.</p>
+  <p>Diagnostic: <strong><%= latest ? latest.status.humanize : "Not performed" %></strong>
+    <% if latest %> · <%= link_to "Run ##{latest.id}", health_path_for(website, webpage, run_id: latest.id) %><% end %>
+    <% if completed && completed.id != latest&.id %> · <%= link_to "Prior completed result ##{completed.id}", health_path_for(website, webpage, run_id: completed.id) %><% end %>
+  </p>
+</section>

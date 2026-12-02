@@ -436,6 +436,7 @@ class WebsitesController < ApplicationController
     cookies[:seedurl] = @website.seedurl
     return unless request.format.html?
 
+    @health_assessment = Health::Assessment.routine(website: @website)
     @validation_summary = website_validation_summary if @website.distillator_mode == "active"
     @migration_baselines = Distillator::MigrationBaseline.where(website: @website).latest_first.includes(:validation_run).to_a
     @validation_workflows = Distillator::WebsiteValidationHistory.workflows([@website.id]).to_a

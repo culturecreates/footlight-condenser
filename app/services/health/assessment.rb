@@ -1,0 +1,222 @@
+module Health
+  class Assessment
+    VERSION = 1
+    DIMENSIONS = %w[coverage correctness consistency freshness reliability].freeze
+
+    def self.call(**options) = new(**options).call
+
+    # Routine page rendering must survive unavailable evidence. Strict diagnostic
+    # execution still fails its own receipt, rather than recording a fake pass.
+    def self.routine(website:, webpage: nil)
+      call(website: website, webpage: webpage)
+    rescue StandardError => error
+      Rails.logger.warn(event: "health.routine_unavailable", website_id: website.id, error_class: error.class.name)
+      { schema_version: VERSION, scope: webpage ? "event" : "website", website_id: website.id, webpage_id: webpage&.id,
+        as_of: Time.current.iso8601(6), basis: "saved_evidence", configuration_digest: nil,
+        dimensions: DIMENSIONS.index_with { { state: "unverified", finding: "Saved evidence could not be assessed. Inspect the diagnostic status; operational data is unchanged.", metrics: {} } },
+        cohorts: {}, confidence: { complete_sample: false }, findings: [], highest_hazard: nil,
+        next_diagnostic: { label: "Inspect health diagnostic evidence", path: Rails.application.routes.url_helpers.website_health_path(website), reason: "Assessment evidence is unavailable." } }
+    end
+
+    def initialize(**options)
+      @evidence = Evidence.new(**options)
+      @findings = []
+      @dimensions = {}
+    end
+
+    def call
+      coverage
+      correctness
+      consistency
+      freshness
+      reliability
+      ranked = @findings.sort_by { |finding| [-Risk::ORDER.fetch(finding[:sign]), -(finding[:priority] || 0), finding[:code]] }
+      { schema_version: VERSION, scope: @evidence.webpage ? "event" : "website", website_id: site.id,
+        webpage_id: @evidence.webpage&.id, as_of: @evidence.as_of.iso8601(6), basis: "saved_evidence",
+        configuration_digest: @evidence.configuration_digest, dimensions: @dimensions,
+        cohorts: { assessed_event_resources: @evidence.groups.size - @evidence.pending.size,
+          current_resolved_events: current_resolved.size, confirmed_historical_resources: (@evidence.historical.keys - @evidence.pending.keys).size,
+          confirmed_historical_candidate_pages: (@evidence.historical.keys & @evidence.pending.keys).size,
+          temporally_unresolved_resources: @evidence.unresolved.size,
+          current_with_unresolved_time: (@evidence.current.keys & @evidence.unresolved.keys).size,
+          pending_identity_pages: @evidence.pending.values.flatten.size },
+        confidence: { inspected_webpages: @evidence.pages.size, scope_webpages: @evidence.total_pages,
+          complete_sample: @evidence.complete_sample?, independent_inventory: !!(@evidence.inventory && @evidence.inventory[:source_verified] && @evidence.inventory[:comparable]),
+          inventory_current: !!@evidence.fresh_inventory?, semantic_accuracy: "not_independently_checked",
+          artsdata_delivery: @evidence.qa? ? "not_applicable" : "unverified",
+          publisher_catalogue_completeness: "unverified", reviewed_statement_history: "unverified",
+          inventory_scope: "configured_resource_list_capture" },
+        findings: ranked, highest_hazard: ranked.first&.fetch(:sign),
+        next_diagnostic: next_diagnostic,
+        limitations: ["Saved values do not prove agreement with the live publisher.",
+          "Past-only Dates without independent past-event evidence remain temporally unresolved.",
+          "No successful Artsdata delivery receipt is available to this assessment."] }
+    end
+
+    private
+
+    def site = @evidence.website
+    def routes = Rails.application.routes.url_helpers
+    def current_pending = @evidence.pending.slice(*@evidence.current.keys)
+    def current_resolved = @evidence.current.reject { |key, _members| @evidence.pending.key?(key) }
+    def page_links(members)
+      members.first(10).map { |page| { label: "Webpage ##{page.id}", path: routes.webpage_path(page) } }
+    end
+
+    def add(code, dimension, reason, impact:, affected:, denominator: nil, integrity: false, links: [], observed_at: nil, unit: "events", exposure_kind: "observed_prevalence")
+      @findings << Risk.finding(code: code, dimension: dimension, reason: reason, impact: impact,
+        affected: affected, denominator: denominator, integrity: integrity, links: links, observed_at: observed_at, unit: unit, exposure_kind: exposure_kind)
+    end
+
+    def dimension(name, finding, metrics = {}, known: true, applicable: true)
+      signs = @findings.select { |item| item[:dimension] == name }.map { |item| item[:sign] }
+      state = signs.max_by { |sign| Risk::ORDER.fetch(sign) }
+      state ||= applicable ? (known ? "observed" : "unverified") : "not_applicable"
+      state = "unverified" if state == "observed" && !@evidence.complete_sample?
+      @dimensions[name] = { state: state, finding: finding, metrics: metrics }
+    end
+
+    def coverage
+      inventory = @evidence.inventory
+      unless inventory
+        dimension("coverage", "Expected source inventory is unverified; stored Events cannot establish their own denominator.", {}, known: false)
+        return
+      end
+      if @evidence.webpage
+        members = @evidence.pages
+        listed = members.count { |page| inventory[:urls].include?(page.url) }
+        dimension("coverage", "#{listed}/#{members.size} known representations appear in the last complete source capture; absent counterparts remain unproven.",
+          { listed_representations: listed, known_representations: members.size, inventory_observed_at: inventory[:observed_at] }, known: @evidence.fresh_inventory?)
+        return
+      end
+      expected = @evidence.expected_urls
+      acquired = @evidence.acquired_expected_urls
+      missing = expected - acquired
+      if missing.any? && inventory[:comparable] && inventory[:source_verified]
+        add("source_urls_not_acquired", "coverage", "Source URLs have no acquired Event webpage.",
+          impact: 4, affected: missing.size, denominator: expected.size,
+          links: [{ label: "Inspect ResourceList evidence", path: routes.resource_list_test_website_path(site) }], observed_at: inventory[:observed_at], unit: "source_urls")
+      end
+      acquired_pages = site.webpages.event_pages.where(url: acquired)
+      extracted_ids = Statement.where(webpage_id: acquired_pages.select(:id)).where.not(cache_refreshed: nil).distinct.pluck(:webpage_id)
+      unextracted = acquired_pages.where.not(id: extracted_ids).to_a
+      if unextracted.any? && inventory[:comparable] && inventory[:source_verified]
+        add("source_urls_not_extracted", "coverage", "Acquired source webpages have no recorded saved extraction yet.",
+          impact: 3, affected: unextracted.size, denominator: expected.size, unit: "source_urls", links: page_links(unextracted))
+      end
+      dimension("coverage", "#{acquired.size}/#{expected.size} eligible configured source URLs acquired in the last complete capture; this counts URLs, not bilingual Events.",
+        { expected_source_urls: expected.size, acquired_source_urls: acquired.size, missing_source_urls: missing.size, acquired_without_saved_extraction: unextracted.size,
+          independently_confirmed_past_urls: inventory[:urls].size - expected.size, inventory_observed_at: inventory[:observed_at],
+          configuration_comparable: inventory[:comparable] }, known: @evidence.fresh_inventory?)
+    end
+
+    def correctness
+      requirements = current_resolved.transform_values { |members| @evidence.issues_for(members) }
+      { "Dates" => 4, "Title" => 3, "Location" => 3 }.each do |field, impact|
+        affected = requirements.select { |_key, issues| issues.any? { |issue| issue[:field] == field } }
+        next if affected.empty?
+        add("missing_usable_#{field.downcase}", "correctness", "Current Events lack a usable #{field == 'Location' ? 'Location or VirtualLocation' : field} publication requirement.",
+          impact: impact, affected: affected.size, denominator: requirements.size, links: page_links(affected.keys.flat_map { |key| current_resolved[key] }))
+      end
+      @evidence.lifecycle_conflicts.each_value do |members|
+        add("past_future_conflict_#{members.first.id}", "correctness", "Positive past-event evidence conflicts with future performance Dates; this Event remains current.",
+          impact: 4, affected: 1, denominator: [current_resolved.size, 1].max, links: page_links(members))
+      end
+      usable = requirements.count { |_key, issues| issues.empty? }
+      dimension("correctness", "#{usable}/#{requirements.size} assessed current, resolved Events satisfy saved publication requirements. Publisher accuracy is not independently established.",
+        { publishable_requirements_met: usable, assessed_current_resolved_events: requirements.size,
+          unresolved_identity_pages: @evidence.pending.values.flatten.size },
+        known: requirements.any? && current_pending.empty? && @evidence.complete_sample?)
+    end
+
+    def consistency
+      assessed = 0
+      @evidence.groups.each do |key, members|
+        next if @evidence.historical.key?(key) || @evidence.pending.key?(key)
+        if members.group_by(&:language).values.any? { |rows| rows.size > 1 }
+          add("duplicate_identity_#{members.first.id}", "consistency", "Multiple same-language webpages own one Event RDF identity; inspect the join before publication.",
+            impact: 5, affected: 1, denominator: current_resolved.size, integrity: true, links: page_links(members))
+        end
+        next unless members.map(&:language).uniq.sort == %w[en fr]
+        values = @evidence.selected_dates(members)
+        next unless values.size == members.size
+        assessed += 1
+        if values.uniq.size > 1
+          add("bilingual_dates_#{members.first.id}", "consistency", "Independently saved EN/FR Dates disagree for this Event identity.",
+            impact: 4, affected: 1, denominator: [current_resolved.size, 1].max, links: page_links(members))
+        end
+      end
+      if current_pending.any?
+        add("identity_pending", "consistency", "Acquired webpages await safe identity reconciliation; missing counterparts are not proof of an incorrect pair.",
+          impact: 2, affected: current_pending.size, denominator: @evidence.current.size, unit: "webpages",
+          links: [{ label: "Review pairing evidence", path: routes.check_pairing_website_path(site) }])
+      end
+      holds = @evidence.latest_attempt&.details&.fetch("held_candidates", {}) || {}
+      conflicts = holds.select { |_url, reason| reason.to_s.match?(/existing.*identit.*conflict|cross.website|unrelated owner|duplicate language|ownership.*conflict/i) }
+      if conflicts.any?
+        add("recorded_identity_conflict", "consistency", "Reconciliation recorded a potential unsafe RDF identity association.",
+          impact: 5, affected: conflicts.size, integrity: true,
+          links: [{ label: "Review identity conflicts", path: routes.check_pairing_website_path(site) }])
+      end
+      dimension("consistency", "#{assessed} bilingual Event identities have independently saved Date evidence. Identity and pairing findings remain separate from acquisition.",
+        { bilingual_identities_compared: assessed, pending_identity_pages: @evidence.pending.size },
+        known: assessed.positive? && @evidence.complete_sample?)
+    end
+
+    def freshness
+      scope = Statement.joins(:source).where(webpage_id: @evidence.pages.map(&:id), selected_individual: true)
+      stamps = scope.pluck(:id, :cache_refreshed, "sources.updated_at")
+      changed = stamps.select { |_id, refreshed, source_updated| refreshed && source_updated && source_updated > refreshed }
+      oldest = stamps.filter_map { |_id, stamp, _source| stamp }.min
+      target = @evidence.target_seconds
+      stale = target ? stamps.count { |_id, stamp, _source| stamp.nil? || stamp < @evidence.as_of - target } : nil
+      comparable = @evidence.inventory&.fetch(:comparable)
+      reason = if changed.any? || comparable == false
+        "Configuration changed since saved evidence; earlier results remain available but are not comparable."
+      elsif target.nil?
+        "Observation ages are shown; no scheduled freshness target applies#{@evidence.qa? ? ' to this QA copy' : ''}."
+      elsif !@evidence.fresh_inventory?
+        "A current complete source capture has not been established within the configured refresh cycle."
+      else
+        "Source capture is within the configured refresh cycle; extraction currency is tracked separately."
+      end
+      dimension("freshness", reason,
+        { freshness_target_seconds: target, target_basis: target ? "configured_interval_plus_25_percent_grace" : "no_schedule_target",
+          inventory_observed_at: @evidence.inventory&.fetch(:observed_at), oldest_selected_extraction_at: oldest,
+          selected_statements: stamps.size, extraction_age_exceeded_or_missing: stale, source_changed_since_extraction: changed.size },
+        known: @evidence.fresh_inventory? && changed.empty? && stale == 0)
+    end
+
+    def reliability
+      attempt, success = @evidence.latest_attempt, @evidence.last_success
+      if attempt&.status == "failed"
+        add("latest_collection_failed", "reliability", "Latest collection/reconciliation attempt failed; last successful evidence is retained.",
+          impact: 4, affected: 1, denominator: 1, observed_at: attempt.completed_at, unit: "attempts", exposure_kind: "recorded_attempt_outcome",
+          links: [{ label: "Inspect discovery status", path: routes.website_path(site, anchor: "resource-list-refresh") }])
+      end
+      label = if attempt&.status.in?(%w[running awaiting_dates])
+        "Work is unfinished; a running receipt is not a successful assessment."
+      elsif @evidence.qa?
+        "QA copy: automatic schedules and Artsdata publication are not obligations. Recorded attempts remain inspectable."
+      else
+        "Collection attempts are observed separately from Artsdata delivery; queueing does not prove export success."
+      end
+      dimension("reliability", label,
+        { latest_attempt_id: attempt&.id, latest_attempt_status: attempt&.status, latest_attempt_at: attempt&.completed_at || attempt&.created_at,
+          last_success_id: success&.id, last_success_at: success&.completed_at,
+          artsdata_delivery: @evidence.qa? ? "not_applicable" : "unverified" }, known: false)
+    end
+
+    def next_diagnostic
+      if !@evidence.inventory || !@evidence.inventory[:comparable] || !@evidence.inventory[:source_verified]
+        { label: "Inspect or explicitly test ResourceList evidence", path: routes.resource_list_test_website_path(site),
+          reason: "Establish the expected source population before interpreting coverage. Live testing is a separate explicit operation." }
+      elsif @findings.any? { |item| item[:dimension] == "consistency" }
+        { label: "Inspect pairing and identity evidence", path: routes.check_pairing_website_path(site), reason: "Resolve the highest-risk correspondence uncertainty." }
+      else
+        { label: "Inspect selected Event Statements", path: routes.statements_path(seedurl: site.seedurl),
+          reason: "Review the affected values and their extraction evidence; this audit does not verify the live publisher." }
+      end
+    end
+  end
+end

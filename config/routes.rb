@@ -10,6 +10,11 @@ Rails.application.routes.draw do
 
   get "websites/wring", to: "wringer_compatibility#show", as: :wring_websites
 
+  get "websites/:website_id/health", to: "health#show", as: :website_health
+  post "websites/:website_id/health", to: "health#create"
+  get "webpages/:webpage_id/health", to: "health#show", as: :webpage_health
+  post "webpages/:webpage_id/health", to: "health#create"
+
   resources :websites do
     # API: get /websites 
     member do

@@ -1,0 +1,176 @@
+require "test_helper"
+
+class Health::AssessmentTest < ActiveSupport::TestCase
+  include HealthFixtures
+  self.fixture_table_names = []
+  setup { build_health_site }
+  def assess(**options) = Health::Assessment.call(website: @site, **options)
+
+  test "settings and stored publishability never prove discovery or pairing was performed" do
+    health_event(1)
+    report = assess
+    assert_equal %w[coverage correctness consistency freshness reliability], report[:dimensions].keys
+    assert_equal "unverified", report.dig(:dimensions, "coverage", :state)
+    assert_equal "unverified", report.dig(:dimensions, "consistency", :state)
+    assert_equal false, report.dig(:confidence, :independent_inventory)
+    assert_nil report.dig(:dimensions, "coverage", :metrics, :expected_source_urls)
+  end
+
+  test "confirmed historical undated records do not dominate current requirements" do
+    current = health_event(1)
+    old = 100.times.map { |i| health_event(i + 10, dates: false, location: false) }
+    old.each { |page| confirm_health_history(page) }
+    health_inventory([current.url] + old.map(&:url))
+    report = assess
+    assert_equal 1, report.dig(:cohorts, :current_resolved_events)
+    assert_equal 100, report.dig(:cohorts, :confirmed_historical_resources)
+    assert_equal 1, report.dig(:dimensions, "coverage", :metrics, :expected_source_urls)
+    assert_equal 1, report.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+    assert_empty report[:findings]
+  end
+
+  test "widespread missing Dates outranks bounded missing Location without changing publishing rules" do
+    pages = 100.times.map { |i| health_event(i, dates: i >= 50, location: i >= 2) }
+    health_inventory(pages.map(&:url))
+    report = assess
+    date_issue = report[:findings].find { |finding| finding[:code] == "missing_usable_dates" }
+    location_issue = report[:findings].find { |finding| finding[:code] == "missing_usable_location" }
+    assert_equal [50, 100, "danger"], date_issue.values_at(:affected, :denominator, :sign)
+    assert_equal [2, 100, "caution"], location_issue.values_at(:affected, :denominator, :sign)
+    assert_nil date_issue[:likelihood]
+    assert_equal "observed_prevalence", date_issue[:exposure_kind]
+    assert_equal 50, report.dig(:cohorts, :current_with_unresolved_time)
+    assert_empty @site.resource_list_exclusions
+  end
+
+  test "coverage finds missing acquisition even when all stored Events satisfy requirements" do
+    page = health_event(1)
+    health_inventory([page.url, "https://example.org/fr/missing"])
+    report = assess
+    assert_equal 1, report.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+    assert_equal [2, 1, 1], report.dig(:dimensions, "coverage", :metrics).values_at(:expected_source_urls, :acquired_source_urls, :missing_source_urls)
+    assert_equal "danger", report.dig(:dimensions, "coverage", :state)
+  end
+
+  test "missing Dates and identical archive timestamps cannot prove historical status" do
+    a = health_event(1, dates: false)
+    b = health_event(2, dates: false)
+    [a, b].each { |page| page.update_columns(archive_date: 1.year.ago) }
+    report = assess
+    assert_equal 0, report.dig(:cohorts, :confirmed_historical_resources)
+    assert_equal 2, report.dig(:cohorts, :temporally_unresolved_resources)
+    health_inventory([a.url, b.url])
+    assert_equal 2, assess.dig(:cohorts, :current_resolved_events)
+    assert_equal 2, assess.dig(:dimensions, "correctness", :metrics, :assessed_current_resolved_events)
+  end
+
+  test "bilingual pages count as one Event and page scope includes siblings only" do
+    fr = health_event(1)
+    en = health_event(2, language: "en", rdf_uri: fr.rdf_uri)
+    health_event(3)
+    health_inventory([fr.url, en.url])
+    report = assess(webpage: fr)
+    assert_equal "event", report[:scope]
+    assert_equal 1, report.dig(:cohorts, :current_resolved_events)
+    assert_equal 2, report.dig(:confidence, :scope_webpages)
+    assert_equal 1, report.dig(:dimensions, "consistency", :metrics, :bilingual_identities_compared)
+  end
+
+  test "a single identity integrity conflict cannot be diluted by a large inventory" do
+    page = health_event(1)
+    health_event(2, rdf_uri: page.rdf_uri)
+    health_inventory([page.url])
+    report = assess
+    assert_equal "stop", report[:highest_hazard]
+    assert report[:findings].any? { |finding| finding[:code].start_with?("duplicate_identity") && finding[:sign] == "stop" }
+    assert_equal page.rdf_uri, page.reload.rdf_uri
+  end
+
+  test "failure after success retains source evidence and reports both outcomes" do
+    page = health_event(1)
+    good = health_inventory([page.url])
+    failed = @site.resource_list_refresh_runs.create!(status: "failed", completed_at: Time.current)
+    report = assess
+    assert_equal 1, report.dig(:dimensions, "coverage", :metrics, :expected_source_urls)
+    assert_equal failed.id, report.dig(:dimensions, "reliability", :metrics, :latest_attempt_id)
+    assert_equal good.id, report.dig(:dimensions, "reliability", :metrics, :last_success_id)
+    assert_equal "danger", report.dig(:dimensions, "reliability", :state)
+  end
+
+  test "old configuration and partial samples remain unverified rather than healthy" do
+    pages = 10.times.map { |i| health_event(i) }
+    health_inventory(pages.map(&:url), digest: "old-configuration")
+    report = assess(limit: 5)
+    assert_equal [5, 10, false], report[:confidence].values_at(:inspected_webpages, :scope_webpages, :complete_sample)
+    assert_equal false, report.dig(:dimensions, "coverage", :metrics, :configuration_comparable)
+    assert_equal "unverified", report.dig(:dimensions, "freshness", :state)
+    assert_equal "unverified", report.dig(:dimensions, "correctness", :state)
+  end
+
+  test "future Dates override a past receipt and a QA copy has no publishing obligation" do
+    page = health_event(1)
+    confirm_health_history(page)
+    original = Website.create!(name: "Original", seedurl: "original")
+    @site.update!(test_copy_of_website: original)
+    # Refresh only diagnostic proof; never change archive state to manufacture history.
+    @site.resource_list_exclusions.update_all(configuration_digest: ResourceLists::DiscoveryConfiguration.digest(@site))
+    report = assess
+    assert_equal 0, report.dig(:cohorts, :confirmed_historical_resources)
+    assert_equal 1, report.dig(:cohorts, :current_resolved_events)
+    assert_equal "not_applicable", report.dig(:confidence, :artsdata_delivery)
+    assert report[:findings].any? { |finding| finding[:code].start_with?("past_future_conflict") }
+  end
+  test "age changes currency rather than declaring saved values wrong" do
+    page = health_event(1)
+    health_inventory([page.url], age: 3.days)
+    report = assess
+    assert_equal "unverified", report.dig(:dimensions, "freshness", :state)
+    assert_equal 1, report.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+    assert_equal false, report.dig(:confidence, :inventory_current)
+    assert_empty report[:findings].select { |item| item[:dimension] == "correctness" }
+  end
+
+  test "a single integrity risk stays Stop at very low measured prevalence" do
+    result = Health::Risk.finding(code: "collision", dimension: "consistency", reason: "Potential unsafe join",
+      impact: 5, affected: 1, denominator: 1_000, integrity: true)
+    assert_equal "stop", result[:sign]
+    assert_equal 0.001, result[:exposure]
+    assert_nil result[:likelihood]
+  end
+
+  test "routine evidence failure degrades safely while strict diagnostics still fail" do
+    Health::Evidence.expects(:new).twice.raises(StandardError, "private-credential")
+    report = Health::Assessment.routine(website: @site)
+    assert_equal ["unverified"], report[:dimensions].values.map { |item| item[:state] }.uniq
+    refute_includes report.to_json, "private-credential"
+    assert_nil report[:configuration_digest]
+    assert_raises(StandardError) { Health::Assessment.call(website: @site) }
+  end
+
+  test "pending acquisition and historical provisional pages have separate units" do
+    page = health_event(1, dates: false, location: false, pending: true)
+    confirm_health_history(page)
+    health_inventory([page.url])
+    report = assess
+    assert_equal 0, report.dig(:cohorts, :current_resolved_events)
+    assert_equal 0, report.dig(:cohorts, :confirmed_historical_resources)
+    assert_equal 1, report.dig(:cohorts, :confirmed_historical_candidate_pages)
+    assert_empty report[:findings]
+  end
+
+  test "individually reviewed future Dates remain authoritative when the Source default is off" do
+    page = health_event(1)
+    date = page.statements.find_by!(source: @sources.fetch(@date_property))
+    date.update!(manual: true)
+    @sources.fetch(@date_property).update!(selected: false)
+    confirm_health_history(page)
+    health_inventory([page.url])
+    before = date.reload.attributes
+    report = assess
+    assert_equal 1, report.dig(:cohorts, :current_resolved_events)
+    assert_equal 0, report.dig(:cohorts, :confirmed_historical_resources)
+    assert_equal 1, report.dig(:dimensions, "coverage", :metrics, :expected_source_urls)
+    assert_equal before, date.reload.attributes
+  end
+
+end
