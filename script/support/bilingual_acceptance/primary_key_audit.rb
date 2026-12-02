@@ -52,6 +52,31 @@ module BilingualAcceptance
       call(records: records, oracle: oracle).merge("xml_documents" => examined)
     end
 
+    # Optional immutable evidence from separately captured bilingual sitemaps.
+    # Values are URL/image observations, NEVER expected pairing assignments.
+    def self.from_evidence(path:, oracle:)
+      raise ArgumentError, "Primary-key evidence exceeds 5 MB" if File.size(path) > 5_000_000
+      raw = File.binread(path)
+      data = JSON.parse(raw)
+      raise ArgumentError, "Unsupported primary-key evidence" unless data.is_a?(Hash) && data["version"] == 1 &&
+        data["records"].is_a?(Hash) && data["records"].keys.sort == LANGUAGES
+      records = LANGUAGES.to_h do |language|
+        entries = data.fetch("records").fetch(language)
+        raise ArgumentError, "Invalid #{language} image observations" unless entries.is_a?(Array) && entries.size.between?(1, 2_000)
+        normalized = entries.map do |entry|
+          url, images = entry.values_at("url", "images")
+          prefix = language == "en" ? "https://www.placedesarts.com/en/event/" : "https://www.placedesarts.com/evenement/"
+          raise ArgumentError, "Invalid #{language} Event URL" unless url.is_a?(String) && url.start_with?(prefix) && url.bytesize < 2_048
+          raise ArgumentError, "Invalid image list" unless images.is_a?(Array) && images.size <= 30 &&
+            images.all? { |image| image.is_a?(String) && image.start_with?("https://cdn.placedesarts.com/") && image.bytesize < 2_048 }
+          { "url" => url, "key" => image_key(images) }
+        end
+        [language, normalized]
+      end
+      call(records: records, oracle: oracle).merge("evidence_sha256" => Digest::SHA256.hexdigest(raw),
+        "evidence_source" => data["source"].to_s.first(180))
+    end
+
     def self.call(records:, oracle: [])
       inventory = LANGUAGES.to_h do |language|
         by_url = {}
