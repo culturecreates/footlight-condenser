@@ -118,7 +118,7 @@ class WebsitesController < ApplicationController
       response.headers["Cache-Control"] = "no-store"
       response.headers["X-Content-Type-Options"] = "nosniff"
       return render json: {
-        html: render_to_string(partial: "pairing_progress",
+        html: render_to_string(partial: "pairing_progress", formats: [:html],
           locals: { progress: @pairing_progress, website: @website, awaiting_run: @pairing_awaiting_run }),
         finished: !@pairing_awaiting_run && @pairing_progress.finished?
       }
