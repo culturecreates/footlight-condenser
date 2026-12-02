@@ -45,8 +45,7 @@ module BilingualAcceptance
       command!(["pg_restore", "--schema-only", "--file", schema_path, inputs.path("condenser-staging.dump")])
       schema = File.read(schema_path)
       @evidence["sensitive_configuration_columns_present"] = schema.scan(/\b(?:api_key|access_token|password|credential|secret)\b/i).map(&:downcase).uniq.sort
-      create_database(original)
-      command!(["pg_restore", "--no-owner", "--no-privileges", "--single-transaction", "--exit-on-error", "-d", original, inputs.path("condenser-staging.dump")])
+      restore_disposable_archive!(original, inputs.path("condenser-staging.dump"), toc: toc)
       @evidence["original_before"] = signature(original)
       @evidence["original_schema"] = schema_info(original)
       with_connection(original, readonly: true) do |connection|
@@ -83,8 +82,7 @@ module BilingualAcceptance
           raise ArgumentError, "QA target exists; choose a new tag" if connection.exec_params("SELECT 1 FROM pg_database WHERE datname=$1", [name]).ntuples.positive?
         end
       end
-      create_database(original)
-      command!(["pg_restore", "--no-owner", "--no-privileges", "--single-transaction", "--exit-on-error", "-d", original, inputs.path("placedesarts-qa-local.dump")])
+      restore_disposable_archive!(original, inputs.path("placedesarts-qa-local.dump"))
       evidence["original_before"] = signature(original)
       with_connection("postgres") { |connection| connection.exec("ALTER DATABASE #{connection.quote_ident(original)} SET default_transaction_read_only=on") }
       create_database(work, template: original)
@@ -128,6 +126,37 @@ module BilingualAcceptance
       text
     end
     private
+    # Install the superuser-only extension in a newly created disposable DB,
+    # then omit only its CREATE/COMMENT TOC entries and plpgsql's owner-only
+    # comment. Preserve all application schema, data and other comments.
+    def self.filtered_restore_toc(toc)
+      lines = toc.lines
+      extension = /\A\d+;.*\bEXTENSION - pg_stat_statements(?:\s|$)/
+      comment = /\A\d+;.*\bCOMMENT - EXTENSION (?:pg_stat_statements|plpgsql)(?:\s|$)/
+      required = lines.any? { |line| line.match?(extension) }
+      [lines.map { |line| line.match?(extension) || line.match?(comment) ? ";#{line}" : line }.join, required]
+    end
+    def restore_disposable_archive!(name, archive, toc: nil)
+      raise ArgumentError, "Not a fresh acceptance original database" unless
+        name.match?(/\Afootlight_condenser_acceptance_[a-z0-9_]+_original\z/)
+      list, extension_required = self.class.filtered_restore_toc(toc || command!(["pg_restore", "--list", archive]))
+      restore_list = File.join(@output, "private-restore-#{name}.toc")
+      File.write(restore_list, list, mode: "w", perm: 0o600)
+      raise ArgumentError, "Privileged extension bootstrap requires a local Unix socket" if extension_required && !host.start_with?("/")
+      create_database(name)
+      if extension_required
+        STDERR.puts "Installing pg_stat_statements in disposable acceptance database #{name} (local sudo)"
+        command!(["sudo", "-u", "postgres", "psql", "-X", "-v", "ON_ERROR_STOP=1",
+          "-h", host, "-p", port.to_s, "-U", "postgres", "-d", name,
+          "-c", "CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;"])
+        with_connection(name, readonly: true) do |connection|
+          raise "pg_stat_statements bootstrap not confirmed" unless
+            connection.exec("SELECT 1 FROM pg_extension WHERE extname='pg_stat_statements'").ntuples == 1
+        end
+      end
+      command!(["pg_restore", "--no-owner", "--no-privileges", "--single-transaction", "--exit-on-error",
+        "--use-list", restore_list, "-d", name, archive])
+    end
     def create_database(name, template: nil)
       with_connection("postgres") do |connection|
         query = "CREATE DATABASE #{connection.quote_ident(name)}"
