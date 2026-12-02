@@ -35,11 +35,11 @@ module ResourceLists
     end
 
     def label
+      return "Needs operator attention — check job queue" if stale?
       return "Waiting for a worker" if status == "queued"
       return "Discovery and reconciliation running" if status == "running"
       return "Waiting for Event Dates evidence" if status == "awaiting_dates"
-      return "Event extraction continuing" if outstanding.to_i.positive? && !stale?
-      return "Needs operator attention — check job queue" if stale?
+      return "Event extraction continuing" if outstanding.to_i.positive?
       return "Completed with holds" if status == "imported_with_issues"
       return "Completed" if status == "imported"
       return "Failed" if status == "failed"
