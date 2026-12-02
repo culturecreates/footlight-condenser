@@ -10,6 +10,7 @@ module ResourceLists
     MAX_ITEMS = 500
     MAX_VALUE_BYTES = 1_024
     REQUIRED_LABELS = ["Webpage URL List", "URI List", "RDF Class"].freeze
+    OPTIONAL_LABELS = ["Pairing Key List"].freeze
     Result = Struct.new(:status, :details, keyword_init: true)
 
     def self.call(website:, extractor: nil, dynamic_lists: nil)
@@ -72,7 +73,7 @@ module ResourceLists
 
       statements = Statement.joins(source: [:property])
         .where(webpage_id: pages.map(&:id), selected_individual: true, sources: { selected: true, website_id: @website.id })
-        .where(properties: { label: REQUIRED_LABELS })
+        .where(properties: { label: REQUIRED_LABELS + OPTIONAL_LABELS })
         .includes(source: :property).to_a.group_by(&:webpage_id)
       output = []
       errors = []
@@ -82,8 +83,9 @@ module ResourceLists
         grouped = statements.fetch(page.id, []).group_by { |stat| stat.source.property.label }
         results = {}
         shared_fetch = DiagnosticExtraction.page_fetch(page)
-        REQUIRED_LABELS.each do |label|
+        (REQUIRED_LABELS + OPTIONAL_LABELS).each do |label|
           matches = grouped.fetch(label, [])
+          next if OPTIONAL_LABELS.include?(label) && matches.empty?
           if matches.size != 1
             errors << "Page ##{page.id}: expected one selected #{label}, found #{matches.size}"
             results[label] = { status: "failed", errors: ["Expected exactly one selected Source"] }
@@ -118,7 +120,7 @@ module ResourceLists
             # consumes the newly extracted URL array, never a stored cache.
             instructions = DiagnosticExtraction.validate!(stat.source)
             needs_urls = instructions.include?("%%RL-URL%%")
-            raise ArgumentError, "%%RL-URL%% only valid in URI List" if needs_urls && label != "URI List"
+            raise ArgumentError, "%%RL-URL%% only valid in URI or Pairing Key List" if needs_urls && !["URI List", "Pairing Key List"].include?(label)
             urls = results.dig("Webpage URL List", :values) if needs_urls
             raise ArgumentError, "ResourceList URL extraction must pass first" if needs_urls && !urls
             extracted = if needs_urls && !@custom_extractor
@@ -127,7 +129,7 @@ module ResourceLists
               @extractor.call(page, stat.source, shared_fetch)
             end
             values = DiscoveryValues.normalize(extracted, label: label, website: @website)
-            check_existing_identities!(urls, values) if needs_urls
+            check_existing_identities!(urls, values) if needs_urls && label == "URI List"
             results[label] = { source_id: stat.source_id, statement_id: stat.id,
               status: "passed", count: values.size, values: values }
           rescue StandardError => error
@@ -159,6 +161,10 @@ module ResourceLists
         if urls && uris && urls.size != uris.size
           page_errors << "Page ##{page.id}: URL List has #{urls.size}, URI List has #{uris.size} items"
         end
+        pairing_keys = results.dig("Pairing Key List", :values)
+        if urls && pairing_keys && urls.size != pairing_keys.size
+          page_errors << "Page ##{page.id}: Pairing Key List has #{pairing_keys.size} items for #{urls.size} URLs"
+        end
         rdf_class = results.dig("RDF Class", :values)
         if rdf_class && rdf_class != ["Event"]
           page_errors << "Page ##{page.id}: RDF Class must identify Event for Event discovery"
@@ -176,7 +182,7 @@ module ResourceLists
       if languages.include?("en") && languages.include?("fr")
         keys = %w[en fr].to_h do |language|
           [language, output.select { |page| page[:language] == language }.flat_map do |page|
-            page.dig(:results, "URI List", :values) || []
+            page.dig(:results, "Pairing Key List", :values) || page.dig(:results, "URI List", :values) || []
           end]
         end
         en_keys, fr_keys = keys.values_at("en", "fr")
