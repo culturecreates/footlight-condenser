@@ -17,10 +17,17 @@ module Health
           configuration_digest: ResourceLists::DiscoveryConfiguration.digest(website),
           options: { mode: "saved_evidence", limit: limit })
       end
-      HealthDiagnosticJob.perform_later(run.id) if run.status == "queued"
+      if run.status == "queued"
+        enqueued = HealthDiagnosticJob.perform_later(run.id)
+        raise ActiveJob::EnqueueError, "Health diagnostic was not queued" unless enqueued
+      end
       run
     rescue StandardError
-      run.update!(status: "failed", error_code: "enqueue_failed", completed_at: Time.current) if run&.persisted? && run.status == "queued"
+      if run&.persisted?
+        run.with_lock do
+          run.update!(status: "failed", error_code: "enqueue_failed", completed_at: Time.current) if run.status == "queued"
+        end
+      end
       raise
     end
   end

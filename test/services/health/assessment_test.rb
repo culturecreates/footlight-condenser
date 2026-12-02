@@ -173,4 +173,22 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal before, date.reload.attributes
   end
 
+  test "pending-page prevalence never mixes webpage and resolved Event denominators" do
+    fr = health_event(1)
+    en = health_event(2, language: "en", rdf_uri: fr.rdf_uri)
+    pending = health_event(3, language: "en", dates: false, pending: true)
+    health_inventory([fr.url, en.url, pending.url])
+    item = assess[:findings].find { |finding| finding[:code] == "identity_pending" }
+    assert_equal [1, 3, "webpages"], item.values_at(:affected, :denominator, :unit)
+    assert_in_delta 1.0 / 3, item[:exposure], 0.0001
+  end
+
+  test "unknown integrity denominators are not displayed as a ratio to zero" do
+    item = Health::Risk.finding(code: "collision", dimension: "consistency", reason: "Unknown cohort",
+      impact: 5, affected: 1, denominator: 0, integrity: true)
+    assert_nil item[:denominator]
+    assert_nil item[:exposure]
+    assert_equal "stop", item[:sign]
+  end
+
 end

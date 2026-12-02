@@ -112,4 +112,35 @@ class Health::DiagnosticTest < ActiveSupport::TestCase
     other&.close unless other&.finished?
   end
 
+  test "a rejected enqueue records failure instead of advertising a queued diagnostic" do
+    before = business_snapshot
+    HealthDiagnosticJob.expects(:perform_later).returns(false)
+    assert_raises(ActiveJob::EnqueueError) { Health::DiagnosticRequest.call(website: @site) }
+    assert_equal "failed", HealthDiagnosticRun.last.status
+    assert_equal "enqueue_failed", HealthDiagnosticRun.last.error_code
+    assert_equal before, business_snapshot
+  end
+
+  test "an ambiguous dispatch error cannot replace already completed evidence" do
+    HealthDiagnosticJob.expects(:perform_later).with do |id|
+      HealthDiagnosticJob.perform_now(id)
+      true
+    end.raises(StandardError, "Provider acknowledgement lost")
+    assert_raises(StandardError) { Health::DiagnosticRequest.call(website: @site) }
+    run = HealthDiagnosticRun.last
+    assert_equal "completed", run.status
+    assert_equal 1, run.result["schema_version"]
+    assert_nil run.error_code
+  end
+
+  test "diagnostic receipts do not block an explicitly deleted parent webpage" do
+    run = Health::DiagnosticRequest.call(website: @site, webpage: @page)
+    HealthDiagnosticJob.perform_now(run.id)
+    assert_equal "completed", run.reload.status
+    assert_difference "HealthDiagnosticRun.count", -1 do
+      @page.destroy!
+    end
+    assert_not Webpage.exists?(@page.id)
+  end
+
 end

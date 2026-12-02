@@ -148,14 +148,14 @@ module Health
       end
       if current_pending.any?
         add("identity_pending", "consistency", "Acquired webpages await safe identity reconciliation; missing counterparts are not proof of an incorrect pair.",
-          impact: 2, affected: current_pending.size, denominator: @evidence.current.size, unit: "webpages",
+          impact: 2, affected: current_pending.size, denominator: @evidence.current.values.flatten.size, unit: "webpages",
           links: [{ label: "Review pairing evidence", path: routes.check_pairing_website_path(site) }])
       end
       holds = @evidence.latest_attempt&.details&.fetch("held_candidates", {}) || {}
       conflicts = holds.select { |_url, reason| reason.to_s.match?(/existing.*identit.*conflict|cross.website|unrelated owner|duplicate language|ownership.*conflict/i) }
       if conflicts.any?
         add("recorded_identity_conflict", "consistency", "Reconciliation recorded a potential unsafe RDF identity association.",
-          impact: 5, affected: conflicts.size, integrity: true,
+          impact: 5, affected: conflicts.size, integrity: true, unit: "source_urls",
           links: [{ label: "Review identity conflicts", path: routes.check_pairing_website_path(site) }])
       end
       dimension("consistency", "#{assessed} bilingual Event identities have independently saved Date evidence. Identity and pairing findings remain separate from acquisition.",

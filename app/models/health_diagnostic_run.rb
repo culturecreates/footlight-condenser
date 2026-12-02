@@ -31,6 +31,6 @@ class HealthDiagnosticRun < ApplicationRecord
   end
 
   def preserve_terminal_evidence
-    errors.add(:base, "Completed diagnostic evidence is immutable; create a new run") if status_in_database.in?(%w[completed failed]) && changed?
+    errors.add(:base, "Completed diagnostic evidence is immutable; create a new run") if self.class.where(id: id).pick(:status).in?(%w[completed failed]) && changed?
   end
 end
