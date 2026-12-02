@@ -117,7 +117,31 @@ Distillator::FetchReplay.with_loader(extractor.method(:loader)) do
   report["pairs"] = { "link_statuses" => pair_rows.map { |r| r["link_status"] }.tally, "eligible" => pair_rows.count { |r| r["eligible"] } }
   cohort = pair_rows.select { |r| r["eligible"] }.sort_by { |r| r["fr"] }.first(150)
   report["lifecycle"] = BilingualAcceptance::QaTrial.new(site: site, cache: cache, probe: probe, output: options[:output]).call(cohort: cohort, all_pairs: pair_rows)
+
+  # Exercise the actual optional Pairing Key List Source, not merely the
+  # offline image grouping. Select the cohort using image-derived pairs;
+  # independently verified publisher links and full Event Dates remain gates.
+  if options[:image_evidence]
+    eligible = pair_rows.select { |row| row["eligible"] }.index_by { |row| [row["en"], row["fr"]] }
+    image_cohort = image_audit.fetch("pairs").filter_map { |pair| eligible[[pair.fetch("en"), pair.fetch("fr")]] }
+      .sort_by { |row| row.fetch("fr") }.first(150)
+    report["image_key_lifecycle"] = BilingualAcceptance::QaTrial.new(
+      site: site, cache: cache, probe: probe, output: File.join(options[:output], "image-key-lifecycle"),
+      image_key_mode: true).call(cohort: image_cohort, all_pairs: pair_rows)
+    report["image_key_lifecycle"]["image_matched_verified_eligible"] = image_cohort.size
+  end
 end
 report["status"] = report.dig("lifecycle", "status") || "INCONCLUSIVE"
+if options[:image_evidence]
+  primary = report.dig("primary_key_audit", "status")
+  trial = report.dig("image_key_lifecycle", "status")
+  report["status"] = if primary == "FAIL" || trial == "FAIL"
+    "FAIL"
+  elsif report["status"] == "PASS" && primary == "PASS" && trial == "PASS"
+    "PASS"
+  else
+    "INCONCLUSIVE"
+  end
+end
 File.write(File.join(options[:output], "qa-report.json"), JSON.pretty_generate(report) + "\n")
 puts JSON.generate(report.except("network_attempts"))
