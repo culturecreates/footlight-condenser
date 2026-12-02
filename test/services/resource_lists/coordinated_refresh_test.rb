@@ -257,6 +257,20 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
   end
 
+  test "explicit ResourceList keys pair without any Event Sources or Date probes" do
+    @website.update!(exclude_past_events: false)
+    assert_empty @website.sources.joins(:property).where(properties: { rdfs_class_id: @event_class.id })
+    @probe.expects(:call).never
+    capture
+    run = refresh
+    assert_equal "imported", run.status, run.error_message
+    assert_equal 4, @website.webpages.event_pages.count
+    assert_equal 2, @website.webpages.event_pages.distinct.count(:rdf_uri)
+    assert_equal 4, enqueued_jobs.count { |job| job[:job] == RefreshWebpageJob }
+    assert_empty @website.resource_list_date_evidences
+    assert_empty run.details.fetch("held_candidates")
+  end
+
   test "out of order languages create one shared identity per pair and publish aligned lists atomically" do
     capture
     probe(good_dates)
@@ -322,15 +336,16 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal "failed", @website.resource_list_refresh_runs.last.status
   end
 
-  test "date disagreement holds only the affected pair and never creates a page exclusion" do
+  test "independent Date disagreement is QA evidence, not a keyed pairing veto" do
     capture
     dates = good_dates.merge(["en", "b"] => ["2026-12-21T20:00:00-05:00"])
     probe(dates)
     run = refresh
-    assert_equal "imported_with_issues", run.status
-    assert_equal 4, @website.webpages.event_pages.count
-    assert_equal 2, @website.webpages.event_pages.resolved_identity.count
-    assert_equal %w[fr en].map { |lang| event_url(lang, "b") }.sort, run.details.fetch("held_candidates").keys.sort
+    assert_equal "imported", run.status
+    assert_equal 4, @website.webpages.event_pages.resolved_identity.count
+    assert_equal 2, @website.webpages.event_pages.distinct.count(:rdf_uri)
+    assert_empty run.details.fetch("held_candidates")
+    assert_equal %w[fr en].map { |lang| event_url(lang, "b") }.sort, run.details.fetch("pairing_warnings").keys.sort
     assert_empty @website.resource_list_exclusions
   end
 
@@ -621,7 +636,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert run.details.fetch("held_candidates").values.any? { |issue| issue.include?("ordering_disruption") }
   end
 
-  test "natural date collisions require review even when all Dates are equal" do
+  test "natural position and identical Dates never establish correspondence without a key" do
     use_ordered_html
     unique_ordered_dates
     @date_values.transform_values! { ["2027-03-01T20:00:00-05:00"] }
@@ -629,7 +644,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     run = refresh
     assert_equal "imported_with_issues", run.status
     assert_acquired_without_association
-    assert run.details.fetch("held_candidates").values.all? { |issue| issue.include?("ambiguous_dates") }
+    assert run.details.fetch("held_candidates").values.all? { |issue| issue.include?("Natural list position") }
   end
 
   test "reviewed correspondence corrects ordering and survives an unchanged fresh collection" do
@@ -757,22 +772,22 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_acquired_without_association(@website.webpages.where(url: [event_url("en", "hello"), event_url("fr", "bonjour")]))
   end
 
-  test "default unplanned correspondence uses natural order when no shared keys are supplied" do
+  test "default unplanned correspondence displays natural order but holds uncertain identities" do
     use_ordered_html
     unique_ordered_dates
     @website.update!(resource_list_refresh_plan: {})
     assert_equal "auto", @website.resource_list_pairing_mode
     capture_ordered
     run = refresh
-    assert_equal "imported", run.status
+    assert_equal "imported_with_issues", run.status
     assert_equal "natural", run.details["pairing_mode"]
-    assert_equal 2, @website.webpages.event_pages.distinct.count(:rdf_uri)
+    assert_acquired_without_association
   end
 
   test "single language Date holds remain visible and retryable in the same reconciliation table" do
     use_ordered_html
     unique_ordered_dates
-    @website.update!(resource_list_language_mode: "single", default_language: "fr")
+    @website.update!(resource_list_language_mode: "single", default_language: "fr", exclude_past_events: true)
     @date_values[event_url("fr", "bonjour")] = []
     capture_ordered
     run = refresh
