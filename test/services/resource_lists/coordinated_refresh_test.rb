@@ -842,6 +842,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
   test "a confirmed Place ResourceList retains its own workflow on a bilingual Event website" do
     use_ordered_html
+    use_ordered_explicit_keys
     unique_ordered_dates
     RdfsClass.find_or_create_by!(name: "Place")
     other = @website.webpages.create!(url: "https://example.org/places", language: "fr", rdf_uri: "urn:place-list", rdfs_class: @list_class)
@@ -856,6 +857,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
   test "normal API DSL remains authoritative without fetching an unused ResourceList root" do
     use_ordered_html
+    use_ordered_explicit_keys
     unique_ordered_dates
     @website.sources.joins(:property).where(properties: { label: "Webpage URL List" }).each do |source|
       language = source.language
