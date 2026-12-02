@@ -1,5 +1,6 @@
 require "test_helper"
 require "open3"
+require "tempfile"
 require_relative "../../script/support/bilingual_acceptance/inputs"
 require_relative "../../script/support/bilingual_acceptance/graph"
 require_relative "../../script/support/bilingual_acceptance/cache"
@@ -16,6 +17,30 @@ class BilingualAcceptanceTest < ActiveSupport::TestCase
   end
   def cache_row(status: "200", body: html, marker: "true", uri: "https%3A%2F%2Fexample.org%2Fevent")
     { "uri" => uri, "html" => body, "http_response_code" => status, "scrape_date" => "2026-11-26", "successful_refresh" => marker }
+  end
+
+  test "independent image evidence file pairs by images without consulting expected mappings" do
+    en = "https://www.placedesarts.com/en/event/swan-lake"
+    fr = "https://www.placedesarts.com/evenement/lac-des-cygnes"
+    evidence = { "version" => 1, "source" => "test immutable XML", "records" => {
+      "en" => [{ "url" => en, "images" => ["https://cdn.placedesarts.com/a.jpg"] }],
+      "fr" => [{ "url" => fr, "images" => ["https://cdn.placedesarts.com/a.jpg"] }] } }
+    Tempfile.create(["pda-evidence", ".json"]) do |file|
+      file.write(JSON.generate(evidence))
+      file.flush
+      audit = BilingualAcceptance::PrimaryKeyAudit.from_evidence(path: file.path,
+        oracle: [{ "english_url" => en, "french_url" => fr }])
+      assert_equal "PASS", audit.fetch("status")
+      assert_equal 1, audit.fetch("unique_pairs")
+      assert_equal 1, audit.fetch("oracle_checked")
+      assert_equal Digest::SHA256.file(file.path).hexdigest, audit.fetch("evidence_sha256")
+      evidence["records"]["fr"].first["images"] = ["https://cdn.placedesarts.com/other.jpg"]
+      File.write(file.path, JSON.generate(evidence))
+      mismatch = BilingualAcceptance::PrimaryKeyAudit.from_evidence(path: file.path,
+        oracle: [{ "english_url" => en, "french_url" => fr }])
+      assert_equal "INCONCLUSIVE", mismatch.fetch("status")
+      assert_equal 0, mismatch.fetch("unique_pairs")
+    end
   end
 
   test "primary key audit reads namespaced PdA sitemap images without trusting order or lastmod" do
