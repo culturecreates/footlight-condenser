@@ -13,8 +13,10 @@ class WebsitesController < ApplicationController
   def refresh_resource_lists
     return redirect_to edit_website_path(@website), alert: "Enable automatic pairing or past-event handling in Website settings first.", status: :see_other unless
       @website.coordinated_resource_list_refresh?
+    previous_run_id = @website.resource_list_refresh_runs.maximum(:id) || 0
     CoordinatedResourceListRefreshJob.perform_later(@website.id)
-    redirect_to website_path(@website), notice: "ResourceList collection and event import queued.", status: :see_other
+    redirect_to check_pairing_website_path(@website, follow_after: previous_run_id),
+      notice: "ResourceList collection and Event import queued. This report follows the new run.", status: :see_other
   end
 
   def retry_resource_list_exclusion
@@ -105,7 +107,22 @@ class WebsitesController < ApplicationController
       return head :forbidden
     end
 
-    @pairing_refresh_run = @website.resource_list_refresh_runs.order(id: :desc).first
+    @pairing_progress = ResourceLists::PairingWorkflowStatus.new(@website)
+    @pairing_refresh_run = @pairing_progress.latest_run
+    # The job creates its run after the worker starts. Track the last run ID
+    # observed before enqueue so the polling page cannot stop on an old result.
+    @pairing_follow_after = Integer(params[:follow_after], exception: false)
+    @pairing_follow_after = nil if @pairing_follow_after && @pairing_follow_after.negative?
+    @pairing_awaiting_run = @pairing_follow_after && (@pairing_refresh_run&.id || 0) <= @pairing_follow_after
+    if request.format.json?
+      response.headers["Cache-Control"] = "no-store"
+      response.headers["X-Content-Type-Options"] = "nosniff"
+      return render json: {
+        html: render_to_string(partial: "pairing_progress",
+          locals: { progress: @pairing_progress, website: @website, awaiting_run: @pairing_awaiting_run }),
+        finished: !@pairing_awaiting_run && @pairing_progress.finished?
+      }
+    end
     @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
     @live_pairing_preview = ResourceLists::DiagnosticPairingPreview.call(
       website: @website, run: ResourceListTestRun.latest_for(@website))
