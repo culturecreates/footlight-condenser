@@ -27,7 +27,7 @@ module ResourceLists
     def initialize(website:, probe:, scheduled_at:, qa_pacer: nil, reconcile_run_id: nil)
       @website, @probe, @qa_pacer = website, probe, qa_pacer
       @scheduled_at, @reconcile_run_id = scheduled_at, reconcile_run_id
-      @probes, @excluded, @created, @held = {}, {}, [], {}
+      @probes, @excluded, @created, @held, @pairing_warnings = {}, {}, [], {}, {}
       @fresh_probe_count = 0
       @reviewed_date_holds = []
     end
@@ -101,7 +101,7 @@ module ResourceLists
         publish_lists
         @run.update!(status: @held.empty? ? "imported" : "imported_with_issues", completed_at: Time.current,
           details: @run.details.merge({ reconciliation: (@comparison&.to_h), pairing_mode: (@comparison&.mode || @website.resource_list_pairing_mode), snapshot: @snapshot.to_h, created_webpage_ids: @created.map(&:id),
-            excluded_urls: @excluded.keys, held_candidates: @held, date_evidence: @probes.transform_values(&:to_h) }))
+            excluded_urls: @excluded.keys, held_candidates: @held, pairing_warnings: @pairing_warnings, date_evidence: @probes.transform_values(&:to_h) }))
       end
       record_monitoring_success if @scheduled_at
       @run
@@ -221,7 +221,9 @@ module ResourceLists
       @reviewed_dates_by_url = @reviewed_date_rows.group_by { |row| row.webpage.url }
       exclusions = @website.resource_list_exclusions.index_by(&:url)
       saved_dates = @website.resource_list_date_evidences.index_by { |row| [row.url, row.language] }
-      require_dates = @website.exclude_past_events? || @website.auto_pair_events?
+      # Historical exclusion needs Date/publisher evidence. Identity pairing does not:
+      # URI correspondence and existing ownership are independent of Event Sources.
+      require_dates = @website.exclude_past_events?
       @snapshot.candidates.reject do |candidate|
         receipt = exclusions[candidate.discovered_url]
         if @website.exclude_past_events? && receipt&.current?(@digest) && @reviewed_dates_by_url.fetch(candidate.discovered_url, []).empty?
@@ -328,7 +330,10 @@ module ResourceLists
         raise Invalid, "Bilingual reconciliation unavailable" unless @comparison
         table = PairingAuditTable.call(comparison: @comparison)
         table.filtered_rows.each do |row|
-          blockers = row[:review_flags] - ["one_existing_identity"]
+          # Dates are post-extraction diagnostics, never authority to assign an
+          # RDF URI. Keep them visible in the audit table without blocking a
+          # source-backed or reviewed correspondence.
+          blockers = row[:review_flags] - %w[one_existing_identity divergent_dates independent_dates_missing]
           next if blockers.empty? || (row[:en] + row[:fr]).all? { |entry| @excluded.key?(entry[:url]) }
           (row[:en] + row[:fr]).each { |entry| @held[entry[:url]] ||= blockers.join(", ") }
         end
@@ -352,10 +357,13 @@ module ResourceLists
             group.each { |candidate| @held[candidate.discovered_url] = "Declared language alternatives conflict with this pair" }
             next
           end
-          dates = group.map { |candidate| @probes.fetch(candidate.discovered_url).dates }
-          if dates.first.blank? || dates.first != dates.last
-            group.each { |candidate| @held[candidate.discovered_url] = "Independent EN/FR Dates disagree" }
+          if @comparison.mode == "natural" && !reviewed && !natural_pair_supported?(en, fr)
+            group.each { |candidate| @held[candidate.discovered_url] = "Natural list position alone does not establish bilingual correspondence" }
             next
+          end
+          dates = group.map { |candidate| @probes[candidate.discovered_url]&.dates }
+          if dates.all?(&:present?) && dates.uniq.size > 1
+            group.each { |candidate| @pairing_warnings[candidate.discovered_url] = "Independent EN/FR Dates differ; review Statements" }
           end
         end
         resolved = resolve_group(group)
@@ -389,15 +397,39 @@ module ResourceLists
       @website.pairing_review_decisions.order(:id).pluck(:id, :en_url, :fr_url, :action)
     end
 
+    def pairing_link_evidence(candidate)
+      saved = @probes[candidate.discovered_url]&.evidence ||
+        @website.webpages.find_by(url: candidate.discovered_url)&.resource_list_fetch_evidence
+      saved&.with_indifferent_access&.[](:language_links)&.with_indifferent_access
+    end
+
     def declared_pair_consistent?(en, fr)
       [en, fr].all? do |candidate|
         other = candidate.language == "en" ? fr : en
-        entry = @probes.fetch(candidate.discovered_url).evidence.with_indifferent_access[:language_links]&.with_indifferent_access
+        entry = pairing_link_evidence(candidate)
         next true unless entry
         links = Array(entry.dig(:alternates, other.language))
         strong_conflict = Array(entry[:reasons]).any? { |reason| %w[untrusted_page_content wrong_html_language canonical_identity_mismatch].include?(reason) }
         !strong_conflict && (links.empty? || links == [Addressable::URI.parse(other.discovered_url).normalize.to_s])
       end
+    rescue URI::InvalidURIError, Addressable::URI::InvalidURIError
+      false
+    end
+
+    # Natural-order pairing has no common URI key. Accept established ownership,
+    # reciprocal publisher links, or existing independent-Date corroboration;
+    # otherwise leave the acquired Webpages pending for an operator review.
+    def natural_pair_supported?(en, fr)
+      pages = @website.webpages.event_pages.resolved_identity.where(url: [en.discovered_url, fr.discovered_url]).to_a
+      return true if pages.size == 2 && pages.map(&:rdf_uri).uniq.one?
+      reciprocal = [en, fr].all? do |candidate|
+        other = candidate.language == "en" ? fr : en
+        links = pairing_link_evidence(candidate)
+        links && links[:valid] && Array(links.dig(:alternates, other.language)) == [Addressable::URI.parse(other.discovered_url).normalize.to_s]
+      end
+      return true if reciprocal
+      direct = [en, fr].map { |candidate| @probes[candidate.discovered_url]&.dates }
+      direct.all?(&:present?) && direct.uniq.one?
     rescue URI::InvalidURIError, Addressable::URI::InvalidURIError
       false
     end
