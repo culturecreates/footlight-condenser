@@ -9,6 +9,7 @@ OptionParser.new do |p|
   p.on("--inputs PATH") { |v| options[:inputs] = v }
   p.on("--output PATH") { |v| options[:output] = v }
   p.on("--supplement PATH") { |v| options[:supplement] = v }
+  p.on("--image-evidence PATH") { |v| options[:image_evidence] = v }
   p.on("--capture-only") { options[:capture_only] = true }
 end.parse!
 raise "Disposable QA work database required" unless ENV["RAILS_ENV"] == "development" && ENV.fetch("FOOTLIGHT_CONDENSER_DB_DEV", "").match?(/\Afootlight_condenser_acceptance_[a-z0-9_]+_work\z/)
@@ -66,8 +67,11 @@ report["qa_inventory"]["xml_comparison"] = { "xml_count" => urls.size, "missing_
   "extra_in_xml" => urls - pages.map(&:url), "duplicates" => urls.tally.select { |_, n| n > 1 } }
 # Independently audit primary image-set keys from immutable XML captures.
 # Expected CSV pairs are an oracle only, never input to candidate generation.
-image_audit = BilingualAcceptance::PrimaryKeyAudit.from_xml(
-  documents: rows + base_rows, oracle: candidates)
+image_audit = if options[:image_evidence]
+  BilingualAcceptance::PrimaryKeyAudit.from_evidence(path: options[:image_evidence], oracle: candidates)
+else
+  BilingualAcceptance::PrimaryKeyAudit.from_xml(documents: rows + base_rows, oracle: candidates)
+end
 File.write(File.join(options[:output], "qa-primary-keys.json"), JSON.pretty_generate(image_audit) + "\n")
 report["primary_key_audit"] = image_audit.except("pairs", "ambiguous", "wrong")
 File.write(File.join(options[:output], "qa-inventory.json"), JSON.pretty_generate(report))
