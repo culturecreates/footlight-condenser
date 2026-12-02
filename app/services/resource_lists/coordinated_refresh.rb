@@ -333,7 +333,7 @@ module ResourceLists
           # Dates are post-extraction diagnostics, never authority to assign an
           # RDF URI. Keep them visible in the audit table without blocking a
           # source-backed or reviewed correspondence.
-          blockers = row[:review_flags] - %w[one_existing_identity divergent_dates independent_dates_missing]
+          blockers = row[:review_flags] - %w[one_existing_identity divergent_dates independent_dates_missing ambiguous_dates]
           next if blockers.empty? || (row[:en] + row[:fr]).all? { |entry| @excluded.key?(entry[:url]) }
           (row[:en] + row[:fr]).each { |entry| @held[entry[:url]] ||= blockers.join(", ") }
         end
@@ -416,9 +416,9 @@ module ResourceLists
       false
     end
 
-    # Natural-order pairing has no common URI key. Accept established ownership,
-    # reciprocal publisher links, or existing independent-Date corroboration;
-    # otherwise leave the acquired Webpages pending for an operator review.
+    # Natural list position has no identity authority. Require previously
+    # shared RDF ownership, reciprocal publisher links or operator review.
+    # Dates/Price/Location are QA signals, never correspondence keys.
     def natural_pair_supported?(en, fr)
       pages = @website.webpages.event_pages.resolved_identity.where(url: [en.discovered_url, fr.discovered_url]).to_a
       return true if pages.size == 2 && pages.map(&:rdf_uri).uniq.one?
@@ -427,9 +427,7 @@ module ResourceLists
         links = pairing_link_evidence(candidate)
         links && links[:valid] && Array(links.dig(:alternates, other.language)) == [Addressable::URI.parse(other.discovered_url).normalize.to_s]
       end
-      return true if reciprocal
-      direct = [en, fr].map { |candidate| @probes[candidate.discovered_url]&.dates }
-      direct.all?(&:present?) && direct.uniq.one?
+      reciprocal == true
     rescue URI::InvalidURIError, Addressable::URI::InvalidURIError
       false
     end
