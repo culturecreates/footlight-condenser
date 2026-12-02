@@ -83,7 +83,7 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
       assert_response :success
       assert_select ".pairing-workflow-report[data-workflow-follow]", 1
       assert_select ".pairing-workflow-report [data-workflow-state='queued']", text: /Waiting for new discovery worker/
-      assert_select "a[href='#{website_path(@website)}']", count: 1
+      assert_select "#website-check-pairing > p > a[href='#{website_path(@website)}']", text: "Back to website", count: 1
       refute_includes response.body, "Private unrelated error"
 
       get check_pairing_website_path(@website, format: :json), params: { follow_after: old.id }
