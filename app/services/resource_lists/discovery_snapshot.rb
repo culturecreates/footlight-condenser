@@ -43,7 +43,9 @@ module ResourceLists
         next unless page[:status] == "passed"
         urls = page.dig(:results, "Webpage URL List", :values)
         keys = page.dig(:results, "URI List", :values)
-        next unless urls.is_a?(Array) && keys.is_a?(Array) && urls.size == keys.size
+        pairing_keys = page.dig(:results, "Pairing Key List", :values)
+        next unless urls.is_a?(Array) && keys.is_a?(Array) && urls.size == keys.size &&
+          (!pairing_keys || (pairing_keys.is_a?(Array) && urls.size == pairing_keys.size))
         urls.zip(keys).each_with_index do |(url, key), index|
           url_key = [page[:language], url]
           existing = by_url[url_key]
@@ -55,6 +57,12 @@ module ResourceLists
           # not a lost/partial collection. Preserve both for the existing table.
           entry = by_url[url_key] ||= { language: page[:language], discovered_url: url,
             identity_url: nil, fetch_url: url, proposed_rdf_uri: key, context: {}, observations: [] }
+          if pairing_keys
+            current_key = pairing_keys[index].to_s.strip
+            previous_key = entry[:context]["pairing_key"]
+            entry[:context]["pairing_key_conflict"] = true if entry[:context].key?("pairing_key") && previous_key != current_key
+            entry[:context]["pairing_key"] = entry[:context]["pairing_key_conflict"] ? "" : current_key
+          end
           entry[:observations] << { resource_list_webpage_id: page[:webpage_id],
             owner_website_id: page[:owner_website_id], page_url: page[:url],
             page_index: page[:capture_index], position: index + 1,
