@@ -3,6 +3,7 @@ require "open3"
 require_relative "../../script/support/bilingual_acceptance/inputs"
 require_relative "../../script/support/bilingual_acceptance/graph"
 require_relative "../../script/support/bilingual_acceptance/cache"
+require_relative "../../script/support/bilingual_acceptance/database"
 
 class BilingualAcceptanceTest < ActiveSupport::TestCase
   SCHEMA = BilingualAcceptance::Graph::SCHEMA
@@ -14,6 +15,24 @@ class BilingualAcceptanceTest < ActiveSupport::TestCase
   end
   def cache_row(status: "200", body: html, marker: "true", uri: "https%3A%2F%2Fexample.org%2Fevent")
     { "uri" => uri, "html" => body, "http_response_code" => status, "scrape_date" => "2026-11-26", "successful_refresh" => marker }
+  end
+
+  test "acceptance restore list removes only privileged extension entries" do
+    toc = <<~TOC
+      ; Archive created at 2026-12-02
+      100; 3079 77777 EXTENSION - pg_stat_statements postgres
+      101; 0 0 COMMENT - EXTENSION pg_stat_statements postgres
+      102; 0 0 COMMENT - EXTENSION plpgsql postgres
+      103; 1259 88888 TABLE public websites educa
+      104; 0 88888 TABLE DATA public websites educa
+      105; 0 0 COMMENT public TABLE websites educa
+    TOC
+    filtered, required = BilingualAcceptance::Database.filtered_restore_toc(toc)
+    assert required
+    assert_equal toc.lines.map.with_index { |line, index| index.between?(1, 3) ? ";#{line}" : line }.join, filtered
+    unchanged, needed = BilingualAcceptance::Database.filtered_restore_toc("100; 1259 88888 TABLE public websites educa\\n")
+    refute needed
+    assert_equal "100; 1259 88888 TABLE public websites educa\\n", unchanged
   end
 
   test "canonical graph comparison is invariant to node ordering and blank-node identifiers" do
