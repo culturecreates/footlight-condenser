@@ -112,10 +112,14 @@ module BilingualAcceptance
       expected = Array(oracle).to_h { |row| [row.fetch("english_url"), row.fetch("french_url")] }
       wrong = matched.select { |pair| expected.key?(pair.fetch("en")) && expected[pair.fetch("en")] != pair.fetch("fr") }
       checked = matched.count { |pair| expected[pair.fetch("en")] == pair.fetch("fr") }
-      status = if inventory.values.any?(&:empty?) || matched.empty?
-        "INCONCLUSIVE"
-      elsif wrong.any?
+      # Partial oracle coverage, reused images and unkeyed URLs remain
+      # INCONCLUSIVE even if all independently checkable pairs agree.
+      status = if wrong.any?
         "FAIL"
+      elsif inventory.values.any?(&:empty?) || matched.empty? ||
+          ambiguous.any? || inventory.values.flatten.any? { |row| row["key"].empty? || row["conflict"] } ||
+          (expected.any? && checked != expected.size)
+        "INCONCLUSIVE"
       else
         "PASS"
       end
