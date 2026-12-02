@@ -22,7 +22,7 @@ module ResourceLists
         { id: page.fetch("webpage_id"), language: page.fetch("language"), valid: true, keyed: true,
           errors: [], refreshed_at: time, uri_refreshed_at: time,
           cards: page.fetch("results").fetch("Webpage URL List").fetch("values")
-            .zip(page.fetch("results").fetch("URI List").fetch("values"))
+            .zip(page.fetch("results").fetch(page.dig("results", "Pairing Key List") ? "Pairing Key List" : "URI List").fetch("values"))
             .map { |url, key| { url: url, key: key } } }
       end
       Result.new(keyed: preview.comparison, natural: preview.comparison, sources: sources, snapshot_digest: snapshot.fetch("digest"))
