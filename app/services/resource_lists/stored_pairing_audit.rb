@@ -26,13 +26,22 @@ module ResourceLists
       audit = new(website: website)
       pages = snapshot.fetch("pages")
       sources = pages.group_by { |page| page.fetch("webpage_id") }.map do |id, captures|
+        explicit = captures.any? { |page| page.dig("results", "Pairing Key List") }
         pairs = captures.flat_map do |page|
           urls = page.dig("results", "Webpage URL List", "status") == "passed" ? Array(page.dig("results", "Webpage URL List", "values")) : []
-          urls.zip(Array(page.dig("results", "URI List", "values")))
+          keys = page.dig("results", explicit ? "Pairing Key List" : "URI List", "values")
+          urls.zip(Array(keys))
         end.uniq
+        # A repeated URL with inconsistent primary keys cannot be matched automatically.
+        candidates = snapshot.fetch("candidates").index_by { |candidate| [candidate.fetch("language"), candidate.fetch("discovered_url")] }
+        pairs.map! do |url, key|
+          candidate = candidates[[captures.first.fetch("language"), url]]
+          [url, candidate&.dig("context", "pairing_key_conflict") ? "" : key]
+        end
         list = Webpage.find(id)
         { id: id, language: captures.first.fetch("language"), page_url: list.url,
-          pairing_keys_supplied: PairingComparison.supplied_keys?(Source.find_by(id: captures.first.dig("results", "URI List", "source_id"))),
+          pairing_keys_supplied: explicit || PairingComparison.supplied_keys?(Source.find_by(id: captures.first.dig("results", "URI List", "source_id"))),
+          pairing_key_label: (Source.find_by(id: captures.first.dig("results", "Pairing Key List", "source_id"))&.label.presence if explicit),
           owner: list.website.seedurl, valid: snapshot["status"] == "complete_capture" && captures.all? { |page| page["status"] == "passed" }, keyed: true, errors: [],
           refreshed_at: (Time.iso8601(captures.first.dig("fetch", "source_fetched_at")) if captures.first.dig("fetch", "source_fetched_at")),
           cards: pairs.map { |url, key| { url: url, key: key } } }
@@ -78,7 +87,7 @@ module ResourceLists
 
       statements = Statement.joins(source: :property)
         .where(webpage_id: lists.map(&:id), selected_individual: true, sources: { selected: true })
-        .where(properties: { label: %w[Webpage\ URL\ List URI\ List RDF\ Class] })
+        .where(properties: { label: GroupTest::REQUIRED_LABELS + GroupTest::OPTIONAL_LABELS })
         .includes(source: :property).to_a.group_by(&:webpage_id)
 
       inputs = lists.filter_map do |list|
@@ -229,6 +238,7 @@ module ResourceLists
       # evidence disables key grouping, but must never hide valid URL rows.
       key_issues = { errors: [] }
       selected_uri = selected_one(by_label["URI List"], page, key_issues, optional: true)
+      selected_pairing = selected_one(by_label["Pairing Key List"], page, key_issues, optional: true) if by_label.key?("Pairing Key List")
       return entry unless selected_url
 
       urls = read_list(selected_url, entry, "Webpage URL List")
@@ -243,12 +253,23 @@ module ResourceLists
           key_issues[:errors] << "URI List refresh is not aligned with URL List"
         end
       end
+      pairing_keys = selected_pairing && read_list(selected_pairing, key_issues, "Pairing Key List", allow_blank: true)
+      key_issues[:errors] << "Pairing Key List and URL List lengths differ" if pairing_keys && pairing_keys.size != urls.size
+      if selected_pairing && selected_pairing.cache_refreshed && selected_url.cache_refreshed &&
+          (selected_pairing.cache_refreshed - selected_url.cache_refreshed).abs > 10.minutes
+        key_issues[:errors] << "Pairing Key List refresh is not aligned with URL List"
+      end
+      if selected_pairing && (selected_pairing.cache_refreshed.nil? || selected_url.cache_refreshed.nil?)
+        key_issues[:errors] << "Pairing Key List and URL List need refresh timestamps"
+      end
       uris = nil if key_issues[:errors].any?
+      pairing_keys = nil if key_issues[:errors].any?
       warnings.concat(key_issues[:errors].map { |error| "List #{page.id}: #{error}" })
-      entry[:keyed] = !!uris
-      entry[:pairing_keys_supplied] = PairingComparison.supplied_keys?(selected_uri&.source)
+      entry[:keyed] = !!uris && (!selected_pairing || !!pairing_keys)
+      entry[:pairing_keys_supplied] = !!selected_pairing || PairingComparison.supplied_keys?(selected_uri&.source)
+      entry[:pairing_key_label] = selected_pairing&.source&.label.presence
       entry[:cards] = urls.each_with_index.map do |url, index|
-        { url: url, key: uris ? uris[index] : "" }
+        { url: url, key: pairing_keys ? pairing_keys[index] : (selected_pairing ? "" : uris ? uris[index] : "") }
       end
       entry[:valid] = entry[:errors].empty?
       entry[:refreshed_at] = selected_url.cache_refreshed
@@ -278,9 +299,9 @@ module ResourceLists
       row
     end
 
-    def read_list(statement, entry, label)
+    def read_list(statement, entry, label, allow_blank: false)
       data = JSON.parse(statement.cache.to_s)
-      unless data.is_a?(Array) && data.all? { |item| item.is_a?(String) && item.present? }
+      unless data.is_a?(Array) && data.all? { |item| item.is_a?(String) && (allow_blank || item.present?) }
         entry[:errors] << "Invalid #{label} payload"
         return nil
       end
