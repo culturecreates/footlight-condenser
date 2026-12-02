@@ -30,6 +30,7 @@ module ResourceLists
 
     def finished?
       return true unless latest_run
+      return true if status == "failed"
       return true if stale?
       !status.in?(%w[queued running awaiting_dates]) && outstanding.to_i.zero?
     end
