@@ -432,6 +432,7 @@ class WebsitesController < ApplicationController
   # GET /websites/1
   # GET /websites/1.json
   def show
+    @resource_list_workflow_status = ResourceLists::WebsiteStatus.new(@website) if @website.coordinated_resource_list_refresh?
     cookies[:seedurl] = @website.seedurl
     return unless request.format.html?
 

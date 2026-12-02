@@ -96,4 +96,33 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     assert ResourceListMonitoringState.exists?(website: @website, webpage: @page)
     assert_no_enqueued_jobs only: RefreshWebpageJob
   end
+  test "configured Website shows discovery first and keeps migration, QA and maintenance separate" do
+    @website.update!(resource_list_refresh_plan: @plan, auto_pair_events: true)
+    get website_path(@website)
+    assert_response :success
+    assert_select "#resource-list-refresh [data-workflow-state='not_run']", text: "Not run"
+    assert_select "#resource-list-refresh", text: /No coordinated discovery has run yet/
+    assert_select "#resource-list-refresh form[action='#{refresh_resource_lists_website_path(@website)}']", count: 1
+    assert_select "#resource-list-refresh a[href='#{check_pairing_website_path(@website)}']", count: 1
+    assert_select "#website-transition-workflow:not([open])", count: 1
+    assert_select "#website-maintenance:not([open])", count: 1
+    assert_select "#website-maintenance a[href='#{check_for_new_webpages_batch_jobs_path(seedurl: @website.seedurl)}']", count: 0
+    assert_select "a[href='#{check_pairing_website_path(@website)}']", count: 1
+  end
+
+  test "Website status distinguishes a failed new check from a retained completed import" do
+    @website.update!(resource_list_refresh_plan: @plan, auto_pair_events: true)
+    @website.resource_list_refresh_runs.create!(status: "imported_with_issues", completed_at: 2.hours.ago,
+      details: { "snapshot" => { "configuration_digest" => "old", "candidates" => [] },
+        "acquired_webpage_ids" => [], "held_candidates" => { "https://example.org/held" => "missing counterpart" } })
+    @website.resource_list_refresh_runs.create!(status: "failed", error_message: "Temporary source failure")
+    ResourceLists::DiscoveryConfiguration.stubs(:digest).with(@website).returns("new")
+    get website_path(@website)
+    assert_response :success
+    assert_select "#resource-list-refresh [data-workflow-state='failed']", text: "Failed"
+    assert_select "#resource-list-refresh", text: /retained after a newer incomplete\/failed attempt/
+    assert_select "#resource-list-refresh", text: /Settings or DSL changed/
+    assert_select "#resource-list-refresh [role=alert]", text: "Temporary source failure"
+  end
+
 end

@@ -22,6 +22,13 @@
   </dl>
 
   <p class="website-debug-id"><%= website_debug_id_label(@website) %></p>
+</section>
+
+<%= render "resource_list_refresh", website: @website, workflow_status: @resource_list_workflow_status %>
+
+<% if Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging? %>
+  <details id="website-qa-tools" class="website-show-section website-workflow-collapse">
+    <summary>QA tools — copies and live preflight</summary>
   <% if (Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?) && !@website.test_copy_of_website_id %>
     <section class="website-show-section" id="website-qa-copy">
       <h2>Copy website for QA</h2>
@@ -34,14 +41,6 @@
       <% end %>
     </section>
   <% end %>
-  <% if @website.coordinated_resource_list_refresh? || Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging? %>
-    <section class="website-show-section" id="read-only-check-pairing">
-      <h2>Check pairing — ResourceList reconciliation</h2>
-      <p>Compare selected EN/FR event URLs before or after AddWebpages; show stored Titles when available.
-        Inspect correspondence and review uncertain rows. This view performs no fetch or import; ordinary refresh applies qualified decisions.</p>
-      <%= link_to "Check pairing (read-only)", check_pairing_website_path(@website) %>
-    </section>
-  <% end %>
   <% if (Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?) &&
         ResourceLists::DanseDanseKeyedPreview.eligible?(@website) %>
     <section class="website-show-section" id="qa-multilingual-pairing">
@@ -50,10 +49,12 @@
         No import or identity changes; pagination completeness remains unverified.</p>
       <%= button_to "Run live calendar preflight", preview_multilingual_pairing_website_path(@website), method: :post %>
     </section>
-  <% end %>
-</section>
+  <% end %>  </details>
+<% end %>
 
-<%= render "resource_list_refresh", website: @website %>
+<details id="website-transition-workflow" class="website-show-section website-workflow-collapse" <%= "open" if params[:comparison] == "thorough" || params[:transition] == "open" %>>
+  <summary>Distillator migration &amp; validation <span class="website-workflow__muted">· <%= @website.distillator_mode.humanize %> · <%= website_transition_verdict_line(@website) %></span></summary>
+  <p class="website-workflow__muted">Migration checks and promotion are separate from Event discovery and bilingual pairing.</p>
 
 <% transition_contract = website_transition_contract(@website) %>
 <% active = @website.distillator_mode == "active" %>
@@ -223,8 +224,10 @@
   </ul>
 </section>
 
-<section class="website-show-section">
-  <h2>Operations</h2>
+</details>
+
+<details id="website-maintenance" class="website-show-section website-workflow-collapse">
+  <summary>Operations — maintenance and exports</summary>
   <ul class="website-show-link-list">
     <li><%= link_to "Edit", edit_website_path(@website) %></li>
     <% if (Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?) && !@website.test_copy_of_website_id %>
@@ -233,17 +236,19 @@
     <li><%= link_to "View resources with lists", lists_path(seedurl: @website.seedurl) %></li>
     <li><%= link_to "Export step-by-step", graphs_website_path(seedurl: @website.seedurl) %></li>
     <% unless active %><li><%= link_to "Refresh upcoming events", refresh_upcoming_events_batch_jobs_path(seedurl: @website.seedurl) %></li><% end %>
+    <% unless @website.coordinated_resource_list_refresh? %>
     <li><%= link_to "Refresh list statements and reconcile discovered URLs", check_for_new_webpages_batch_jobs_path(seedurl: @website.seedurl) %></li>
+    <% end %>
     <li><%= link_to "Refresh all Webpages (all classes, all dates)", refresh_webpages_batch_jobs_path(seedurl: @website.seedurl) %></li>
     <li><%= link_to "Export Events to Artsdata", graphs_website_queue_path(seedurl: @website.seedurl) %></li>
   </ul>
-</section>
+</details>
 
-<section id="website-rollout-history" class="website-rollout-panel website-show-section">
-  <h2>Recent rollout events</h2>
+<details id="website-rollout-history" class="website-rollout-panel website-show-section website-workflow-collapse">
+  <summary>Recent rollout events</summary>
   <%= render "websites/rollout_history", events: @website.rollout_events.order(created_at: :desc, id: :desc).limit(5) %>
 
-</section>
+</details>
 
 <details class="website-danger-zone website-show-section">
   <summary>Danger zone</summary>
