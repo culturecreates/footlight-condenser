@@ -27,6 +27,10 @@ module ResourceLists
       # Validate and pin every selected Source before the first fetch. A later
       # configuration change discards qualification of the whole snapshot.
       prepared = @plan.pages.to_h { |page| [page.id, prepare_sources(page)] }
+      if @plan.pages.map(&:language).uniq.size > 1 &&
+          prepared.values.map { |sources| sources.key?("Pairing Key List") }.uniq.size > 1
+        raise Invalid, "Pairing Key List must be configured for every active bilingual ResourceList"
+      end
       @plan.pages.each do |page|
         begin
           collect(page, prepared.fetch(page.id))
@@ -56,12 +60,13 @@ module ResourceLists
       dsl_defined = %w[dsl single].include?(@plan.lists.fetch(page.id.to_s)["mode"])
       rows = page.statements.joins(source: :property)
         .where(selected_individual: true, sources: { selected: true, website_id: page.website_id },
-          properties: { label: GroupTest::REQUIRED_LABELS, rdfs_class_id: page.rdfs_class_id }).includes(source: :property).to_a
+          properties: { label: GroupTest::REQUIRED_LABELS + GroupTest::OPTIONAL_LABELS, rdfs_class_id: page.rdfs_class_id }).includes(source: :property).to_a
       rows.select! { |row| row.source.language.blank? || row.source.language == page.language }
-      GroupTest::REQUIRED_LABELS.to_h do |label|
+      (GroupTest::REQUIRED_LABELS + GroupTest::OPTIONAL_LABELS).filter_map do |label|
         statement = source = nil
         begin
           selected = rows.select { |row| row.source.property.label == label }
+          next if GroupTest::OPTIONAL_LABELS.include?(label) && selected.empty?
           raise Invalid, "ResourceList ##{page.id}: expected one selected #{label}" unless selected.one?
           statement = selected.first
           source = statement.source
@@ -82,8 +87,8 @@ module ResourceLists
             unless dsl_defined || steps.all? { |step| SNAPSHOT_STEPS.include?(step.partition("=").first) }
               raise Invalid, "ResourceList ##{page.id}: multi-document DSL requires explicit dependency support"
             end
-            if steps.include?("%%RL-URL%%") && (label != "URI List" || steps.first != "%%RL-URL%%")
-              raise Invalid, "%%RL-URL%% must begin the URI List DSL"
+            if steps.include?("%%RL-URL%%") && (!["URI List", "Pairing Key List"].include?(label) || steps.first != "%%RL-URL%%")
+              raise Invalid, "%%RL-URL%% must begin the URI List or Pairing Key List DSL"
             end
             if steps.any? { |step| step.partition("=").first == "uri" } && label != "URI List"
               raise Invalid, "uri= only valid for URI List"
@@ -97,7 +102,7 @@ module ResourceLists
           raise unless label == "URI List" && @fetch_mode.nil?
           [label, { source: source, statement_id: statement&.id, preparation_error: redacted(error) }]
         end
-      end
+      end.to_h
     end
 
     # Normal collection runs the existing DSL, including JSON and explicit URL
@@ -128,6 +133,9 @@ module ResourceLists
       end
       urls = detail[:results].fetch("Webpage URL List").fetch(:values)
       raise Invalid, "URL and URI counts differ" unless urls.size == detail[:results].dig("URI List", :values)&.size
+      if detail[:results].key?("Pairing Key List") && urls.size != detail[:results].dig("Pairing Key List", :values)&.size
+        raise Invalid, "URL and Pairing Key List counts differ"
+      end
       raise Invalid, "Expected Event RDF Class" unless detail[:results].dig("RDF Class", :values) == ["Event"]
       evidence = fetch.observation.snapshot(result: "saved", recorded_at: Time.current)
       documents = [evidence["primary"], *evidence["dependencies"]].compact
@@ -228,6 +236,9 @@ module ResourceLists
       urls = detail[:results].fetch("Webpage URL List").fetch(:values)
       keys = detail[:results].fetch("URI List").fetch(:values)
       raise Invalid, "URL and URI counts differ on #{url}" unless urls.size == keys.size
+      if detail[:results].key?("Pairing Key List") && urls.size != detail[:results].dig("Pairing Key List", :values)&.size
+        raise Invalid, "URL and Pairing Key List counts differ on #{url}"
+      end
       raise Invalid, "Expected Event RDF Class on #{url}" unless detail[:results].dig("RDF Class", :values) == ["Event"]
       if pagination
         document = Nokogiri::HTML(html, nil, Encoding::UTF_8.to_s)
