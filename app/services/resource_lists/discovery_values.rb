@@ -11,7 +11,7 @@ module ResourceLists
       values = value.is_a?(Array) ? value : [value]
       raise ArgumentError, "Empty extraction — [] is not a successful test" if values.empty? && !allow_empty
       raise ArgumentError, "Output exceeds #{GroupTest::MAX_ITEMS} values" if values.size > GroupTest::MAX_ITEMS
-      unless values.all? { |item| item.is_a?(String) && item.present? && item.bytesize <= GroupTest::MAX_VALUE_BYTES }
+      unless values.all? { |item| item.is_a?(String) && (label == "Pairing Key List" || item.present?) && item.bytesize <= GroupTest::MAX_VALUE_BYTES }
         raise ArgumentError, "Output contains blank, non-string, or oversized values"
       end
 
@@ -32,6 +32,9 @@ module ResourceLists
           allowed ||= website.test_copy_of_website_id.nil? && uri.start_with?("footlight:#{website.seedurl}_")
           raise ArgumentError, "Invalid RDF identity namespace: #{uri.first(100)}" unless allowed
         end
+      when "Pairing Key List"
+        # Empty entries remain unkeyed, preserving URL alignment.
+        values = values.map(&:strip)
       when "RDF Class"
         raise ArgumentError, "Expected one RDF Class value" unless values.one?
       end
