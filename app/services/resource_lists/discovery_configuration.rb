@@ -21,7 +21,7 @@ module ResourceLists
         [owner.id, Distillator::TransitionFingerprint.configuration(owner)]
       end
       statements = Statement.joins(source: :property).where(webpage_id: lists.map(&:id))
-        .where(properties: { label: GroupTest::REQUIRED_LABELS }).order(:id)
+        .where(properties: { label: GroupTest::REQUIRED_LABELS + GroupTest::OPTIONAL_LABELS }).order(:id)
         .pluck(:id, :webpage_id, :source_id, :selected_individual, :manual, :cache, :status,
           "properties.label", "sources.algorithm_value")
       # Ordinary cache refreshes are not configuration changes. A manual
