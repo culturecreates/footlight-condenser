@@ -271,6 +271,36 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_empty run.details.fetch("held_candidates")
   end
 
+  test "language Sources may be configured after keyed pairing without reminting or rewriting Statements" do
+    @website.update!(exclude_past_events: false)
+    @probe.expects(:call).never
+    capture
+    assert_equal "imported", refresh.status
+
+    before_pages = @website.webpages.event_pages.order(:id).pluck(:id, :url, :rdf_uri, :language)
+    title = Property.create!(rdfs_class: @event_class, label: "Title", uri: "urn:event:title")
+    %w[fr en].each do |language|
+      source = @website.sources.create!(property: title, language: language, selected: true,
+        algorithm_value: "xpath=//h1/text()")
+      @website.webpages.event_pages.where(language: language).each do |page|
+        page.statements.create!(source: source, status: "ok", selected_individual: true,
+          cache: "Title #{language} #{page.url.split('/').last}", manual: true)
+      end
+    end
+    before_statements = Statement.joins(:webpage).where(webpages: { website_id: @website.id })
+      .where(webpage_id: @website.webpages.event_pages.select(:id))
+      .order(:id).pluck(:id, :webpage_id, :source_id, :cache, :manual, :selected_individual)
+
+    capture
+    assert_equal "imported", refresh.status
+    assert_equal before_pages, @website.webpages.event_pages.order(:id).pluck(:id, :url, :rdf_uri, :language)
+    after_statements = Statement.joins(:webpage).where(webpages: { website_id: @website.id })
+      .where(webpage_id: @website.webpages.event_pages.select(:id))
+      .order(:id).pluck(:id, :webpage_id, :source_id, :cache, :manual, :selected_individual)
+    assert_equal before_statements, after_statements
+    assert_equal 2, @website.webpages.event_pages.distinct.count(:rdf_uri)
+  end
+
   test "out of order languages create one shared identity per pair and publish aligned lists atomically" do
     capture
     probe(good_dates)
