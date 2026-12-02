@@ -11,7 +11,7 @@
         <% end %>
       </p>
     </div>
-    <span class="operator-status operator-status--<%= progress.tone %>" data-workflow-state="<%= progress.status %>"><%= progress.label %></span>
+    <span class="operator-status operator-status--<%= awaiting_run ? "running" : progress.tone %>" data-workflow-state="<%= awaiting_run ? "queued" : progress.status %>"><%= awaiting_run ? "Waiting for new discovery worker" : progress.label %></span>
   </div>
 
   <div class="pairing-progress__metrics">
@@ -39,7 +39,8 @@
   <% if progress.warning_count.positive? %>
     <p class="pairing-review-muted"><%= progress.warning_count %> extracted-data pairing warnings recorded in the last completed import.</p>
   <% end %>
-  <% if progress.finished? && progress.latest_run %>
+  <% if awaiting_run %><p class="pairing-review-muted">The job was queued. The next run will appear when its worker starts; no Event data is changed by viewing this report.</p><% end %>
+  <% if !awaiting_run && progress.finished? && progress.latest_run %>
     <p class="pairing-review-muted">This run's saved progress is available whenever you return. <%= link_to "Reload the full pairing audit and exceptions", check_pairing_website_path(website, status_filter: "needs_review", anchor: "pairing-audit-results") %>.</p>
   <% end %>
   <p class="pairing-review-muted">Discovery, extracted evidence and RDF assignment are separate steps. A completed import does not prove the Event data is correct; property-based automatic refinement is not active yet.</p>
