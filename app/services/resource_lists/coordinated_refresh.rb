@@ -479,17 +479,19 @@ module ResourceLists
 
     def publish_lists
       @snapshot.to_h.fetch("pages").group_by { |page| page.fetch("webpage_id") }.each_value do |captures|
-        GroupTest::REQUIRED_LABELS.each do |label|
+        labels = GroupTest::REQUIRED_LABELS + (captures.first.fetch("results").key?("Pairing Key List") ? GroupTest::OPTIONAL_LABELS : [])
+        labels.each do |label|
           values = captures.flat_map { |page| page.fetch("results").fetch(label).fetch("values") }
           if label == "RDF Class"
             values = ["Event"]
           else
             # URL and URI order must stay aligned, including overlapping shards.
             pairs = captures.flat_map do |page|
-              page.fetch("results").fetch("Webpage URL List").fetch("values")
-                .zip(page.fetch("results").fetch("URI List").fetch("values"))
+              urls = page.fetch("results").fetch("Webpage URL List").fetch("values")
+              keys = page.fetch("results").fetch(label == "Pairing Key List" ? label : "URI List").fetch("values")
+              urls.zip(keys)
             end.uniq.reject { |url, _key| @excluded.key?(url) }
-            values = pairs.map { |url, key| label == "URI List" ? (@resolved_identities[url] || key) : url }
+            values = pairs.map { |url, key| label == "URI List" ? (@resolved_identities[url] || key) : (label == "Pairing Key List" ? key : url) }
           end
           statement = Statement.lock.find(captures.first.fetch("results").fetch(label).fetch("statement_id"))
           next if label == "RDF Class" # fixed class configuration stays untouched
