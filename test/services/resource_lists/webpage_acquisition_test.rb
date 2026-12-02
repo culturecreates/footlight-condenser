@@ -19,7 +19,7 @@ class ResourceLists::WebpageAcquisitionTest < ActiveSupport::TestCase
       end
       [language, page]
     end
-    { "Dates" => ["xpath=//time/@datetime", "xsd:dateTime"], "Title" => ["xpath=//h1", "xsd:string"], "Location" => ["manual=Venue", "xsd:string"] }.each do |label, (dsl, datatype)|
+    { "Dates" => ["xpath=//time/@datetime", "xsd:dateTime"], "Title" => ["xpath=//h1", "xsd:string"], "Location" => ['manual=["Venue","Place",["Venue","https://example.org/venue"]]', "xsd:string"] }.each do |label, (dsl, datatype)|
       property = Property.create!(rdfs_class: @event, label: label, uri: "urn:event:#{label.downcase}", value_datatype: datatype)
       (label == "Title" ? %w[fr en] : [""]).each do |language|
         @site.sources.create!(property: property, language: language, selected: true, auto_review: true, algorithm_value: dsl)
