@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_01_220000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
