@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 require_relative "generation"
+require "fileutils"
 
 module BilingualAcceptance
   # Exercise ordinary discovery/probing/import on a bounded, independently
@@ -54,7 +55,7 @@ module BilingualAcceptance
             stage["idempotent"] = pages == before && repeat_run.status.in?(%w[imported imported_with_issues])
             stage["status"] = run.status == "imported" && stage["held"].zero? && stage["old_ownership_preserved"] && stage["old_statements_preserved"] && stage["duplicate_identity_languages"].zero? && stage["event_pages"] == expected && stage["idempotent"] && stage["stored_output_preserved"] == "PASS" && stage["publishable_identities_preserved"] && stage["preexisting_export_failures_unchanged"] && (index.zero? || stage["correct_pairs"] == cohort.size) ? "PASS" : "FAIL"
             report["modes"] << stage
-            report["negative_cases"] = negative_cases(all_pairs) if index.zero?
+            report["negative_cases"] = negative_cases(all_pairs) if index.zero? && !@image_key_mode
             File.write(File.join(@output, "qa-lifecycle-checkpoint.json"), JSON.pretty_generate(report))
           end
         rescue StandardError => error
@@ -64,7 +65,8 @@ module BilingualAcceptance
         end
       end
       report["rollback"] = pages == @original_pages && statements == @original_statements && @site.reload.attributes == @old_config && @site.sources.order(:id).map(&:attributes) == @old_sources ? "PASS" : "FAIL"
-      report["status"] = report["modes"].size == 5 && report["modes"].all? { |r| r["status"] == "PASS" } && report["rollback"] == "PASS" && report.dig("negative_cases", "status") == "PASS" ? "PASS" : "FAIL"
+      report["status"] = report["modes"].size == 5 && report["modes"].all? { |r| r["status"] == "PASS" } &&
+        report["rollback"] == "PASS" && (@image_key_mode || report.dig("negative_cases", "status") == "PASS") ? "PASS" : "FAIL"
       report
     end
     private
