@@ -547,6 +547,13 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     end
   end
 
+  def use_ordered_explicit_keys
+    mapping = { "bonjour" => "one", "hello" => "one", "salut" => "two", "hi" => "two" }
+    @website.update!(resource_list_pairing_mode: "keyed")
+    @website.sources.joins(:property).where(properties: { label: "URI List" }).update_all(
+      algorithm_value: "%%RL-URL%%;ruby=$array.map { |url| \"footlight:sitemap-calendar_\" + #{mapping.inspect}.fetch(url.split('/').last) }")
+  end
+
   def capture_ordered(fr: %w[bonjour salut], en: %w[hello hi])
     { @fr => fr, @en => en }.each do |page, keys|
       next unless @website.active_resource_list_language?(page.language)
@@ -561,8 +568,9 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     %w[salut hi].each { |key| @date_values[event_url(key == "salut" ? "fr" : "en", key)] = ["2027-03-02T20:00:00-05:00"] }
   end
 
-  test "normal HTML lists need no collection plan and pair in post DSL order under existing owners" do
+  test "normal HTML lists use explicit pairing keys and preserve existing owner" do
     use_ordered_html
+    use_ordered_explicit_keys
     unique_ordered_dates
     en = @website.webpages.create!(url: event_url("en", "hello"), language: "en", rdf_uri: "footlight:sitemap-calendar_reviewed-original", rdfs_class: @event_class)
     property = Property.create!(rdfs_class: @event_class, label: "Title", uri: "urn:title")
@@ -613,6 +621,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
   test "normal JSON URL DSL is executed without fetching an unused root or requiring XML" do
     use_ordered_html
+    use_ordered_explicit_keys
     unique_ordered_dates
     @website.sources.joins(:property).where(properties: { label: "Webpage URL List" }).each do |source|
       language = source.language
@@ -708,8 +717,9 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal [event_url("en", "hi"), event_url("en", "hello")], run.details.dig("snapshot", "pages").find { |page| page["language"] == "en" }.dig("results", "Webpage URL List", "values")
   end
 
-  test "unplanned natural workflow reverses one to two to one languages without changing old owners" do
+  test "unplanned keyed workflow reverses one to two to one languages without changing old owners" do
     use_ordered_html
+    use_ordered_explicit_keys
     unique_ordered_dates
     @website.update!(default_language: "en", resource_list_language_mode: "single")
     capture_ordered
