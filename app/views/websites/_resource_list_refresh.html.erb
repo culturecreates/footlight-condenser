@@ -65,7 +65,7 @@
 
     <div class="website-workflow__actions">
       <%= button_to "Run Event discovery and pairing", refresh_resource_lists_website_path(website), method: :post %>
-      <%= link_to "Check pairing and review holds", check_pairing_website_path(website) %>
+      <%= link_to "Pairing progress and review", check_pairing_website_path(website) %>
       <%= link_to "Edit discovery settings", edit_website_path(website, anchor: "website-resource-list-refresh") %>
     </div>
     <p class="website-workflow__muted">Discovery fetches eligible Event webpages even when correspondence is uncertain. Pairing holds protect RDF identity changes and publication, not webpage acquisition. This action queues work; saving Website settings does not.</p>
