@@ -68,7 +68,64 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     assert_enqueued_with(job: CoordinatedResourceListRefreshJob, args: [@website.id]) do
       post refresh_resource_lists_website_path(@website)
     end
-    assert_redirected_to website_path(@website)
+    assert_redirected_to check_pairing_website_path(@website, follow_after: 0)
+  end
+
+  test "pairing progress is passive, resumable, and scoped to the selected website" do
+    @website.update!(resource_list_refresh_plan: @plan, auto_pair_events: true)
+    other = Website.create!(name: "Other progress", seedurl: "other-progress", default_language: "fr")
+    other.resource_list_refresh_runs.create!(status: "failed", error_message: "Private unrelated error")
+    old = @website.resource_list_refresh_runs.create!(status: "imported", completed_at: 1.hour.ago,
+      details: { "snapshot" => { "configuration_digest" => "old", "candidates" => [] },
+        "acquired_webpage_ids" => [], "held_candidates" => {} })
+    assert_no_enqueued_jobs do
+      get check_pairing_website_path(@website, follow_after: old.id)
+      assert_response :success
+      assert_select ".pairing-workflow-report[data-workflow-follow]", 1
+      assert_select ".pairing-workflow-report [data-workflow-state='queued']", text: /Waiting for new discovery worker/
+      assert_select "a[href='#{website_path(@website)}']", count: 1
+      refute_includes response.body, "Private unrelated error"
+
+      get check_pairing_website_path(@website, format: :json), params: { follow_after: old.id }
+      assert_response :success
+      assert_equal "no-store", response.headers["Cache-Control"]
+      data = response.parsed_body
+      assert_equal false, data["finished"]
+      assert_includes data["html"], "Waiting for new discovery worker"
+
+      current = @website.resource_list_refresh_runs.create!(status: "running",
+        details: { "snapshot" => { "configuration_digest" => "new", "candidates" => [] },
+          "acquired_webpage_ids" => [], "held_candidates" => {} })
+      get check_pairing_website_path(@website, format: :json), params: { follow_after: old.id }
+      assert_response :success
+      assert_equal false, response.parsed_body["finished"]
+      assert_includes response.parsed_body["html"], "Run ##{current.id}"
+
+      current.update!(status: "imported_with_issues", completed_at: Time.current,
+        details: current.details.merge("held_candidates" => { "https://example.org/held" => "review" }))
+      get check_pairing_website_path(@website, format: :json), params: { follow_after: old.id }
+      assert_response :success
+      assert_equal true, response.parsed_body["finished"]
+      assert_includes response.parsed_body["html"], "Completed with holds"
+      assert_includes response.parsed_body["html"], "1"
+    end
+  end
+
+  test "pairing progress retains the last success after a failed attempt without writing to Events" do
+    @website.update!(resource_list_refresh_plan: @plan, auto_pair_events: true)
+    initial = @website.resource_list_refresh_runs.create!(status: "imported", completed_at: 1.hour.ago,
+      details: { "snapshot" => { "configuration_digest" => "old", "candidates" => [] },
+        "acquired_webpage_ids" => [], "held_candidates" => {} })
+    failed = @website.resource_list_refresh_runs.create!(status: "failed", error_message: "Network blocked",
+      completed_at: Time.current)
+    assert_no_difference ["Webpage.count", "Statement.count", "ResourceListRefreshRun.count"] do
+      get check_pairing_website_path(@website, format: :json)
+      assert_response :success
+      assert_equal true, response.parsed_body["finished"]
+      assert_includes response.parsed_body["html"], "Run ##{failed.id}"
+      assert_includes response.parsed_body["html"], "run ##{initial.id}"
+      assert_includes response.parsed_body["html"], "Network blocked"
+    end
   end
 
   test "retry expires only this website's exclusion and does not remove its evidence" do
