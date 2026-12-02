@@ -8,6 +8,7 @@ module BilingualAcceptance
     def initialize(site:, cache:, probe:, output:, image_key_mode: false)
       @site, @cache, @probe, @output = site, cache, probe, output
       @image_key_mode = image_key_mode
+      FileUtils.mkdir_p(@output, mode: 0o700)
     end
     def pages = @site.webpages.event_pages.order(:id).pluck(:id, :rdf_uri, :url, :language, :archive_date)
     def statements = Statement.where(webpage_id: @site.webpages.event_pages).order(:id).pluck(:id, :source_id, :cache, :manual, :status, :selected_individual)
