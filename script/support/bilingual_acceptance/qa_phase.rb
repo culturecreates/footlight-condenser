@@ -19,6 +19,7 @@ require_relative "cache"
 require_relative "graph"
 require_relative "extraction"
 require_relative "qa_trial"
+require_relative "primary_key_audit"
 File.umask(0o077)
 FileUtils.mkdir_p(options.fetch(:output), mode: 0o700)
 ActiveRecord::Base.logger = nil
@@ -63,6 +64,12 @@ urls = rows.select { |r| r["html"].to_s.lstrip.start_with?("<?xml") }.flat_map d
 end
 report["qa_inventory"]["xml_comparison"] = { "xml_count" => urls.size, "missing_from_xml" => pages.map(&:url) - urls,
   "extra_in_xml" => urls - pages.map(&:url), "duplicates" => urls.tally.select { |_, n| n > 1 } }
+# Independently audit primary image-set keys from immutable XML captures.
+# Expected CSV pairs are an oracle only, never input to candidate generation.
+image_audit = BilingualAcceptance::PrimaryKeyAudit.from_xml(
+  documents: rows + base_rows, oracle: candidates)
+File.write(File.join(options[:output], "qa-primary-keys.json"), JSON.pretty_generate(image_audit) + "\n")
+report["primary_key_audit"] = image_audit.except("pairs", "ambiguous", "wrong")
 File.write(File.join(options[:output], "qa-inventory.json"), JSON.pretty_generate(report))
 if options[:capture_only]
   puts JSON.generate(report.except("network_attempts"))
