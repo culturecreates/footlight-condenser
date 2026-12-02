@@ -29,6 +29,7 @@ OptionParser.new do |parser|
   parser.on("--compare-run DIRECTORY", "Verify identical inputs and original starting state against a previous run") { |value| options[:compare_run] = value }
 end.parse!
 abort "Input directory required" unless options[:inputs] && ARGV.empty?
+abort "--pda-image-evidence requires --qa-tag" if options[:image_evidence] && !options[:qa_tag]
 File.umask(0o077)
 begin
 inputs = BilingualAcceptance::Inputs.new(directory: options.fetch(:inputs)).verify!
@@ -155,6 +156,9 @@ if workflow
     report["status"] = "FAIL" unless same
   end
 end
+# An image pairing contradiction or a failed reversible QA trial must never be
+# hidden behind the historical graph-level INCONCLUSIVE summary.
+report["status"] = "FAIL" if qa_evidence && qa_evidence["status"] == "FAIL"
 File.write(File.join(options.fetch(:output), "report.json"), JSON.pretty_generate(report) + "\n")
 puts JSON.generate({ status: report["status"], accounted_identities: report["sites"].transform_values { |item| item["accounted_identities"] }, cache_rows: cache.rows.size,
   missing_inputs: inputs.manifest.select { |_, item| item["status"] != "PASS" }.keys, network_attempts: report["network_attempts"].size })
