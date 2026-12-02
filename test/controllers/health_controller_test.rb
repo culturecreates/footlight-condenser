@@ -72,4 +72,29 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     ActionController::Base.allow_forgery_protection = previous
   end
 
+  test "the operator can retry queued work and recover a stopped worker from the same control" do
+    post website_health_path(@site)
+    run = HealthDiagnosticRun.last
+    follow_redirect!
+    assert_health_action "Retry queued diagnostic"
+    assert_no_difference "HealthDiagnosticRun.count" do
+      post website_health_path(@site)
+    end
+    run.update!(status: "running", started_at: Time.current)
+    get website_health_path(@site)
+    assert_health_action "Check worker and retry if interrupted"
+    assert_difference "HealthDiagnosticRun.count", 1 do
+      post website_health_path(@site)
+    end
+    assert_equal "worker_interrupted", run.reload.error_code
+    assert_equal "queued", HealthDiagnosticRun.last.status
+  end
+
+  def assert_health_action(label)
+    controls = css_select("#website-health form input[type=submit], #website-health form button")
+    assert_equal 1, controls.size
+    assert_equal label, (controls.first["value"] || controls.first.text).strip
+    assert_nil controls.first["disabled"]
+  end
+
 end

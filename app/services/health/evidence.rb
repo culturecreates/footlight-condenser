@@ -6,7 +6,7 @@ module Health
     MAX_PAGES = 2_000
     attr_reader :website, :webpage, :as_of, :pages, :groups, :total_pages, :configuration_digest,
       :inventory, :latest_attempt, :last_success, :required_issues, :dates, :current,
-      :historical, :unresolved, :pending, :lifecycle_conflicts
+      :historical, :unresolved, :pending, :lifecycle_conflicts, :source_diagnostic
 
     def initialize(website:, webpage: nil, limit: MAX_PAGES, as_of: Time.current)
       @website, @webpage, @as_of = website, webpage, as_of
@@ -27,6 +27,7 @@ module Health
       load_selected_dates
       @receipts = website.resource_list_exclusions.where(url: pages.map(&:url)).index_by(&:url)
       @latest_attempt = website.resource_list_refresh_runs.order(id: :desc).first
+      @source_diagnostic = ResourceListTestRun.where(website_id: website.id).order(id: :desc).first
       @last_success = website.resource_list_refresh_runs.where(status: %w[imported imported_with_issues]).order(id: :desc).first
       @inventory = read_inventory
       @required_issues = Events::ResourcePublishability.new(website.webpages.event_pages.where(id: pages.map(&:id))).missing_requirements_by_resource
@@ -49,7 +50,7 @@ module Health
       return [] unless inventory
       urls = inventory[:urls]
       receipts = website.resource_list_exclusions.where(url: urls).index_by(&:url)
-      future_urls = groups.values.select { |members| future?(members) || members.any? { |page| @reviewed_date_unknown.include?(page.id) } }.flatten.map(&:url)
+      future_urls = groups.values.select { |members| future?(members) || members.any? { |page| @uncertain_date_pages.include?(page.id) } }.flatten.map(&:url)
       urls.reject { |url| past_receipt?(receipts[url]) && !future_urls.include?(url) }
     end
 
@@ -64,6 +65,11 @@ module Health
 
     def selected_dates(members)
       members.filter_map { |page| dates[page.url]&.fetch(:date_values) }
+    end
+
+    def reconciliation_holds
+      holds = latest_attempt&.details&.fetch("held_candidates", {}) || {}
+      webpage ? holds.slice(*pages.map(&:url)) : holds
     end
 
     def past_receipt?(receipt)
@@ -91,10 +97,11 @@ module Health
         properties: { label: "Dates", rdfs_class_id: RdfsClass.where(name: "Event").select(:id) }, sources: { website_id: website.id })
         .pluck(:webpage_id, :cache, :status, :manual)
       @date_candidates = {}
-      @reviewed_date_unknown = []
+      @uncertain_date_pages = []
       rows.each do |page_id, cache, status, manual|
         parsed = ResourceLists::SavedEventDates.parse(cache)
-        @reviewed_date_unknown << page_id if manual && (!parsed || !status.in?(%w[ok updated]))
+        meaningful_unknown = !parsed && cache.to_s.strip.present? && !%w[[] null ""].include?(cache.to_s.strip)
+        @uncertain_date_pages << page_id if meaningful_unknown || (manual && (!parsed || !status.in?(%w[ok updated])))
         (@date_candidates[page_id] ||= []) << parsed if parsed && status.in?(%w[ok updated])
       end
       @dates = pages.each_with_object({}) do |page, output|
@@ -103,8 +110,18 @@ module Health
       end
     end
 
+    def performance_values(members)
+      members.flat_map { |page| @date_candidates.fetch(page.id, []).flat_map { |date| date[:date_values] } }
+    end
+
     def future?(members)
-      members.flat_map { |page| @date_candidates.fetch(page.id, []).flat_map { |date| date[:date_values] } }.any? { |value| Date.iso8601(value[0, 10]) >= as_of.in_time_zone.to_date }
+      performance_values(members).any? do |value|
+        value.include?("T") ? DateTime.iso8601(value) >= as_of.to_datetime : Date.iso8601(value) > as_of.in_time_zone.to_date
+      end
+    end
+
+    def current_dates?(members)
+      future?(members) || performance_values(members).any? { |value| Date.iso8601(value[0, 10]) >= as_of.in_time_zone.to_date }
     end
 
     def classify
@@ -115,9 +132,9 @@ module Health
         proven_past = members.any? { |page| past_receipt?(@receipts[page.url]) }
         @pending[key] = members if members.any?(&:resource_list_identity_pending?)
         @lifecycle_conflicts[key] = members if has_future && proven_past
-        if proven_past && !has_future && members.none? { |page| @reviewed_date_unknown.include?(page.id) }
+        if proven_past && !has_future && members.none? { |page| @uncertain_date_pages.include?(page.id) }
           @historical[key] = members
-        elsif has_future || members.any? { |page| listed.include?(page.url) }
+        elsif current_dates?(members) || members.any? { |page| listed.include?(page.url) }
           @current[key] = members
           @unresolved[key] = members unless has_future
         else

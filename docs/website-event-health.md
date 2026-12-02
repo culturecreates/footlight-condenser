@@ -9,6 +9,9 @@ Consistency, Freshness and Reliability. An **Event** assessment inspects one
 resolved resource and its known same-website language representations. A
 **Statement** contributes a particular value, selection, review status, extraction
 age and provenance. A Statement failure is not automatically a site-wide outage.
+Correspondence holds are scoped to those known representations in an Event view;
+the Website view retains all recorded holds. Collection/delivery attempt receipts
+describe source-pipeline context; they do not prove an Event defect.
 
 This first vertical slice offers a routine summary on Website and Event webpage
 detail pages, and a bounded asynchronous **Run saved-evidence diagnostic** action.
@@ -51,7 +54,8 @@ or Databus APIs. A healthy migration comparison is not a prerequisite.
   against current required-field quality.
 - Confirmed history requires a current operational past-event receipt with a
   positive publisher past-event marker and no contradictory future Dates or
-  invalid reviewed Date choice. This does not apply or change exclusion policy.
+  invalid reviewed Date choice or unsupported nonempty Date representation.
+  This does not apply or change exclusion policy.
   Archive timestamps, URL age, XML `lastmod` and missing Dates are never history
   evidence. Past-only schedules without independent lifecycle proof remain
   unresolved in this deliberately conservative first slice.
@@ -103,7 +107,8 @@ is one refresh interval plus **25% grace**, exposed with its basis. This needs
 operator calibration; age beyond that target is uncertainty, not proof of bad
 values. Without a schedule there is no invented global freshness deadline.
 
-Latest attempt and last successful import are separate. A failed/new diagnostic
+Latest normal attempt, latest independent source diagnostic and last successful
+import/capture are separate. A failed/new diagnostic
 cannot erase a prior completed result. A running receipt is not a pass. Diagnostic
 configuration fingerprints are compared to current definitions before and after
 execution. Older results remain inspectable and are marked not comparable.
@@ -125,8 +130,10 @@ per Website/Event scope, enforced by a partial unique index and Website row lock
 The job holds a PostgreSQL session advisory lock for its entire execution. Recovery
 marks a running receipt interrupted only after obtaining its abandoned lock; age
 alone cannot fail a live worker. Re-delivery of a terminal job is a no-op. New
-requests preserve previous evidence rather than overwriting it. HTTP GET only
-reads; it never recovers or starts jobs. POST retains authentication and CSRF.
+requests preserve previous evidence rather than overwriting it. The same explicit
+control can redispatch queued work or check a running worker
+and retry only if its session is gone. HTTP GET only reads; it never recovers or
+starts jobs. POST retains authentication and CSRF.
 
 Results describe observations collected during the diagnostic, not an atomic
 publication-admission snapshot. They cannot authorize import or publication.
@@ -185,6 +192,34 @@ Event's scoped Health, then request a saved-evidence diagnostic. Observe Queued 
 Running → Completed/Failed; reload its status page. Inspect a previous result after
 changing configuration on the disposable copy. Confirm no business changes or
 export/refresh jobs occurred. The default diagnostic never crawls the site.
+
+### Observed verification
+
+The isolated branch-specific database was `footlight_condenser_health_test`.
+No staging, production, Danse Danse QA or PdA snapshot database was used.
+
+- Final broad non-browser regression: **3,277 tests / 20,846 assertions /
+  0 failures / 0 errors / 1 existing ticket-extraction sentinel skip**.
+  It includes all **39 Health assessment/controller/job tests**, the final
+  unsupported-Date and timezone safeguards, retry controls, retained independent
+  source diagnostics, and Website-versus-Event correspondence scoping.
+- The host-page/workflow integration subset passed **181 tests / 1,472 assertions**
+  before the final Event-scope regression was added; the full run above includes
+  that correction and regression. Earlier focused Health checks passed **37 tests /
+  183 assertions** before the last two correspondence-hold cases were added.
+- JavaScript: **42 passed**. Asset build, eager loading, migration rollback and
+  forward application, and whitespace checks passed.
+- No browser/system, live-publisher or actual Artsdata-export pass is claimed.
+
+The full-suite command, with the disposable test database environment selected:
+
+```bash
+bundle exec ruby bin/rails test \
+  test/controllers test/docs test/helpers test/integration test/jobs test/mailers \
+  test/models test/presenters test/queries test/scripts test/serializers \
+  test/services test/shared test/tasks test/test_hygiene \
+  test/foreign_key_ordered_fixtures_test.rb
+```
 
 Prioritized follow-ons: explicitly authorized bounded live value comparison using
 existing diagnostic fetch/cache contracts; independently certified publisher-wide

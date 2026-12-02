@@ -17,7 +17,8 @@ class HealthController < ApplicationController
 
   def create
     run = Health::DiagnosticRequest.call(website: @health_website, webpage: @health_webpage)
-    redirect_to health_location(run_id: run.id), status: :see_other, notice: "Saved-evidence diagnostic queued. No source fetch, refresh, repair or publication was requested."
+    message = run.status == "running" ? "Diagnostic already running; no duplicate assessment was started." : "Saved-evidence diagnostic queued. No source fetch, refresh, repair or publication was requested."
+    redirect_to health_location(run_id: run.id), status: :see_other, notice: message
   rescue StandardError => error
     Rails.logger.warn(event: "health.enqueue_failed", website_id: @health_website.id, error_class: error.class.name)
     redirect_to health_location, status: :see_other, alert: "Diagnostic could not be queued. Existing evidence and operational data are unchanged."

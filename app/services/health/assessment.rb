@@ -45,7 +45,8 @@ module Health
           inventory_current: !!@evidence.fresh_inventory?, semantic_accuracy: "not_independently_checked",
           artsdata_delivery: @evidence.qa? ? "not_applicable" : "unverified",
           publisher_catalogue_completeness: "unverified", reviewed_statement_history: "unverified",
-          inventory_scope: "configured_resource_list_capture" },
+          inventory_scope: "configured_resource_list_capture",
+          inventory_evidence: @evidence.inventory&.slice(:run_id, :kind, :observed_at, :completed_at, :comparable) },
         findings: ranked, highest_hazard: ranked.first&.fetch(:sign),
         next_diagnostic: next_diagnostic,
         limitations: ["Saved values do not prove agreement with the live publisher.",
@@ -151,16 +152,16 @@ module Health
           impact: 2, affected: current_pending.size, denominator: @evidence.current.values.flatten.size, unit: "webpages",
           links: [{ label: "Review pairing evidence", path: routes.check_pairing_website_path(site) }])
       end
-      holds = @evidence.latest_attempt&.details&.fetch("held_candidates", {}) || {}
-      conflicts = holds.select { |_url, reason| reason.to_s.match?(/existing.*identit.*conflict|cross.website|unrelated owner|duplicate language|ownership.*conflict/i) }
+      holds = @evidence.reconciliation_holds
+      conflicts = holds.select { |_url, reason| reason.to_s.match?(/existing.*identit.*conflict|cross.website|unrelated owner|duplicate language|ownership.*conflict|declared language alternatives conflict/i) }
       if conflicts.any?
         add("recorded_identity_conflict", "consistency", "Reconciliation recorded a potential unsafe RDF identity association.",
-          impact: 5, affected: conflicts.size, integrity: true, unit: "source_urls",
+          impact: 5, affected: conflicts.size, integrity: true, unit: "source_urls", observed_at: @evidence.latest_attempt&.completed_at,
           links: [{ label: "Review identity conflicts", path: routes.check_pairing_website_path(site) }])
       end
-      dimension("consistency", "#{assessed} bilingual Event identities have independently saved Date evidence. Identity and pairing findings remain separate from acquisition.",
-        { bilingual_identities_compared: assessed, pending_identity_pages: @evidence.pending.size },
-        known: assessed.positive? && @evidence.complete_sample?)
+      dimension("consistency", "#{assessed} bilingual Event identities have independently saved Date evidence. #{holds.size} recorded reconciliation holds need review; holds do not deny acquisition.",
+        { bilingual_identities_compared: assessed, pending_identity_pages: @evidence.pending.size, recorded_reconciliation_holds: holds.size },
+        known: assessed.positive? && holds.empty? && @evidence.complete_sample?)
     end
 
     def freshness
@@ -194,7 +195,15 @@ module Health
           impact: 4, affected: 1, denominator: 1, observed_at: attempt.completed_at, unit: "attempts", exposure_kind: "recorded_attempt_outcome",
           links: [{ label: "Inspect discovery status", path: routes.website_path(site, anchor: "resource-list-refresh") }])
       end
-      label = if attempt&.status.in?(%w[running awaiting_dates])
+      source_test = @evidence.source_diagnostic
+      failed_at = source_test&.completed_at || source_test&.updated_at
+      captured_at = @evidence.inventory&.fetch(:completed_at)
+      if source_test&.status == "failed" && (!captured_at || failed_at >= captured_at)
+        add("latest_source_diagnostic_failed", "reliability", "The latest independent source diagnostic failed; prior complete inventory evidence is retained.",
+          impact: 4, affected: 1, denominator: 1, unit: "attempts", exposure_kind: "recorded_attempt_outcome", observed_at: failed_at,
+          links: [{ label: "Inspect source diagnostic", path: routes.resource_list_test_website_path(site) }])
+      end
+      label = if attempt&.status.in?(%w[running awaiting_dates]) || source_test&.status.in?(%w[queued running])
         "Work is unfinished; a running receipt is not a successful assessment."
       elsif @evidence.qa?
         "QA copy: automatic schedules and Artsdata publication are not obligations. Recorded attempts remain inspectable."
@@ -204,6 +213,8 @@ module Health
       dimension("reliability", label,
         { latest_attempt_id: attempt&.id, latest_attempt_status: attempt&.status, latest_attempt_at: attempt&.completed_at || attempt&.created_at,
           last_success_id: success&.id, last_success_at: success&.completed_at,
+          latest_source_diagnostic_id: source_test&.id, latest_source_diagnostic_status: source_test&.status,
+          latest_source_diagnostic_at: source_test&.completed_at || source_test&.created_at,
           artsdata_delivery: @evidence.qa? ? "not_applicable" : "unverified" }, known: false)
     end
 
@@ -211,7 +222,7 @@ module Health
       if !@evidence.inventory || !@evidence.inventory[:comparable] || !@evidence.inventory[:source_verified]
         { label: "Inspect or explicitly test ResourceList evidence", path: routes.resource_list_test_website_path(site),
           reason: "Establish the expected source population before interpreting coverage. Live testing is a separate explicit operation." }
-      elsif @findings.any? { |item| item[:dimension] == "consistency" }
+      elsif @findings.any? { |item| item[:dimension] == "consistency" } || @evidence.reconciliation_holds.any?
         { label: "Inspect pairing and identity evidence", path: routes.check_pairing_website_path(site), reason: "Resolve the highest-risk correspondence uncertainty." }
       else
         { label: "Inspect selected Event Statements", path: routes.statements_path(seedurl: site.seedurl),

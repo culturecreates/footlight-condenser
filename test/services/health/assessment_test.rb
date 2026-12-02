@@ -7,6 +7,7 @@ class Health::AssessmentTest < ActiveSupport::TestCase
   def assess(**options) = Health::Assessment.call(website: @site, **options)
 
   test "settings and stored publishability never prove discovery or pairing was performed" do
+    @site.update_columns(auto_pair_events: true)
     health_event(1)
     report = assess
     assert_equal %w[coverage correctness consistency freshness reliability], report[:dimensions].keys
@@ -189,6 +190,94 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_nil item[:denominator]
     assert_nil item[:exposure]
     assert_equal "stop", item[:sign]
+  end
+
+  test "a failed HTTP observation cannot certify retained source evidence as current" do
+    page = health_event(1)
+    run = health_inventory([page.url])
+    payload = run.details.fetch("snapshot")
+    payload["pages"].first["fetch"].merge!("result" => "abort", "http_status" => 404)
+    payload["digest"] = ResourceLists::DiscoverySnapshot.digest_for(payload)
+    run.update!(details: { snapshot: payload })
+    report = assess
+    assert_equal false, report.dig(:confidence, :independent_inventory)
+    assert_equal "unverified", report.dig(:dimensions, "coverage", :state)
+    assert_equal false, report.dig(:confidence, :inventory_current)
+  end
+
+  test "unsupported nonempty Date ranges remain unresolved instead of being hidden as historical" do
+    page = health_event(1)
+    page.statements.find_by!(source: @sources.fetch(@date_property)).update_columns(
+      cache: '[["2026-11-01T20:00:00-05:00","2027-05-01T20:00:00-04:00"]]', status: "ok")
+    confirm_health_history(page)
+    health_inventory([page.url])
+    report = assess
+    assert_equal 0, report.dig(:cohorts, :confirmed_historical_resources)
+    assert_equal 1, report.dig(:cohorts, :temporally_unresolved_resources)
+    assert_equal 1, report.dig(:dimensions, "coverage", :metrics, :expected_source_urls)
+  end
+
+  test "failed independent source diagnostics retain the previous complete source population" do
+    page = health_event(1)
+    good = health_inventory([page.url], diagnostic: true)
+    failed = ResourceListTestRun.create!(website: @site, status: "failed", completed_at: Time.current)
+    report = assess
+    assert_equal 1, report.dig(:dimensions, "coverage", :metrics, :expected_source_urls)
+    assert_equal good.id, report.dig(:confidence, :inventory_evidence, :run_id)
+    assert_equal failed.id, report.dig(:dimensions, "reliability", :metrics, :latest_source_diagnostic_id)
+    assert report[:findings].any? { |finding| finding[:code] == "latest_source_diagnostic_failed" }
+    assert_equal "danger", report.dig(:dimensions, "reliability", :state)
+  end
+
+  test "a future instant in another timezone overrides a misleading past receipt" do
+    travel_to Time.iso8601("2026-12-02T00:30:00-05:00")
+    page = health_event(1)
+    page.statements.find_by!(source: @sources.fetch(@date_property)).update_columns(
+      cache: '["2026-12-01T22:00:00-08:00"]', status: "ok", cache_refreshed: Time.current)
+    confirm_health_history(page)
+    report = assess
+    assert_equal 1, report.dig(:cohorts, :current_resolved_events)
+    assert_equal 0, report.dig(:cohorts, :confirmed_historical_resources)
+    assert report[:findings].any? { |item| item[:code].start_with?("past_future_conflict") }
+  end
+
+  test "a confirmed ended performance today is not a future-Date contradiction" do
+    travel_to Time.iso8601("2026-12-02T21:00:00-05:00")
+    page = health_event(1)
+    page.statements.find_by!(source: @sources.fetch(@date_property)).update_columns(
+      cache: '["2026-12-02T18:00:00-05:00"]', status: "ok", cache_refreshed: Time.current)
+    confirm_health_history(page)
+    health_inventory([page.url])
+    report = assess
+    assert_equal 1, report.dig(:cohorts, :confirmed_historical_resources)
+    assert_equal 0, report.dig(:cohorts, :current_resolved_events)
+    assert_empty report[:findings].select { |item| item[:code].start_with?("past_future_conflict") }
+  end
+
+  test "recorded correspondence holds are visible even on already acquired established Events" do
+    page = health_event(1)
+    english = health_event(2, language: "en", rdf_uri: page.rdf_uri)
+    run = health_inventory([page.url, english.url])
+    run.update!(status: "imported_with_issues", details: run.details.merge("held_candidates" => { page.url => "Dates extraction unavailable" }))
+    report = assess
+    assert_equal 1, report.dig(:dimensions, "consistency", :metrics, :recorded_reconciliation_holds)
+    assert_equal "unverified", report.dig(:dimensions, "consistency", :state)
+    assert_equal Rails.application.routes.url_helpers.check_pairing_website_path(@site), report.dig(:next_diagnostic, :path)
+    run.update!(details: run.details.merge("held_candidates" => { page.url => "Declared language alternatives conflict with this pair" }))
+    assert_equal "stop", assess[:highest_hazard]
+  end
+
+  test "an unrelated Website correspondence hold does not become an Event finding" do
+    page = health_event(1)
+    english = health_event(2, language: "en", rdf_uri: page.rdf_uri)
+    unrelated = health_event(3)
+    run = health_inventory([page.url, english.url, unrelated.url])
+    run.update!(status: "imported_with_issues", details: run.details.merge("held_candidates" => { unrelated.url => "Existing RDF identity conflict" }))
+    assert_equal "stop", assess[:highest_hazard]
+    scoped = assess(webpage: page)
+    assert scoped[:findings].none? { |finding| finding[:code] == "recorded_identity_conflict" }
+    assert_equal 0, scoped.dig(:dimensions, "consistency", :metrics, :recorded_reconciliation_holds)
+    assert_equal "observed", scoped.dig(:dimensions, "consistency", :state)
   end
 
 end
