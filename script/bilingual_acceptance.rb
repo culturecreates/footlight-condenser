@@ -20,6 +20,7 @@ OptionParser.new do |parser|
   parser.on("--output DIRECTORY") { |value| options[:output] = value }
   parser.on("--cogeco-evidence PATH", "Separately captured missing English HTML; offline replay only") { |value| options[:cogeco_evidence] = value }
   parser.on("--cogeco-calendars PATH", "Separately captured eight calendar documents") { |value| options[:cogeco_calendars] = value }
+  parser.on("--pda-image-evidence PATH", "Independent FR/EN sitemap image records (diagnostic only)") { |value| options[:image_evidence] = value }
   parser.on("--qa-tag TOKEN", "Restore immutable operator QA snapshot and exercise bounded real pairing") { |value| options[:qa_tag] = value }
   parser.on("--tag TOKEN") { |value| options[:tag] = value }
   parser.on("--pghost HOST") { |value| options[:host] = value }
@@ -60,7 +61,9 @@ if options[:qa_tag]
     port: options[:port] || ENV.fetch("PGPORT", "5433"), executor_loopback: options[:executor_loopback])
   database.prepare_qa!(inputs: inputs, output: output_path)
   qa_output = File.join(output_path, "qa")
-  database.command!([RbConfig.ruby, "script/support/bilingual_acceptance/qa_phase.rb", "--inputs", inputs.directory, "--output", qa_output], env: database.env_for(database.work))
+  qa_args = [RbConfig.ruby, "script/support/bilingual_acceptance/qa_phase.rb", "--inputs", inputs.directory, "--output", qa_output]
+  qa_args.concat(["--image-evidence", File.expand_path(options[:image_evidence])]) if options[:image_evidence]
+  database.command!(qa_args, env: database.env_for(database.work))
   database.verify_unchanged!
   qa_evidence = JSON.parse(File.read(File.join(qa_output, "qa-report.json"))).merge("database_evidence" => database.evidence)
 end
