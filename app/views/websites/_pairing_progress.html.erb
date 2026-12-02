@@ -14,6 +14,9 @@
     <span class="operator-status operator-status--<%= awaiting_run ? "running" : progress.tone %>" data-workflow-state="<%= awaiting_run ? "queued" : progress.status %>"><%= awaiting_run ? "Waiting for new discovery worker" : progress.label %></span>
   </div>
 
+  <% if progress.summary.progress_run && progress.summary.progress_run != progress.latest_run %>
+    <p class="pairing-review-muted">The counters below refer to the last saved import (run #<%= progress.summary.progress_run.id %>); the new run has not recorded an acquisition snapshot yet.</p>
+  <% end %>
   <div class="pairing-progress__metrics">
     <div><span>URLs discovered</span><strong><%= progress.discovered.nil? ? "—" : progress.discovered %></strong></div>
     <div><span>Event webpages acquired</span><strong><%= progress.acquired.nil? ? "—" : progress.acquired %></strong></div>
