@@ -88,3 +88,14 @@
 .pairing-review-page .pairing-live-table td > details { max-width: 100%; }
 .pairing-review-page .pairing-live-table td > details > summary { cursor: pointer; }
 .pairing-review-page .pairing-live-table td > details > p { margin: .35rem 0; }
+
+/* Same persistent, polling workflow convention as the transition report. */
+.pairing-workflow-report { margin-block: .8rem 1.4rem; padding: 1rem; border: 1px solid var(--operator-line); border-radius: .4rem; }
+.pairing-progress__heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.pairing-progress__heading h2 { margin-top: 0; }
+.pairing-progress__metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: 1rem 0; }
+.pairing-progress__metrics > div { display: flex; flex-direction: column; gap: .2rem; padding: .6rem .8rem; background: var(--operator-tint); border-radius: .3rem; }
+.pairing-progress__metrics span { font-size: .85rem; color: var(--operator-muted); }
+.pairing-progress__metrics strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.pairing-progress__extraction-label { display: block; margin-block: .5rem .25rem; }
+.pairing-progress progress { width: 100%; }
