@@ -121,6 +121,54 @@ node --test test/javascript/*.mjs
 
 The final machine report and validation manifest record the observed pass/assertion counts. JavaScript: **42 passing**, zero failures. Asset build: PASS. The sole existing Rails skip is `DslContractTest`'s ticket extraction drift sentinel; it was not weakened or removed. Browser system tests were not completed: Selenium's driver-manager download failed during setup. That attempt is not counted as passing browser coverage.
 
+## December 2 addendum: optional primary image-key acceptance (PR #31)
+
+The existing `script/run_bilingual_acceptance.sh` now accepts
+`--pda-image-evidence PATH`, **only with** `--qa-tag`. This input must be
+separately captured EN/FR sitemap observations, with JSON structure:
+
+```json
+{"version":1,"source":"captured sitemaps","records":{"en":[{"url":"https://www.placedesarts.com/en/event/one","images":["https://cdn.placedesarts.com/one.jpg"]}],"fr":[{"url":"https://www.placedesarts.com/evenement/un","images":["https://cdn.placedesarts.com/one.jpg"]}]}}
+```
+
+The audit hashes each URL's **sorted distinct image URL set** as its generic
+`Pairing Key List` string, preserving URL-to-key alignment. It independently
+groups unique shared keys and compares them to the immutable candidate CSV,
+which is **not** used to construct the proposed image matches. Reused-image
+groups and missing images remain unresolved, never resolved using sitemap
+`lastmod`, filename, position, or matching Dates alone. The Source may be
+labelled `Image`; this is not an RDF class, predicate, or URI.
+
+The separately supplied December 1 flattened EN/FR sitemap extracts were
+parsed into an independent evidence file. An offline Ruby recomputation of
+the image-key inventory found **964 EN, 963 FR, 943 unique image-set pairs,
+9 ambiguous image-set groups, 943 matching oracle pairs, 0 contradictory
+oracle pairs, and 19 oracle candidate pairs not independently resolved by
+image uniqueness**. These are **offline observation counts**, not proof of
+accepted imports or independently verified Event Dates.
+
+For a database-backed QA replay with the operator's private immutable input
+directory and a **new unused** acceptance database tag:
+
+```bash
+script/run_bilingual_acceptance.sh --inputs /private/inputs --output /private/pr31-image-acceptance \
+  --qa-tag pdaimgdec02 --pghost /var/run/postgresql --pgport 5433 \
+  --pda-image-evidence /private/pda_sitemap_primary_evidence_20261201.json
+```
+
+This runs the existing link/Date-verified lifecycle, then a separate
+image-key-driven `QaTrial` using the **real optional ResourceList Source**
+(`%%RL-URL%%;ruby=...`), retaining the independent publisher-link,
+Dates, idempotency, rollback, archived-page, and RDF-preservation gates.
+See `qa/qa-primary-keys.json`, `qa/qa-report.json`, and the
+`qa/image-key-lifecycle/` files. Full image-key lifecycle results are **not
+yet established**; they require the private QA dump and local PostgreSQL 17.
+
+The image-key grouping is diagnostic and cannot, on its own, authorize an RDF
+identity assignment. The overall offline tool still normally exits **2
+(INCONCLUSIVE)** for unrelated historical evidence gaps, and now propagates
+explicit image-key QA FAILs to exit **1**.
+
 ## Deployment decision
 
 The scoped real PdA pairing/reversal, identity/Statement preservation, retry/exclusion and dynamic collection capabilities are demonstrated. Remaining release blockers are the frozen-publication discrepancies, four original PdA export failures, Cogeco reciprocal/individual-performance evidence, and full newly extracted bilingual RDF enrichment with independent resolved Locations. **Do not merge, deploy or publish on this assessment.**
