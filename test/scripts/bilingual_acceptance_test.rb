@@ -4,6 +4,7 @@ require_relative "../../script/support/bilingual_acceptance/inputs"
 require_relative "../../script/support/bilingual_acceptance/graph"
 require_relative "../../script/support/bilingual_acceptance/cache"
 require_relative "../../script/support/bilingual_acceptance/database"
+require_relative "../../script/support/bilingual_acceptance/primary_key_audit"
 
 class BilingualAcceptanceTest < ActiveSupport::TestCase
   SCHEMA = BilingualAcceptance::Graph::SCHEMA
@@ -15,6 +16,71 @@ class BilingualAcceptanceTest < ActiveSupport::TestCase
   end
   def cache_row(status: "200", body: html, marker: "true", uri: "https%3A%2F%2Fexample.org%2Fevent")
     { "uri" => uri, "html" => body, "http_response_code" => status, "scrape_date" => "2026-11-26", "successful_refresh" => marker }
+  end
+
+  test "primary key audit reads namespaced PdA sitemap images without trusting order or lastmod" do
+    xml = <<~XML
+      <?xml version="1.0" encoding="UTF-8"?>
+      <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+        <url><loc>https://www.placedesarts.com/en/event/translated-b</loc><lastmod>2026-11-02</lastmod>
+          <image:image><image:loc>https://cdn.placedesarts.com/b.jpg</image:loc></image:image></url>
+        <url><loc>https://www.placedesarts.com/en/event/translated-a</loc><lastmod>2026-11-03</lastmod>
+          <image:image><image:loc>https://cdn.placedesarts.com/a.jpg</image:loc></image:image></url>
+        <url><loc>https://www.placedesarts.com/evenement/fr-a</loc><lastmod>2025-01-01</lastmod>
+          <image:image><image:loc>https://cdn.placedesarts.com/a.jpg</image:loc></image:image></url>
+        <url><loc>https://www.placedesarts.com/evenement/fr-b</loc><lastmod>2025-01-02</lastmod>
+          <image:image><image:loc>https://cdn.placedesarts.com/b.jpg</image:loc></image:image></url>
+      </urlset>
+    XML
+    oracle = [
+      { "english_url" => "https://www.placedesarts.com/en/event/translated-a", "french_url" => "https://www.placedesarts.com/evenement/fr-a" },
+      { "english_url" => "https://www.placedesarts.com/en/event/translated-b", "french_url" => "https://www.placedesarts.com/evenement/fr-b" }
+    ]
+    audit = BilingualAcceptance::PrimaryKeyAudit.from_xml(documents: [{ "html" => xml }], oracle: oracle)
+    assert_equal "PASS", audit.fetch("status")
+    assert_equal 2, audit.fetch("unique_pairs")
+    assert_equal 2, audit.fetch("oracle_checked")
+    assert_equal 0, audit.fetch("oracle_wrong")
+    assert_equal "diagnostic_only_no_rdf_assignment", audit.fetch("authorization")
+  end
+
+  test "primary key audit refuses ambiguous images and ignores missing image keys" do
+    key = BilingualAcceptance::PrimaryKeyAudit.image_key(["https://cdn.placedesarts.com/shared.jpg"])
+    records = {
+      "en" => [{ "url" => "https://www.placedesarts.com/en/event/a", "key" => key },
+        { "url" => "https://www.placedesarts.com/en/event/b", "key" => key },
+        { "url" => "https://www.placedesarts.com/en/event/c", "key" => "" }],
+      "fr" => [{ "url" => "https://www.placedesarts.com/evenement/a", "key" => key }]
+    }
+    audit = BilingualAcceptance::PrimaryKeyAudit.call(records: records)
+    assert_equal "INCONCLUSIVE", audit.fetch("status")
+    assert_equal 0, audit.fetch("unique_pairs")
+    assert_equal 1, audit.fetch("ambiguous_image_groups")
+    assert_equal 1, audit.dig("no_image_key", "en")
+  end
+
+  test "primary key audit detects disagreement with independent expected pairing" do
+    key = BilingualAcceptance::PrimaryKeyAudit.image_key(["https://cdn.placedesarts.com/a.jpg"])
+    en = "https://www.placedesarts.com/en/event/a"
+    fr = "https://www.placedesarts.com/evenement/a"
+    audit = BilingualAcceptance::PrimaryKeyAudit.call(records: {
+      "en" => [{ "url" => en, "key" => key }], "fr" => [{ "url" => fr, "key" => key }]
+    }, oracle: [{ "english_url" => en, "french_url" => "https://www.placedesarts.com/evenement/other" }])
+    assert_equal "FAIL", audit.fetch("status")
+    assert_equal 1, audit.fetch("oracle_wrong")
+  end
+
+  test "conflicting image keys for a repeated Event URL never create an automatic pair" do
+    a = BilingualAcceptance::PrimaryKeyAudit.image_key(["https://cdn.placedesarts.com/a.jpg"])
+    b = BilingualAcceptance::PrimaryKeyAudit.image_key(["https://cdn.placedesarts.com/b.jpg"])
+    en = "https://www.placedesarts.com/en/event/a"
+    fr = "https://www.placedesarts.com/evenement/a"
+    result = BilingualAcceptance::PrimaryKeyAudit.call(records: {
+      "en" => [{ "url" => en, "key" => a }, { "url" => en, "key" => b }],
+      "fr" => [{ "url" => fr, "key" => a }]
+    })
+    assert_equal 0, result.fetch("unique_pairs")
+    assert_equal 1, result.dig("conflicting_duplicate_url", "en")
   end
 
   test "acceptance restore list removes only privileged extension entries" do
