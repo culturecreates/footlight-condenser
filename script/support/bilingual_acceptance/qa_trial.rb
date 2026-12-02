@@ -5,8 +5,9 @@ module BilingualAcceptance
   # Exercise ordinary discovery/probing/import on a bounded, independently
   # qualified cohort. Expected ownership is an assertion, never a URI DSL input.
   class QaTrial
-    def initialize(site:, cache:, probe:, output:)
+    def initialize(site:, cache:, probe:, output:, image_key_mode: false)
       @site, @cache, @probe, @output = site, cache, probe, output
+      @image_key_mode = image_key_mode
     end
     def pages = @site.webpages.event_pages.order(:id).pluck(:id, :rdf_uri, :url, :language, :archive_date)
     def statements = Statement.where(webpage_id: @site.webpages.event_pages).order(:id).pluck(:id, :source_id, :cache, :manual, :status, :selected_individual)
@@ -72,12 +73,19 @@ module BilingualAcceptance
       original.webpages.where(rdfs_class: klass, language: "fr").order(:id).each do |page|
         @site.webpages.create!(url: page.url, language: "fr", rdfs_class: klass, rdf_uri: "footlight:#{@site.seedurl}_qa_list_#{page.id}") unless @site.webpages.where(url: page.url).exists?
       end
-      ResourceLists::GroupTest::REQUIRED_LABELS.each do |label|
+      labels = ResourceLists::GroupTest::REQUIRED_LABELS + (@image_key_mode ? ResourceLists::GroupTest::OPTIONAL_LABELS : [])
+      labels.each do |label|
         property = Property.joins(:rdfs_class).find_by!(label: label, rdfs_classes: { name: "ResourceList" })
         @site.sources.where(property: property).update_all(selected: false)
         %w[en fr].each do |language|
-          algorithm = label == "URI List" ? identity_dsl : label == "RDF Class" ? 'manual=Event' : url_dsl(@cohort)
-          source = @site.sources.create!(property: property, language: language, selected: true, algorithm_value: algorithm)
+          algorithm = case label
+            when "URI List" then identity_dsl
+            when "RDF Class" then 'manual=Event'
+            when "Pairing Key List" then image_key_dsl
+            else url_dsl(@cohort)
+            end
+          source = @site.sources.create!(property: property, language: language, selected: true,
+            label: (label == "Pairing Key List" ? "Image" : nil), algorithm_value: algorithm)
           @site.webpages.where(rdfs_class: klass, language: language).each do |page|
             page.statements.create!(source: source, selected_individual: true, status: "ok", cache: label == "RDF Class" ? "Event" : "[]")
           end
@@ -88,6 +96,19 @@ module BilingualAcceptance
       urls = pairs.flat_map { |p| p.values_at("en", "fr") }
       "xpath=//loc;ruby=$array.select { |url| #{urls.inspect}.include?(url) }"
     end
+    # This Source computes one key per extracted URL from its actual sitemap
+    # row. The expected candidate CSV is not used to derive image identities.
+    def image_key_dsl
+      <<~'DSL'.strip
+        %%RL-URL%%
+        ;ruby=$array.map { |url|
+          node = @page.xpath("//*[local-name()='url']").find { |item| item.at_xpath("./*[local-name()='loc']")&.text == url }
+          images = node ? node.xpath("./*[local-name()='image']/*[local-name()='loc']").map(&:text).map(&:strip).reject(&:empty?).uniq.sort : []
+          images.empty? ? "" : "image-set:#{Digest::SHA256.hexdigest(JSON.generate(images))}"
+        }
+      DSL
+    end
+
     def identity_dsl(swaps = {})
       <<~DSL.strip
         %%RL-URL%%
