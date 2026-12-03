@@ -15,8 +15,13 @@ class WebsitesController < ApplicationController
       @website.coordinated_resource_list_refresh?
     previous_run_id = @website.resource_list_refresh_runs.maximum(:id) || 0
     CoordinatedResourceListRefreshJob.perform_later(@website.id)
-    redirect_to check_pairing_website_path(@website, follow_after: previous_run_id),
-      notice: "ResourceList collection and Event import queued. This report follows the new run.", status: :see_other
+    if @website.auto_pair_events?
+      redirect_to check_pairing_website_path(@website, follow_after: previous_run_id),
+        notice: "Event discovery and automatic pairing queued. Any unresolved identities remain available for review.", status: :see_other
+    else
+      redirect_to website_path(@website, anchor: "resource-list-refresh"),
+        notice: "Event discovery queued. Historical exclusion runs automatically when enabled; check this Website for results.", status: :see_other
+    end
   end
 
   def retry_resource_list_exclusion
