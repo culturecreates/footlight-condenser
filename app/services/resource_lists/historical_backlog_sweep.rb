@@ -10,6 +10,10 @@ module ResourceLists
     SCOPE = "unlisted_active_events"
     Result = Data.define(:examined, :archived, :unverified, :failed, :remaining)
 
+    def self.supported?(website)
+      website.seedurl == "placedesarts-com" || website.test_copy_of_website&.seedurl == "placedesarts-com"
+    end
+
     def self.call(website:, run:, probe: EventDatesProbe, limit: LIMIT)
       new(website: website, run: run, probe: probe, limit: limit).call
     end
@@ -21,7 +25,7 @@ module ResourceLists
     end
 
     def call
-      return nil unless @website.exclude_past_events? && historical_marker_supported? &&
+      return nil unless @website.exclude_past_events? && self.class.supported?(@website) &&
         %w[imported imported_with_issues].include?(@run.status)
 
       # Duplicate Sidekiq deliveries must not run two overlapping live sweeps.
@@ -123,10 +127,6 @@ module ResourceLists
           "scope" => SCOPE, "completed_at" => Time.current.iso8601(6))))
       end
       result
-    end
-
-    def historical_marker_supported?
-      @website.seedurl == "placedesarts-com" || @website.test_copy_of_website&.seedurl == "placedesarts-com"
     end
 
     def reviewed_or_sibling_future_dates?(page)
