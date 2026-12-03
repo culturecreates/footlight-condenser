@@ -71,6 +71,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "fresh configured inventory establishes existence without independently certifying validity or age" do
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
     health_inventory([@page.url])
     get website_path(@site)
     assert_response :success
