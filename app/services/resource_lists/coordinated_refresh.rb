@@ -15,7 +15,8 @@ module ResourceLists
         raise Invalid, "Paced QA refresh is restricted to an unscheduled website copy"
       end
       result = new(website: website, probe: probe, scheduled_at: scheduled_at, qa_pacer: qa_pacer, reconcile_run_id: reconcile_run_id).call
-      if result && %w[imported imported_with_issues].include?(result.status) && website.exclude_past_events? &&
+      if result && %w[imported imported_with_issues].include?(result.status) &&
+          website.exclude_past_events? && HistoricalBacklogSweep.supported?(website) &&
           qa_pacer.nil? && probe.nil? && !result.details.key?("historical_backlog_queued_at")
         # Historical backlog processing is independent of pairing/import. It
         # must never roll back an already committed successful ResourceList run.
