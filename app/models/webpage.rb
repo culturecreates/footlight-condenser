@@ -10,6 +10,7 @@ class Webpage < ApplicationRecord
   belongs_to :jsonld_output, optional: true
   has_many :statements, dependent: :destroy
   has_many :resource_list_historical_checks, dependent: :delete_all
+  has_many :resource_list_historical_checks, dependent: :delete_all
   scope :resolved_identity, -> { where(resource_list_identity_pending: false) }
   scope :public_source_urls, -> { where(PUBLIC_SOURCE_URL_SQL) }
   scope :internal_uris, -> { where.not(id: public_source_urls.select(:id)) }
