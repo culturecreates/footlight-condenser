@@ -10,7 +10,7 @@ module HealthHelper
   def health_traffic_state(assessment)
     operational = Array(assessment[:operational_issues])
     return "danger" if operational.any? { |issue| issue[:state] == "danger" }
-    return "caution" if operational.any? { |issue| issue[:state] == "caution" && issue[:priority].to_i <= 4 }
+    return "caution" if operational.any? { |issue| issue[:state] == "caution" }
     sign = assessment[:findings].first&.dig(:sign)
     return "danger" if %w[stop danger].include?(sign)
     return "caution" if sign == "caution"
