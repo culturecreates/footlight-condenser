@@ -101,6 +101,24 @@ BilingualAcceptance::Inputs::RDF.each do |site, expected|
     "rdf_comparisons" => { "status" => "NOT RUN", "reason" => "no_generated_migration_output_without_snapshot" }
   }
   if workflow
+    historical = report["ordinary_import_trial"]
+    improved_path = File.join(options.fetch(:output), "improved-historical/import-trial.json")
+    improved = JSON.parse(File.read(improved_path)) if File.exist?(improved_path)
+    report["historical_exclusion_lifecycle"] = {
+      "original_dates" => historical&.slice("historical_acceptance", "historical_cold", "historical_warm",
+        "exclusions", "held_candidates", "unknown_dates_not_excluded", "only_positive_markers_excluded"),
+      "improved_dates" => improved&.slice("historical_acceptance", "historical_cold", "historical_warm",
+        "exclusions", "held_candidates", "unknown_dates_not_excluded", "only_positive_markers_excluded"),
+      "status" => if [historical, improved].any? { |trial| trial&.fetch("historical_acceptance", "INCONCLUSIVE") == "FAIL" }
+        "FAIL"
+      elsif [historical, improved].all? { |trial| trial&.fetch("historical_acceptance", "INCONCLUSIVE") == "PASS" }
+        "PASS"
+      else
+        "INCONCLUSIVE"
+      end
+    }
+  end
+  if workflow
     original = JSON.parse(File.read(File.join(options.fetch(:output), "original/snapshot.json"))).fetch("sites").fetch(site)
     migrated = JSON.parse(File.read(File.join(options.fetch(:output), "migrated/snapshot.json"))).fetch("sites").fetch(site)
     full = ->(id) { id.sub(/\Afootlight:/, BilingualAcceptance::Graph::PREFIX) }
@@ -156,6 +174,10 @@ if workflow
     report["status"] = "FAIL" unless same
   end
 end
+# Historical exclusion regressions are independent release blockers. Missing
+# evidence remains inconclusive; neither a changed count nor a dated page alone
+# establishes successful archival.
+report["status"] = "FAIL" if report.dig("historical_exclusion_lifecycle", "status") == "FAIL"
 # An image pairing contradiction or a failed reversible QA trial must never be
 # hidden behind the historical graph-level INCONCLUSIVE summary.
 report["status"] = "FAIL" if qa_evidence && qa_evidence["status"] == "FAIL"

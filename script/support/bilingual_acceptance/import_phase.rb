@@ -26,8 +26,13 @@ ActiveJob::Base.queue_adapter = :test
 ENV["REPLAY_FETCH"] = "1"
 cache = BilingualAcceptance::Cache.new(rows: inputs.each_cache.to_a)
 extractor = BilingualAcceptance::Extraction.new(cache: cache)
+# Count actual Event Dates probes, not sitemap reads or cached receipt lookups.
+# This is deliberately full-population evidence; no archive-date shortcut is
+# allowed to decide which candidate is old.
+probe_counts = Hash.new(0)
 probe = Object.new
 probe.define_singleton_method(:call) do |**arguments|
+  probe_counts[arguments.fetch(:candidate).discovered_url] += 1
   ResourceLists::EventDatesProbe.call(**arguments)
 rescue BilingualAcceptance::MissingEvidence, BilingualAcceptance::NetworkGuard::Blocked
   raise ArgumentError, "Historical candidate evidence unavailable; not empty Dates or past proof"
@@ -55,6 +60,10 @@ Distillator::FetchReplay.with_loader(extractor.method(:loader)) do
         ActiveJob::Base.queue_adapter.enqueued_jobs.clear
         break unless run.status == "awaiting_dates"
       end
+      report["historical_cold"] = { "event_probe_calls" => probe_counts.values.sum,
+        "distinct_event_urls_probed" => probe_counts.size, "exclusion_receipts" => site.resource_list_exclusions.count,
+        "positive_marker_receipts" => site.resource_list_exclusions.count { |receipt| receipt.evidence["past_event"].present? },
+        "continuations" => runs.size }
       report["continuations"] = runs
       report["ordinary_import_status"] = run&.status
       report["exclusions"] = site.resource_list_exclusions.count
@@ -73,7 +82,17 @@ Distillator::FetchReplay.with_loader(extractor.method(:loader)) do
       report["existing_event_statement_history_preserved"] = Statement.where(id: old_event_statement_ids).order(:id).pluck(:id, :cache, :manual, :status, :selected_individual) == saved ? "PASS" : "FAIL"
       if run.status.in?(%w[imported imported_with_issues])
         count = site.webpages.count
+        cold_counts = probe_counts.dup
+        original_exclusions = site.resource_list_exclusions.order(:url).pluck(:url)
         repeated = ResourceLists::CoordinatedRefresh.call(website: site, probe: probe)
+        warm_urls = probe_counts.select { |url, calls| calls > cold_counts.fetch(url, 0) }.keys
+        warm_calls = probe_counts.sum { |url, calls| calls - cold_counts.fetch(url, 0) }
+        unchanged_receipts = site.resource_list_exclusions.order(:url).pluck(:url) == original_exclusions
+        report["historical_warm"] = { "event_probe_calls" => warm_calls,
+          "distinct_event_urls_probed" => warm_urls.size,
+          "reused_exclusion_receipts" => original_exclusions.size,
+          "excluded_urls_not_reprobed" => (warm_urls & original_exclusions).empty? ? "PASS" : "FAIL",
+          "exclusion_population_preserved" => unchanged_receipts ? "PASS" : "FAIL" }
         report["idempotent_repeat"] = site.webpages.count == count && repeated.status.in?(%w[imported imported_with_issues]) ? "PASS" : "FAIL"
         receipt = site.resource_list_exclusions.order(:id).first
         if receipt
@@ -81,12 +100,14 @@ Distillator::FetchReplay.with_loader(extractor.method(:loader)) do
           receipt.update!(retry_at: 1.second.ago)
           ResourceLists::CoordinatedRefresh.call(website: site, probe: probe)
           report["expired_receipt_rechecked"] = receipt.reload.checked_at > previous_check ? "PASS" : "FAIL"
+          report["historical_warm"]["expired_receipt_rechecked"] = report["expired_receipt_rechecked"]
           page = site.webpages.event_pages.find_by(url: receipt.url)
           if page
             url = page.url
             page.destroy!
             ResourceLists::CoordinatedRefresh.call(website: site, probe: probe)
             report["receipt_prevents_reappearance_after_disposable_deletion"] = site.webpages.where(url: url).none? ? "PASS" : "FAIL"
+            report["historical_warm"]["deleted_old_url_does_not_reappear"] = report["receipt_prevents_reappearance_after_disposable_deletion"]
           end
         end
       end
@@ -103,6 +124,15 @@ end
 report["trial_rolled_back"] = site.webpages.order(:id).pluck(:id, :rdf_uri, :url, :language, :archive_date) == initial_pages &&
   Statement.where(webpage_id: site.webpages).order(:id).pluck(:id, :cache, :manual, :status, :selected_individual) == initial_statements ? "PASS" : "FAIL"
 report["sources_rolled_back"] = site.sources.order(:id).map(&:attributes) == initial_sources ? "PASS" : "FAIL"
+report["historical_acceptance"] = if report["historical_cold"] && report["historical_warm"]
+  checks = %w[unknown_dates_not_excluded only_positive_markers_excluded existing_event_identities_retained
+    existing_event_statement_history_preserved idempotent_repeat trial_rolled_back sources_rolled_back
+    expired_receipt_rechecked receipt_prevents_reappearance_after_disposable_deletion]
+  checks.all? { |name| report[name] == "PASS" } &&
+    %w[excluded_urls_not_reprobed exclusion_population_preserved].all? { |name| report["historical_warm"][name] == "PASS" } ? "PASS" : "FAIL"
+else
+  "INCONCLUSIVE"
+end
 FileUtils.mkdir_p(options.fetch(:output), mode: 0o700)
 File.write(File.join(options.fetch(:output), "import-trial.json"), JSON.pretty_generate(report) + "\n")
 puts JSON.generate(report.except("continuations", "confirmed_past_evidence", "review_holds"))

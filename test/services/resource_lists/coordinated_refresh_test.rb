@@ -343,6 +343,67 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
       .find_by!(properties: { label: "Webpage URL List" }).cache)
   end
 
+  test "cold historical exclusion, warm reuse, deleted URL reappearance, and future recovery" do
+    @website.update!(auto_pair_events: false, resource_list_language_mode: "single", default_language: "fr")
+    dates = { ["fr", "a"] => [], ["fr", "b"] => [] }
+    calls = install_recording_probe(dates, past_key: "a")
+    old_url, unknown_url = event_url("fr", "a"), event_url("fr", "b")
+
+    # Cold: the real ResourceList importer must distinguish a publisher past
+    # marker from an equally undated page with no positive past evidence.
+    capture
+    cold = refresh
+    assert_equal "imported_with_issues", cold.status
+    assert_equal [old_url, unknown_url], calls.sort
+    receipt = @website.resource_list_exclusions.find_by!(url: old_url)
+    assert_equal "past_event", receipt.reason
+    assert receipt.evidence["past_event"].present?
+    assert @website.webpages.event_pages.find_by!(url: old_url).archive_date.past?
+    assert_not @website.resource_list_exclusions.exists?(url: unknown_url)
+    assert @website.webpages.event_pages.find_by!(url: unknown_url).resource_list_identity_pending?
+    published = JSON.parse(@fr.statements.joins(source: :property).find_by!(
+      properties: { label: "Webpage URL List" }).cache)
+    assert_not_includes published, old_url
+    assert_includes published, unknown_url
+
+    # Warm: all positive receipts and current unknown-Date observations are
+    # reused. Re-reading the unchanged XML must not re-probe Event pages.
+    calls.clear
+    before = @website.webpages.event_pages.count
+    checked_at = receipt.checked_at
+    capture
+    assert_equal "imported_with_issues", refresh.status
+    assert_empty calls
+    assert_equal before, @website.webpages.event_pages.count
+    assert_equal checked_at, receipt.reload.checked_at
+    assert_not @website.resource_list_exclusions.exists?(url: unknown_url)
+
+    # Even when an old page was removed from the disposable DB, a still-valid
+    # receipt must prevent the XML feed from recreating that URL.
+    @website.webpages.event_pages.find_by!(url: old_url).destroy!
+    capture
+    refresh
+    assert_empty calls
+    assert_not @website.webpages.exists?(url: old_url)
+
+    # Deliberate source-change simulation: after the receipt expires, the
+    # publisher no longer marks the event as past and supplies future Dates.
+    # A synthetic response exercises recovery, not independent live evidence.
+    dates[["fr", "a"]] = [1.year.from_now.iso8601]
+    receipt.update!(retry_at: 1.minute.ago)
+    # A positive past marker must disappear when publisher evidence changes.
+    # Otherwise the importer must hold conflicting past/future claims.
+    calls = install_recording_probe(dates)
+    capture
+    assert_equal "imported_with_issues", refresh.status
+    assert_includes calls, old_url
+    assert_not @website.resource_list_exclusions.exists?(url: old_url)
+    recovered = @website.webpages.event_pages.find_by!(url: old_url)
+    assert_not recovered.resource_list_identity_pending?
+    assert recovered.archive_date.nil? || recovered.archive_date.future?
+    assert_not @website.resource_list_exclusions.exists?(url: unknown_url)
+  end
+
   test "expired exclusions are rechecked and a returned dated event becomes importable" do
     capture
     probe(good_dates.transform_values { [] }, past: true)

@@ -34,6 +34,7 @@ module BilingualAcceptance
             configure(language, mode)
             run = refresh
             stage = { "mode" => name, "run_status" => run.status, "held" => run.details.fetch("held_candidates", {}).size,
+              "held_candidates" => run.details.fetch("held_candidates", {}),
               "event_pages" => pages.size, "logical_identities" => pages.map { |r| r[1] }.uniq.size }
             exported_ids = EventsController.new.publishable_events(@site.seedurl).map(&:to_s).sort
             exported = Generation.call(exported_ids)
@@ -144,6 +145,21 @@ module BilingualAcceptance
       end
       run
     end
+    # Discovery must retain even unpaired pages as provisional Event owners.
+    # A rejected correspondence may acquire pages, but cannot change an
+    # existing owner or promote a held URL to a publishable RDF identity.
+    def negative_page_integrity(before:, after:, urls:, holds:, pending:)
+      original_ids = before.to_h { |row| [row.first, true] }
+      added = after.reject { |row| original_ids.key?(row.first) }
+      {
+        "existing_page_rows_preserved" => before.all? { |row| after.include?(row) },
+        "only_held_pages_acquired" => added.all? { |row| urls.include?(row[2]) && holds.key?(row[2]) },
+        "acquired_pages_provisional" => added.all? do |id, rdf_uri, url, _language, _archive_date|
+          pending[id] == true && rdf_uri == "urn:footlight:acquisition:#{@site.id}:#{Digest::SHA256.hexdigest(url)}"
+        end,
+        "acquired_page_count" => added.size
+      }
+    end
     def negative_cases(all_pairs)
       collisions = @cohort.group_by { |p| p.dig("en_dates", "fingerprint") }.values.find { |g| g.size > 1 }
       undated = all_pairs.find { |p| p["link_status"] == "verified_reciprocal_links" && !p["positive_past_marker"] && p.dig("en_dates", "dates_status") && p.dig("fr_dates", "dates_status") }
@@ -155,14 +171,20 @@ module BilingualAcceptance
         @site.sources.joins(:property).where(selected: true, properties: { label: "Webpage URL List" }).update_all(algorithm_value: url_dsl([first, second, undated]))
         @site.sources.joins(:property).where(selected: true, language: "fr", properties: { label: "URI List" }).update_all(algorithm_value: identity_dsl({ first["fr"] => second["en"], second["fr"] => first["en"] }))
         configure("fr", "bilingual")
-        before = pages
+        before_pages, before_statements = pages, statements
         run = refresh
         holds = run.details.fetch("held_candidates", {})
+        after_pages = pages
+        before_ids = before_pages.to_h { |row| [row.first, true] }
+        acquired_ids = after_pages.filter_map { |row| row.first unless before_ids.key?(row.first) }
+        pending = @site.webpages.where(id: acquired_ids).pluck(:id, :resource_list_identity_pending).to_h
+        integrity = negative_page_integrity(before: before_pages, after: after_pages, urls: urls, holds: holds, pending: pending)
         outcome = { "same_date_wrong_pairs_held" => urls.first(4).all? { |url| holds[url].to_s.include?("language alternatives") },
           "undated_pair_held" => urls.last(2).all? { |url| holds.key?(url) },
           "unknown_dates_not_excluded" => @site.resource_list_exclusions.where(url: urls.last(2)).none?,
-          "no_new_or_reassigned_pages" => pages == before, "held_count" => holds.size }
-        outcome["status"] = outcome.except("held_count").values.all?(true) ? "PASS" : "FAIL"
+          "existing_statement_rows_preserved" => before_statements.all? { |row| statements.include?(row) },
+          **integrity, "held_count" => holds.size }
+        outcome["status"] = outcome.except("held_count", "acquired_page_count").values.all?(true) ? "PASS" : "FAIL"
         raise ActiveRecord::Rollback
       end
       @site.reload
