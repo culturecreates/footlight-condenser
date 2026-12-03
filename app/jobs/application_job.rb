@@ -1,5 +1,6 @@
 class ApplicationJob < ActiveJob::Base
-  TRACKED_REFRESH_JOBS = %w[RefreshWebpageJob AddWebpagesJob RefreshPreprocessingStatementJob].freeze
+  TRACKED_REFRESH_JOBS = %w[RefreshWebpageJob AddWebpagesJob RefreshPreprocessingStatementJob
+    CoordinatedResourceListRefreshJob StrictPairingVerificationJob].freeze
   attr_accessor :refresh_cycle_id, :pacing_retry_keys
   before_enqueue do
     self.refresh_cycle_id ||= Distillator::Pacing::Context.current&.cycle_id if self.class.name.in?(TRACKED_REFRESH_JOBS)

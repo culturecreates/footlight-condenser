@@ -248,26 +248,6 @@ module ResourceLists
       end
     end
 
-    # An existing Event Webpage's RDF URI is a stable identity, not a value
-    # to regenerate from the latest URL slug. This is a diagnostic-only guard;
-    # URLs not yet imported remain subject to normal discovery and review.
-    def check_existing_identities!(urls, uris)
-      return unless urls.is_a?(Array) && urls.size == uris.size
-
-      existing = @website.webpages.joins(:rdfs_class)
-        .where(url: urls, rdfs_classes: { name: "Event" }).pluck(:url, :rdf_uri)
-      by_url = existing.group_by(&:first)
-      urls.each_with_index do |url, index|
-        candidates = by_url.fetch(url, []).map(&:last).uniq
-        next if candidates.empty?
-
-        generated = uris.fetch(index).sub(/\Afootlight:/, "http://kg.footlight.io/resource/")
-        unless candidates.one? && candidates.first == generated
-          raise ArgumentError, "RDF identity mismatch for existing Event #{url}; preserve the existing URI algorithm"
-        end
-      end
-    end
-
     def extract_live(page, source, shared_fetch)
       DiagnosticExtraction.call(webpage: page, source: source, page_fetch: shared_fetch)
     end
