@@ -79,8 +79,9 @@ module ResourceLists
         requested = row && row.evidence.to_h["retry_requested_at"].present?
         next true if !requested && page.archive_date && page.archive_date <= Time.current &&
           receipts[page.url]&.current?(@run.details.dig("snapshot", "configuration_digest"))
+        cooldown = row&.status == "archived" ? HistoricalExclusion::RETRY_AFTER : RETRY_AFTER
         row && row.configuration_digest == @run.details.dig("snapshot", "configuration_digest") &&
-          row.checked_at > RETRY_AFTER.ago && !requested
+          row.checked_at > cooldown.ago && !requested
       end.sort_by do |page|
         row = evidence[page.id]
         requested = row && row.evidence.to_h["retry_requested_at"].present?
