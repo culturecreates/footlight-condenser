@@ -317,6 +317,8 @@ module Health
           current_resolved.any? { |_key, members| @evidence.issues_for(members).any? }
         { label: "Inspect affected Event Statements", path: routes.statements_path(seedurl: site.seedurl),
           reason: "Some current Events lack usable publication requirements; inspect their selected Statements." }
+      elsif (issue = operational_issues.first)
+        { label: "Inspect operational issue", path: issue[:path], reason: issue[:summary] }
       elsif !@evidence.inventory || !@evidence.inventory[:comparable] || !@evidence.inventory[:source_verified]
         { label: "Optional: verify ResourceList inventory", path: routes.resource_list_test_website_path(site),
           reason: "No missing Events have been established. Independent source completeness remains an optional verification." }
