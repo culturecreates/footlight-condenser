@@ -63,7 +63,8 @@ module ResourceLists
       # normal imports). Allow rechecking after a cooldown, oldest first.
       eligible = pages.reject do |page|
         row = evidence[page.id]
-        row && row.checked_at > RETRY_AFTER.ago
+        row && row.configuration_digest == @run.details.dig("snapshot", "configuration_digest") &&
+          row.checked_at > RETRY_AFTER.ago
       end.sort_by do |page|
         row = evidence[page.id]
         [row&.checked_at ? 1 : 0, row&.checked_at || Time.at(0), page.id]
