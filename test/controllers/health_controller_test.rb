@@ -60,6 +60,25 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
   end
 
+  test "freshness age warning does not change valid data or source existence verdict" do
+    @page.statements.find_by!(source: @sources.fetch(@title_property)).update_columns(cache_refreshed: 4.days.ago)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-traffic-headline.health-traffic--caution"
+    assert_select "#website-health [data-health-signal='freshness'].health-traffic--caution", text: /1\/3 selected Statements/
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution"
+  end
+
+  test "fresh configured inventory establishes existence without independently certifying validity or age" do
+    health_inventory([@page.url])
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--good", text: /1\/1 expected source URLs/
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
+    assert_select "#website-health [data-health-signal='freshness'].health-traffic--good"
+  end
+
   test "Website summary ignores missing optional VirtualLocation when physical Location is usable" do
     virtual = Property.create!(rdfs_class: @event_class, label: "VirtualLocation", uri: "http://schema.org/virtualLocation")
     source = @site.sources.create!(property: virtual, selected: true, language: "", algorithm_value: "manual=unused")
