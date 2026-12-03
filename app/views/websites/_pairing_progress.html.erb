@@ -44,7 +44,7 @@
   <% end %>
   <% if awaiting_run %><p class="pairing-review-muted">The job was queued. The next run will appear when its worker starts; no Event data is changed by viewing this report.</p><% end %>
   <% if !awaiting_run && progress.finished? && progress.status == "imported" &&
-      progress.pending.zero? && progress.held.to_i.zero? && progress.acquired.to_i.positive? &&
+      progress.pending.zero? && progress.held.to_i.zero? && progress.paired.to_i.positive? && progress.acquired.to_i.positive? &&
       progress.refreshed == progress.acquired %>
     <section class="pairing-completion" id="pairing-completion" role="status">
       <h3>Saved — automatic pairing completed</h3>
