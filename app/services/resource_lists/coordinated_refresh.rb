@@ -6,7 +6,6 @@ module ResourceLists
   # publish URL/URI Statements, exclusions and missing Webpages in one transaction.
   class CoordinatedRefresh
     Invalid = Class.new(StandardError)
-    EXCLUSION_RETRY = 7.days
     MAX_PROBES_PER_JOB = 100
     PROBE_TIME_BUDGET = 3.minutes
     DatesPending = Class.new(StandardError)
@@ -273,8 +272,7 @@ module ResourceLists
             next false
           end
         end
-        if @website.exclude_past_events? && past.present? && (evidence.dates.empty? ||
-            evidence.dates.all? { |value| Date.iso8601(value[0, 10]) < Time.zone.today })
+        if @website.exclude_past_events? && HistoricalExclusion.confirmed_past?(evidence)
           @excluded[candidate.discovered_url] = { candidate: candidate, evidence: evidence }
           true
         else
@@ -464,16 +462,10 @@ module ResourceLists
       @website.resource_list_exclusions.where(url: @reviewed_date_holds).update_all(retry_at: Time.current)
       @excluded.each do |url, entry|
         candidate = entry.fetch(:candidate)
-        unless entry[:receipt]
-          @website.resource_list_exclusions.find_or_initialize_by(url: url).update!(
-            language: candidate.language, reason: "past_event", configuration_digest: @digest,
-            checked_at: Time.current, retry_at: Time.current + EXCLUSION_RETRY,
-            evidence: entry.fetch(:evidence).evidence)
-        end
-        # Historical Statements remain available; no absence-based deletion.
-        @website.webpages.event_pages.where(url: url).active.each do |page|
-          page.update!(archive_date: Time.current - 1.second)
-        end
+        # The lifecycle decision is independent of pairing. Keep receipts,
+        # archive dates and statements intact under the existing transaction.
+        HistoricalExclusion.archive!(website: @website, url: url, language: candidate.language,
+          digest: @digest, probe: entry[:evidence], receipt: entry[:receipt])
       end
     end
 
