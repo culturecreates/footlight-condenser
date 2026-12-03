@@ -10,6 +10,7 @@
       "danger" => "Recorded serious problems need attention"}.fetch(traffic) %></strong>
     <span>Existence, validity and freshness are assessed separately. This does not certify the live publisher or Artsdata delivery.</span>
   </p>
+  <% if webpage %><p>This Event and its known language representations; not a site-wide verdict.</p><% end %>
   <div class="health-traffic-items" aria-label="Independent existence, validity and freshness checks">
     <% health_traffic_items(assessment).each do |item| %>
       <div class="health-traffic-item health-traffic--<%= item[:state] %>" data-health-signal="<%= item[:title].split.first.downcase %>">
@@ -18,6 +19,11 @@
       </div>
     <% end %>
   </div>
+  <% paired = assessment.dig(:dimensions, "consistency", :metrics, :bilingual_current_identities_paired) %>
+  <% if paired.to_i.positive? %>
+    <p class="health-evidence">Saved EN/FR identities linked: <strong><%= paired %></strong> current pairs.
+      Independent Date parity is a separate verification.</p>
+  <% end %>
   <% if (hazard = assessment[:findings].first) %>
     <p class="health-hazard health-hazard--<%= hazard[:sign] %>"><strong><%= health_state_label(hazard[:sign]) %>:</strong> <%= hazard[:reason] %>
       <% if hazard[:denominator] %><span>(<%= hazard[:affected] %>/<%= hazard[:denominator] %> <%= hazard[:unit] %>)</span><% end %></p>
@@ -25,8 +31,6 @@
   <details class="health-evidence-details">
     <summary>Five-dimensional evidence, uncertainty and diagnostic details</summary>
     <p>Unverified means required independent evidence is absent. It is not a detected failure.</p>
-    <% paired = assessment.dig(:dimensions, "consistency", :metrics, :bilingual_current_identities_paired) %>
-    <% if paired.to_i.positive? %><p>Saved bilingual RDF identities: <%= paired %> current EN/FR pairs. Independent Date parity is a separate verification.</p><% end %>
   <table class="health-dimensions">
     <thead><tr><th>Dimension</th><th>Evidence state</th><th>Finding</th></tr></thead>
     <tbody>
