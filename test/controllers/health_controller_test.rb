@@ -65,7 +65,19 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "traffic light displays saved EN FR identities without claiming independent Date parity" do
-    health_event(2, language: "en", rdf_uri: @page.rdf_uri)
+    en = health_event(2, language: "en", rdf_uri: @page.rdf_uri)
+    # Distinct language-qualified Sources make each bilingual field unambiguous.
+    # Reusing the neutral-language Source for both pages is a real
+    # publishability conflict, not a reason to downgrade the validity check.
+    en.statements.includes(source: :property).each do |statement|
+      source = @site.sources.create!(property: statement.source.property, selected: true,
+        language: "en", algorithm_value: "manual=unused")
+      statement.update!(source: source)
+    end
+
+    assessment = Health::Assessment.call(website: @site)
+    assert_equal 1, assessment.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+    assert_equal 1, assessment.dig(:dimensions, "consistency", :metrics, :bilingual_current_identities_paired)
     get website_path(@site)
     assert_response :success
     assert_select "#website-health .health-evidence", text: /1 current pairs/
