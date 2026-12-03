@@ -132,6 +132,7 @@ module Health
 
     def consistency
       assessed = 0
+      paired_current = 0
       @evidence.groups.each do |key, members|
         next if @evidence.historical.key?(key) || @evidence.pending.key?(key)
         if members.group_by(&:language).values.any? { |rows| rows.size > 1 }
@@ -139,6 +140,7 @@ module Health
             impact: 5, affected: 1, denominator: current_resolved.size, integrity: true, links: page_links(members))
         end
         next unless members.map(&:language).uniq.sort == %w[en fr]
+        paired_current += 1 if current_resolved.key?(key)
         values = @evidence.selected_dates(members)
         next unless values.size == members.size
         assessed += 1
@@ -160,7 +162,8 @@ module Health
           links: [{ label: "Review identity conflicts", path: routes.check_pairing_website_path(site) }])
       end
       dimension("consistency", "#{assessed} bilingual Event identities have independently saved Date evidence. #{holds.size} recorded reconciliation holds need review; holds do not deny acquisition.",
-        { bilingual_identities_compared: assessed, pending_identity_pages: @evidence.pending.size, recorded_reconciliation_holds: holds.size },
+        { bilingual_identities_compared: assessed, bilingual_current_identities_paired: paired_current,
+          pending_identity_pages: @evidence.pending.size, recorded_reconciliation_holds: holds.size },
         known: assessed.positive? && holds.empty? && @evidence.complete_sample?)
     end
 
