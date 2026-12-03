@@ -31,6 +31,29 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_equal "event", response.parsed_body.dig("assessment", "scope")
   end
 
+  test "Website summary ignores missing optional VirtualLocation when physical Location is usable" do
+    virtual = Property.create!(rdfs_class: @event_class, label: "VirtualLocation", uri: "http://schema.org/virtualLocation")
+    source = @site.sources.create!(property: virtual, selected: true, language: "", algorithm_value: "manual=unused")
+    @page.statements.create!(source: source, selected_individual: true, status: "missing", cache: "")
+    @site.update_column(:distillator_mode, "active")
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-statement-attention", count: 0
+    assert_select "#website-health [data-health-dimension='correctness']", text: /1\/1 assessed current/
+    assert_not_includes response.body, "Selected statements on upcoming event pages:"
+
+    report = Health::Assessment.call(website: @site)
+    assert_equal 1, report.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+    assert_empty report[:findings].select { |finding| finding[:code] == "missing_usable_location" }
+
+    physical = @page.statements.find_by!(source: @sources.fetch(@location_property))
+    physical.update_columns(cache: "", status: "missing")
+    report = Health::Assessment.call(website: @site)
+    assert_equal 0, report.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+    assert report[:findings].any? { |finding| finding[:code] == "missing_usable_location" }
+  end
+
   test "POST records queued state before dispatch and GET never starts a diagnostic" do
     assert_no_difference ["HealthDiagnosticRun.count", "Statement.count", "Webpage.count"] do
       get website_health_path(@site)
