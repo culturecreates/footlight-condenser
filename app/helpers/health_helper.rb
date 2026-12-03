@@ -8,6 +8,9 @@ module HealthHelper
   # Traffic lights describe saved observations, not live publisher certification.
   # Missing independent evidence never becomes a red failure.
   def health_traffic_state(assessment)
+    operational = Array(assessment[:operational_issues])
+    return "danger" if operational.any? { |issue| issue[:state] == "danger" }
+    return "caution" if operational.any? { |issue| issue[:state] == "caution" && issue[:priority].to_i <= 4 }
     sign = assessment[:findings].first&.dig(:sign)
     return "danger" if %w[stop danger].include?(sign)
     return "caution" if sign == "caution"
@@ -58,6 +61,11 @@ module HealthHelper
         detail: "No applicable extraction-age measurement; source inventory currency is a separate check" }
     end
 
+    missing_list = Array(assessment[:operational_issues]).find { |issue| issue[:code].in?(%w[missing_resource_list_language no_resource_list]) }
+    if missing_list
+      existence[:state] = "caution"
+      existence[:detail] = missing_list[:summary]
+    end
     [existence, validity, freshness]
   end
 
