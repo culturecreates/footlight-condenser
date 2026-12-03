@@ -23,8 +23,18 @@ class WebsitesController < ApplicationController
 
   def retry_resource_list_exclusion
     exclusion = @website.resource_list_exclusions.find(params[:exclusion_id])
-    exclusion.update!(retry_at: Time.current)
-    @website.resource_list_date_evidences.where(url: exclusion.url).delete_all
+    @website.with_lock do
+      exclusion.update!(retry_at: Time.current)
+      @website.resource_list_date_evidences.where(url: exclusion.url).delete_all
+      # Bypass the independent backlog cooldown for this explicitly requested
+      # retry; ordinary discovery cannot probe URLs absent from its XML source.
+      if exclusion.reason == "past_event"
+        page_ids = @website.webpages.event_pages.where(url: exclusion.url).select(:id)
+        @website.resource_list_historical_checks.where(webpage_id: page_ids).each do |check|
+          check.update!(evidence: check.evidence.to_h.merge("retry_requested_at" => Time.current.iso8601(6)))
+        end
+      end
+    end
     CoordinatedResourceListRefreshJob.perform_later(@website.id)
     redirect_to website_path(@website), notice: "The excluded page will be checked again during refresh.", status: :see_other
   end
