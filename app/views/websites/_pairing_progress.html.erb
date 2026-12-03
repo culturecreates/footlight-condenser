@@ -43,8 +43,23 @@
     <p class="pairing-review-muted"><%= progress.warning_count %> extracted-data pairing warnings recorded in the last completed import.</p>
   <% end %>
   <% if awaiting_run %><p class="pairing-review-muted">The job was queued. The next run will appear when its worker starts; no Event data is changed by viewing this report.</p><% end %>
+  <% if !awaiting_run && progress.finished? && progress.status == "imported" &&
+      progress.pending.zero? && progress.held.to_i.zero? && progress.acquired.to_i.positive? &&
+      progress.refreshed == progress.acquired %>
+    <section class="pairing-completion" id="pairing-completion" role="status">
+      <h3>Saved — automatic pairing completed</h3>
+      <p><strong>No OK, approval or additional Save is needed.</strong> The pairing setting was saved on the Website;
+        this run saved the acquired Event webpages and their resolved RDF identities.
+        The candidate table below is an optional audit, not a list waiting for approval.</p>
+      <p><%= link_to "Done — return to Website", website_path(website), class: "pairing-completion__done" %> ·
+        <%= link_to "Change automatic pairing settings", edit_website_path(website) %></p>
+    </section>
+  <% elsif !awaiting_run && progress.finished? && progress.latest_run %>
+    <p class="pairing-review-muted">The latest run has a result to inspect; resolve any holds, pending identities or failures before considering the workflow finished.</p>
+  <% end %>
   <% if !awaiting_run && progress.finished? && progress.latest_run %>
-    <p class="pairing-review-muted">This run's saved progress is available whenever you return. <%= link_to "Reload the full pairing audit and exceptions", check_pairing_website_path(website, status_filter: "needs_review", anchor: "pairing-audit-results") %>.</p>
+    <p class="pairing-review-muted">This run's saved progress is available whenever you return.
+      <%= link_to "Reload the full pairing audit and exceptions", check_pairing_website_path(website, status_filter: "needs_review", anchor: "pairing-audit-results") %>.</p>
   <% end %>
   <p class="pairing-review-muted">Discovery, extracted evidence and RDF assignment are separate steps. A completed import does not prove the Event data is correct; property-based automatic refinement is not active yet.</p>
 </section>
