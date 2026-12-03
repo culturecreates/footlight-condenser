@@ -6,7 +6,7 @@ module HealthHelper
 
 
   # Traffic lights describe saved observations, not live publisher certification.
-  # Missing independent evidence is neutral; never turn it into a failure.
+  # Missing independent evidence never becomes a red failure.
   def health_traffic_state(assessment)
     sign = assessment[:findings].first&.dig(:sign)
     return "danger" if %w[stop danger].include?(sign)
@@ -24,7 +24,7 @@ module HealthHelper
     expected = coverage_metrics[:expected_source_urls]
     missing = coverage_metrics[:missing_source_urls].to_i
     existence = if assessment.dig(:confidence, :independent_inventory) && !expected.nil?
-      { state: missing.positive? ? "danger" : coverage[:state] == "observed" ? "good" : "caution",
+      { state: missing.positive? ? health_traffic_severity(assessment, "coverage") : coverage[:state] == "observed" ? "good" : "caution",
         title: "Existence / acquisition",
         detail: "#{coverage_metrics[:acquired_source_urls]}/#{expected} expected source URLs acquired in the verified configured capture" }
     else
@@ -37,7 +37,7 @@ module HealthHelper
     total = validity_metrics[:assessed_current_resolved_events].to_i
     valid = validity_metrics[:publishable_requirements_met].to_i
     validity = if total.positive?
-      { state: correctness[:state] == "observed" && valid == total ? "good" : valid < total ? "danger" : "neutral",
+      { state: correctness[:state] == "observed" && valid == total ? "good" : valid < total ? health_traffic_severity(assessment, "correctness") : "neutral",
         title: "Validity / required data",
         detail: "#{valid}/#{total} current Events satisfy saved publication requirements; live semantic correctness not checked" }
     else
@@ -58,6 +58,13 @@ module HealthHelper
     end
 
     [existence, validity, freshness]
+  end
+
+  def health_traffic_severity(assessment, dimension)
+    signs = Array(assessment[:findings]).select { |finding| finding[:dimension] == dimension }.map { |finding| finding[:sign] }
+    return "danger" if signs.any? { |sign| %w[stop danger].include?(sign) }
+    return "caution" if signs.include?("caution")
+    "neutral"
   end
 
   def health_path_for(website, webpage = nil, **options)
