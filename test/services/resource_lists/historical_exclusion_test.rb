@@ -31,7 +31,7 @@ class ResourceLists::HistoricalExclusionTest < ActiveSupport::TestCase
     source = site.sources.create!(property: property, language: "fr", selected: true, algorithm_value: "manual=Old")
     statement = page.statements.create!(source: source, cache: "Old", selected_individual: true, status: "ok")
     digest = "trusted-config"
-    when_checked = Time.zone.local(2026, 12, 3, 12)
+    when_checked = Time.current
     result = probe(status: "undated", past: true)
     assert_difference("ResourceListExclusion.count", 1) do
       ResourceLists::HistoricalExclusion.archive!(website: site, url: page.url, language: "fr",
