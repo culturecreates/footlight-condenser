@@ -183,9 +183,6 @@ module Distillator
       had_cache = cache.present?
       log_cache_event(had_cache ? "cache.refresh" : "cache.miss", key: key, cache_reason: decision[:reason].to_s)
 
-      cache ||= Distillator::FetchCache.new(uri_key: cache_uri_key)
-      cache.normalized_url ||= key.normalized_url
-
       options = scrape_options(key)
       # The URL key in outgoing Wringer requests must remain the real URL,
       # never the QA storage namespace. QA requests use local native fetching.
@@ -208,18 +205,7 @@ module Distillator
         log_context: log_context
       )
 
-      # A successful HTTP status is not sufficient evidence that this is the
-      # intended document. Use an accepted last-good body as the comparison
-      # baseline; never replace it with a suspected challenge or redesign.
-      if fetch_result[:status] == :ok
-        evidence = Distillator::PageEvidence.call(
-          body: fetch_result[:raw_body].is_a?(String) ? fetch_result[:raw_body] : fetch_result[:body],
-          baseline_html: cache&.body
-        )
-        fetch_result = Distillator::PageEvidence.annotate_result(fetch_result, evidence)
-      end
-
-      wrote_body = write_fetch_result(cache, key, fetch_result)
+      cache, fetch_result, wrote_body, profile_mismatch = persist_fetch_result(cache_uri_key, key, fetch_result)
 
       # Retain last-good cache history on failure, but never serve a body from a
       # different backend/request profile unless this fetch successfully replaced it.
@@ -239,6 +225,39 @@ module Distillator
     end
 
     private
+
+    def persist_fetch_result(cache_uri_key, key, fetched)
+      attempts = 0
+      begin
+        # Fetch outside the lock: the compatibility endpoint may itself write
+        # this key. Re-read after fetching, then serialize updates to last-good
+        # content, profiles and attempt metadata on the actual persisted row.
+        Distillator::FetchCache.transaction(requires_new: true) do
+          current = Distillator::FetchCache.lock.find_by(uri_key: cache_uri_key) ||
+            Distillator::FetchCache.new(uri_key: cache_uri_key, normalized_url: key.normalized_url)
+          mismatch = current.persisted? && stored_body_profile(current) != requested_body_profile(key)
+          result = fetched
+          if result[:status] == :ok
+            evidence = Distillator::PageEvidence.call(
+              body: result[:raw_body].is_a?(String) ? result[:raw_body] : result[:body], baseline_html: current.body)
+            result = Distillator::PageEvidence.annotate_result(result, evidence)
+          end
+          [current, result, write_fetch_result(current, key, result), mismatch]
+        end
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => error
+        # Two misses can still insert concurrently. Roll back the savepoint
+        # and retry persistence once against the winner, never the network.
+        collision = if error.is_a?(ActiveRecord::RecordInvalid)
+          error.record.is_a?(Distillator::FetchCache) && error.record.errors.details.keys == [:uri_key] &&
+            error.record.errors.details[:uri_key].all? { |item| item[:error] == :taken }
+        else
+          error.cause.respond_to?(:result) && error.cause.result&.error_field(PG::Result::PG_DIAG_CONSTRAINT_NAME) ==
+            "index_distillator_fetch_caches_on_uri_key"
+        end
+        raise unless collision && (attempts += 1) == 1
+        retry
+      end
+    end
 
     attr_reader(
       :uri,
