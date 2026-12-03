@@ -102,6 +102,7 @@ module ResourceLists
           confirmed = HistoricalExclusion.confirmed_past?(result)
           future_dates = result.status.to_s == "dated" &&
             Array(result.dates).any? { |date| Date.iso8601(date.to_s[0, 10]) >= Time.zone.today }
+          recovered_id = nil
           @website.with_lock do
             raise "Historical sweep configuration changed" unless @website.exclude_past_events? &&
               @run.id == @website.resource_list_refresh_runs.order(id: :desc).pick(:id) &&
@@ -135,8 +136,22 @@ module ResourceLists
               if recovered
                 page.update!(archive_date: Time.current.next_year)
                 receipt.destroy!
+                recovered_id = page.id
               end
               unverified += 1
+            end
+          end
+          if recovered_id
+            # Fetch the recovered page through the normal extraction workflow
+            # so verified future Dates can update its retained Statements.
+            # An enqueue failure must not undo an already committed recovery.
+            begin
+              job = RefreshWebpageJob.perform_later(recovered_id)
+              Rails.logger.warn(event: "resource_lists.historical_recovery_refresh_not_queued",
+                webpage_id: recovered_id) unless job
+            rescue StandardError => error
+              Rails.logger.warn(event: "resource_lists.historical_recovery_refresh_enqueue_failed",
+                webpage_id: recovered_id, error_class: error.class.name)
             end
           end
           examined += 1
