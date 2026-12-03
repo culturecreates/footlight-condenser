@@ -298,15 +298,17 @@ module Distillator
       log_internal_eligibility(logger, url: url, render_js: render_js, scrape_options: scrape_options, eligibility: eligibility, mode_source: mode_source, log_context: log_context)
       log_fetch_path(logger, path: "native_fetch", url: url, mode_source: mode_source, log_context: log_context)
 
-      internal_result = guarded_internal_fetch(
-        url: url,
-        render_js: render_js,
-        scrape_options: scrape_options,
-        agent: agent,
-        use_wringer: use_wringer,
-        safe_wringer_call: safe_wringer_call,
-        logger: logger
-      )
+      internal_result = with_comparison_history(agent) do
+        guarded_internal_fetch(
+          url: url,
+          render_js: render_js,
+          scrape_options: scrape_options,
+          agent: agent,
+          use_wringer: use_wringer,
+          safe_wringer_call: safe_wringer_call,
+          logger: logger
+        )
+      end
       Distillator::FetchShadowComparator.compare(
         url: url,
         legacy: legacy_result,
@@ -333,6 +335,19 @@ module Distillator
       )
       nil
     end
+
+    def self.with_comparison_history(agent)
+      return yield unless agent.respond_to?(:transact) && agent.respond_to?(:history)
+
+      # Mechanize's navigation history also contains the local compatibility
+      # request. Its supported transaction API restores that history even on
+      # failure; only this comparison's hops reach redirect safety checks.
+      agent.transact do
+        agent.history.clear
+        yield
+      end
+    end
+    private_class_method :with_comparison_history
 
     def self.use_internal_fetch?(
       url:,
