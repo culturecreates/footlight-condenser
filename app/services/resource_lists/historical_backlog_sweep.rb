@@ -7,6 +7,7 @@ module ResourceLists
   class HistoricalBacklogSweep
     LIMIT = 50
     RETRY_AFTER = 14.days
+    SCOPE = "unlisted_active_events"
     Result = Data.define(:examined, :archived, :unverified, :failed, :remaining)
 
     def self.call(website:, run:, probe: EventDatesProbe, limit: LIMIT)
@@ -58,6 +59,7 @@ module ResourceLists
           confirmed &&= !reviewed_or_sibling_future_dates?(page)
           @website.with_lock do
             raise "Historical sweep configuration changed" unless @website.exclude_past_events? &&
+              @run.id == @website.resource_list_refresh_runs.order(id: :desc).pick(:id) &&
               DiscoveryConfiguration.digest(@website) == @run.details.dig("snapshot", "configuration_digest")
             next unless @website.webpages.event_pages.active.exists?(id: page.id)
             @website.resource_list_date_evidences.find_or_initialize_by(url: page.url, language: page.language)
@@ -79,16 +81,27 @@ module ResourceLists
             website_id: @website.id, webpage_id: page.id, error_class: error.class.name)
           # Persist failure timestamps so a broken Dates DSL cannot starve the
           # remaining backlog. Do not treat failure as historical evidence.
-          @website.resource_list_date_evidences.find_or_initialize_by(url: page.url, language: page.language)
-            .update!(configuration_digest: @run.details.dig("snapshot", "configuration_digest"),
-              checked_at: Time.current, status: "unavailable", dates: [],
-              evidence: { historical_backlog: true, issue: "evidence_unavailable" })
+          # A failed probe cannot create historical evidence. Back off only if
+          # the same completed capture and configuration remain current.
+          if @website.exclude_past_events? &&
+              @run.id == @website.resource_list_refresh_runs.order(id: :desc).pick(:id) &&
+              DiscoveryConfiguration.digest(@website) == @run.details.dig("snapshot", "configuration_digest")
+            @website.resource_list_date_evidences.find_or_initialize_by(url: page.url, language: page.language)
+              .update!(configuration_digest: @run.details.dig("snapshot", "configuration_digest"),
+                checked_at: Time.current, status: "unavailable", dates: [],
+                evidence: { historical_backlog: true, issue: "evidence_unavailable" })
+          end
         end
       end
 
       # Pending means not yet examined, not the total number of old pages.
       remaining = [eligible.size - @limit, 0].max
-      Result.new(examined: examined, archived: archived, unverified: unverified, failed: failed, remaining: remaining)
+      result = Result.new(examined: examined, archived: archived, unverified: unverified, failed: failed, remaining: remaining)
+      @run.with_lock do
+        @run.update!(details: @run.details.merge("historical_backlog" => result.to_h.stringify_keys.merge(
+          "scope" => SCOPE, "completed_at" => Time.current.iso8601(6))))
+      end
+      result
     end
 
     private
