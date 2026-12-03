@@ -16,39 +16,48 @@ module HealthHelper
     "good"
   end
 
+  # Three independent risks: having the expected source records does not prove
+  # their values are valid, and valid saved values do not prove they are fresh.
   def health_traffic_items(assessment)
-    items = []
-    correctness = assessment.dig(:dimensions, "correctness")
-    metrics = correctness&.dig(:metrics) || {}
-    total = metrics[:assessed_current_resolved_events].to_i
-    good = metrics[:publishable_requirements_met].to_i
-    if total.positive?
-      items << { state: correctness[:state] == "observed" && good == total ? "good" : good < total ? "danger" : "neutral",
-        title: "Event requirements", detail: "#{good}/#{total} current Events satisfy saved publication requirements" }
+    coverage = assessment.dig(:dimensions, "coverage") || {}
+    coverage_metrics = coverage[:metrics] || {}
+    expected = coverage_metrics[:expected_source_urls]
+    missing = coverage_metrics[:missing_source_urls].to_i
+    existence = if assessment.dig(:confidence, :independent_inventory) && !expected.nil?
+      { state: missing.positive? ? "danger" : coverage[:state] == "observed" ? "good" : "caution",
+        title: "Existence / acquisition",
+        detail: "#{coverage_metrics[:acquired_source_urls]}/#{expected} expected source URLs acquired in the verified configured capture" }
+    else
+      { state: "caution", title: "Existence / acquisition",
+        detail: "Expected source inventory not independently verified; missing Events have not been established" }
     end
 
-    consistency = assessment.dig(:dimensions, "consistency", :metrics) || {}
-    paired = consistency[:bilingual_current_identities_paired]
-    if paired.to_i.positive?
-      items << { state: "good", title: "Saved bilingual identities",
-        detail: "#{paired} current EN/FR Event identities linked; Date parity is a separate check" }
+    correctness = assessment.dig(:dimensions, "correctness") || {}
+    validity_metrics = correctness[:metrics] || {}
+    total = validity_metrics[:assessed_current_resolved_events].to_i
+    valid = validity_metrics[:publishable_requirements_met].to_i
+    validity = if total.positive?
+      { state: correctness[:state] == "observed" && valid == total ? "good" : valid < total ? "danger" : "neutral",
+        title: "Validity / required data",
+        detail: "#{valid}/#{total} current Events satisfy saved publication requirements; live semantic correctness not checked" }
+    else
+      { state: "neutral", title: "Validity / required data", detail: "No current resolved Events available for a saved-data assessment" }
     end
 
-    freshness = assessment.dig(:dimensions, "freshness", :metrics) || {}
-    selected = freshness[:selected_statements].to_i
-    outdated = freshness[:extraction_age_exceeded_or_missing]
-    changed = freshness[:source_changed_since_extraction].to_i
-    if selected.positive? && !outdated.nil?
-      items << { state: outdated.zero? && changed.zero? ? "good" : "caution",
-        title: "Saved extraction age",
-        detail: "#{outdated}/#{selected} selected Statements beyond the configured age threshold or missing an extraction timestamp" }
+    freshness_metrics = assessment.dig(:dimensions, "freshness", :metrics) || {}
+    selected = freshness_metrics[:selected_statements].to_i
+    outdated = freshness_metrics[:extraction_age_exceeded_or_missing]
+    changed = freshness_metrics[:source_changed_since_extraction].to_i
+    freshness = if selected.positive? && !outdated.nil?
+      { state: outdated.positive? || changed.positive? ? "caution" : "good",
+        title: "Freshness / extraction",
+        detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold; source inventory currency is separate" }
+    else
+      { state: "neutral", title: "Freshness / extraction",
+        detail: "No applicable extraction-age measurement; source inventory currency is a separate check" }
     end
 
-    unless assessment.dig(:confidence, :independent_inventory)
-      items << { state: "caution", title: "Source inventory",
-        detail: "Complete source capture not independently established; verification recommended, not a detected collection failure" }
-    end
-    items
+    [existence, validity, freshness]
   end
 
   def health_path_for(website, webpage = nil, **options)
