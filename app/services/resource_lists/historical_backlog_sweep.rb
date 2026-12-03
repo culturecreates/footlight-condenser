@@ -82,12 +82,14 @@ module ResourceLists
           raise ArgumentError, "Historical probe returned no usable result" unless
             result && %w[dated undated].include?(result.status.to_s)
           confirmed = HistoricalExclusion.confirmed_past?(result)
-          confirmed &&= !reviewed_or_sibling_future_dates?(page)
           @website.with_lock do
             raise "Historical sweep configuration changed" unless @website.exclude_past_events? &&
               @run.id == @website.resource_list_refresh_runs.order(id: :desc).pick(:id) &&
               DiscoveryConfiguration.digest(@website) == @run.details.dig("snapshot", "configuration_digest")
             next unless @website.webpages.event_pages.active.exists?(id: page.id)
+            # Recheck protected or future Dates immediately before archival,
+            # not only before waiting for the Website write lock.
+            confirmed &&= !reviewed_or_sibling_future_dates?(page)
             # Commit the archival decision and its separate audit receipt
             # atomically. The importer’s Date-evidence cache is untouched.
             @website.resource_list_historical_checks.find_or_initialize_by(webpage_id: page.id)
