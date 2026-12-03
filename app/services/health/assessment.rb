@@ -308,14 +308,21 @@ module Health
     end
 
     def next_diagnostic
-      if !@evidence.inventory || !@evidence.inventory[:comparable] || !@evidence.inventory[:source_verified]
-        { label: "Inspect or explicitly test ResourceList evidence", path: routes.resource_list_test_website_path(site),
-          reason: "Establish the expected source population before interpreting coverage. Live testing is a separate explicit operation." }
-      elsif @findings.any? { |item| item[:dimension] == "consistency" } || @evidence.reconciliation_holds.any?
-        { label: "Inspect pairing and identity evidence", path: routes.check_pairing_website_path(site), reason: "Resolve the highest-risk correspondence uncertainty." }
+      # Recommend work on a confirmed problem before optional independent checks.
+      # An unknown inventory must not distract from missing required Event data.
+      if @findings.any? { |item| item[:dimension] == "consistency" } || @evidence.reconciliation_holds.any?
+        { label: "Inspect pairing and identity evidence", path: routes.check_pairing_website_path(site),
+          reason: "Review recorded pairing or identity findings before optional checks." }
+      elsif @findings.any? { |item| item[:dimension] == "correctness" } ||
+          current_resolved.any? { |_key, members| @evidence.issues_for(members).any? }
+        { label: "Inspect affected Event Statements", path: routes.statements_path(seedurl: site.seedurl),
+          reason: "Some current Events lack usable publication requirements; inspect their selected Statements." }
+      elsif !@evidence.inventory || !@evidence.inventory[:comparable] || !@evidence.inventory[:source_verified]
+        { label: "Optional: verify ResourceList inventory", path: routes.resource_list_test_website_path(site),
+          reason: "No missing Events have been established. Independent source completeness remains an optional verification." }
       else
-        { label: "Inspect selected Event Statements", path: routes.statements_path(seedurl: site.seedurl),
-          reason: "Review the affected values and their extraction evidence; this audit does not verify the live publisher." }
+        { label: "No corrective action required", path: routes.website_path(site),
+          reason: "No corrective action is indicated by inspected saved evidence." }
       end
     end
   end
