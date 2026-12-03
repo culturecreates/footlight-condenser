@@ -68,7 +68,7 @@
 
     <div class="website-workflow__actions">
       <%= button_to "Refresh Event discovery", refresh_resource_lists_website_path(website), method: :post %>
-      <% if website.auto_pair_events? %>
+      <% if website.auto_pair_events? && workflow_status.held_count.to_i.positive? %>
         <%= link_to "Inspect pairing issues", check_pairing_website_path(website) %>
       <% end %>
       <%= link_to "Edit discovery settings", edit_website_path(website, anchor: "website-resource-list-refresh") %>
