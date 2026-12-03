@@ -12,8 +12,11 @@
     <% if @selected_diagnostic.status == "completed" %>
       <% result = @selected_diagnostic.result.deep_symbolize_keys %>
       <p>Recorded evidence as of <%= result[:as_of] %> · <%= result.dig(:confidence, :inspected_webpages) %>/<%= result.dig(:confidence, :scope_webpages) %> webpages inspected.</p>
-      <% result.fetch(:dimensions, {}).each do |name, item| %><p><strong><%= name.capitalize %> · <%= health_state_label(item[:state]) %>:</strong> <%= item[:finding] %></p><% end %>
-      <details><summary>Recorded denominators and confidence</summary><pre><%= JSON.pretty_generate(result.slice(:cohorts, :confidence, :dimensions)) %></pre></details>
+      <details class="health-evidence-details">
+        <summary>Recorded five-dimensional evidence, denominators and confidence</summary>
+        <% result.fetch(:dimensions, {}).each do |name, item| %><p><strong><%= name.capitalize %> · <%= health_state_label(item[:state]) %>:</strong> <%= item[:finding] %></p><% end %>
+        <pre><%= JSON.pretty_generate(result.slice(:cohorts, :confidence, :dimensions)) %></pre>
+      </details>
     <% end %>
   </section>
 <% end %>
