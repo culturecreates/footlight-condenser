@@ -68,7 +68,7 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     assert_enqueued_with(job: CoordinatedResourceListRefreshJob, args: [@website.id]) do
       post refresh_resource_lists_website_path(@website)
     end
-    assert_redirected_to check_pairing_website_path(@website, follow_after: 0)
+    assert_redirected_to website_path(@website, anchor: "resource-list-refresh")
   end
 
   test "pairing progress is passive, resumable, and scoped to the selected website" do
@@ -160,11 +160,20 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     assert_select "#resource-list-refresh [data-workflow-state='not_run']", text: "Not run"
     assert_select "#resource-list-refresh", text: /No coordinated discovery has run yet/
     assert_select "#resource-list-refresh form[action='#{refresh_resource_lists_website_path(@website)}']", count: 1
-    assert_select "#resource-list-refresh a[href='#{check_pairing_website_path(@website)}']", count: 1
+    assert_select "#resource-list-refresh a[href='#{check_pairing_website_path(@website)}']", count: 0
     assert_select "#website-transition-workflow:not([open])", count: 1
     assert_select "#website-maintenance:not([open])", count: 1
     assert_select "#website-maintenance a[href='#{check_for_new_webpages_batch_jobs_path(seedurl: @website.seedurl)}']", count: 0
-    assert_select "a[href='#{check_pairing_website_path(@website)}']", count: 1
+    assert_select "a[href='#{check_pairing_website_path(@website)}']", count: 0
+
+    @website.resource_list_refresh_runs.create!(status: "imported_with_issues", completed_at: Time.current,
+      details: { "snapshot" => { "configuration_digest" => "previous", "candidates" => [] },
+        "acquired_webpage_ids" => [],
+        "held_candidates" => { "https://example.org/unpaired" => "missing counterpart" } })
+    get website_path(@website)
+    assert_response :success
+    assert_select "#resource-list-refresh a[href='#{check_pairing_website_path(@website)}']",
+      text: "Inspect pairing issues", count: 1
   end
 
   test "Website status distinguishes a failed new check from a retained completed import" do
