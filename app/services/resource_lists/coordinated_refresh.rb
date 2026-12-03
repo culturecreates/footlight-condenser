@@ -34,6 +34,11 @@ module ResourceLists
         rescue StandardError => error
           Rails.logger.warn(event: "resource_lists.historical_backlog_enqueue_failed",
             website_id: website.id, run_id: result.id, error_class: error.class.name)
+          begin
+            result.with_lock { result.update!(details: result.details.except("historical_backlog_queued_at")) }
+          rescue StandardError
+            # The original import remains successful; a future refresh can retry.
+          end
         end
       end
       # A paced QA run never spawns an unpaced follow-up worker. The operator
