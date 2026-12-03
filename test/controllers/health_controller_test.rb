@@ -34,7 +34,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   test "traffic lights distinguish existence validity and freshness without implying a failed site" do
     get website_path(@site)
     assert_response :success
-    assert_select "#website-health .health-traffic-headline.health-traffic--good", text: /No material problem detected/
+    assert_select "#website-health .health-traffic-headline.health-traffic--caution", text: /Refresh or review recommended/
     assert_select "#website-health [data-health-signal='existence'].health-traffic--caution", count: 1
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good", text: /1\/1 current Events/
     assert_select "#website-health [data-health-signal='freshness'].health-traffic--good", count: 1
@@ -77,6 +77,31 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health [data-health-signal='existence'].health-traffic--good", text: /1\/1 expected source URLs/
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
     assert_select "#website-health [data-health-signal='freshness'].health-traffic--good"
+  end
+
+  test "a missing ResourceList is orange even when scheduling is disabled or absent" do
+    @site.update_columns(schedule_every_days: 0, schedule_time: nil, last_refresh: nil)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-issue='missing_resource_list_language'].health-traffic--caution"
+    assert_select "#website-health [data-health-issue='refresh_overdue']", count: 0
+    assert_select "#website-health [data-health-issue='refresh_cycle_blocked']", count: 0
+    assert_select "#website-health .health-traffic--danger", count: 0
+
+    @site.update_columns(schedule_every_days: nil)
+    get website_path(@site)
+    assert_select "#website-health [data-health-issue='missing_resource_list_language'].health-traffic--caution"
+    assert_select "#website-health [data-health-issue='refresh_overdue']", count: 0
+  end
+
+  test "an existing ResourceList in the default language resolves the missing-list warning" do
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: list_class)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-issue='missing_resource_list_language']", count: 0
+    assert_select "#website-health .health-traffic--danger", count: 0
   end
 
   test "Website summary ignores missing optional VirtualLocation when physical Location is usable" do
