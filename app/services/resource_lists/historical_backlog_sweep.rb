@@ -67,20 +67,24 @@ module ResourceLists
       scope = @website.webpages.event_pages.public_source_urls.where.not(url: discovered_urls)
       # Ordinary archived pages are never candidates. Only a past-event
       # exclusion receipt authorizes revisiting a policy-archived URL.
-      policy_urls = @website.resource_list_exclusions.where(reason: "past_event").select(:url)
-      pages = scope.active.or(scope.archived.where(url: policy_urls)).order(:id).to_a
+      receipts = @website.resource_list_exclusions.where(reason: "past_event").index_by(&:url)
+      pages = scope.active.or(scope.archived.where(url: receipts.keys)).order(:id).to_a
         .select { |page| @website.active_resource_list_language?(page.language) }
       evidence = @website.resource_list_historical_checks.where(webpage_id: pages.map(&:id)).index_by(&:webpage_id)
       # Backlog audit timestamps never alter ResourceListDateEvidence (used by
-      # normal imports). Allow rechecking after a cooldown, oldest first.
+      # normal imports). Existing receipts keep policy-archived pages on their
+      # normal retry schedule; an explicit operator retry bypasses cooldown.
       eligible = pages.reject do |page|
         row = evidence[page.id]
+        requested = row && row.evidence.to_h["retry_requested_at"].present?
+        next true if !requested && page.archive_date && page.archive_date <= Time.current &&
+          receipts[page.url]&.current?(@run.details.dig("snapshot", "configuration_digest"))
         row && row.configuration_digest == @run.details.dig("snapshot", "configuration_digest") &&
-          row.checked_at > RETRY_AFTER.ago && row.evidence.to_h["retry_requested_at"].blank?
+          row.checked_at > RETRY_AFTER.ago && !requested
       end.sort_by do |page|
         row = evidence[page.id]
-        [row&.evidence.to_h&.dig("retry_requested_at").present? ? -1 : (row&.checked_at ? 1 : 0),
-          row&.checked_at || Time.at(0), page.id]
+        requested = row && row.evidence.to_h["retry_requested_at"].present?
+        [requested ? -1 : (row&.checked_at ? 1 : 0), row&.checked_at || Time.at(0), page.id]
       end
 
       examined = archived = unverified = failed = 0
