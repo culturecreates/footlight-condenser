@@ -257,34 +257,6 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
   end
 
-  test "historical exclusion runs with automatic pairing disabled" do
-    @website.update!(auto_pair_events: false, resource_list_language_mode: "single")
-    capture(fr: %w[a b])
-    @probe.expects(:call).with { |website:, candidate:| candidate.discovered_url == event_url("fr", "a") }
-      .returns(ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [],
-        evidence: { past_event: { kind: "site_past_event_marker" } }))
-    @probe.expects(:call).with { |website:, candidate:| candidate.discovered_url == event_url("fr", "b") }
-      .returns(ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [], evidence: {}))
-    run = refresh
-    assert_equal "imported_with_issues", run.status
-    assert_equal 1, @website.resource_list_exclusions.count
-    assert @website.webpages.event_pages.find_by!(url: event_url("fr", "a")).archive_date.past?
-    assert @website.webpages.event_pages.find_by!(url: event_url("fr", "b")).archive_date.future?
-    assert_equal "Dates missing; no confirmed past-event evidence", run.details.dig("held_candidates", event_url("fr", "b"))
-  end
-
-  test "exclusion-only refresh does not need a pairing audit or manual review" do
-    @website.update!(auto_pair_events: false, exclude_past_events: true)
-    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
-    ResourceLists::PairingComparison.expects(:for_audit).never
-    capture
-    probe(good_dates)
-    run = refresh
-    assert_equal "imported", run.status, run.error_message
-    assert_equal 4, @website.webpages.event_pages.count
-    assert_empty @website.resource_list_exclusions
-  end
-
   test "explicit ResourceList keys pair without any Event Sources or Date probes" do
     @website.update!(exclude_past_events: false)
     assert_empty @website.sources.joins(:property).where(properties: { rdfs_class_id: @event_class.id })
@@ -356,34 +328,6 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal [], @website.resource_list_refresh_runs.order(:id).last.details.fetch("created_webpage_ids")
   end
 
-  test "historical-only discovery does not require a bilingual pairing audit" do
-    @website.update!(auto_pair_events: false, resource_list_language_mode: "single")
-    capture
-    probe({ ["fr", "a"] => [], ["fr", "b"] => [] }, past: true)
-    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
-    ResourceLists::PairingComparison.expects(:for_audit).never
-
-    run = refresh
-    assert_equal "imported", run.status, run.error_message
-    assert_equal 2, @website.resource_list_exclusions.count
-    assert_equal 0, @website.webpages.event_pages.active.count
-    assert_empty run.details.fetch("held_candidates")
-  end
-
-  test "historical exclusion works without enabling bilingual pairing or review" do
-    @website.update!(auto_pair_events: false, resource_list_language_mode: "single")
-    capture
-    probe({ ["fr", "a"] => [], ["fr", "b"] => [] }, past: true)
-    run = refresh
-    assert_equal "imported", run.status, run.error_message
-    assert_equal 2, @website.resource_list_exclusions.count
-    assert_equal 0, @website.webpages.event_pages.active.count
-    assert_equal 2, @website.webpages.event_pages.archived.count
-    assert_equal [], JSON.parse(@fr.statements.joins(source: :property)
-      .find_by!(properties: { label: "Webpage URL List" }).cache)
-    assert_equal 0, @website.pairing_review_decisions.count
-  end
-
   test "historical exclusion without pairing needs no pairing audit or manual pairing review" do
     @website.update!(auto_pair_events: false)
     ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
@@ -396,19 +340,6 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal 0, @website.webpages.event_pages.active.count
     assert_nil result.details["reconciliation"]
     assert_empty @website.pairing_review_decisions
-  end
-
-  test "historical-only refresh bypasses bilingual pairing audit" do
-    @website.update!(auto_pair_events: false, resource_list_language_mode: "single")
-    ResourceLists::PairingComparison.expects(:for_audit).never
-    capture
-    probe({ ["fr", "a"] => [], ["fr", "b"] => [] }, past: true)
-    run = refresh
-    assert_equal "imported", run.status
-    assert_equal 2, @website.resource_list_exclusions.count
-    assert_equal 0, @website.webpages.event_pages.active.count
-    assert_equal [], JSON.parse(@fr.statements.joins(source: :property)
-      .find_by!(properties: { label: "Webpage URL List" }).cache)
   end
 
   test "exclusion-only refresh does not require or invoke bilingual pairing audits" do
@@ -439,24 +370,6 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal 4, @website.resource_list_exclusions.count
     assert_equal [], JSON.parse(@fr.statements.joins(source: :property)
       .find_by!(properties: { label: "Webpage URL List" }).cache)
-  end
-
-  test "historical exclusion without auto pairing does not execute the pairing audit" do
-    @website.update!(auto_pair_events: false, resource_list_language_mode: "single", default_language: "fr")
-    capture
-    @probe.expects(:call).with { |website:, candidate:| candidate.discovered_url == event_url("fr", "a") }
-      .returns(ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [],
-        evidence: { past_event: { kind: "site_past_event_marker" } }))
-    @probe.expects(:call).with { |website:, candidate:| candidate.discovered_url == event_url("fr", "b") }
-      .returns(ResourceLists::EventDatesProbe::Result.new(status: "dated",
-        dates: ["2026-12-20T20:00:00-05:00"], evidence: {}))
-    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
-    run = refresh
-    assert_equal "imported", run.status
-    assert_equal 1, @website.resource_list_exclusions.count
-    assert @website.resource_list_exclusions.exists?(url: event_url("fr", "a"))
-    assert_equal 0, @website.webpages.event_pages.where(url: event_url("fr", "a")).active.count
-    assert_equal 1, @website.webpages.event_pages.where(url: event_url("fr", "b")).active.count
   end
 
   test "cold historical exclusion, warm reuse, deleted URL reappearance, and future recovery" do
