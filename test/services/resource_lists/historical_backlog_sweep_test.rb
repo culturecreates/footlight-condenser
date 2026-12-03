@@ -73,6 +73,18 @@ class ResourceLists::HistoricalBacklogSweepTest < ActiveSupport::TestCase
     assert_equal [@old.url], calls
   end
 
+  test "a bilingual identity with one language still listed cannot be partially archived" do
+    @old.update!(rdf_uri: @listed.rdf_uri)
+    probe, calls = mock_probe(@old.url => observation(past: true))
+    result = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: probe, limit: 1)
+    assert_equal 0, result.archived
+    assert_equal 1, result.unverified
+    assert @old.reload.archive_date.future?
+    assert @listed.reload.archive_date.future?
+    assert_empty @site.resource_list_exclusions
+    assert_equal [@old.url], calls
+  end
+
   test "a stale refresh or disabled exclusion cannot archive old webpages" do
     probe, calls = mock_probe(@old.url => observation(past: true))
     @site.update_column(:exclude_past_events, false)
