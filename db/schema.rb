@@ -244,6 +244,23 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
     t.index ["dsl_library_entry_id"], name: "index_dsl_library_versions_on_dsl_library_entry_id"
   end
 
+  create_table "health_diagnostic_runs", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.bigint "webpage_id"
+    t.string "status", default: "queued", null: false
+    t.string "configuration_digest", null: false
+    t.jsonb "options", default: {}, null: false
+    t.jsonb "result", default: {}, null: false
+    t.string "error_code"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "website_id, COALESCE(webpage_id, (0)::bigint)", name: "one_active_health_diagnostic_per_scope", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"
+    t.index ["webpage_id"], name: "index_health_diagnostic_runs_on_webpage_id"
+    t.index ["website_id"], name: "index_health_diagnostic_runs_on_website_id"
+  end
+
   create_table "jsonld_outputs", force: :cascade do |t|
     t.string "name"
     t.datetime "created_at", precision: nil, null: false
@@ -560,6 +577,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
   add_foreign_key "distillator_transition_exclusions", "websites"
   add_foreign_key "distillator_transition_runs", "websites"
   add_foreign_key "dsl_library_versions", "dsl_library_entries"
+  add_foreign_key "health_diagnostic_runs", "webpages", on_delete: :cascade
+  add_foreign_key "health_diagnostic_runs", "websites", on_delete: :cascade
   add_foreign_key "pairing_review_decisions", "websites"
   add_foreign_key "pairing_verification_runs", "websites"
   add_foreign_key "preprocessing_runs", "preprocessing_policies"

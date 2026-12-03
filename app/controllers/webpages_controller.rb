@@ -96,6 +96,7 @@ class WebpagesController < ApplicationController
   def show
     return unless request.format.html?
 
+    @health_assessment = Health::Assessment.routine(website: @webpage.website, webpage: @webpage) if @webpage.rdfs_class.name == "Event"
     is_list = @webpage.rdfs_class&.name == "ResourceList"
     @operation_evidence = Distillator::WebpageOperationEvidence.for_pages([@webpage], discovery_only: is_list, details: true).fetch(@webpage.id)
     return unless is_list
