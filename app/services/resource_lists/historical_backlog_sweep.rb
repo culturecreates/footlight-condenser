@@ -6,6 +6,7 @@ module ResourceLists
   # RDF ownership and selected ResourceList Statements are never changed.
   class HistoricalBacklogSweep
     LIMIT = 50
+    MAX_DURATION = 3.minutes
     RETRY_AFTER = 14.days
     SCOPE = "unlisted_active_events"
     Result = Data.define(:examined, :archived, :unverified, :failed, :remaining)
@@ -69,7 +70,9 @@ module ResourceLists
       end
 
       examined = archived = unverified = failed = 0
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + MAX_DURATION.to_f
       eligible.first(@limit).each do |page|
+        break if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
         # Every page gets its own savepoint/transaction. A failure never removes
         # another page's evidence or changes any ResourceList.
         begin
@@ -120,7 +123,7 @@ module ResourceLists
       end
 
       # Pending means not yet examined, not the total number of old pages.
-      remaining = [eligible.size - @limit, 0].max
+      remaining = [eligible.size - examined - failed, 0].max
       result = Result.new(examined: examined, archived: archived, unverified: unverified, failed: failed, remaining: remaining)
       @run.with_lock do
         # The run may already have been superseded; retain its own audit without
