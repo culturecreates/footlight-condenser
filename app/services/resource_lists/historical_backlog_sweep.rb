@@ -1,0 +1,107 @@
+# frozen_string_literal: true
+
+module ResourceLists
+  # Bounded follow-up to a *completed* ordinary discovery run. It only examines
+  # active Event webpages absent from that run's source inventory; pairing,
+  # RDF ownership and selected ResourceList Statements are never changed.
+  class HistoricalBacklogSweep
+    LIMIT = 50
+    RETRY_AFTER = 14.days
+    Result = Data.define(:examined, :archived, :unverified, :failed, :remaining)
+
+    def self.call(website:, run:, probe: EventDatesProbe, limit: LIMIT)
+      new(website: website, run: run, probe: probe, limit: limit).call
+    end
+
+    def initialize(website:, run:, probe:, limit:)
+      @website, @run, @probe = website, run, probe
+      raise ArgumentError, "Invalid sweep limit" unless limit.is_a?(Integer) && limit.between?(1, LIMIT)
+      @limit = limit
+    end
+
+    def call
+      return nil unless @website.exclude_past_events? && %w[imported imported_with_issues].include?(@run.status)
+      @website.with_lock do
+        # The latest completed inventory is the only authority for identifying
+        # absent URLs. Stale runs must not create historical assumptions.
+        return nil unless @run.id == @website.resource_list_refresh_runs.order(id: :desc).pick(:id)
+        digest = DiscoveryConfiguration.digest(@website)
+        snapshot = @run.details["snapshot"]
+        return nil unless snapshot && DiscoverySnapshot.digest_for(snapshot) == snapshot["digest"] &&
+          snapshot["configuration_digest"] == digest && snapshot["status"] == "complete_capture"
+      end
+
+      excluded_urls = Array(@run.details.dig("snapshot", "candidates")).filter_map { |candidate| candidate["discovered_url"] }
+      pages = @website.webpages.event_pages.public_source_urls.active
+        .where.not(url: excluded_urls).order(:id).to_a
+      evidence = @website.resource_list_date_evidences.where(url: pages.map(&:url)).index_by { |row| [row.url, row.language] }
+      # Never keep cycling through the same unverified URLs while unchecked
+      # backlog candidates remain. Recheck inconclusive candidates later.
+      eligible = pages.reject do |page|
+        row = evidence[[page.url, page.language]]
+        row && row.evidence["historical_backlog"] == true && row.checked_at > RETRY_AFTER.ago
+      end.sort_by do |page|
+        row = evidence[[page.url, page.language]]
+        [row&.checked_at ? 1 : 0, row&.checked_at || Time.at(0), page.id]
+      end
+
+      examined = archived = unverified = failed = 0
+      eligible.first(@limit).each do |page|
+        # Every page gets its own savepoint/transaction. A failure never removes
+        # another page's evidence or changes any ResourceList.
+        begin
+          candidate = DiscoverySnapshot::Candidate.new(language: page.language, discovered_url: page.url,
+            identity_url: nil, fetch_url: page.url, proposed_rdf_uri: page.rdf_uri, context: {}, observations: [])
+          result = @probe.call(website: @website, candidate: candidate)
+          confirmed = HistoricalExclusion.confirmed_past?(result)
+          confirmed &&= !reviewed_or_sibling_future_dates?(page)
+          @website.with_lock do
+            raise "Historical sweep configuration changed" unless @website.exclude_past_events? &&
+              DiscoveryConfiguration.digest(@website) == @run.details.dig("snapshot", "configuration_digest")
+            next unless @website.webpages.event_pages.active.exists?(id: page.id)
+            @website.resource_list_date_evidences.find_or_initialize_by(url: page.url, language: page.language)
+              .update!(configuration_digest: @run.details.dig("snapshot", "configuration_digest"),
+                checked_at: Time.current, status: result.status, dates: result.dates,
+                evidence: result.evidence.to_h.merge(historical_backlog: true))
+            if confirmed
+              HistoricalExclusion.archive!(website: @website, url: page.url, language: page.language,
+                digest: @run.details.dig("snapshot", "configuration_digest"), probe: result)
+              archived += 1
+            else
+              unverified += 1
+            end
+          end
+          examined += 1
+        rescue StandardError => error
+          failed += 1
+          Rails.logger.warn(event: "resource_lists.historical_backlog_page_failed",
+            website_id: @website.id, webpage_id: page.id, error_class: error.class.name)
+          # Persist failure timestamps so a broken Dates DSL cannot starve the
+          # remaining backlog. Do not treat failure as historical evidence.
+          @website.resource_list_date_evidences.find_or_initialize_by(url: page.url, language: page.language)
+            .update!(configuration_digest: @run.details.dig("snapshot", "configuration_digest"),
+              checked_at: Time.current, status: "unavailable", dates: [],
+              evidence: { historical_backlog: true, issue: "evidence_unavailable" })
+        end
+      end
+
+      remaining = [eligible.size - @limit, 0].max
+      Result.new(examined: examined, archived: archived, unverified: unverified, failed: failed, remaining: remaining)
+    end
+
+    private
+
+    def reviewed_or_sibling_future_dates?(page)
+      siblings = @website.webpages.event_pages.where(rdf_uri: page.rdf_uri)
+      rows = Statement.joins(source: :property).where(webpage_id: siblings.select(:id),
+        selected_individual: true, properties: { label: "Dates" }).pluck(:cache, :status, :manual)
+      rows.any? do |cache, status, manual|
+        parsed = SavedEventDates.parse(cache)
+        # A manual Date that cannot be parsed must block archival, as must
+        # any saved future Date on a known sibling.
+        (manual && (!parsed || !status.in?(%w[ok updated]))) ||
+          (parsed && parsed[:date_values].any? { |date| Date.iso8601(date[0, 10]) >= Time.zone.today })
+      end
+    end
+  end
+end
