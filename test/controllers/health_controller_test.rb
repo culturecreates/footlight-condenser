@@ -42,6 +42,19 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health .health-evidence-details:not([open]) [data-health-dimension]", count: 5
   end
 
+  test "confirmed RDF identity collision outranks missing ResourceList caution" do
+    health_event(2, language: "fr", rdf_uri: @page.rdf_uri)
+    report = Health::Assessment.call(website: @site)
+    assert report[:findings].any? { |finding| finding[:dimension] == "consistency" && finding[:sign] == "stop" }
+    assert report[:operational_issues].any? { |issue| issue[:code] == "missing_resource_list_language" && issue[:state] == "caution" }
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-traffic-headline.health-traffic--danger", text: /Recorded serious problems need attention/
+    assert_select "#website-health [data-health-issue='missing_resource_list_language'].health-traffic--caution"
+    assert_select "#website-health .health-hazard--stop", count: 1
+  end
+
   test "traffic light shows missing required location while retaining separately unknown existence" do
     @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
     get website_path(@site)
