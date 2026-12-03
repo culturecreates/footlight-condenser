@@ -23,6 +23,21 @@ class ResourceLists::DiagnosticExtractionTest < ActiveSupport::TestCase
     assert_equal ["2027-03-14"], ResourceLists::DiagnosticExtraction.call(webpage: @page, source: @source)
   end
 
+  test "same-run ResourceList URL context reaches the DSL executor without looking up Statements" do
+    @source.update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    urls = ["https://example.org/en/events/z", "https://example.org/en/events/a"]
+    helper = mock("resource list DSL helper")
+    StatementsHelper.expects(:build_refresh_proxy).returns(helper)
+    helper.expects(:run_dsl).with do |**args|
+      options = args.fetch(:scrape_options)
+      args.fetch(:algorithm) == '%%RL-URL%%;uri="footlight"' &&
+        options.fetch(:rl_urls) == urls && options.fetch(:website_id) == @site.id &&
+        options.fetch(:json_post) == false
+    end.returns(["footlight:diagnostic-extraction_z", "footlight:diagnostic-extraction_a"])
+    assert_equal ["footlight:diagnostic-extraction_z", "footlight:diagnostic-extraction_a"],
+      ResourceLists::DiagnosticExtraction.call(webpage: @page, source: @source, rl_urls: urls)
+  end
+
   test "POST instructions hidden in a library are refused before any DSL execution" do
     DslLibraryEntry.create!(name: "DIAGNOSTIC_POST", body: "post_url=https://example.org/submit")
     @source.update!(algorithm_value: "$$DIAGNOSTIC_POST$$;xpath=//time/@datetime")

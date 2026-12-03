@@ -32,6 +32,75 @@ class ResourceLists::GroupTestTest < ActiveSupport::TestCase
       extractor: ->(_page, source, _fetch) { outputs.fetch(source.property.label) })
   end
 
+  test "URI DSL consumes the exact ordered URL output from this diagnostic run" do
+    @sources.fetch("Webpage URL List").update!(algorithm_value: "url_xpath=//a/@href")
+    @sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    @sources.fetch("RDF Class").update!(algorithm_value: "manual=Event")
+    urls = ["https://example.org/shows/z", "https://example.org/shows/a"]
+    recorded = @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
+
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "Webpage URL List" && !args.key?(:rl_urls)
+    end.returns(urls)
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "URI List" && args[:rl_urls] == urls &&
+        args.fetch(:page_fetch).is_a?(Statements::PageFetch)
+    end.returns(["footlight:qa-calendar-com_z", "footlight:qa-calendar-com_a"])
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "RDF Class" && !args.key?(:rl_urls)
+    end.returns(["Event"])
+
+    result = ResourceLists::GroupTest.call(website: @website)
+    assert_equal "passed", result.status
+    row = result.details.fetch(:pages).first.fetch(:results)
+    assert_equal urls, row.fetch("Webpage URL List").fetch(:values)
+    assert_equal ["footlight:qa-calendar-com_z", "footlight:qa-calendar-com_a"],
+      row.fetch("URI List").fetch(:values)
+    assert_equal recorded, @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
+    assert_equal false, result.details.fetch(:import_authorized)
+  end
+
+  test "URI shortcut is rejected when an existing Event would change RDF identity" do
+    @sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    @sources.fetch("Webpage URL List").update!(algorithm_value: "url_xpath=//a/@href")
+    event_class = RdfsClass.find_or_create_by!(name: "Event")
+    @website.webpages.create!(url: "https://example.org/shows/z", language: "en",
+      rdfs_class: event_class, rdf_uri: "http://kg.footlight.io/resource/qa-calendar-com_legacy-key")
+    before = @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "Webpage URL List"
+    end.returns(["https://example.org/shows/z"])
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "URI List" &&
+        args.fetch(:rl_urls) == ["https://example.org/shows/z"]
+    end.returns(["footlight:qa-calendar-com_z"])
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "RDF Class"
+    end.returns(["Event"])
+
+    tested = ResourceLists::GroupTest.call(website: @website)
+    assert_equal "failed", tested.status
+    assert tested.details.fetch(:errors).any? { |e| e.include?("RDF identity mismatch") }
+    assert_equal before, @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
+    assert_equal false, tested.details.fetch(:import_authorized)
+  end
+
+  test "URI DSL refuses missing URL results instead of using saved Statement cache" do
+    @sources.fetch("URI List").update!(algorithm_value: '%%RL-URL%%;uri="footlight"')
+    @sources.fetch("Webpage URL List").update!(algorithm_value: "url_xpath=//a/@href")
+    before = @list.statements.order(:id).pluck(:id, :cache)
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "Webpage URL List"
+    end.returns([])
+    ResourceLists::DiagnosticExtraction.expects(:call).with do |**args|
+      args.fetch(:source).property.label == "RDF Class"
+    end.returns(["Event"])
+    tested = ResourceLists::GroupTest.call(website: @website)
+    assert_equal "failed", tested.status
+    assert tested.details.fetch(:errors).any? { |error| error.include?("ResourceList URL extraction must pass first") }
+    assert_equal before, @list.statements.order(:id).pluck(:id, :cache)
+  end
+
   test "passing extraction must show nonempty values and not change saved Statements" do
     before = @list.statements.order(:id).pluck(:id, :cache, :cache_refreshed)
     tested = result

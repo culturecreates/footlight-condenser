@@ -341,10 +341,14 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#live-diagnostic-pairing a", text: "French page"
     assert_select "#live-diagnostic-pairing details summary", text: "Technical evidence"
     assert_select "#live-diagnostic-pairing th .pairing-density-switch", text: /Tight/, count: 1
+    assert_select "#live-diagnostic-pairing th .pairing-density-switch[aria-label=?]",
+      "Switch to tight pairing rows", count: 1
     get check_pairing_website_url(site), params: { density: "tight" }
     assert_response :success
     assert_select "#website-check-pairing.pairing-review-page--tight", 1
     assert_select "#live-diagnostic-pairing th .pairing-density-switch", text: /Relaxed/, count: 1
+    assert_select "#live-diagnostic-pairing th .pairing-density-switch[aria-label=?]",
+      "Switch to relaxed pairing rows", count: 1
     assert_select "h2", text: /ResourceList reconciliation/
     assert_includes response.body, "not the saved Statement caches"
     assert_includes response.body, "Import authorized: No"

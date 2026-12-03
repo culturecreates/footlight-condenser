@@ -118,8 +118,8 @@
         </div>
         <% if @live_pairing_table.total_pages > 1 %>
           <p>Page <%= @live_pairing_table.page %> of <%= @live_pairing_table.total_pages %>.
-            <%= link_to "Previous", check_pairing_website_path(@website, page: @live_pairing_table.page - 1, anchor: "live-diagnostic-pairing") if @live_pairing_table.page > 1 %>
-            <%= link_to "Next", check_pairing_website_path(@website, page: @live_pairing_table.page + 1, anchor: "live-diagnostic-pairing") if @live_pairing_table.page < @live_pairing_table.total_pages %></p>
+            <%= link_to "Previous", check_pairing_website_path(@website, page: @live_pairing_table.page - 1, density: (pairing_density == "tight" ? "tight" : nil), anchor: "live-diagnostic-pairing") if @live_pairing_table.page > 1 %>
+            <%= link_to "Next", check_pairing_website_path(@website, page: @live_pairing_table.page + 1, density: (pairing_density == "tight" ? "tight" : nil), anchor: "live-diagnostic-pairing") if @live_pairing_table.page < @live_pairing_table.total_pages %></p>
         <% end %>
       </details>
     </section>
