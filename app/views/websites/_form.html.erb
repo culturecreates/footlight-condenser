@@ -128,10 +128,18 @@
     <%= form.check_box :auto_pair_events %>
     <%= form.label :auto_pair_events, "Automatically pair EN/FR events" %>
     <p>Ordered or keyed proposals require independently matching Dates. Uncertain rows wait in Check pairing; existing RDF owners remain authoritative.</p>
+  </div>
+
+  <div class="field" id="website-historical-exclusion">
+    <h3>Historical Event lifecycle — independent of bilingual pairing</h3>
     <%= form.check_box :exclude_past_events %>
-    <%= form.label :exclude_past_events, "Keep confirmed past events out of discovery" %>
-    <p>Require an explicit past-event status. Missing Dates and archive dates alone never exclude a page.
-      Recheck past-event receipts after seven days or on request. Date problems remain available for review.</p>
+    <%= form.label :exclude_past_events, "Automatically exclude confirmed past Events" %>
+    <p>Uses explicit publisher past-event evidence; missing Dates, a past archive date,
+      or absence from XML alone never authorizes exclusion. Confirmed Events are archived,
+      not deleted. Exclusion receipts are rechecked after seven days.</p>
+    <p>On Place des Arts, each successful discovery refresh also schedules a bounded check
+      of older stored Events absent from the current XML. An enabled refresh schedule is
+      needed for unattended progress; this works even when EN/FR pairing is disabled.</p>
   </div>
 
   <div class="actions">
