@@ -13,15 +13,12 @@ class WebsitesController < ApplicationController
   def refresh_resource_lists
     return redirect_to edit_website_path(@website), alert: "Enable automatic pairing or past-event handling in Website settings first.", status: :see_other unless
       @website.coordinated_resource_list_refresh?
-    previous_run_id = @website.resource_list_refresh_runs.maximum(:id) || 0
     CoordinatedResourceListRefreshJob.perform_later(@website.id)
-    if @website.auto_pair_events?
-      redirect_to check_pairing_website_path(@website, follow_after: previous_run_id),
-        notice: "Event discovery and automatic pairing queued. Any unresolved identities remain available for review.", status: :see_other
-    else
-      redirect_to website_path(@website, anchor: "resource-list-refresh"),
-        notice: "Event discovery queued. Historical exclusion runs automatically when enabled; check this Website for results.", status: :see_other
-    end
+    # Discovery, optional historical exclusion and optional pairing run from
+    # this same queue. Operators return to Website status; pairing audits are
+    # exception drill-downs, not mandatory approval screens.
+    redirect_to website_path(@website, anchor: "resource-list-refresh"),
+      notice: "Event discovery queued. Enabled historical exclusion and pairing run automatically; inspect recorded issues only if needed.", status: :see_other
   end
 
   def retry_resource_list_exclusion
