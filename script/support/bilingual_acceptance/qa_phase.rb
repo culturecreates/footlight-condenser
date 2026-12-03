@@ -122,9 +122,25 @@ Distillator::FetchReplay.with_loader(extractor.method(:loader)) do
   # offline image grouping. Select the cohort using image-derived pairs;
   # independently verified publisher links and full Event Dates remain gates.
   if options[:image_evidence]
+    # The independent evidence file is a diagnostic, not an alternative
+    # ResourceList input. Confirm its proposed image pairs against the actual
+    # saved XML that the importer will execute before constructing the cohort.
+    # Retain every discrepancy explicitly: a missing XML key cannot be
+    # silently converted into pairing authority or a passing full audit.
+    replay_audit = BilingualAcceptance::PrimaryKeyAudit.from_xml(documents: rows + base_rows, oracle: candidates)
+    agreement = BilingualAcceptance::PrimaryKeyAudit.replay_agreement(
+      independent_pairs: image_audit.fetch("pairs"), replay_pairs: replay_audit.fetch("pairs"))
     eligible = pair_rows.select { |row| row["eligible"] }.index_by { |row| [row["en"], row["fr"]] }
-    image_cohort = image_audit.fetch("pairs").filter_map { |pair| eligible[[pair.fetch("en"), pair.fetch("fr")]] }
+    image_cohort = agreement.fetch("agreed").filter_map { |pair| eligible[[pair.fetch("en"), pair.fetch("fr")]] }
       .sort_by { |row| row.fetch("fr") }.first(150)
+    report["image_key_replay_agreement"] = {
+      "status" => agreement.fetch("not_reproduced").empty? ? "PASS" : "INCONCLUSIVE",
+      "independent_unique_pairs" => image_audit.fetch("pairs").size,
+      "replay_unique_pairs" => replay_audit.fetch("pairs").size,
+      "agreed_unique_pairs" => agreement.fetch("agreed").size,
+      "not_reproduced" => agreement.fetch("not_reproduced"),
+      "replay_audit_status" => replay_audit.fetch("status")
+    }
     report["image_key_lifecycle"] = BilingualAcceptance::QaTrial.new(
       site: site, cache: cache, probe: probe, output: File.join(options[:output], "image-key-lifecycle"),
       image_key_mode: true).call(cohort: image_cohort, all_pairs: pair_rows)
@@ -137,7 +153,8 @@ if options[:image_evidence]
   trial = report.dig("image_key_lifecycle", "status")
   report["status"] = if primary == "FAIL" || trial == "FAIL"
     "FAIL"
-  elsif report["status"] == "PASS" && primary == "PASS" && trial == "PASS"
+  elsif report["status"] == "PASS" && primary == "PASS" && trial == "PASS" &&
+      report.dig("image_key_replay_agreement", "status") == "PASS"
     "PASS"
   else
     "INCONCLUSIVE"
