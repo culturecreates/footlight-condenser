@@ -90,9 +90,11 @@ class ResourcesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "index returns 404 if seedurl missing" do
-    get "/websites//resources.json"
-    assert_response :not_found
+  test "missing resource-list seedurl cannot resolve to a website" do
+    # Rack normalizes /websites//resources.json to /websites/resources.json.
+    # With test show_exceptions=:none, the RecordNotFound exception is raised
+    # rather than rendered as the 404 returned by the production middleware.
+    assert_raises(ActiveRecord::RecordNotFound) { get "/websites//resources.json" }
   end
 
   # === URI ===

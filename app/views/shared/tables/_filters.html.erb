@@ -202,7 +202,7 @@ source_id = local_assigns[:source_id]
       <%= hidden_field_tag :sort, sort if sort.present? %>
       <%= hidden_field_tag :direction, direction if direction.present? %>
       <%= hidden_field_tag :per_page, pagination[:per_page] %>
-      <div class="source-filter-grid">
+      <div class="source-filter-grid source-filter-grid--single-row">
         <div>
           <%= label_tag :term, "Search" %>
           <%= text_field_tag :term, filters[:term], autocomplete: "off" %>
@@ -210,6 +210,10 @@ source_id = local_assigns[:source_id]
         <div>
           <%= label_tag :property_id, "Property" %>
           <%= select_tag :property_id, options_from_collection_for_select(Property.order(:label), :id, :label, filters[:property_id]), include_blank: "Any" %>
+        </div>
+        <div>
+          <%= label_tag :rdfs_class, "Class" %>
+          <%= select_tag :rdfs_class, options_for_select([["Any", ""]] + RdfsClass.order(:name).pluck(:name).map { |name| [name, name] }, filters[:rdfs_class]) %>
         </div>
         <div>
           <%= label_tag :language, "Language" %>
@@ -227,11 +231,11 @@ source_id = local_assigns[:source_id]
           <%= label_tag :render_js, "Rendered fetch" %>
           <%= select_tag :render_js, options_for_select([["Any", ""], ["true", "true"], ["false", "false"]], filters[:render_js]) %>
         </div>
+        <div class="sources-filter-actions">
+          <%= submit_tag "Apply filters" %>
+          <%= link_to "Reset filters", sources_path(seedurl: seedurl.presence, per_page: pagination[:per_page]) %>
+        </div>
       </div>
-      <p class="sources-filter-actions">
-        <%= submit_tag "Apply filters" %>
-        <%= link_to "Reset filters", sources_path(seedurl: seedurl.presence, per_page: pagination[:per_page]) %>
-      </p>
     <% end %>
   </details>
 <% elsif view_mode == "parity" %>

@@ -4,6 +4,15 @@ Use this index to select **only the documents relevant to the task**. Files unde
 
 Start with the affected source code and tests. Read the contract relevant to a change, and consult a historical audit only to resolve a specific compatibility question. If a document and executable behavior disagree, investigate the discrepancy rather than silently treating either as proof of intended behavior.
 
+For the combined dynamic ResourceList and bilingual pairing QA work, start with
+[the consolidation status and verification guide](resource-list-pairing-consolidation.md).
+It distinguishes the current integrated capabilities from historical tranche notes
+and from the production discovery/import/repair work that remains unfinished.
+For the opt-in ordinary import path and Place des Arts setup, read
+[coordinated refresh](coordinated-resource-list-refresh.md).
+For the current configured collector, shared candidate contract and remaining
+dependency-ordered TODOs, read [dynamic discovery](dynamic-resource-list-discovery.md).
+
 | When changing… | Read first (as relevant) | Additional references when needed |
 | --- | --- | --- |
 | Wringer-compatible fetches, cache, HTTP/renderer behavior | [Cache compatibility contract](distillator/cache_compatibility_contract.md), [Distillator/Wringer parity](distillator_wringer_parity.md) | [Wringer compatibility matrix](distillator/wringer_compatibility_matrix.md), [Phase 1 readiness](distillator_phase1_wringer_readiness.md) |

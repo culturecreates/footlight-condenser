@@ -15,6 +15,23 @@ class Distillator::WebsiteIndexGroupsTest < ActiveSupport::TestCase
     assert_equal :scheduled, Distillator::WebsiteIndexGroups.category(site("Contest Theatre", "contest-theatre", 1))
   end
 
+  test "QA copies are always Test sites even when named after a real venue" do
+    original = site("Danse Danse", "dansedanse-ca", 15)
+    copy = site("Danse Danse [QA copy]", "dansedansetest-ca", nil)
+    copy.test_copy_of_website_id = 5
+
+    assert_equal :tests, Distillator::WebsiteIndexGroups.category(copy)
+    assert_equal :scheduled, Distillator::WebsiteIndexGroups.category(original)
+
+    groups = Distillator::WebsiteIndexGroups.call([original, copy])
+    assert_equal [original], groups[:scheduled]
+    assert_equal [copy], groups[:tests]
+    assert_empty groups[:unscheduled]
+
+    copy.schedule_every_days = 15
+    assert_equal :tests, Distillator::WebsiteIndexGroups.category(copy)
+  end
+
   test "place and people feeds include the retained Signe Laval feed but not Place des arts" do
     [site("Toronto Places", "nowplayingtoronto-com-places", 90), site("SPEC Artists", "spec-qc-ca-people", nil),
       site("Signé Laval (do NOT delete, keep places/people/orgs)", "signelaval-com", nil)].each do |website|

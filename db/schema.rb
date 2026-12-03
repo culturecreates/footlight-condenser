@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -134,7 +134,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
     t.index ["post_run_id"], name: "index_distillator_site_transitions_on_post_run_id"
     t.index ["pre_run_id"], name: "index_distillator_site_transitions_on_pre_run_id"
     t.index ["website_id"], name: "index_distillator_site_transitions_on_website_id"
-    t.index ["website_id"], name: "one_active_site_transition", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"
+    t.index ["website_id"], name: "one_active_site_transition", unique: true, where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))"
   end
 
   create_table "distillator_transition_batches", force: :cascade do |t|
@@ -218,7 +218,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
     t.jsonb "check_options", default: {}, null: false
     t.jsonb "progress", default: {}, null: false
     t.index ["website_id"], name: "index_distillator_transition_runs_on_website_id"
-    t.index ["website_id"], name: "one_active_transition_run_per_website", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"
+    t.index ["website_id"], name: "one_active_transition_run_per_website", unique: true, where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))"
   end
 
   create_table "dsl_library_entries", force: :cascade do |t|
@@ -294,6 +294,34 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
     t.check_constraint "id = 1", name: "monitoring_settings_singleton"
   end
 
+  create_table "pairing_review_decisions", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "en_url", limit: 2048, null: false
+    t.string "fr_url", limit: 2048
+    t.string "action", limit: 16, null: false
+    t.string "reviewer", limit: 120, null: false
+    t.text "note"
+    t.string "inventory_digest", limit: 64
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "id"], name: "index_pairing_reviews_on_website_and_id"
+    t.index ["website_id"], name: "index_pairing_review_decisions_on_website_id"
+    t.check_constraint "action::text = 'pair'::text AND fr_url IS NOT NULL OR action::text <> 'pair'::text AND fr_url IS NULL", name: "pairing_review_counterpart_required_for_pair"
+    t.check_constraint "action::text = ANY (ARRAY['pair'::character varying::text, 'unpair'::character varying::text, 'automatic'::character varying::text])", name: "pairing_review_action_allowed"
+  end
+
+  create_table "pairing_verification_runs", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "snapshot_digest", limit: 64, null: false
+    t.string "status", limit: 24, null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "id"], name: "index_pairing_verification_runs_latest"
+    t.index ["website_id"], name: "index_pairing_verification_runs_on_website_id"
+    t.check_constraint "status::text = ANY (ARRAY['verified'::character varying::text, 'blocked'::character varying::text, 'inconclusive'::character varying::text])", name: "pairing_verification_run_status_allowed"
+  end
+
   create_table "preprocessing_policies", force: :cascade do |t|
     t.bigint "statement_id", null: false
     t.bigint "website_id", null: false
@@ -352,6 +380,36 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
     t.datetime "updated_at", precision: nil, null: false
   end
 
+  create_table "resource_list_date_evidences", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.text "url", null: false
+    t.string "language", null: false
+    t.string "configuration_digest", null: false
+    t.string "status", null: false
+    t.jsonb "dates", default: [], null: false
+    t.jsonb "evidence", default: {}, null: false
+    t.datetime "checked_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "url", "language"], name: "unique_resource_list_date_evidence", unique: true
+    t.index ["website_id"], name: "index_resource_list_date_evidences_on_website_id"
+  end
+
+  create_table "resource_list_exclusions", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.text "url", null: false
+    t.string "language", null: false
+    t.string "reason", default: "past_event", null: false
+    t.string "configuration_digest", null: false
+    t.jsonb "evidence", default: {}, null: false
+    t.datetime "checked_at", null: false
+    t.datetime "retry_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "url"], name: "index_resource_list_exclusions_on_website_id_and_url", unique: true
+    t.index ["website_id"], name: "index_resource_list_exclusions_on_website_id"
+  end
+
   create_table "resource_list_monitoring_states", force: :cascade do |t|
     t.bigint "webpage_id", null: false
     t.bigint "website_id", null: false
@@ -368,6 +426,30 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
     t.datetime "updated_at", null: false
     t.index ["webpage_id"], name: "index_resource_list_monitoring_states_on_webpage_id", unique: true
     t.index ["website_id"], name: "index_resource_list_monitoring_states_on_website_id"
+  end
+
+  create_table "resource_list_refresh_runs", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "status", default: "running", null: false
+    t.jsonb "details", default: {}, null: false
+    t.text "error_message"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id"], name: "index_resource_list_refresh_runs_on_website_id"
+  end
+
+  create_table "resource_list_test_runs", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "status", default: "queued", null: false
+    t.jsonb "details", default: {}, null: false
+    t.text "error_message"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "id"], name: "index_resource_list_test_runs_latest"
+    t.index ["website_id"], name: "index_resource_list_test_runs_on_website_id"
   end
 
   create_table "search_exceptions", force: :cascade do |t|
@@ -424,6 +506,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
     t.datetime "archive_date", precision: nil
     t.bigint "jsonld_output_id"
     t.bigint "discovery_target_website_id"
+    t.boolean "resource_list_identity_pending", default: false, null: false
+    t.datetime "resource_list_refresh_requested_at"
+    t.datetime "resource_list_refreshed_at"
+    t.string "resource_list_extraction_digest"
+    t.jsonb "resource_list_fetch_evidence", default: {}, null: false
     t.index ["discovery_target_website_id"], name: "index_webpages_on_discovery_target_website_id"
     t.index ["jsonld_output_id"], name: "index_webpages_on_jsonld_output_id"
     t.index ["rdfs_class_id"], name: "index_webpages_on_rdfs_class_id"
@@ -446,10 +533,18 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
     t.string "city"
     t.boolean "monitorable"
     t.string "distillator_mode", default: "legacy", null: false
+    t.string "pairing_verification_mode", default: "fast", null: false
     t.datetime "transition_check_requested_at"
     t.boolean "preferred", default: false, null: false
+    t.bigint "test_copy_of_website_id"
+    t.jsonb "resource_list_refresh_plan", default: {}, null: false
+    t.boolean "auto_pair_events", default: false, null: false
+    t.boolean "exclude_past_events", default: false, null: false
+    t.index "lower((seedurl)::text)", name: "index_websites_on_lower_seedurl_unique", unique: true
     t.index ["distillator_mode"], name: "index_websites_on_distillator_mode"
+    t.index ["test_copy_of_website_id"], name: "index_websites_on_test_copy_of_website_id"
     t.index ["transition_check_requested_at"], name: "index_websites_on_transition_check_requested_at"
+    t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying::text, 'strict'::character varying::text])", name: "website_pairing_verification_mode_allowed"
   end
 
   add_foreign_key "distillator_migration_baselines", "websites", on_delete: :cascade
@@ -465,10 +560,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
   add_foreign_key "distillator_transition_exclusions", "websites"
   add_foreign_key "distillator_transition_runs", "websites"
   add_foreign_key "dsl_library_versions", "dsl_library_entries"
+  add_foreign_key "pairing_review_decisions", "websites"
+  add_foreign_key "pairing_verification_runs", "websites"
   add_foreign_key "preprocessing_runs", "preprocessing_policies"
   add_foreign_key "properties", "rdfs_classes"
+  add_foreign_key "resource_list_date_evidences", "websites"
+  add_foreign_key "resource_list_exclusions", "websites"
   add_foreign_key "resource_list_monitoring_states", "webpages", on_delete: :cascade
   add_foreign_key "resource_list_monitoring_states", "websites", on_delete: :cascade
+  add_foreign_key "resource_list_refresh_runs", "websites"
+  add_foreign_key "resource_list_test_runs", "websites"
   add_foreign_key "search_exceptions", "rdfs_classes"
   add_foreign_key "sources", "properties"
   add_foreign_key "sources", "websites"
@@ -478,4 +579,5 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000300) do
   add_foreign_key "webpages", "rdfs_classes"
   add_foreign_key "webpages", "websites"
   add_foreign_key "webpages", "websites", column: "discovery_target_website_id"
+  add_foreign_key "websites", "websites", column: "test_copy_of_website_id"
 end

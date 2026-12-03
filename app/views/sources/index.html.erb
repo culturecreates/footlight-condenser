@@ -10,6 +10,16 @@
            pagination: @pagination,
            seedurl: @seedurl %>
 
+<% if @website && @filters[:rdfs_class] == "ResourceList" &&
+      (Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?) %>
+  <section class="resource-list-group-actions" id="resource-list-group-actions">
+    <strong>ResourceList diagnostic</strong>
+    <%= button_to "Test ResourceLists", run_resource_list_test_website_path(@website), method: :post %>
+    <%= link_to "Latest group test results", resource_list_test_website_path(@website) %>
+    <small>Read-only extraction. Outputs and errors are recorded separately; no import.</small>
+  </section>
+<% end %>
+
 <%= render "shared/tables/table_shell",
            table_key: :sources,
            records: @sources,

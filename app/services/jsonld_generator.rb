@@ -61,10 +61,10 @@ class JsonldGenerator
   end
 
   def self.load_all_statements(uris)
-    webpages = Webpage.where(rdf_uri: uris)
+    webpages = Webpage.resolved_identity.where(rdf_uri: uris)
 
-    Statement
-      .where(webpage_id: webpages.select(:id), selected_individual: true)
+    Statements::EffectiveSelection.apply(Statement
+      .where(webpage_id: webpages.select(:id), selected_individual: true), strict: true)
       .includes(:webpage)
       .group_by { |s| s.webpage.rdf_uri }
   end
@@ -85,8 +85,8 @@ class JsonldGenerator
 
   # Load all ActiveRecord Statements for a URI that are selected_individual 'true'
   def self.load_uri_statements(rdf_uri)
-    webpages = Webpage.where(rdf_uri: rdf_uri) # A uri may span statements from an english and french webpage
-    statements = Statement.where(webpage_id: webpages, selected_individual: true)
+    webpages = Webpage.resolved_identity.where(rdf_uri: rdf_uri) # A uri may span statements from an english and french webpage
+    statements = Statements::EffectiveSelection.apply(Statement.where(webpage_id: webpages, selected_individual: true), strict: true)
     statements
   end
 

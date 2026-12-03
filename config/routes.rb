@@ -13,6 +13,17 @@ Rails.application.routes.draw do
   resources :websites do
     # API: get /websites 
     member do
+      post :copy_for_qa
+      post :preview_multilingual_pairing
+      get :check_pairing
+      post :run_strict_pairing
+      post :run_resource_list_test
+      post :refresh_resource_lists
+      post :retry_resource_list_exclusion
+      post :retry_resource_list_dates
+      get :resource_list_test
+      post :verify_pairing_date
+      post :review_pairing
       patch :preference
       post :activate_after_review
       post :confirm_cutover

@@ -2,7 +2,21 @@ class Website < ApplicationRecord
   # Rollout modes are website-level production states.
   # They intentionally do not expose Distillator's internal execution naming.
   DISTILLATOR_MODES = %w[legacy shadow active].freeze
+  PAIRING_VERIFICATION_MODES = %w[fast strict].freeze
+  RESOURCE_LIST_PAIRING_MODES = %w[auto natural keyed].freeze
+  RESOURCE_LIST_LANGUAGE_MODES = %w[all single bilingual].freeze
 
+  belongs_to :test_copy_of_website, class_name: "Website", optional: true
+  validates :seedurl, presence: true, uniqueness: { case_sensitive: false }
+
+  # Keep explicit decisions immutable while this website exists; an explicitly
+  # deleted website also removes its scoped QA/operator review journal.
+  has_many :pairing_review_decisions, dependent: :delete_all
+  has_many :pairing_verification_runs, dependent: :delete_all
+  has_many :resource_list_test_runs, dependent: :delete_all
+  has_many :resource_list_refresh_runs, dependent: :delete_all
+  has_many :resource_list_exclusions, dependent: :delete_all
+  has_many :resource_list_date_evidences, dependent: :delete_all
   has_many :transition_exclusions, class_name: "Distillator::TransitionExclusion", dependent: :destroy
   has_many :transition_runs, class_name: "Distillator::TransitionRun", dependent: :destroy
   has_many :webpages, dependent: :destroy
@@ -19,6 +33,94 @@ class Website < ApplicationRecord
   validates :graph_name, presence: true, format: { with: /\Ahttp.*\..*\w\z/ } # must start with http, contain a "." and not end with "/"
   validates :default_language, inclusion: { in: %w(en fr) }
   validates :distillator_mode, inclusion: { in: DISTILLATOR_MODES }
+  validates :pairing_verification_mode, inclusion: { in: PAIRING_VERIFICATION_MODES }
+  validate :validate_resource_list_refresh_plan
+
+  # ActiveRecord postpones Hash-valued attributes (including a JSONB plan)
+  # until after scalar attributes. Apply the virtual mode last so a form or
+  # update! supplying both values cannot silently discard the mode change.
+  def assign_attributes(attributes)
+    return super unless attributes.respond_to?(:key?)
+    pairing_key = attributes.key?("resource_list_pairing_mode") ? "resource_list_pairing_mode" : :resource_list_pairing_mode
+    if attributes.key?(pairing_key)
+      pairing_mode = attributes[pairing_key]
+      assign_attributes(attributes.except(pairing_key))
+      self.resource_list_pairing_mode = pairing_mode
+      return
+    end
+    mode_key = if attributes.key?("resource_list_language_mode")
+      "resource_list_language_mode"
+    elsif attributes.key?(:resource_list_language_mode)
+      :resource_list_language_mode
+    end
+    return super unless mode_key
+
+    mode = attributes[mode_key]
+    super(attributes.except(mode_key))
+    self.resource_list_language_mode = mode
+  end
+
+  # Store the reversible language switch alongside the reviewed per-list plan.
+  # The original list configurations remain present even in single-language mode.
+  def resource_list_language_mode
+    resource_list_refresh_plan.is_a?(Hash) ? resource_list_refresh_plan.fetch("__language_mode", "all") : "all"
+  end
+
+  def resource_list_language_mode=(mode)
+    # Do not disguise invalid JSON submitted in the adjacent plan editor.
+    return unless resource_list_refresh_plan.is_a?(Hash)
+    data = resource_list_refresh_plan.deep_dup
+    mode == "all" ? data.delete("__language_mode") : data["__language_mode"] = mode
+    self.resource_list_refresh_plan = data
+  end
+
+  def active_resource_list_language?(language)
+    case resource_list_language_mode
+    when "single" then language == default_language
+    when "bilingual" then %w[en fr].include?(language)
+    else true
+    end
+  end
+
+  def resource_list_pairing_mode
+    return "auto" unless resource_list_refresh_plan.is_a?(Hash)
+    # Retain the correspondence contract of previously saved explicit plans.
+    resource_list_refresh_plan.fetch("__pairing_mode") { resource_list_refresh_plan.keys.any? { |id| id.match?(/\A\d+\z/) } ? "keyed" : "auto" }
+  end
+
+  def resource_list_pairing_mode=(mode)
+    return unless resource_list_refresh_plan.is_a?(Hash)
+    self.resource_list_refresh_plan = resource_list_refresh_plan.merge("__pairing_mode" => mode)
+  end
+
+  def coordinated_resource_list_refresh?
+    auto_pair_events? || exclude_past_events? || resource_list_language_mode != "all" ||
+      (resource_list_refresh_plan.is_a?(Hash) && resource_list_refresh_plan.keys.any? { |id| id.match?(/\A\d+\z/) })
+  end
+
+  def resource_list_refresh_plan=(value)
+    super(value.is_a?(String) ? JSON.parse(value.presence || "{}") : value)
+  rescue JSON::ParserError
+    super(value)
+  end
+
+  def validate_resource_list_refresh_plan
+    unless RESOURCE_LIST_LANGUAGE_MODES.include?(resource_list_language_mode)
+      errors.add(:resource_list_language_mode, "must be all, single or bilingual")
+      return
+    end
+    unless RESOURCE_LIST_PAIRING_MODES.include?(resource_list_pairing_mode)
+      errors.add(:resource_list_pairing_mode, "must be auto, natural or keyed")
+      return
+    end
+    return if resource_list_refresh_plan.is_a?(Hash) && (resource_list_refresh_plan.keys - %w[__language_mode __pairing_mode]).empty? && !coordinated_resource_list_refresh?
+    if resource_list_language_mode == "bilingual" && !auto_pair_events?
+      errors.add(:auto_pair_events, "must be enabled for bilingual ResourceList mode")
+    end
+    ResourceLists::DynamicDiscoveryPlan.parse(website: self, raw: resource_list_refresh_plan)
+  rescue ResourceLists::DynamicDiscoveryPlan::Invalid => error
+    errors.add(:resource_list_refresh_plan, error.message)
+  end
 
   before_save :default_values
   before_validation :auto_set_monitorable
@@ -26,6 +128,10 @@ class Website < ApplicationRecord
   def default_values
     self.default_language ||= 'en'
     self.distillator_mode ||= "legacy"
+  end
+
+  def strict_pairing_verification?
+    pairing_verification_mode == "strict"
   end
 
   def distillator_fetch_mode
@@ -93,6 +199,8 @@ class Website < ApplicationRecord
 
   # These are the persisted prerequisites the refresh scheduler can act on.
   def refresh_scheduled?
+    return false if test_copy_of_website_id.present?
+
     schedule_every_days.to_i.positive? && schedule_time.present? && last_refresh.present?
   end
 

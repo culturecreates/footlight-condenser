@@ -218,6 +218,8 @@ class SourcesController < ApplicationController
   def source_index_quick_filters
     [
       { label: "Website defaults", params: Sources::IndexQuery::WEBSITE_DEFAULTS.merge(seedurl: @seedurl).compact_blank },
+      { label: "ResourceList", params: { seedurl: @seedurl, rdfs_class: "ResourceList", selected: "true",
+        per_page: @pagination[:per_page] }.compact_blank },
       { label: "Alternatives", params: quick_filter_params(selected: "false") },
       { label: "Rendered fetch", params: quick_filter_params(render_js: "true") },
       { label: "Auto review", params: quick_filter_params(auto_review: "true") }

@@ -10,6 +10,8 @@ module Distillator
       redirect_to distillator_shadow_report_site_path(@website), alert: error.message
     rescue ActiveRecord::RecordNotUnique
       redirect_to distillator_shadow_report_site_path(@website), alert: "This URL is already excluded"
+    rescue ActiveRecord::RecordNotFound
+      head :not_found
     end
 
     def update

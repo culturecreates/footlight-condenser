@@ -1,0 +1,50 @@
+<section class="pairing-progress" aria-label="Pairing workflow progress">
+  <div class="pairing-progress__heading">
+    <div>
+      <h2>Discovery, extraction and pairing</h2>
+      <p class="pairing-review-muted">
+        <% if progress.latest_run %>
+          Run #<%= progress.latest_run.id %> · started <%= progress.latest_run.created_at %>
+          <% if progress.latest_run.completed_at %> · import step ended <%= progress.latest_run.completed_at %><% end %>
+        <% else %>
+          No coordinated discovery has run for this website.
+        <% end %>
+      </p>
+    </div>
+    <span class="operator-status operator-status--<%= awaiting_run ? "running" : progress.tone %>" data-workflow-state="<%= awaiting_run ? "queued" : progress.status %>"><%= awaiting_run ? "Waiting for new discovery worker" : progress.label %></span>
+  </div>
+
+  <% if progress.summary.progress_run && progress.summary.progress_run != progress.latest_run %>
+    <p class="pairing-review-muted">The counters below refer to the last saved import (run #<%= progress.summary.progress_run.id %>); the new run has not recorded an acquisition snapshot yet.</p>
+  <% end %>
+  <div class="pairing-progress__metrics">
+    <div><span>URLs discovered</span><strong><%= progress.discovered.nil? ? "—" : progress.discovered %></strong></div>
+    <div><span>Event webpages acquired</span><strong><%= progress.acquired.nil? ? "—" : progress.acquired %></strong></div>
+    <div><span>Extracted since request</span><strong><%= progress.refreshed.nil? ? "—" : "#{progress.refreshed} / #{progress.acquired}" %></strong></div>
+    <div><span>Resolved EN/FR identities</span><strong><%= progress.paired.nil? ? "—" : progress.paired %></strong></div>
+    <div><span>Pending identities (site)</span><strong><%= progress.pending %></strong></div>
+    <div><span>Held URLs (run)</span><strong><%= progress.held.nil? ? "—" : progress.held %></strong></div>
+  </div>
+
+  <% if progress.acquired.to_i.positive? && !progress.refreshed.nil? %>
+    <label class="pairing-progress__extraction-label" for="pairing-extraction-progress">Event extraction: <%= progress.refreshed %> of <%= progress.acquired %> acquired webpages refreshed</label>
+    <progress id="pairing-extraction-progress" value="<%= progress.refreshed %>" max="<%= progress.acquired %>"></progress>
+  <% end %>
+  <% if progress.outstanding.to_i.positive? %>
+    <p class="pairing-review-muted"><%= progress.outstanding %> refresh requests still outstanding. A failed Event job may require attention in the job queue.</p>
+  <% end %>
+  <% if progress.latest_run&.error_message.present? %>
+    <p role="alert" class="website-workflow__error"><%= progress.latest_run.error_message %></p>
+  <% end %>
+  <% if progress.last_success && progress.last_success != progress.latest_run %>
+    <p class="pairing-review-muted">The last completed import is run #<%= progress.last_success.id %>; an incomplete or failed newer attempt does not erase its results.</p>
+  <% end %>
+  <% if progress.warning_count.positive? %>
+    <p class="pairing-review-muted"><%= progress.warning_count %> extracted-data pairing warnings recorded in the last completed import.</p>
+  <% end %>
+  <% if awaiting_run %><p class="pairing-review-muted">The job was queued. The next run will appear when its worker starts; no Event data is changed by viewing this report.</p><% end %>
+  <% if !awaiting_run && progress.finished? && progress.latest_run %>
+    <p class="pairing-review-muted">This run's saved progress is available whenever you return. <%= link_to "Reload the full pairing audit and exceptions", check_pairing_website_path(website, status_filter: "needs_review", anchor: "pairing-audit-results") %>.</p>
+  <% end %>
+  <p class="pairing-review-muted">Discovery, extracted evidence and RDF assignment are separate steps. A completed import does not prove the Event data is correct; property-based automatic refinement is not active yet.</p>
+</section>

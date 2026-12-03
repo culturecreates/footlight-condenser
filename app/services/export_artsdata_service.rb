@@ -73,6 +73,7 @@ class ExportArtsdataService
       .where(
         websites: { seedurl: @seedurl },
         webpages: {
+          resource_list_identity_pending: false,
           archive_date: [(Time.zone.now - 3000.years)..(Time.zone.now + 3000.years)],
           rdfs_class_id: event_class_id
         }

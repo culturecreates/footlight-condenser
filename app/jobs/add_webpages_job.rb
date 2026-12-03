@@ -8,7 +8,7 @@ class AddWebpagesJob < ApplicationJob
   WEBPAGE_URL_LIST_LABEL = 'Webpage URL List'
   InvalidResourceListError = Class.new(StandardError)
 
-  def perform(webpage_id_or_url, selected_only: false, refresh_new: true, expected_discovery: nil, monitoring_observation: nil)
+  def perform(webpage_id_or_url, selected_only: false, refresh_new: true, expected_discovery: nil, monitoring_observation: nil, verified_pairing_run_id: nil)
     webpages = Webpage.includes(:website)
     webpage = if webpage_id_or_url.is_a?(Integer)
       webpages.find_by(id: webpage_id_or_url)
@@ -38,6 +38,24 @@ class AddWebpagesJob < ApplicationJob
     end
 
     rdfs_class_name = discovery.class_name
+    # Strict verification is diagnostic evidence, not import authorization.
+    # Keep the old keyword accepted for already-queued jobs, but never use its
+    # run ID as a substitute for the unfinished manifest/completeness gate.
+    target_website = webpage.discovery_target_website || webpage.website
+    if rdfs_class_name == "Event" && target_website.coordinated_resource_list_refresh? &&
+        !target_website.active_resource_list_language?(webpage.language)
+      logger.info(event: "resource_list.discovery_skipped", reason: "language_inactive",
+        webpage_id: webpage.id, website_id: target_website.id)
+      return []
+    end
+    coordinated_snapshot_only = target_website.coordinated_resource_list_refresh? && expected_discovery.present?
+    if rdfs_class_name == "Event" && target_website.coordinated_resource_list_refresh?
+      return ResourceLists::CoordinatedRefresh.call(website: target_website) unless coordinated_snapshot_only
+    end
+    if rdfs_class_name == "Event" && target_website.strict_pairing_verification? && !coordinated_snapshot_only
+      raise InvalidResourceListError,
+        "Strict pairing requires a verified bilingual Dates snapshot and a separately authorized import manifest; diagnostic runs cannot authorize import"
+    end
     statements = webpage.statements.includes(source: :property)
     if selected_only
       statements = statements.joins(:source).where(selected_individual: true, sources: { selected: true, website_id: webpage.website_id })
@@ -75,7 +93,24 @@ class AddWebpagesJob < ApplicationJob
       end
 
       urls.each_with_index do |webpage_url, index|
-        next if Webpage.exists?(url: webpage_url, website: target)
+        existing = Webpage.lock.find_by(url: webpage_url, website: target)
+        # A ResourceList's proposed URI is only used for a NEW Webpage.
+        # Existing ones retain their stored identity, including when a
+        # bilingual QA copy uses a different URI List key.
+        if existing && (existing.rdfs_class_id != rdfs_class.id || existing.language != webpage.language)
+          raise InvalidResourceListError, "Existing URL has a different RDF class or language"
+        end
+        if target.test_copy_of_website_id.present?
+          expected_prefix = "http://kg.footlight.io/resource/#{target.seedurl}_"
+          identity = existing ? existing.rdf_uri : rdf_uris[index]
+          unless identity.is_a?(String) && identity.start_with?(expected_prefix)
+            raise InvalidResourceListError, "QA ResourceList contains RDF URIs outside the copied website namespace"
+          end
+        end
+        next if existing
+        if coordinated_snapshot_only
+          raise InvalidResourceListError, "Complete coordinated import and review held candidates before transition reconciliation"
+        end
 
         created_pages << Webpage.create!(
           url: webpage_url,
@@ -93,7 +128,7 @@ class AddWebpagesJob < ApplicationJob
     end
     return created_pages.map(&:id) unless refresh_new
 
-    created_pages.each { |page| RefreshWebpageJob.perform_later(linked ? page.id : page.url) }
+    created_pages.each { |page| RefreshWebpageJob.perform_later(page.id) }
   rescue StandardError => error
     if monitoring_observation
       Monitoring::ResourceListRefresh.failed(webpage, scheduled_at: Time.iso8601(monitoring_observation.fetch(:scheduled_at)),

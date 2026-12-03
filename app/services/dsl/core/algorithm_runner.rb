@@ -1,4 +1,5 @@
 require "stringio"
+require "uri"
 module Dsl
   module Core
     class AlgorithmRunner
@@ -6,7 +7,7 @@ module Dsl
 
     HALT = Object.new
     CONTRACT_VERSION = "production_append_v1".freeze
-    SNAPSHOT_READ_ONLY_STEPS = %w[xpath xpath_sanitize if_xpath unless_xpath css manual time_zone].freeze
+    SNAPSHOT_READ_ONLY_STEPS = %w[xpath url_xpath xpath_sanitize if_xpath unless_xpath css manual time_zone].freeze
 
     StepTrace = Struct.new(
       :step,
@@ -27,6 +28,7 @@ module Dsl
       @render_js   = ctx[:render_js]
       @scrape_opts = ctx[:scrape_options] || {}
       @page_fetch  = @scrape_opts[:page_fetch]
+      @raw_url_order_capture = @scrape_opts[:raw_url_order_capture]
       @scrape_opts = @scrape_opts.except(:page_fetch) if @page_fetch
       @tracer      = ctx[:tracer]
       @mode        = ctx[:mode] || @scrape_opts[:mode] || @scrape_opts["mode"]
@@ -308,12 +310,16 @@ module Dsl
         new_url = resolve_url_only(code, arr, step: 'api')
         return new_url if abort_structure?(new_url)
 
+        @page_fetch&.before_fetch&.call(new_url)
         begin
           data = HTTParty.get(new_url)
         ensure
           if (observation = @page_fetch&.observation)
             code = data&.code
-            result = { status: (code.to_i.in?(200..299) ? :ok : :abort), body: data&.body, http_code: code }
+            result = { status: (code.to_i.in?(200..299) ? :ok : :abort), body: data&.body, http_code: code,
+              headers: (data.headers if data.respond_to?(:headers)), wringer: { source_fetched_at: Time.current.iso8601(6), cache_hit: false, backend: "api" } }
+            @page_fetch.record_response(new_url, result)
+            @page_fetch.after_fetch&.call(result)
             observation.observe(Statements::FetchProvenance.document(new_url, result), primary: false)
           end
         end
@@ -321,11 +327,40 @@ module Dsl
 
         JSON.parse(data.body)
 
+      when 'url_xpath'
+        matches = execute_xpath(code)
+        return matches if abort_structure?(matches)
+
+        capture_raw_url_order(code, matches)
+        append_results(arr, normalize_event_urls(matches))
+
+      when '%%RL-URL%%'
+        urls = @scrape_opts[:rl_urls] || @scrape_opts['rl_urls']
+        raise ArgumentError, 'ResourceList URL Source results are unavailable' unless urls.is_a?(Array)
+        raise ArgumentError, '%%RL-URL%% must be the first DSL step' unless arr.empty?
+        urls.dup
+
+      when 'uri'
+        raise ArgumentError, 'Only uri="footlight" is supported' unless code.to_s.strip.delete('"\'') == 'footlight'
+        website = @scrape_opts[:website] || @scrape_opts['website']
+        seedurl = website&.seedurl || @scrape_opts[:seedurl] || @scrape_opts['seedurl']
+        raise ArgumentError, 'Website seedurl required for Footlight URIs' if seedurl.to_s.empty?
+        keys = @scrape_opts[:rl_identity_keys] || @scrape_opts['rl_identity_keys']
+        raise ArgumentError, 'URI keys must align with URLs' if keys && (!keys.is_a?(Array) || keys.size != arr.size)
+        arr.each_with_index.map do |event_url, index|
+          key = keys ? keys[index] : footlight_event_key(event_url)
+          # Preserve URL-encoded slugs verbatim, including established RDF
+          # identities such as chef-d-%C5%93uvre. Reject malformed escapes.
+          raise ArgumentError, 'Missing Footlight identity key' unless Distillator::FootlightIdentityKey.valid?(key)
+          "footlight:#{seedurl}_#{key}"
+        end
+
       when 'xpath'
         matches = execute_xpath(code)
         return matches if abort_structure?(matches)
 
         @current_xpath_matches = matches
+        capture_raw_url_order(code, matches)
         append_results(arr, matches)
 
       when 'xpath_sanitize'
@@ -391,6 +426,22 @@ module Dsl
         @json = Thread.current[:dsl_json]
 
         result
+
+      when 'get_sorted_calendars'
+        # Explicit QA-only shared bilingual context. This step never fetches or
+        # performs positional joins: the coordinator validates both languages
+        # before the first per-language value can be read.
+        context = @scrape_opts[:keyed_calendar_context]
+        website = @scrape_opts[:website]
+        unless context.is_a?(ResourceLists::DanseDanseKeyedQaRefresh::Context) &&
+            website&.persisted? && website.id == context.website_id &&
+            website.seedurl == "dansedansetest-ca" &&
+            website.test_copy_of_website&.seedurl == "dansedanse-ca"
+          return abort_update(error: "Keyed bilingual calendar context is missing or unauthorized",
+            error_type: "KeyedCalendarContextError", step: 'get_sorted_calendars')
+        end
+        kind, language = code.to_s.split(",", 2).map(&:strip)
+        context.read(kind, language)
 
       when 'manual'
         [code]
@@ -500,6 +551,47 @@ module Dsl
 
       apply_html_result(result)
       arr
+    end
+
+    # An observation-only side channel: Nokogiri preserves the document order
+    # of the href nodes, before the next Ruby step can sort/filter/reconcile
+    # them. A DSL may visit several calendar pages (Danse Danse: EN then FR).
+    # Keep the page URL of each XPath; the Statement refresh selects the
+    # observation for its own ResourceList page without changing DSL results.
+    def capture_raw_url_order(code, matches)
+      capture = @raw_url_order_capture
+      return unless capture.is_a?(Hash)
+      return unless code.to_s.strip.match?(%r{/@href\s*\z})
+      return unless matches.is_a?(Array)
+
+      observations = (capture[:observations] ||= [])
+      if observations.size >= ResourceLists::ObservedUrlOrder::MAX_PAGES ||
+          matches.size > ResourceLists::ObservedUrlOrder::MAX_URLS
+        capture[:overflow] = true
+        return
+      end
+
+      observations << { source_url: @url, xpath: code.to_s,
+        hrefs: matches.map(&:to_s) }
+    end
+
+    def normalize_event_urls(hrefs)
+      base = @page.at_xpath("//base[@href]")&.[]("href") if @page.respond_to?(:at_xpath)
+      document_base = URI.join(@url, base.to_s).to_s if base.present?
+      document_base ||= @url
+      hrefs.map do |href|
+        uri = URI.join(document_base, href.to_s.strip)
+        raise ArgumentError, "Non-HTTP event URL: #{href}" unless %w[http https].include?(uri.scheme) && uri.host && uri.userinfo.nil?
+        uri.to_s
+      end.uniq # Ruby uniq keeps first occurrence and original website order.
+    end
+
+    def footlight_event_key(url)
+      uri = URI.parse(url.to_s)
+      raise ArgumentError, "Invalid event URL: #{url}" unless %w[http https].include?(uri.scheme) && uri.host && uri.userinfo.nil?
+      key = uri.path.to_s.split("/").reject(&:empty?).last
+      raise ArgumentError, "Cannot derive event identity from #{url}" if key.blank?
+      key
     end
 
     def execute_xpath(code)
@@ -640,12 +732,15 @@ module Dsl
     end
 
     def fetch_result_for(url:, render_js:, scrape_options:, observe: true)
+      @page_fetch&.before_fetch&.call(url)
       options, log_context = sanitized_scrape_options(scrape_options)
       result = if use_wringer_compatibility_client?(options)
         wringer_client.fetch(url: url, render_js: render_js, scrape_options: options)
       else
         fetch_result_from_cache(url: url, render_js: render_js, scrape_options: options, log_context: log_context)
       end
+      @page_fetch&.record_response(url, result)
+      @page_fetch&.after_fetch&.call(result)
       if @page_fetch && (!observe || @page_fetch.observation)
         provenance = Statements::FetchProvenance.document(url, result)
         @page_fetch.observation&.observe(provenance, primary: false) if observe
@@ -829,6 +924,11 @@ module Dsl
 
     def use_wringer_compatibility_client?(scrape_options)
       options = scrape_options.respond_to?(:symbolize_keys) ? scrape_options.symbolize_keys : {}
+      # Never bypass the QA-scoped cache and native fetch path. The fetch store
+      # will reject an explicit legacy client; QA DSL requests always stay local.
+      return false if Distillator::QaFetchIsolation.website_id(
+        website: options[:website], website_id: options[:website_id], log_context: options[:log_context]
+      )
       Distillator::BooleanParam.parse(options[:wringer_compatibility] || options["wringer_compatibility"]) == true
     end
 

@@ -50,6 +50,12 @@ done
 [[ -z "${PGHOST:-}" || "$PGHOST" == "$SOCKET" ]] || {
   echo 'Refusing nonlocal PGHOST.' >&2; exit 2;
 }
+# libpq prioritizes hostaddr over host (including a Unix-socket PGHOST).
+# Reject inherited remote addressing before ANY psql/sudo/Rails operations,
+# including destructive --reset, and scrub even an empty inherited variable.
+[[ -z "${PGHOSTADDR:-}" ]] || {
+  echo 'Refusing PGHOSTADDR: this runner requires a local Unix-socket connection.' >&2; exit 2;
+}
 [[ -z "${PGUSER:-}" || "$PGUSER" == "$(id -un)" ]] || {
   echo 'Refusing unexpected PGUSER.' >&2; exit 2;
 }
@@ -67,15 +73,15 @@ SCHEMA_VERSION="$(sed -nE 's/^ActiveRecord::Schema\[[^]]+\]\.define\(version: ([
 [[ "$SCHEMA_VERSION" =~ ^[0-9]{14}$ ]] || { echo 'Cannot read schema version.' >&2; exit 2; }
 
 psql_test() {
-  env -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE psql -X -v ON_ERROR_STOP=1 \
+  env -u PGHOSTADDR -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE psql -X -v ON_ERROR_STOP=1 \
     -h "$SOCKET" -p "$PORT" -U "$OWNER" -d "$DB" "$@"
 }
 psql_admin() {
-  sudo -u postgres psql -X -v ON_ERROR_STOP=1 \
+  env -u PGHOSTADDR sudo -u postgres psql -X -v ON_ERROR_STOP=1 \
     -h "$SOCKET" -p "$PORT" -U postgres -d postgres "$@"
 }
 rails_test_env() {
-  env -u DATABASE_URL -u TEST_DATABASE_URL -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
+  env -u PGHOSTADDR -u DATABASE_URL -u TEST_DATABASE_URL -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
     RAILS_ENV=test DISABLE_SPRING=1 PGHOST="$SOCKET" PGPORT="$PORT" PGUSER="$OWNER" \
     SCHEMA="$PWD/db/schema.rb" CONDENSER_LOCAL_TEST_DB="$DB" \
     "FOOTLIGHT-CONDENSER-DB_TEST=$DB" "FOOTLIGHT_CONDENSER_DB_TEST=$DB" "$@"
@@ -117,7 +123,7 @@ if [[ "$MODE" == reset ]]; then
   echo "DESTRUCTIVE --reset explicitly requested: deleting ONLY $DB on port $PORT" >&2
   psql_admin -c "DROP DATABASE IF EXISTS \"$DB\";"
   psql_admin -c "CREATE DATABASE \"$DB\" OWNER \"$OWNER\" TEMPLATE template0;"
-  sudo -u postgres psql -X -v ON_ERROR_STOP=1 -h "$SOCKET" -p "$PORT" -U postgres -d "$DB" \
+  env -u PGHOSTADDR sudo -u postgres psql -X -v ON_ERROR_STOP=1 -h "$SOCKET" -p "$PORT" -U postgres -d "$DB" \
     -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;'
   rails_test_env bin/rails db:schema:load
   psql_test -c \

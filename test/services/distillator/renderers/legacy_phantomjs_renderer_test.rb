@@ -9,15 +9,22 @@ class Distillator::Renderers::LegacyPhantomjsRendererTest < ActiveSupport::TestC
     ENV["PHANTOMJS_API_KEY"] = @old_api_key
   end
 
-  test "builds wringer-compatible phantomjs request url" do
+  test "encodes the complete renderer request while preserving filters and iframe mode" do
     ENV["PHANTOMJS_API_KEY"] = "secret"
+    target = "https://example.com/page?page=2&typeevenement%5B%5D=389&typeevenement%5B%5D=252&category=theatre%20jeunesse"
 
-    url = Distillator::Renderers::LegacyPhantomjsRenderer.request_url(url: "https://example.com/page", iframe: true)
-
-    assert_equal(
-      "https://phantomjscloud.com/api/browser/v2/secret/?request={url:%22https://example.com/page%22,renderType:%22html%22,outputAsJson:true,requestSettings:{ignoreImages:true, waitInterval:2500 }}",
-      url
-    )
+    [false, true].each do |iframe|
+      url = URI.parse(Distillator::Renderers::LegacyPhantomjsRenderer.request_url(url: target, iframe: iframe))
+      assert_equal "https", url.scheme
+      assert_equal "phantomjscloud.com", url.host
+      assert_equal "/api/browser/v2/secret/", url.path
+      params = URI.decode_www_form(url.query)
+      assert_equal ["request"], params.map(&:first), "target filters must remain inside the renderer request"
+      assert_equal({
+        "url" => target, "renderType" => "html", "outputAsJson" => iframe,
+        "requestSettings" => { "ignoreImages" => true, "waitInterval" => 2500 }
+      }, JSON.parse(params.first.last))
+    end
   end
 
   test "extracts first child iframe html from phantomjs json payload" do
