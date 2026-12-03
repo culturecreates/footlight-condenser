@@ -8,3 +8,20 @@
 .health-hazard--caution { border-color: #927333; }
 #health-diagnostic-result pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .health-dimensions th, .health-dimensions td { padding: .3rem; font-size: .9em; } }
+
+/* Operational traffic lights: scoped to observed evidence, not certification. */
+.health-traffic-headline { display: grid; gap: .3rem; margin: .75rem 0; padding: .55rem .75rem; border-inline-start: .3rem solid; }
+.health-traffic-headline span { font-size: .86rem; color: var(--operator-muted, inherit); }
+.health-traffic-items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; margin: .8rem 0; }
+.health-traffic-item { display: flex; flex-direction: column; gap: .3rem; min-width: 0; padding: .65rem .7rem; border: 1px solid var(--border-color, #8888); border-inline-start: .3rem solid; border-radius: .3rem; }
+.health-traffic-item span { font-size: .85rem; line-height: 1.4; }
+.health-traffic--good { border-inline-start-color: var(--operator-ready, #25845e); }
+.health-traffic--caution { border-inline-start-color: var(--operator-review, #bc7c20); }
+.health-traffic--danger { border-inline-start-color: var(--operator-blocked, #be3645); }
+.health-traffic--neutral { border-inline-start-color: var(--operator-muted, #7c858c); }
+.health-evidence-details { margin: .7rem 0; }
+.health-evidence-details > summary { cursor: pointer; }
+.health-detail-hint { color: var(--operator-muted, inherit); }
+.health-hazard--danger { border-color: var(--operator-blocked, #be3645); }
+.health-hazard--caution { border-color: var(--operator-review, #bc7c20); }
+@media (max-width: 720px) { .health-traffic-items { grid-template-columns: 1fr; } }
