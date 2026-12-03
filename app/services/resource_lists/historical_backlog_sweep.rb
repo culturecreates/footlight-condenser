@@ -2,13 +2,14 @@
 
 module ResourceLists
   # Bounded follow-up to a *completed* ordinary discovery run. It only examines
-  # active Event webpages absent from that run's source inventory; pairing,
+  # active Event webpages and previously policy-archived pages absent from
+  # that run's source inventory; pairing,
   # RDF ownership and selected ResourceList Statements are never changed.
   class HistoricalBacklogSweep
     LIMIT = 50
     MAX_DURATION = 3.minutes
     RETRY_AFTER = 14.days
-    SCOPE = "unlisted_active_events"
+    SCOPE = "unlisted_active_or_policy_archived_events"
     Result = Data.define(:examined, :archived, :unverified, :failed, :remaining)
 
     def self.supported?(website)
@@ -63,8 +64,11 @@ module ResourceLists
       end
 
       discovered_urls = Array(@run.details.dig("snapshot", "candidates")).filter_map { |candidate| candidate["discovered_url"] }
-      pages = @website.webpages.event_pages.public_source_urls.active
-        .where.not(url: discovered_urls).order(:id).to_a
+      scope = @website.webpages.event_pages.public_source_urls.where.not(url: discovered_urls)
+      # Ordinary archived pages are never candidates. Only a past-event
+      # exclusion receipt authorizes revisiting a policy-archived URL.
+      policy_urls = @website.resource_list_exclusions.where(reason: "past_event").select(:url)
+      pages = scope.active.or(scope.archived.where(url: policy_urls)).order(:id).to_a
         .select { |page| @website.active_resource_list_language?(page.language) }
       evidence = @website.resource_list_historical_checks.where(webpage_id: pages.map(&:id)).index_by(&:webpage_id)
       # Backlog audit timestamps never alter ResourceListDateEvidence (used by
@@ -72,10 +76,11 @@ module ResourceLists
       eligible = pages.reject do |page|
         row = evidence[page.id]
         row && row.configuration_digest == @run.details.dig("snapshot", "configuration_digest") &&
-          row.checked_at > RETRY_AFTER.ago
+          row.checked_at > RETRY_AFTER.ago && row.evidence.to_h["retry_requested_at"].blank?
       end.sort_by do |page|
         row = evidence[page.id]
-        [row&.checked_at ? 1 : 0, row&.checked_at || Time.at(0), page.id]
+        [row&.evidence.to_h&.dig("retry_requested_at").present? ? -1 : (row&.checked_at ? 1 : 0),
+          row&.checked_at || Time.at(0), page.id]
       end
 
       examined = archived = unverified = failed = 0
@@ -91,11 +96,15 @@ module ResourceLists
           raise ArgumentError, "Historical probe returned no usable result" unless
             result && %w[dated undated].include?(result.status.to_s)
           confirmed = HistoricalExclusion.confirmed_past?(result)
+          future_dates = result.status.to_s == "dated" &&
+            Array(result.dates).any? { |date| Date.iso8601(date.to_s[0, 10]) >= Time.zone.today }
           @website.with_lock do
             raise "Historical sweep configuration changed" unless @website.exclude_past_events? &&
               @run.id == @website.resource_list_refresh_runs.order(id: :desc).pick(:id) &&
               DiscoveryConfiguration.digest(@website) == @run.details.dig("snapshot", "configuration_digest")
-            next unless @website.webpages.event_pages.active.exists?(id: page.id)
+            active = @website.webpages.event_pages.active.exists?(id: page.id)
+            receipt = @website.resource_list_exclusions.find_by(url: page.url, reason: "past_event")
+            next unless active || (receipt && @website.webpages.event_pages.archived.exists?(id: page.id))
             # Recheck protected or future Dates immediately before archival,
             # not only before waiting for the Website write lock.
             # Do not partially archive an RDF identity if another language
@@ -104,15 +113,25 @@ module ResourceLists
             confirmed &&= !reviewed_or_sibling_future_dates?(page)
             # Commit the archival decision and its separate audit receipt
             # atomically. The importer’s Date-evidence cache is untouched.
+            # A verified future Date reverses this policy's archival even if
+            # the publisher has not restored the URL to its XML inventory.
+            # Missing Dates or merely losing a past marker is not a recovery
+            # signal: those cases remain archived and unverified.
+            recovered = !active && receipt && future_dates
             @website.resource_list_historical_checks.find_or_initialize_by(webpage_id: page.id)
               .update!(configuration_digest: @run.details.dig("snapshot", "configuration_digest"),
                 checked_at: Time.current, status: confirmed ? "archived" : "unverified",
-                evidence: { source: "publisher_past_marker", positive: confirmed, language: page.language })
+                evidence: { source: "publisher_past_marker", positive: confirmed, language: page.language,
+                  recovered_future_dates: !!recovered })
             if confirmed
               HistoricalExclusion.archive!(website: @website, url: page.url, language: page.language,
                 digest: @run.details.dig("snapshot", "configuration_digest"), probe: result)
               archived += 1
             else
+              if recovered
+                page.update!(archive_date: Time.current.next_year)
+                receipt.destroy!
+              end
               unverified += 1
             end
           end
