@@ -48,6 +48,20 @@ class Health::AssessmentTest < ActiveSupport::TestCase
       issues.index { |item| item[:code] == "selected_extraction_problems" }
   end
 
+  test "configured bilingual mode reports only the missing language as orange" do
+    health_event(1)
+    @site.update_columns(auto_pair_events: true, resource_list_refresh_plan: { "__language_mode" => "bilingual" })
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list_fr", rdfs_class: list_class)
+    issues = assess.fetch(:operational_issues)
+    missing = issues.find { |issue| issue[:code] == "missing_resource_list_language" }
+    assert_equal "caution", missing[:state]
+    assert_match(/EN/, missing[:summary])
+    assert_equal 2, missing[:priority]
+    assert issues.none? { |issue| issue[:state] == "danger" }
+  end
+
   test "missing source language stays orange with no Event pages and an unscheduled Website" do
     @site.update_columns(schedule_every_days: nil, schedule_time: nil, last_refresh: nil)
     issue = assess.fetch(:operational_issues).find { |item| item[:code] == "missing_resource_list_language" }
