@@ -30,8 +30,9 @@ import. It reports missing counterparts, divergent Dates, ordering disruptions,
 ambiguous keys and RDF ownership conflicts. Existing reviewed pair/unpair decisions
 apply to this same comparison during reevaluation without fetching again. Unchanged captures preserve
 review decisions; changed ordered inventories make them stale and hold affected
-rows. A reviewed correspondence cannot override conflicting Dates or existing RDF
-owners. No separate pairing engine or review screen is required.
+rows. A reviewed correspondence cannot override conflicting established RDF
+owners. Date discrepancies remain visible QA findings rather than correspondence
+keys or automatic association gates. No separate pairing engine or review screen is required.
 
 ## Acquisition does not depend on pairing
 
@@ -62,14 +63,18 @@ jobs. Ordinary cache/fetch retry semantics remain authoritative.
 Language-independent Sources can supply independent extraction evidence on a
 provisional non-default page without selecting duplicate neutral Statements for
 publication. Reconciliation does not refresh, rewrite or manufacture Statements.
-Unknown or failed Dates hold association; they do not exclude the Webpage.
+Unknown or failed Dates remain QA findings; they neither establish correspondence
+nor exclude the Webpage. Source-backed correspondence can be associated before
+Dates finish extracting; ordinary publication requirements still apply.
 Reviewed Dates conflicting with extraction or past-event evidence prevent past
 suppression. Fresh positive past-event receipts remain retryable eligibility
 rules, independently of correspondence confidence.
 
-Identity association requires complete collected inputs and independently saved,
-matching nonempty EN/FR Dates. The existing natural/keyed table and review journal
-provide correspondence and uncertainty findings. The final transaction rechecks
+Identity association requires complete collected inputs and source-backed keys,
+reciprocal publisher alternates, reviewed correspondence or established shared
+ownership. Natural position and equal Dates alone cannot authorize identity
+association. The existing natural/keyed table and review journal provide
+correspondence and uncertainty findings. The final transaction rechecks
 configuration, reviews, current Date evidence and URL/RDF ownership. Non-Event
 ResourceLists retain their ordinary class-specific import behavior.
 

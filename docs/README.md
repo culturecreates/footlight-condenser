@@ -1,5 +1,8 @@
 # Documentation map for targeted agent work
 
+For the frozen branch/PR inventory, tested rehearsal and policy decisions,
+read [the December 2 consolidation audit](branch-consolidation-audit-2026-12-02.md).
+
 Use this index to select **only the documents relevant to the task**. Files under `docs/` contain both live contracts and historical planning/audit records. Their presence does not require reading them before every change.
 
 Start with the affected source code and tests. Read the contract relevant to a change, and consult a historical audit only to resolve a specific compatibility question. If a document and executable behavior disagree, investigate the discrepancy rather than silently treating either as proof of intended behavior.

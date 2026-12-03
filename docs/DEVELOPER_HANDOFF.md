@@ -1,5 +1,9 @@
 # Condenser: developer handoff and change map
 
+For current branch relationships and consolidation verification, use the
+[December 2 branch audit](branch-consolidation-audit-2026-12-02.md). This guide's
+November 17 snapshot remains historical.
+
 > **Start here when taking over Condenser, reviewing the Wringer-to-Condenser migration, or preparing a release.** This is a navigation guide, not a substitute for the linked technical specifications or a claim that every feature is deployed.
 
 **Snapshot:** 2026-11-17. **Development reference:** [harden-dsl-reliability at ad6eec8](https://github.com/culturecreates/footlight-condenser/commit/ad6eec81e8601355dd3808719c9844898022c4aa). **Git baseline:** [main at fde44ce](https://github.com/culturecreates/footlight-condenser/commit/fde44ced8d8b83216d45cbf03cbbf2f2252427b0). At this snapshot the development branch is 136 commits ahead of and 3 commits behind main; **these branches have diverged**. See the [GitHub comparison](https://github.com/culturecreates/footlight-condenser/compare/main...harden-dsl-reliability) and [branch history](https://github.com/culturecreates/footlight-condenser/commits/harden-dsl-reliability/).
