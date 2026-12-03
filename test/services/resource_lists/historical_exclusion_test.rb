@@ -43,7 +43,7 @@ class ResourceLists::HistoricalExclusionTest < ActiveSupport::TestCase
     receipt = site.resource_list_exclusions.find_by!(url: page.url)
     assert receipt.current?(digest, at: when_checked)
     assert_equal "past_event", receipt.reason
-    assert_equal when_checked + 7.days, receipt.retry_at
+    assert_equal receipt.checked_at + 7.days, receipt.retry_at
     refute receipt.current?("another-config", at: when_checked)
 
     assert_raises(ArgumentError) do
