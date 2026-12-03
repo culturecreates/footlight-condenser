@@ -343,6 +343,20 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
       .find_by!(properties: { label: "Webpage URL List" }).cache)
   end
 
+  test "historical exclusion without auto pairing does not execute the pairing audit" do
+    @website.update!(auto_pair_events: false, resource_list_language_mode: "single", default_language: "fr")
+    capture
+    dates = { ["fr", "a"] => [], ["fr", "b"] => ["2026-12-20T20:00:00-05:00"] }
+    probe(dates, past: true)
+    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal 1, @website.resource_list_exclusions.count
+    assert @website.resource_list_exclusions.exists?(url: event_url("fr", "a"))
+    assert_equal 0, @website.webpages.event_pages.where(url: event_url("fr", "a")).active.count
+    assert_equal 1, @website.webpages.event_pages.where(url: event_url("fr", "b")).active.count
+  end
+
   test "cold historical exclusion, warm reuse, deleted URL reappearance, and future recovery" do
     @website.update!(auto_pair_events: false, resource_list_language_mode: "single", default_language: "fr")
     dates = { ["fr", "a"] => [], ["fr", "b"] => [] }
