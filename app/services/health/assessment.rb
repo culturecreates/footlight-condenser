@@ -47,6 +47,8 @@ module Health
           publisher_catalogue_completeness: "unverified", reviewed_statement_history: "unverified",
           inventory_scope: "configured_resource_list_capture",
           inventory_evidence: @evidence.inventory&.slice(:run_id, :kind, :observed_at, :completed_at, :comparable) },
+        configuration_readiness: configuration_readiness,
+        saved_inventory: saved_inventory,
         operational_issues: operational_issues,
         findings: ranked, highest_hazard: ranked.first&.fetch(:sign),
         next_diagnostic: next_diagnostic,
@@ -56,6 +58,17 @@ module Health
     end
 
     private
+
+    def configuration_readiness
+      return if @evidence.webpage
+      @configuration_readiness ||= ConfigurationReadiness.call(website: site)
+    end
+
+    def saved_inventory
+      return if @evidence.webpage
+      @saved_inventory ||= SavedInventory.call(evidence: @evidence)
+    end
+
 
     def site = @evidence.website
     def routes = Rails.application.routes.url_helpers
@@ -77,14 +90,7 @@ module Health
       # Absence is an orange configuration risk, never proof of a failed fetch.
       lists = Distillator::TransitionEventInventory.list_pages(site.id)
       languages = lists.distinct.pluck(:language).compact.map(&:downcase).uniq
-      expected_languages = case site.resource_list_language_mode
-      when "bilingual" then %w[en fr]
-      when "single" then [site.default_language.to_s.downcase]
-      else
-        observed_languages = site.webpages.event_pages.distinct.pluck(:language).compact.map(&:downcase)
-        (observed_languages + [site.default_language.to_s.downcase]).uniq
-      end
-      missing_languages = expected_languages.reject(&:blank?) - languages
+      missing_languages = configuration_readiness.fetch(:missing_resource_list_languages)
       if missing_languages.any?
         issues << operational_issue("missing_resource_list_language", 2, "caution",
           "No ResourceList is configured for #{missing_languages.map(&:upcase).join(', ')}; check discovery settings before new Events are missed.",
@@ -93,6 +99,26 @@ module Health
         issues << operational_issue("no_resource_list", 2, "caution",
           "No ResourceList is configured; confirm whether this Website intentionally uses another discovery method.",
           routes.webpages_path(seedurl: site.seedurl))
+      end
+
+      readiness = configuration_readiness
+      readiness.fetch(:source_issues).group_by { |item| [item[:owner_seedurl], item[:rdfs_class], item[:language]] }.each do |(owner, klass, language), items|
+        code = klass == "Event" ? "missing_required_source_language" : "resource_list_source_configuration"
+        summary = items.map { |item| "#{item[:label]} (#{item[:state]})" }.join(", ")
+        issues << operational_issue(code, 3, "caution",
+          "#{language.upcase} #{klass} Source prerequisites need configuration: #{summary}. Existing reviewed Statements remain authoritative.",
+          routes.sources_path(seedurl: owner, rdfs_class: klass, language: language, selected: "true"))
+      end
+      if readiness[:language_mode_restricts_pairing]
+        issues << operational_issue("pairing_language_mode_single", 3, "caution",
+          "Automatic pairing is requested but single-language discovery is selected; inspect language settings before attempting bilingual verification.",
+          routes.website_path(site, anchor: "resource-list-refresh"))
+      end
+      missing_saved = saved_inventory[:missing_urls]
+      if missing_saved.present?
+        issues << operational_issue("saved_source_urls_not_acquired", 5, "caution",
+          "#{missing_saved.size} URLs from selected saved ResourceLists have no acquired Event webpage; inspect discovery. Current publisher completeness remains unverified.",
+          routes.website_path(site, anchor: "resource-list-refresh"))
       end
 
       # A website-wide required-property failure can prevent any current Event
