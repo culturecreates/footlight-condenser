@@ -17,6 +17,7 @@ class Website < ApplicationRecord
   has_many :resource_list_refresh_runs, dependent: :delete_all
   has_many :resource_list_exclusions, dependent: :delete_all
   has_many :resource_list_date_evidences, dependent: :delete_all
+  has_many :resource_list_historical_checks, dependent: :delete_all
   has_many :transition_exclusions, class_name: "Distillator::TransitionExclusion", dependent: :destroy
   has_many :transition_runs, class_name: "Distillator::TransitionRun", dependent: :destroy
   has_many :webpages, dependent: :destroy
