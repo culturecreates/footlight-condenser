@@ -25,7 +25,7 @@ module HealthHelper
     expected = coverage_metrics[:expected_source_urls]
     missing = coverage_metrics[:missing_source_urls].to_i
     existence = if assessment.dig(:confidence, :independent_inventory) && !expected.nil?
-      { state: missing.positive? ? health_traffic_severity(assessment, "coverage") : coverage[:state] == "observed" ? "good" : "caution",
+      { state: missing.positive? ? health_traffic_severity(assessment, "coverage") : "good",
         title: "Existence / acquisition",
         detail: "#{coverage_metrics[:acquired_source_urls]}/#{expected} expected source URLs acquired in the verified configured capture" }
     else
