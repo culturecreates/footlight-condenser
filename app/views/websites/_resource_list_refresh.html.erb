@@ -2,10 +2,11 @@
   <section class="website-show-section website-workflow" id="resource-list-refresh" aria-labelledby="website-workflow-heading">
     <header class="website-workflow__heading">
       <div>
-        <h2 id="website-workflow-heading">Event discovery &amp; pairing</h2>
+        <h2 id="website-workflow-heading">Event discovery</h2>
         <p class="website-workflow__muted">
           <%= website.resource_list_language_mode == "bilingual" ? "English + French" : "Configured ResourceLists" %>
-          · <%= website.auto_pair_events? ? "Automatic pairing enabled" : "Automatic pairing off" %>
+          <% if website.auto_pair_events? %> · EN/FR pairing enabled<% end %>
+          <% if website.exclude_past_events? %> · Historical exclusion enabled<% end %>
         </p>
       </div>
       <span class="operator-status operator-status--<%= workflow_status.attempt_tone %>" data-workflow-state="<%= workflow_status.latest_attempt&.status || 'not_run' %>"><%= workflow_status.attempt_label %></span>
@@ -51,12 +52,14 @@
       <% end %>
     <% end %>
 
-    <div class="website-workflow__metrics" aria-label="Acquisition and pairing counts">
+    <div class="website-workflow__metrics" aria-label="Event discovery and import counts">
       <div><span>Discovered URLs</span><strong><%= workflow_status.discovered_count.nil? ? "—" : workflow_status.discovered_count %></strong></div>
       <div><span>Acquired pages</span><strong><%= workflow_status.acquired_count.nil? ? "—" : workflow_status.acquired_count %></strong></div>
       <div><span>Refresh confirmed</span><strong><%= workflow_status.refreshed_count.nil? ? "—" : "#{workflow_status.refreshed_count} / #{workflow_status.acquired_count}" %></strong></div>
-      <div><span>Resolved EN/FR identities</span><strong><%= workflow_status.resolved_pairs.nil? ? "—" : workflow_status.resolved_pairs %></strong></div>
-      <div><span>Pending identities (site)</span><strong><%= workflow_status.pending_count %></strong></div>
+      <% if website.auto_pair_events? %>
+        <div><span>Resolved EN/FR identities</span><strong><%= workflow_status.resolved_pairs.nil? ? "—" : workflow_status.resolved_pairs %></strong></div>
+        <div><span>Pending identities (site)</span><strong><%= workflow_status.pending_count %></strong></div>
+      <% end %>
       <div><span>Held URLs (last run)</span><strong><%= workflow_status.held_count.nil? ? "—" : workflow_status.held_count %></strong></div>
     </div>
     <% if workflow_status.progress_run %>
@@ -64,11 +67,32 @@
     <% end %>
 
     <div class="website-workflow__actions">
-      <%= button_to "Run Event discovery and pairing", refresh_resource_lists_website_path(website), method: :post %>
-      <%= link_to "Pairing progress and review", check_pairing_website_path(website) %>
+      <%= button_to "Refresh Event discovery", refresh_resource_lists_website_path(website), method: :post %>
+      <% if website.auto_pair_events? && workflow_status.held_count.to_i.positive? %>
+        <%= link_to "Inspect pairing issues", check_pairing_website_path(website) %>
+      <% end %>
       <%= link_to "Edit discovery settings", edit_website_path(website, anchor: "website-resource-list-refresh") %>
     </div>
-    <p class="website-workflow__muted">Discovery fetches eligible Event webpages even when correspondence is uncertain. Pairing holds protect RDF identity changes and publication, not webpage acquisition. This action queues work; saving Website settings does not.</p>
+    <p class="website-workflow__muted">This action queues the normal ResourceList refresh. Enabled historical exclusion runs independently of bilingual pairing; only verified past-event evidence can archive an Event. Missing Dates or an absent XML URL alone never authorize removal.</p>
+    <% if website.exclude_past_events? %>
+      <div class="website-workflow__facts" id="historical-exclusion">
+        <h3>Historical exclusion</h3>
+        <p>Confirmed past URLs are excluded from imported lists; older stored webpages outside the current XML are checked in bounded batches after successful refreshes. No pages or Statements are deleted.</p>
+        <% backlog = workflow_status.last_success&.details&.dig("historical_backlog") %>
+        <% if backlog.present? %>
+          <p>Last backlog batch: <strong><%= backlog["examined"] %></strong> checked ·
+            <strong><%= backlog["archived"] %></strong> archived ·
+            <strong><%= backlog["unverified"] %></strong> retained as unverified ·
+            <strong><%= backlog["failed"] %></strong> unavailable ·
+            <strong><%= backlog["remaining"] %></strong> not yet examined in this batch.</p>
+        <% elsif workflow_status.last_success&.details&.key?("historical_backlog_queued_at") %>
+          <p>Historical backlog check queued following the last import.</p>
+        <% else %>
+          <p>Historical backlog has not been checked by a completed run.</p>
+        <% end %>
+        <p>Backlog checking currently supports Place des Arts' independently verified past-event markers; other Websites retain normal source-list exclusions without a backlog sweep.</p>
+      </div>
+    <% end %>
 
     <% if (exclusions = website.resource_list_exclusions.order(checked_at: :desc).limit(20)).any? %>
       <details class="website-workflow__details">

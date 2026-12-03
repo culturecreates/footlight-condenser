@@ -17,6 +17,7 @@ class Website < ApplicationRecord
   has_many :resource_list_refresh_runs, dependent: :delete_all
   has_many :resource_list_exclusions, dependent: :delete_all
   has_many :resource_list_date_evidences, dependent: :delete_all
+  has_many :resource_list_historical_checks, dependent: :delete_all
   has_many :transition_exclusions, class_name: "Distillator::TransitionExclusion", dependent: :destroy
   has_many :transition_runs, class_name: "Distillator::TransitionRun", dependent: :destroy
   has_many :webpages, dependent: :destroy
@@ -116,9 +117,8 @@ class Website < ApplicationRecord
       return
     end
     return if resource_list_refresh_plan.is_a?(Hash) && (resource_list_refresh_plan.keys - %w[__language_mode __pairing_mode]).empty? && !coordinated_resource_list_refresh?
-    if resource_list_language_mode == "bilingual" && !auto_pair_events?
-      errors.add(:auto_pair_events, "must be enabled for bilingual ResourceList mode")
-    end
+    # Two active ResourceList languages do not require joining Event identities.
+    # Historical exclusion is independent from optional EN/FR pairing.
     ResourceLists::DynamicDiscoveryPlan.parse(website: self, raw: resource_list_refresh_plan)
   rescue ResourceLists::DynamicDiscoveryPlan::Invalid => error
     errors.add(:resource_list_refresh_plan, error.message)

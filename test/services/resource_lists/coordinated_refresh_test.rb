@@ -111,6 +111,44 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     calls.clear
   end
 
+  test "bilingual ResourceLists can exclude past events without enabling pairing" do
+    @website.update!(auto_pair_events: false, resource_list_language_mode: "bilingual")
+    assert @website.valid?
+    assert @website.exclude_past_events?
+    refute @website.auto_pair_events?
+    ResourceLists::PairingComparison.expects(:for_audit).never
+
+    capture
+    probe(good_dates)
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal 4, @website.webpages.event_pages.count
+    assert_empty @website.resource_list_exclusions
+  end
+
+  test "strict verification permits bilingual discovery without automatic pairing" do
+    @website.update!(pairing_verification_mode: "strict", auto_pair_events: false,
+      resource_list_language_mode: "bilingual")
+    assert @website.valid?
+    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
+    ResourceLists::PairingComparison.expects(:for_audit).never
+
+    capture
+    probe(good_dates)
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal 4, @website.webpages.event_pages.count
+    assert_equal %w[en fr], @website.webpages.event_pages.distinct.pluck(:language).sort
+    assert_nil run.details["reconciliation"]
+    assert_empty @website.resource_list_exclusions
+    [@fr, @en].each do |list|
+      urls = JSON.parse(list.statements.joins(source: :property)
+        .find_by!(properties: { label: "Webpage URL List" }).reload.cache)
+      assert_equal 2, urls.length
+      assert urls.all? { |url| url.include?("/#{list.language}/") }
+    end
+  end
+
   test "one to two to one to two languages preserves identities, past exclusions and repeatability" do
     # Retain both ResourceList definitions throughout; the setting determines
     # which language is actively discovered, never which Webpages are deleted.
@@ -328,6 +366,35 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal [], @website.resource_list_refresh_runs.order(:id).last.details.fetch("created_webpage_ids")
   end
 
+  test "historical exclusion without pairing needs no pairing audit or manual pairing review" do
+    @website.update!(auto_pair_events: false)
+    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
+    ResourceLists::PairingComparison.expects(:for_audit).never
+    capture
+    probe(good_dates.transform_values { [] }, past: true)
+    result = refresh
+    assert_equal "imported", result.status
+    assert_equal 4, @website.resource_list_exclusions.count
+    assert_equal 0, @website.webpages.event_pages.active.count
+    assert_nil result.details["reconciliation"]
+    assert_empty @website.pairing_review_decisions
+  end
+
+  test "exclusion-only refresh does not require or invoke bilingual pairing audits" do
+    @website.update!(auto_pair_events: false, resource_list_language_mode: "single",
+      default_language: "fr", exclude_past_events: true)
+    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
+    ResourceLists::PairingComparison.expects(:for_audit).never
+    capture
+    probe({ ["fr", "a"] => ["2026-12-20T20:00:00-05:00"],
+      ["fr", "b"] => ["2026-12-20T20:00:00-05:00"] })
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal 2, @website.webpages.event_pages.count
+    assert_empty @website.resource_list_exclusions
+    assert_nil run.details["reconciliation"]
+  end
+
   test "undated XML pages leave small receipts and do not return on subsequent refreshes" do
     dates = good_dates.transform_values { [] }
     capture
@@ -345,6 +412,8 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
   test "cold historical exclusion, warm reuse, deleted URL reappearance, and future recovery" do
     @website.update!(auto_pair_events: false, resource_list_language_mode: "single", default_language: "fr")
+    # Historical-only import must not require or invoke the pairing engine.
+    ResourceLists::PairingComparison.expects(:for_audit).never
     dates = { ["fr", "a"] => [], ["fr", "b"] => [] }
     calls = install_recording_probe(dates, past_key: "a")
     old_url, unknown_url = event_url("fr", "a"), event_url("fr", "b")

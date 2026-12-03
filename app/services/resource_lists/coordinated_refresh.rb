@@ -6,7 +6,6 @@ module ResourceLists
   # publish URL/URI Statements, exclusions and missing Webpages in one transaction.
   class CoordinatedRefresh
     Invalid = Class.new(StandardError)
-    EXCLUSION_RETRY = 7.days
     MAX_PROBES_PER_JOB = 100
     PROBE_TIME_BUDGET = 3.minutes
     DatesPending = Class.new(StandardError)
@@ -16,6 +15,32 @@ module ResourceLists
         raise Invalid, "Paced QA refresh is restricted to an unscheduled website copy"
       end
       result = new(website: website, probe: probe, scheduled_at: scheduled_at, qa_pacer: qa_pacer, reconcile_run_id: reconcile_run_id).call
+      if result && %w[imported imported_with_issues].include?(result.status) &&
+          website.exclude_past_events? && HistoricalBacklogSweep.supported?(website) &&
+          qa_pacer.nil? && probe.nil? && !result.details.key?("historical_backlog_queued_at")
+        # Historical backlog processing is independent of pairing/import. It
+        # must never roll back an already committed successful ResourceList run.
+        begin
+          # Record intent before enqueue: a synchronous queue adapter could
+          # finish the sweep before this method returns. Never overwrite its
+          # completed progress with a stale pre-sweep details hash.
+          result.with_lock do
+            result.update!(details: result.details.merge("historical_backlog_queued_at" => Time.current.iso8601(6)))
+          end
+          job = HistoricalBacklogSweepJob.perform_later(website.id, result.id)
+          unless job
+            result.with_lock { result.update!(details: result.details.except("historical_backlog_queued_at")) }
+          end
+        rescue StandardError => error
+          Rails.logger.warn(event: "resource_lists.historical_backlog_enqueue_failed",
+            website_id: website.id, run_id: result.id, error_class: error.class.name)
+          begin
+            result.with_lock { result.update!(details: result.details.except("historical_backlog_queued_at")) }
+          rescue StandardError
+            # The original import remains successful; a future refresh can retry.
+          end
+        end
+      end
       # A paced QA run never spawns an unpaced follow-up worker. The operator
       # or a future checkpointed QA orchestrator must explicitly resume it.
       if result&.status == "awaiting_dates" && qa_pacer.nil?
@@ -71,9 +96,13 @@ module ResourceLists
         raise Invalid, "Incomplete ResourceList collection: #{@snapshot.errors.join(', ')}"
       end
       candidates = vet_candidates
-      @audit = StoredPairingAudit.from_snapshot(website: @website, snapshot: @snapshot.to_h, date_evidence: @probes)
-      @comparison = PairingComparison.for_audit(website: @website, audit: @audit)
-      raise Invalid, "Invalid reconciliation inputs: #{@comparison.errors.join(', ')}" if @comparison&.status == "invalid_records"
+      # Pairing audits must not veto an exclusion-only refresh. Both features
+      # share discovery evidence, but are separately enabled concerns.
+      if @website.auto_pair_events?
+        @audit = StoredPairingAudit.from_snapshot(website: @website, snapshot: @snapshot.to_h, date_evidence: @probes)
+        @comparison = PairingComparison.for_audit(website: @website, audit: @audit)
+        raise Invalid, "Invalid reconciliation inputs: #{@comparison.errors.join(', ')}" if @comparison&.status == "invalid_records"
+      end
       validate_date_presence
       groups = import_groups(candidates)
       annotate_reconciliation
@@ -273,8 +302,7 @@ module ResourceLists
             next false
           end
         end
-        if @website.exclude_past_events? && past.present? && (evidence.dates.empty? ||
-            evidence.dates.all? { |value| Date.iso8601(value[0, 10]) < Time.zone.today })
+        if @website.exclude_past_events? && HistoricalExclusion.confirmed_past?(evidence)
           @excluded[candidate.discovered_url] = { candidate: candidate, evidence: evidence }
           true
         else
@@ -324,7 +352,6 @@ module ResourceLists
       raise Invalid, "Unsupported Event language" unless candidates.all? { |candidate| %w[en fr].include?(candidate.language) }
       @resolved_identities = {}
       groups = if !@website.auto_pair_events? || @plan.pages.map(&:language).uniq.one?
-        raise Invalid, "Strict bilingual import requires automatic pairing" if !@website.auto_pair_events? && @website.strict_pairing_verification? && @plan.pages.map(&:language).uniq.size > 1
         candidates.map { |candidate| [candidate] }
       else
         raise Invalid, "Bilingual reconciliation unavailable" unless @comparison
@@ -464,16 +491,10 @@ module ResourceLists
       @website.resource_list_exclusions.where(url: @reviewed_date_holds).update_all(retry_at: Time.current)
       @excluded.each do |url, entry|
         candidate = entry.fetch(:candidate)
-        unless entry[:receipt]
-          @website.resource_list_exclusions.find_or_initialize_by(url: url).update!(
-            language: candidate.language, reason: "past_event", configuration_digest: @digest,
-            checked_at: Time.current, retry_at: Time.current + EXCLUSION_RETRY,
-            evidence: entry.fetch(:evidence).evidence)
-        end
-        # Historical Statements remain available; no absence-based deletion.
-        @website.webpages.event_pages.where(url: url).active.each do |page|
-          page.update!(archive_date: Time.current - 1.second)
-        end
+        # The lifecycle decision is independent of pairing. Keep receipts,
+        # archive dates and statements intact under the existing transaction.
+        HistoricalExclusion.archive!(website: @website, url: url, language: candidate.language,
+          digest: @digest, probe: entry[:evidence], receipt: entry[:receipt])
       end
     end
 

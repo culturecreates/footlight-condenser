@@ -68,7 +68,7 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     assert_enqueued_with(job: CoordinatedResourceListRefreshJob, args: [@website.id]) do
       post refresh_resource_lists_website_path(@website)
     end
-    assert_redirected_to check_pairing_website_path(@website, follow_after: 0)
+    assert_redirected_to website_path(@website, anchor: "resource-list-refresh")
   end
 
   test "pairing progress is passive, resumable, and scoped to the selected website" do
@@ -145,6 +145,28 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     end
   end
 
+  test "explicit retry marks an unlisted policy-archived page for backlog rechecking" do
+    @website.update!(resource_list_refresh_plan: @plan)
+    page = @website.webpages.create!(url: "https://example.org/en/old-unlisted", language: "en",
+      rdfs_class: RdfsClass.find_by!(name: "Event"), rdf_uri: "urn:old-unlisted",
+      archive_date: 1.day.ago)
+    receipt = @website.resource_list_exclusions.create!(url: page.url, language: "en",
+      reason: "past_event", configuration_digest: "a" * 64, checked_at: Time.current,
+      retry_at: 7.days.from_now, evidence: { past_event: { kind: "site_past_event_marker" } })
+    check = @website.resource_list_historical_checks.create!(webpage: page,
+      configuration_digest: "a" * 64, checked_at: Time.current, status: "archived",
+      evidence: { positive: true })
+
+    assert_enqueued_with(job: CoordinatedResourceListRefreshJob, args: [@website.id]) do
+      post retry_resource_list_exclusion_website_path(@website), params: { exclusion_id: receipt.id }
+    end
+    assert_redirected_to website_path(@website)
+    assert receipt.reload.retry_at <= Time.current
+    assert check.reload.evidence["retry_requested_at"].present?
+    assert_equal true, check.evidence["positive"]
+    assert page.reload.archive_date.past?
+  end
+
   test "scheduled discovery queues one coordinated job and retains monitoring receipts" do
     @website.update!(resource_list_refresh_plan: @plan, monitorable: true)
     assert_enqueued_jobs 1, only: CoordinatedResourceListRefreshJob do
@@ -160,11 +182,20 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     assert_select "#resource-list-refresh [data-workflow-state='not_run']", text: "Not run"
     assert_select "#resource-list-refresh", text: /No coordinated discovery has run yet/
     assert_select "#resource-list-refresh form[action='#{refresh_resource_lists_website_path(@website)}']", count: 1
-    assert_select "#resource-list-refresh a[href='#{check_pairing_website_path(@website)}']", count: 1
+    assert_select "#resource-list-refresh a[href='#{check_pairing_website_path(@website)}']", count: 0
     assert_select "#website-transition-workflow:not([open])", count: 1
     assert_select "#website-maintenance:not([open])", count: 1
     assert_select "#website-maintenance a[href='#{check_for_new_webpages_batch_jobs_path(seedurl: @website.seedurl)}']", count: 0
-    assert_select "a[href='#{check_pairing_website_path(@website)}']", count: 1
+    assert_select "a[href='#{check_pairing_website_path(@website)}']", count: 0
+
+    @website.resource_list_refresh_runs.create!(status: "imported_with_issues", completed_at: Time.current,
+      details: { "snapshot" => { "configuration_digest" => "previous", "candidates" => [] },
+        "acquired_webpage_ids" => [],
+        "held_candidates" => { "https://example.org/unpaired" => "missing counterpart" } })
+    get website_path(@website)
+    assert_response :success
+    assert_select "#resource-list-refresh a[href='#{check_pairing_website_path(@website)}']",
+      text: "Inspect pairing issues", count: 1
   end
 
   test "Website status distinguishes a failed new check from a retained completed import" do
