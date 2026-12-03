@@ -138,7 +138,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     run = refresh
     assert_equal "imported", run.status
     assert_equal 4, @website.webpages.event_pages.count
-    assert_equal 4, @website.webpages.event_pages.distinct.count(:rdf_uri)
+    assert_equal %w[en fr], @website.webpages.event_pages.distinct.pluck(:language).sort
     assert_nil run.details["reconciliation"]
     assert_empty @website.resource_list_exclusions
     [@fr, @en].each do |list|
