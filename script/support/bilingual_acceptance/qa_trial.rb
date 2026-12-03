@@ -104,26 +104,30 @@ module BilingualAcceptance
     def image_key_dsl
       <<~'DSL'.strip
         %%RL-URL%%
-        ;ruby=$array.map { |url|
-          node = @page.xpath("//*[local-name()='url']").find { |item| item.at_xpath("./*[local-name()='loc']")&.text == url }
-          images = node ? node.xpath("./*[local-name()='image']/*[local-name()='loc']").map(&:text).map(&:strip).reject(&:empty?).uniq.sort : []
-          images.empty? ? "" : "image-set:#{Digest::SHA256.hexdigest(JSON.generate(images))}"
-        }
+        ;url=$url
+        ;ruby=document = Nokogiri::XML(@html) { |options| options.strict.nonet }
+          $array.map { |url|
+            node = document.xpath("//*[local-name()='url']").find { |item| item.at_xpath("./*[local-name()='loc']")&.text == url }
+            images = node ? node.xpath("./*[local-name()='image']/*[local-name()='loc']").map(&:text).map(&:strip).reject(&:empty?).uniq.sort : []
+            images.empty? ? "" : "image-set:#{Digest::SHA256.hexdigest(JSON.generate(images))}"
+          }
       DSL
     end
 
     def identity_dsl(swaps = {})
       <<~DSL.strip
         %%RL-URL%%
-        ;ruby=$array.map { |url|
-          node = @page.xpath('//url').find { |item| item.at_xpath('./loc')&.text == url }
-          english = node&.at_xpath("./*[name()='xhtml:link' and @hreflang='en-ca']/@href")&.value
-          english = #{swaps.inspect}.fetch(url, english)
-          raise 'Missing publisher-declared English sitemap relationship' if english.to_s.empty?
-          owner = Webpage.find_by(website_id: #{@site.id}, language: 'en', url: english)
-          raise 'Existing English Event owner absent' unless owner && owner.rdfs_class.name == 'Event'
-          owner.rdf_uri
-        }
+        ;url=$url
+        ;ruby=document = Nokogiri::XML(@html) { |options| options.strict.nonet }
+          $array.map { |url|
+            node = document.xpath("//*[local-name()='url']").find { |item| item.at_xpath("./*[local-name()='loc']")&.text == url }
+            english = node&.at_xpath("./*[local-name()='link' and namespace-uri()='http://www.w3.org/1999/xhtml' and @hreflang='en-ca']/@href")&.value
+            english = #{swaps.inspect}.fetch(url, english)
+            raise 'Missing publisher-declared English sitemap relationship' if english.to_s.empty?
+            owner = Webpage.find_by(website_id: #{@site.id}, language: 'en', url: english)
+            raise 'Existing English Event owner absent' unless owner && owner.rdfs_class.name == 'Event'
+            owner.rdf_uri
+          }
       DSL
     end
     def configure(language, mode)
