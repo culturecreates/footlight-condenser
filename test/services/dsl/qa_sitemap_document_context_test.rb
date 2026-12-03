@@ -2,6 +2,7 @@
 
 require "test_helper"
 require_relative "../../../script/support/bilingual_acceptance/qa_trial"
+require_relative "../../../script/support/bilingual_acceptance/primary_key_audit"
 
 class QaSitemapDocumentContextTest < ActiveSupport::TestCase
   self.fixture_table_names = []
