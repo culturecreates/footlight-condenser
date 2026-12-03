@@ -5,9 +5,9 @@ class StatementsHelperSearchCckgTest < ActionView::TestCase
   tests StatementsHelper
   include DslRunnerTestHelper
 
-  test "Partytime's single extracted venue does not expand into city-suffix matches and exports six performances" do
+  test "Partytime's unconfirmed venue stays unlinked while retained reviewed locations preserve six performances" do
     # Names and identities are from the recorded replay; no scores or automatic
-    # match flags were supplied, so this fixture asserts neither.
+    # match flags were supplied. D2 therefore cannot authorize an Artsdata link.
     hits = JSON.parse(Rails.root.join("test/fixtures/files/reconciliation/partytime_location_candidates.json").read)
     query = "Le Memphis Cabaret, Trois-Rivières, QC"
     webpage = webpages(:four)
@@ -27,7 +27,7 @@ class StatementsHelperSearchCckgTest < ActionView::TestCase
     raw = runner.run(algorithm)
     assert_equal [query], raw
     formatted = format_datatype(raw, properties(:seven), webpage)
-    assert_equal [query, "Place", ["Le Memphis Cabaret", "http://kg.artsdata.ca/resource/K5-706"]], formatted
+    assert_equal [query, "Place"], formatted
 
     uri = "http://kg.footlight.io/resource/culturemauricie_lepointdevente-com_partytime2026"
     base = { subject: uri, webpage_class_name: "Event", rdfs_class_name: "Event", language: "" }
@@ -35,6 +35,18 @@ class StatementsHelperSearchCckgTest < ActionView::TestCase
     graph = JsonldGenerator.build_graph([
       base.merge(predicate: "http://schema.org/startDate", datatype: "xsd:dateTime", value: dates.to_json),
       base.merge(predicate: "http://schema.org/location", datatype: "xsd:anyURI", value: formatted.to_json),
+      base.merge(predicate: "http://schema.org/name", datatype: "xsd:string", value: "Partytime 2026")
+    ], for_artsdata: true)
+    graph = JsonldGenerator.make_event_series(graph, uri)
+    assert_equal 6, graph.query([RDF::URI(uri), RDF::URI("http://schema.org/startDate"), nil]).count
+    assert_empty graph.query([nil, RDF::URI("http://schema.org/location"), nil]).to_a
+
+    # Separate synthetic retention case: an already reviewed URI is exported as
+    # stored. This does not relabel the recorded unconfirmed response as reviewed.
+    retained = [query, "Place", ["Le Memphis Cabaret", "http://kg.artsdata.ca/resource/K5-706"]]
+    graph = JsonldGenerator.build_graph([
+      base.merge(predicate: "http://schema.org/startDate", datatype: "xsd:dateTime", value: dates.to_json),
+      base.merge(predicate: "http://schema.org/location", datatype: "xsd:anyURI", value: retained.to_json),
       base.merge(predicate: "http://schema.org/name", datatype: "xsd:string", value: "Partytime 2026")
     ], for_artsdata: true)
     graph = JsonldGenerator.make_event_series(graph, uri)
@@ -58,11 +70,11 @@ class StatementsHelperSearchCckgTest < ActionView::TestCase
     assert_equal({ data: [["Patrick Watson", "http://kg.artsdata.ca/resource/K12-450"]] }, search_cckg(query, "Person"))
   end
 
-  test "full names with internal hyphens remain matchable in descriptive text" do
+  test "hyphenated Place names need confirmation and preserve their bytes when confirmed" do
     query = "Spectacle à La P'tite Grenouille Trois-Rivières, QC"
-    self.expects(:fetch_cckg_hits).with(query, "Place", nil, false).returns([
-      { "id" => "K5-1456", "name" => "La P'tite Grenouille Trois-Rivières" }
-    ])
+    candidate = { "id" => "K5-1456", "name" => "La P'tite Grenouille Trois-Rivières" }
+    self.expects(:fetch_cckg_hits).with(query, "Place", nil, false).twice.returns([candidate], [candidate.merge("match" => true)])
+    assert_equal({ data: [] }, search_cckg(query, "Place"))
     assert_equal({ data: [["La P'tite Grenouille Trois-Rivières", "http://kg.artsdata.ca/resource/K5-1456"]] }, search_cckg(query, "Place"))
   end
 
@@ -223,7 +235,7 @@ class StatementsHelperSearchCckgTest < ActionView::TestCase
     assert_equal expected, actual
   end
 
-  test "search_cckg: no province falls back to legacy extraction behavior and can return multiple results" do
+  test "search_cckg: missing province does not promote an unconfirmed geographical alternative" do
     webpage = webpages(:four)
     webpage.website.stubs(:respond_to?).with(:province).returns(true)
     webpage.website.stubs(:province).returns(nil)
@@ -241,8 +253,7 @@ class StatementsHelperSearchCckgTest < ActionView::TestCase
 
     expected = {
       data: [
-        ["Place des Arts", "http://kg.artsdata.ca/resource/K11-3"],
-        ["Place des Arts (Sudbury)", "http://kg.artsdata.ca/resource/K11-SUDBURY"]
+        ["Place des Arts", "http://kg.artsdata.ca/resource/K11-3"]
       ]
     }
     actual = search_cckg("Place des Arts", "Place", webpage)
@@ -266,7 +277,7 @@ class StatementsHelperSearchCckgTest < ActionView::TestCase
     assert_equal expected, actual
   end
 
-  test "search_cckg: noisy query uses extraction behavior and returns multiple matches" do
+  test "search_cckg: noisy Place text cannot authorize unconfirmed external matches" do
     webpage = webpages(:four)
     webpage.website.stubs(:respond_to?).with(:province).returns(true)
     webpage.website.stubs(:province).returns("ON")
@@ -282,12 +293,7 @@ class StatementsHelperSearchCckgTest < ActionView::TestCase
       }
     )
 
-    expected = {
-      data: [
-        ["St. Lawrence Centre for the Arts - Bluma Appel Theatre", "http://kg.artsdata.ca/resource/K11-6"],
-        ["Canadian Stage - Berkeley Street Theatre", "http://kg.artsdata.ca/resource/K11-14"]
-      ]
-    }
+    expected = { data: [] }
     actual = search_cckg("Bluma Appel Theatre and Berkeley Street Theatre", "Place", webpage)
     assert_equal expected, actual
   end

@@ -1141,6 +1141,7 @@ module StatementsHelper
 
     begin
       hits = fetch_cckg_hits(str, rdfs_class, webpage, use_structured_query)
+      raise TypeError, "Invalid reconciliation result list" unless hits.is_a?(Array) && hits.all? { |hit| hit.is_a?(Hash) }
     rescue StandardError => e
       return {
         error: "No server running at #{artsdata_recon_url}",
@@ -1150,9 +1151,16 @@ module StatementsHelper
     end
 
     Rails.logger.debug { "[CCKG] hits=#{hits.size}" }
-    best_hits = select_cckg_hits(hits, str, rdfs_class, webpage, clean)
-    Rails.logger.debug { "[CCKG] best_hits=#{best_hits.size}" }
-    filtered_hits = filter_cckg_hits(best_hits, str, clean)
+    filtered_hits = if rdfs_class == "Place"
+      # Production policy: geography can constrain the request, but local
+      # name/score heuristics cannot promote an unconfirmed external Place.
+      # Keep all confirmed alternatives instead of inventing a ranked winner.
+      exceptions = SearchException.where(rdfs_class: RdfsClass.where(name: "Place")).pluck(:name)
+      hits.select { |hit| hit["match"] == true && !exceptions.include?(hit["name"]) }
+    else
+      best_hits = select_cckg_hits(hits, str, rdfs_class, webpage, clean)
+      filter_cckg_hits(best_hits, str, clean)
+    end
     Rails.logger.debug { "[CCKG] filtered_hits=#{filtered_hits.size}" }
     result = map_cckg_results(filtered_hits)
 
@@ -1186,7 +1194,7 @@ module StatementsHelper
         "#{artsdata_recon_url}?queries=#{CGI.escape(payload.to_json)}"
       )
 
-      response.dig("q0", "result") || []
+      response.fetch("q0").fetch("result")
     else
       escaped_query = CGI.escape(CGI.unescapeHTML(str))
                          .gsub('+', '%20')
@@ -1195,12 +1203,16 @@ module StatementsHelper
         "#{artsdata_recon_url}?query=#{escaped_query}&type=#{recon_type}"
       )
 
-      response["result"] || []
+      response.fetch("result")
     end
   end
 
   def reconciliation_response_for(url)
-    HTTParty.get(url)
+    response = HTTParty.get(url)
+    if response.respond_to?(:code) && response.code.to_i != 200
+      raise "Reconciliation HTTP #{response.code}"
+    end
+    response
   end
 
   def select_cckg_hits(hits, str, rdfs_class, webpage, clean)

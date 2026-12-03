@@ -6,13 +6,15 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 usage() {
   cat <<'HELP'
-Usage: bash script/run_local_tests.sh [--db NAME] [--pgport PORT] [--status|--reset] [--] [test paths...]
+Usage: bash script/run_local_tests.sh [--db NAME] [--pgport PORT] [--pghost 127.0.0.1] [--status|--reset] [--] [test paths...]
 
 Defaults to an isolated *_test database derived from the current Git branch.
 --status  Check the database without making changes or running tests (exit 1 if not ready).
 --reset   DESTRUCTIVE: recreate ONLY the named local *_test database, install
           pg_stat_statements as postgres, load schema, then run the tests.
 Without --reset, refuse any schema mismatch instead of letting Rails purge it.
+--pghost 127.0.0.1 opts into loopback TCP for non-reset runs only. Unix socket
+transport remains the default; remote addresses and TCP resets are refused.
 HELP
 }
 
@@ -22,13 +24,13 @@ slug="$(printf %s "$branch" | tr -cs '[:alnum:]' '_' | cut -c1-25)"
 branch_hash="$(printf %s "$branch" | sha256sum | cut -c1-8)"
 DB="footlight_condenser_${slug}_${branch_hash}_test"
 PORT="${CONDENSER_PGPORT:-5433}"
-SOCKET='/var/run/postgresql'
+LOCAL_HOST='/var/run/postgresql'
 MODE=run
 while (($#)); do
   case "$1" in
-    --db|--pgport)
+    --db|--pgport|--pghost)
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $1" >&2; exit 2; }
-      if [[ "$1" == --db ]]; then DB="$2"; else PORT="$2"; fi
+      case "$1" in --db) DB="$2";; --pgport) PORT="$2";; --pghost) LOCAL_HOST="$2";; esac
       shift 2;;
     --reset|--status)
       [[ "$MODE" == run ]] || { echo 'Choose only one of --reset and --status.' >&2; exit 2; }
@@ -47,14 +49,20 @@ done
 [[ "$PORT" =~ ^[0-9]+$ && ${#PORT} -le 5 && $((10#$PORT)) -ge 1 && $((10#$PORT)) -le 65535 ]] || {
   echo "Invalid PostgreSQL port: $PORT" >&2; exit 2;
 }
-[[ -z "${PGHOST:-}" || "$PGHOST" == "$SOCKET" ]] || {
+[[ "$LOCAL_HOST" == /var/run/postgresql || "$LOCAL_HOST" == 127.0.0.1 ]] || {
+  echo "Refusing nonlocal --pghost." >&2; exit 2;
+}
+[[ "$MODE" != reset || "$LOCAL_HOST" == /var/run/postgresql ]] || {
+  echo "TCP reset is not supported; initialize a new disposable database explicitly." >&2; exit 2;
+}
+[[ -z "${PGHOST:-}" || "$PGHOST" == "$LOCAL_HOST" ]] || {
   echo 'Refusing nonlocal PGHOST.' >&2; exit 2;
 }
 # libpq prioritizes hostaddr over host (including a Unix-socket PGHOST).
 # Reject inherited remote addressing before ANY psql/sudo/Rails operations,
 # including destructive --reset, and scrub even an empty inherited variable.
 [[ -z "${PGHOSTADDR:-}" ]] || {
-  echo 'Refusing PGHOSTADDR: this runner requires a local Unix-socket connection.' >&2; exit 2;
+  echo 'Refusing PGHOSTADDR: this runner requires the selected local transport.' >&2; exit 2;
 }
 [[ -z "${PGUSER:-}" || "$PGUSER" == "$(id -un)" ]] || {
   echo 'Refusing unexpected PGUSER.' >&2; exit 2;
@@ -74,15 +82,15 @@ SCHEMA_VERSION="$(sed -nE 's/^ActiveRecord::Schema\[[^]]+\]\.define\(version: ([
 
 psql_test() {
   env -u PGHOSTADDR -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE psql -X -v ON_ERROR_STOP=1 \
-    -h "$SOCKET" -p "$PORT" -U "$OWNER" -d "$DB" "$@"
+    -h "$LOCAL_HOST" -p "$PORT" -U "$OWNER" -d "$DB" "$@"
 }
 psql_admin() {
   env -u PGHOSTADDR sudo -u postgres psql -X -v ON_ERROR_STOP=1 \
-    -h "$SOCKET" -p "$PORT" -U postgres -d postgres "$@"
+    -h "$LOCAL_HOST" -p "$PORT" -U postgres -d postgres "$@"
 }
 rails_test_env() {
   env -u PGHOSTADDR -u DATABASE_URL -u TEST_DATABASE_URL -u PGDATABASE -u PGOPTIONS -u PGSERVICE -u PGSERVICEFILE \
-    RAILS_ENV=test DISABLE_SPRING=1 PGHOST="$SOCKET" PGPORT="$PORT" PGUSER="$OWNER" \
+    RAILS_ENV=test DISABLE_SPRING=1 PGHOST="$LOCAL_HOST" PGPORT="$PORT" PGUSER="$OWNER" \
     SCHEMA="$PWD/db/schema.rb" CONDENSER_LOCAL_TEST_DB="$DB" \
     "FOOTLIGHT-CONDENSER-DB_TEST=$DB" "FOOTLIGHT_CONDENSER_DB_TEST=$DB" "$@"
 }
@@ -105,7 +113,7 @@ ready() {
 }
 
 printf 'Condenser tests: branch=%s db=%s PostgreSQL=%s:%s schema=%s\n' \
-  "$branch" "$DB" "$SOCKET" "$PORT" "$SCHEMA_VERSION" >&2
+  "$branch" "$DB" "$LOCAL_HOST" "$PORT" "$SCHEMA_VERSION" >&2
 
 if [[ "$MODE" == status ]]; then
   if ready; then echo 'READY'; exit 0; else echo 'NOT READY (no changes made)'; exit 1; fi
@@ -123,7 +131,7 @@ if [[ "$MODE" == reset ]]; then
   echo "DESTRUCTIVE --reset explicitly requested: deleting ONLY $DB on port $PORT" >&2
   psql_admin -c "DROP DATABASE IF EXISTS \"$DB\";"
   psql_admin -c "CREATE DATABASE \"$DB\" OWNER \"$OWNER\" TEMPLATE template0;"
-  env -u PGHOSTADDR sudo -u postgres psql -X -v ON_ERROR_STOP=1 -h "$SOCKET" -p "$PORT" -U postgres -d "$DB" \
+  env -u PGHOSTADDR sudo -u postgres psql -X -v ON_ERROR_STOP=1 -h "$LOCAL_HOST" -p "$PORT" -U postgres -d "$DB" \
     -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;'
   rails_test_env bin/rails db:schema:load
   psql_test -c \

@@ -37,6 +37,20 @@ bash script/run_local_tests.sh --pgport 5432 --status
 bash script/run_local_tests.sh --db footlight_condenser_my_fix_test --status
 ```
 
+If an executor forbids Unix sockets, an already initialized disposable database
+can use explicit numeric loopback TCP:
+
+```bash
+bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55435 --db footlight_condenser_consolidation_d2_test --status
+bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55435 --db footlight_condenser_consolidation_d2_test -- test/helpers/place_selection_policy_test.rb
+```
+
+This option does not initialize or repair the database. TCP `--reset` is refused;
+the reset path stays on the fixed local Unix socket. Only `127.0.0.1` is accepted,
+not a hostname or arbitrary address. The same owner, database, port, extension,
+schema fingerprints, pending-migration and lock checks apply. `PGHOSTADDR`, URL
+overrides and inconsistent inherited `PGHOST` remain rejected before connecting.
+
 Do not point a different branch at `footlight_condenser_keyed_qa_test` merely
 because a previous command used that name. Do not use a restored snapshot as
 a disposable test database. The wrapper rejects remote hosts, unexpected users,

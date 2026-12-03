@@ -350,7 +350,7 @@
         "equivalent": []
       },
       "classification": "Unique work requiring integration",
-      "recommendation": "Contains PR #6 merge and the latest Cckg service/helper refactor. Twelve unmatched non-merge patches versus #31. Keep separate pending Place-selection decision D2.",
+      "recommendation": "Contains PR #6 merge and the latest Cckg service/helper refactor. Twelve unmatched non-merge patches versus #31. D2 resolved: main\u2019s external Place policy is active in the candidate; the alternative stays separate.",
       "comparison_base": "feat/website-context",
       "comparison_merge_base": "ffef259494e7945b95d5300e36940242aaf319d5"
     },
@@ -647,7 +647,7 @@
     },
     {
       "name": "feat/resource-list-shortcuts-reconciled-20261130",
-      "sha": "e889d25d12ced01528a4d0f2a081b705e660b9e0",
+      "sha": "c5f04bcd616c512d0bf3ebc0e179043ff5e56704",
       "prs": [
         31
       ],
@@ -661,12 +661,12 @@
       "same_head": [],
       "contained_by": [],
       "main": {
-        "ahead": 1040,
+        "ahead": 1041,
         "behind": 3,
         "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
       },
       "staging": {
-        "ahead": 808,
+        "ahead": 809,
         "behind": 0,
         "merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
       },
@@ -723,17 +723,19 @@
         "05f4c42129e98cc9007b5d867c7f97c3bfaa2c68",
         "379484d025bef95ad576af2e5ad6ed2a46b4db28",
         "13db08c76c13b2d1c1913bd1ce408bddbb6ec0a2",
-        "e889d25d12ced01528a4d0f2a081b705e660b9e0"
+        "e889d25d12ced01528a4d0f2a081b705e660b9e0",
+        "c5f04bcd616c512d0bf3ebc0e179043ff5e56704"
       ],
       "patches_vs_pr31": {
         "unmatched": [],
         "equivalent": []
       },
       "classification": "Independent active work",
-      "recommendation": "PR #31: 237 commits beyond current #29, acquisition/pairing separation, generic pairing keys, identity-safe import and offline/image QA. Core rehearsal destination; D1 source-backed pairing approved.",
+      "recommendation": "PR #31: 238 commits beyond current #29, acquisition/pairing separation, generic pairing keys, identity-safe import and offline/image QA. Core rehearsal destination; D1 source-backed pairing approved.",
       "comparison_base": "integration/resource-list-discovery-pairing",
       "comparison_merge_base": "abaad7baf57d35b438a543c94f6e1c6189cba891",
-      "initial_sha": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1"
+      "initial_sha": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1",
+      "previous_audited_sha": "e889d25d12ced01528a4d0f2a081b705e660b9e0"
     },
     {
       "name": "feat/reviewed-pairing-import-manifest",
@@ -1271,10 +1273,11 @@
       "state": "open",
       "merged_at": null,
       "head": "feat/resource-list-shortcuts-reconciled-20261130",
-      "head_sha": "e889d25d12ced01528a4d0f2a081b705e660b9e0",
+      "head_sha": "c5f04bcd616c512d0bf3ebc0e179043ff5e56704",
       "base": "integration/resource-list-discovery-pairing",
       "reported_base_sha": "abaad7baf57d35b438a543c94f6e1c6189cba891",
-      "initial_head_sha": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1"
+      "initial_head_sha": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1",
+      "previous_head_sha": "e889d25d12ced01528a4d0f2a081b705e660b9e0"
     },
     {
       "number": 30,
@@ -1545,10 +1548,10 @@
     "alternative_sha": "14c588487fd9c14a7a0733c4cccd56bdfa8933bd",
     "decision_pairing": "Latest source-backed pairing; Date problems separately",
     "decision_graph_validation": "Retain staging validation",
-    "decision_place": "Main authoritative; exact production-versus-staging behavior clarification pending",
+    "decision_place": "Resolved: main external confirmed Place matches and Search Exceptions; compatible local/geography/abort safeguards retained; alternative inactive",
     "final_rails": {
-      "tests": 3353,
-      "assertions": 21293,
+      "tests": 3367,
+      "assertions": 21359,
       "failures": 0,
       "errors": 0,
       "skips": 1
@@ -1578,6 +1581,40 @@
         "skips": 0
       },
       "merge_commit": "e8d7fd6c91ba0c2c382b42c44639e11bb916df7f"
+    },
+    "d2_followup": {
+      "pr31_sha": "c5f04bcd616c512d0bf3ebc0e179043ff5e56704",
+      "focused": {
+        "tests": 115,
+        "assertions": 403,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "full_guarded": {
+        "tests": 3367,
+        "assertions": 21359,
+        "failures": 0,
+        "errors": 0,
+        "skips": 1
+      },
+      "database": "footlight_condenser_consolidation_d2_test",
+      "transport": "explicit 127.0.0.1:55435; resets refused",
+      "runner_standalone": {
+        "tests": 13,
+        "assertions": 81,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "javascript_passed": 42
+    },
+    "pre_d2_rails": {
+      "tests": 3353,
+      "assertions": 21293,
+      "failures": 0,
+      "errors": 0,
+      "skips": 1
     }
   }
 }

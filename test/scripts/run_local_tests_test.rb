@@ -171,6 +171,33 @@ class RunLocalTestsScriptTest < Minitest::Test
     assert_equal 37, status.exitstatus
   end
 
+  def test_explicit_loopback_uses_the_same_preflight_and_rejects_remote_or_reset_targets
+    _, _, status = run_script("--pghost", "127.0.0.1", "--", "test/example_test.rb", env: { "PGHOST" => "127.0.0.1" })
+    assert status.success?
+    database_calls = calls.select { |row| row["command"] == "psql" }
+    assert_equal 5, database_calls.size
+    assert database_calls.all? { |row| row["args"][row["args"].index("-h") + 1] == "127.0.0.1" }
+    assert_equal 1, execution_calls.size
+    assert_equal ["exec", "ruby", "script/support/run_local_tests.rb", "test/example_test.rb"], execution_calls.fetch(0)["args"]
+    File.delete(@log)
+    [["--pghost", "remote.example"], ["--pghost", "0.0.0.0"],
+      ["--pghost", "127.0.0.1", "--reset"]].each do |args|
+      _, _, status = run_script(*args)
+      assert_equal 2, status.exitstatus
+    end
+    _, stderr, status = run_script("--pghost", "127.0.0.1", env: { "PGHOSTADDR" => "203.0.113.9" })
+    assert_equal 2, status.exitstatus
+    assert_match(/PGHOSTADDR/, stderr)
+    assert_empty calls
+  end
+
+  def test_loopback_still_refuses_stale_schema_without_starting_rails
+    _, stderr, status = run_script("--pghost", "127.0.0.1", env: { "FAKE_SHA" => "other-branch" })
+    assert_equal 1, status.exitstatus
+    assert_match(/schema checksum/, stderr)
+    assert_empty execution_calls
+  end
+
   def test_busy_database_is_not_reset
     db = "footlight_condenser_busy_test"
     dir = File.join(@root, "condenser-local-tests-#{Process.uid}")

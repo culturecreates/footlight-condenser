@@ -7,8 +7,9 @@ Health, pacing, remaining shortcut regressions, transition schema guards and the
 developer handoff on a new branch based on staging. It preserves original source
 commits as merge parents. It is **not ready for staging or production adoption**:
 source-backed pairing and staging graph validation are approved; production-only
-Website changes have now been back-merged. The precise Place-policy boundary is
-still being clarified, and the alternative resolver remains isolated. No existing PR was
+Website changes have now been back-merged. D2 is now resolved: external Places must be confirmed by Artsdata and pass Search
+Exceptions; compatible local/geographical safeguards remain. The alternative
+resolver stays isolated and inactive. Real-data acceptance remains incomplete. No existing PR was
 merged/closed, no remote input branch was changed/deleted and no shared history
 was rewritten. The rehearsal PR is draft.
 
@@ -50,7 +51,7 @@ Full classifications/recommendations follow immediately below the numeric table.
 | `feat/pairing-review-decisions` | `6777e7050d351dd9e2eb012eee9077a50f30ee3b` | 515/3 | 289/6 | 0 |
 | `feat/resource-list-capture-proof` | `bc5a35027c30bceefafae15be097c95bebd5ead5` | 302/3 | 76/6 | 0 |
 | `feat/resource-list-dsl-shortcuts-20261130` | `ccc5d54469270ac2601dc3662715fbeaf6632546` | 820/3 | 588/0 | 20 |
-| `feat/resource-list-shortcuts-reconciled-20261130` | `e889d25d12ced01528a4d0f2a081b705e660b9e0` | 1040/3 | 808/0 | 53 |
+| `feat/resource-list-shortcuts-reconciled-20261130` | `c5f04bcd616c512d0bf3ebc0e179043ff5e56704` | 1041/3 | 809/0 | 54 |
 | `feat/reviewed-pairing-import-manifest` | `e462979d89fa1ef4b6b4d2a5f7b79e3c919df3a9` | 529/3 | 303/6 | 0 |
 | `feat/website-context` | `8827083fdb3d8dc08293c3d955ebd899f6725114` | 3/2 | 4/232 | 1 |
 | `feat/website-event-health` | `61e2dea52e2f13c075c4c84948bc7847661d983a` | 990/3 | 758/0 | 3 |
@@ -73,14 +74,14 @@ Full classifications/recommendations follow immediately below the numeric table.
 | `feat/check-pairing-readonly` | Already incorporated | PR #20 natural/keyed diagnostic table; exact ancestor of #29 and #31. Conditional retirement after destination acceptance. |
 | `feat/check-pairing-stored-audit` | Already incorporated | PR #21 saved-list, before/after audit; exact ancestor of #29 and #31. Conditional retirement. |
 | `feat/consolidated-bilingual-pairing-qa` | Safe retirement candidate | Exact same head as reviewed-pairing-import-manifest, also in #29/#31. Alias contributes no unique object or patch. |
-| `feat/context-plumbing` | Unique work requiring integration | Contains PR #6 merge and the latest Cckg service/helper refactor. Twelve unmatched non-merge patches versus #31. Alternative preserved separately under D2; exact production-versus-staging boundary is still being clarified. |
+| `feat/context-plumbing` | Unique work requiring integration | Contains PR #6 merge and the latest Cckg service/helper refactor. Twelve unmatched non-merge patches versus #31. Alternative preserved separately under D2; main’s confirmed external Place policy is applied; its alternative is inactive. |
 | `feat/helper-cleanup` | Superseded by newer implementation | Its head is an ancestor of context-plumbing. Resolver delegation, Zeitwerk fixes and WRINGER_URL setup must not be discarded; preserve via that lineage, not an independent old merge. |
 | `feat/keyed-resource-list-alignment` | Already incorporated | PR #14 QA-copy ownership, keyed alignment, URL collision safeguards; complete current head is in #29/#31. |
 | `feat/pairing-audit-review-filters` | Already incorporated | PR #24 search, filters and CSV; in #29/#31. Preserve through current UI rather than overlaying an older table. |
 | `feat/pairing-review-decisions` | Already incorporated | PR #26 durable reversible review decisions; in #29/#31 and consumed by the newer importer. |
 | `feat/resource-list-capture-proof` | Already incorporated | PR #15 bounded pagination/completion proofs; current head is in #29/#31. No separate merge necessary. |
 | `feat/resource-list-dsl-shortcuts-20261130` | Superseded by newer implementation | PR #30 has 20 exclusive ancestry commits, 15 patch-unmatched versus #31. Core shortcuts are already rewritten into #31; preserve newer URI/safety logic and extra diagnostic/UI regression checks. Rehearsed ordinary merge. |
-| `feat/resource-list-shortcuts-reconciled-20261130` | Independent active work | PR #31: 237 commits beyond current #29, acquisition/pairing separation, generic pairing keys, identity-safe import and offline/image QA. Core rehearsal destination; source-backed identity policy D1 approved. |
+| `feat/resource-list-shortcuts-reconciled-20261130` | Independent active work | PR #31: 238 commits beyond current #29, acquisition/pairing separation, generic pairing keys, identity-safe import and offline/image QA. Core rehearsal destination; source-backed identity policy D1 approved. |
 | `feat/reviewed-pairing-import-manifest` | Already incorporated | PR #28 read-only reviewed manifest and identity holds; in #29/#31. Do not restore the old diagnostic-only importer over the coordinated write path. |
 | `feat/website-context` | Superseded by newer implementation | Name is misleading: head includes PR #5 merge, not just Website fields. Production already has PR #4; later resolver work overlaps context-plumbing. Preserve unfinished work outside rehearsal; not a blind retirement. |
 | `feat/website-event-health` | Independent active work | PR #35: three Health commits on the old #31 snapshot 65dd4c37. Merged in rehearsal against the latest #31; preserve newer migration version and scoped evidence. |
@@ -212,17 +213,17 @@ method was removed so the older definition cannot shadow canonical identity hand
 | Developer handoff | #7 | Merged as a dated historical guide, linked to this audit for current status |
 | Old recursive exporter and Docker deployment experiment | recursion / docker | Not in candidate. No old exporter, Ruby downgrade or dump-restoration script is reintroduced; owner confirmation needed before retirement |
 
-## Operator decisions and remaining Place clarification
+## Operator decisions — D2 resolved
 
-The operator selected source-backed pairing and staging graph validation. For
-Places, they instructed: “Right now, main stays authoritative, but keep the other
-code in a separate small branch by itself”. A narrower clarification was requested
-because actual main and staging also differ; elapsed time is not an answer.
+The operator selected source-backed pairing and staging graph validation, then
+explicitly resolved D2: use main’s Place-selection semantics in the consolidated
+candidate, retain external Artsdata boolean `match=true` and Search Exceptions,
+keep compatible geography/local/abort safeguards, and leave the alternative inactive.
 
 | ID | Decision | Implementation / remaining boundary |
 | --- | --- | --- |
 | D1 | Approved: latest #31 source-backed correspondence; Dates are separate QA | Retain explicit keys, publisher alternates, reviews and established identity ownership. Missing Dates still affect normal publication requirements |
-| D2 | Production main remains authoritative; preserve alternative separately | Main keeps Artsdata `match=true` results and Search Exceptions. Staging already has local/province selection. Clarification is pending on whether to restore production’s Place policy in the rehearsal or merely leave main unchanged while retaining existing staging behavior. Do not silently choose |
+| D2 | Resolved: main’s external Place semantics are authoritative in the candidate | Require boolean `match=true`, apply Place Search Exceptions, retain all confirmed alternatives without score ranking, keep province-scoped requests and local matches; failed reconciliation returns a structured abort |
 | D3 | Approved: staging’s existing graph-name validation | Reconciled main’s geography normalization, defaults and form/controller fields with current workflow/Health UI and staging validation |
 
 The requested small branch is
@@ -329,7 +330,7 @@ for the isolated resolver tests. No pre-existing application DB was touched.
 | Latest four migrations down/up | Passed; synthetic preservation reverified | Pairing-key metadata, Health, acquisition tracking and pacing; disposable DB only |
 | Final documentation checks | 10 tests / 362 assertions passed | Audit links, routes and existing documentation contracts |
 | Whitespace | git diff --check passed | No conflict markers or whitespace errors in final changes |
-| Final seven-root full non-browser suite | **3,353 tests / 21,293 assertions / 0 failures / 0 errors / 1 existing skip** | Includes production Website reconciliation and all six-root features; exact Place-policy adoption remains pending |
+| Final seven-root full non-browser suite | **3,353 tests / 21,293 assertions / 0 failures / 0 errors / 1 existing skip** | Includes production Website reconciliation and all six-root features; historical result before the D2 implementation; see the guarded final verification below |
 | Production Website focused checks | 6 tests / 36 assertions / 0 failures / 0 errors | Graph/geography decisions, retained Health/workflow controls and completion tests |
 | Isolated resolver | 3 tests / 3 assertions passed | Service reasoning only; no active switch or live lookup |
 | Private real-site RDF replay / live publisher acceptance | NOT EXECUTED | Fixture/export tests do not prove actual PdA/Cogeco published-output preservation or complete current evidence |
@@ -387,7 +388,7 @@ column/index ordering and equivalent constraint renderings; preserve an existing
 deployment’s pg_stat_statements namespace rather than relocating it blindly.
 
 Risks still requiring acceptance: schema/index creation against real duplicates,
-the remaining exact Place-policy clarification, long-running asynchronous queue recovery,
+real-data impact of confirmed-only Place selection, long-running asynchronous queue recovery,
 private RDF baseline/EventSeries issues already documented on #31, and mixed
 worker deployment of new job payloads. The old #31 acceptance report explicitly
 retains FAIL/INCONCLUSIVE publication gates; passing this regression suite does
@@ -410,8 +411,9 @@ above predates these QA-only changes; the new test, DSL shortcut regressions and
 all `test/scripts` were run separately after this merge. **72 tests / 297 assertions / 0 failures / 0 errors / 0 skips passed.**
 This is still a fixture-based check, not a real private replay. The initial #31
 baseline remains 3,250 tests at e9c6521; it is not relabelled a baseline of e889d25.
-The numeric inventory now records e889d25, its 1040/3 and 808/0 counts, and the
-initial SHA as provenance. Root integrations remain seven; #31 was refreshed twice
+That checkpoint recorded e889d25, its 1040/3 and 808/0 counts, and the
+initial SHA as provenance. D2 below advances the inventory to c5f04bc, with
+1041/3 versus main and 809/0 versus staging. Root integrations remain seven; #31 was refreshed twice
 because of concurrent development. No remote #31 head was changed by this audit.
 
 ## Conditional cleanup and final topology
@@ -427,7 +429,7 @@ audit and release notes before any later cleanup.
 | #29/#30/#31/#32/#35/#7 | Their heads are parents/ancestors of rehearsal. Keep open now; closure may cite an approved replacement integration PR, preserving unfinished acceptance/Health follow-ons as issues |
 | cleanup-history / #2 | Tracing already in staging, but production release not performed; do not describe it as already in main |
 | #3 | Its head is the permanent staging branch. Old base is cleanup-history; supersede the old PR when the actual staging-to-main release exists; never delete staging |
-| helper-cleanup / Website-context | Preserve until D2. A helper merge in context-plumbing or a closed old PR does not prove service behavior safely shipped to main/staging |
+| helper-cleanup / Website-context | Preserve alternative work outside the candidate. A helper merge in context-plumbing or a closed old PR does not prove service behavior safely shipped to main/staging |
 | transition-migration-guard | Safe retirement only after its unique guard commit is accepted in staging; not previously incorporated |
 | docker / recursion | Keep separately until explicit obsolete-work confirmation and optional archival tag/PR record. No blanket deletion or old-code merge |
 | this rehearsal | Short-lived: retire only after its accepted successor retains the audit, merge resolutions, regression tests and ancestry |
@@ -439,3 +441,81 @@ be flattened operationally through a reviewed integration PR, not history rewrit
 Independent unfinished resolver/legacy experiments remain explicit exceptions
 until accepted or confirmed obsolete. No permanent extra integration trunk is
 recommended. Do not shrink to two names by discarding unresolved behavior.
+
+## D2 implementation and guarded final verification
+
+The active helper now uses main’s external Place policy. Only JSON boolean
+`match=true` qualifies an external Place; high scores, exact names, `match=false`,
+missing flags and string `"true"` do not. Place Search Exceptions apply after
+confirmation, scoped to that RDF class. Results keep their existing URIs and names.
+Multiple confirmed alternatives are returned without choosing a score winner.
+
+The existing province-constrained request remains available for clean Place queries.
+Local Condenser lookup still runs first and avoids external requests when it finds
+selected local data. Other entity-class selection heuristics are unchanged. Failed
+HTTP responses, malformed result lists and missing result envelopes fail with the
+existing structured LinkedDataLookupError; they are not treated as empty successful
+lookups. Existing cache values survive failed refreshes. Manual Statements remain
+authoritative and are not refreshed; selection flags and RDF identities are tested.
+No code delegates to the isolated Cckg resolver.
+
+Ten new Place-policy tests cover confirmed versus false/missing/string flags,
+score-only exact names, geographical ambiguity, province request context,
+class-scoped Search Exceptions, selected/reviewed local matches, failed HTTP and
+malformed responses, retained caches and manual Statements. Four older expectations
+were updated **because D2 intentionally rejects the former unconfirmed Place
+associations**, not to hide an unrelated failure. Recorded cassettes, Partytime
+candidate HTML/JSON, frozen RDF and private data were not changed.
+
+The Partytime fixture has no confirmation flags. It now remains externally
+unlinked, with six original Dates retained. The exporter’s existing EventSeries
+query needs a location, so this unresolved response is not evidence of a successful
+six-subevent export. A separate synthetic retained-reviewed-location case preserves
+the original six-subevent assertion and location URI. This does not claim the
+recorded Partytime candidate was reviewed or that its real-data acceptance passed.
+
+PR #31 commit `c5f04bcd616c512d0bf3ebc0e179043ff5e56704` was incorporated with an
+ordinary two-parent merge. Its only change replaces Minitest-style mocks in the
+sitemap replay regression with Mocha expectations. The requested commit and the
+previous source heads remain in the rehearsal ancestry; main, staging, #31 and the
+inactive alternative branch were not modified by this follow-up.
+
+The restored executor forbids AF_UNIX sockets. The local guarded shell script now
+supports explicit `--pghost 127.0.0.1` for **non-reset** runs only. Default transport
+and all schema/owner/database/migration checks remain. Remote hosts, inherited
+PGHOSTADDR/URLs and TCP resets are rejected; two new shell-contract regressions
+verify refusal and stale-schema handling. No guard was disabled. A new UTF8 PG17
+cluster on loopback port 55435 contains only the dedicated database
+`footlight_condenser_consolidation_d2_test`; initialization used the checked-in
+schema and matching metadata before invoking the wrapper. Existing application
+or QA databases were not used.
+
+Observed focused verification through the actual guarded shell runner:
+**115 tests / 403 assertions / 0 failures / 0 errors / 0 skips**. Final full-suite
+result: **3,367 tests / 21,359 assertions / 0 failures / 0 errors / 1 existing ticket-extraction sentinel skip**.
+
+```bash
+bash script/run_local_tests.sh --pghost 127.0.0.1 \
+  --db footlight_condenser_consolidation_d2_test --pgport 55435 -- \
+  test/controllers test/docs test/helpers test/integration test/jobs test/mailers \
+  test/models test/presenters test/queries test/scripts test/serializers \
+  test/services test/shared test/tasks test/test_hygiene \
+  test/foreign_key_ordered_fixtures_test.rb
+```
+
+Real-data acceptance remains separate. No new private PdA/Cogeco RDF replay, live
+Artsdata reconciliation or publication was executed for D2. The prior report’s
+frozen-versus-snapshot differences, four original PdA EventSeries failures and
+incomplete Cogeco Location/asynchronous-enrichment evidence remain blockers; they
+are not relabelled passing by unit tests. A new replay must measure reduced
+unconfirmed Place associations and publication eligibility, prove reviewed links
+and identities persist, and classify unavailable confirmation evidence explicitly.
+The isolated alternative remains at `14c588487fd9c14a7a0733c4cccd56bdfa8933bd`.
+
+Additional D2 verification: **42 JavaScript tests passed**; the shell runner’s
+standalone fake-command suite passed **13 tests / 81 assertions**. The first D2
+broad run had one policy-dependent cache-proxy test failure: its synthetic hits
+had no confirmation flags. The test now explicitly marks its intended confirmed
+hits, adds an unconfirmed high-score hit, retains both original self-link
+assertions and adds request/cache-hit assertions. Final guarded regression above
+includes this correction. No recorded fixture or frozen expected RDF was changed.
