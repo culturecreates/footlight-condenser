@@ -35,7 +35,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_path(@site)
     assert_response :success
     assert_select "#website-health .health-traffic-headline.health-traffic--caution", text: /Refresh or review recommended/
-    assert_select "#website-health [data-health-signal='existence'].health-traffic--neutral", count: 1
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution", count: 1
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good", text: /1\/1 current Events/
     assert_select "#website-health [data-health-signal='freshness'].health-traffic--good", count: 1
     assert_select "#website-health .health-traffic--danger", count: 0
@@ -59,7 +59,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
     get website_path(@site)
     assert_response :success
-    assert_select "#website-health [data-health-signal='existence'].health-traffic--neutral"
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution"
     assert_select "#website-health [data-health-signal='validity'].health-traffic--danger", text: /0\/1 current Events/
     assert_select "#website-health [data-health-signal='freshness'].health-traffic--good"
   end
@@ -104,7 +104,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health .health-traffic-headline.health-traffic--caution"
     assert_select "#website-health [data-health-signal='freshness'].health-traffic--caution", text: /1\/3 selected Statements/
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
-    assert_select "#website-health [data-health-signal='existence'].health-traffic--neutral"
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution"
   end
 
   test "fresh configured inventory establishes existence without independently certifying validity or age" do
