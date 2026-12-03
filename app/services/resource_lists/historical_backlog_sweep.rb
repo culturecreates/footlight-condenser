@@ -53,14 +53,14 @@ module ResourceLists
       discovered_urls = Array(@run.details.dig("snapshot", "candidates")).filter_map { |candidate| candidate["discovered_url"] }
       pages = @website.webpages.event_pages.public_source_urls.active
         .where.not(url: discovered_urls).order(:id).to_a
-      evidence = @website.resource_list_date_evidences.where(url: pages.map(&:url)).index_by { |row| [row.url, row.language] }
-      # Never keep cycling through the same unverified URLs while unchecked
-      # backlog candidates remain. Recheck inconclusive candidates later.
+      evidence = @website.resource_list_historical_checks.where(webpage_id: pages.map(&:id)).index_by(&:webpage_id)
+      # Backlog audit timestamps never alter ResourceListDateEvidence (used by
+      # normal imports). Allow rechecking after a cooldown, oldest first.
       eligible = pages.reject do |page|
-        row = evidence[[page.url, page.language]]
-        row && row.evidence.to_h["historical_backlog"] == true && row.checked_at > RETRY_AFTER.ago
+        row = evidence[page.id]
+        row && row.checked_at > RETRY_AFTER.ago
       end.sort_by do |page|
-        row = evidence[[page.url, page.language]]
+        row = evidence[page.id]
         [row&.checked_at ? 1 : 0, row&.checked_at || Time.at(0), page.id]
       end
 
@@ -79,10 +79,12 @@ module ResourceLists
               @run.id == @website.resource_list_refresh_runs.order(id: :desc).pick(:id) &&
               DiscoveryConfiguration.digest(@website) == @run.details.dig("snapshot", "configuration_digest")
             next unless @website.webpages.event_pages.active.exists?(id: page.id)
-            @website.resource_list_date_evidences.find_or_initialize_by(url: page.url, language: page.language)
+            # Commit the archival decision and its separate audit receipt
+            # atomically. The importer’s Date-evidence cache is untouched.
+            @website.resource_list_historical_checks.find_or_initialize_by(webpage_id: page.id)
               .update!(configuration_digest: @run.details.dig("snapshot", "configuration_digest"),
-                checked_at: Time.current, status: result.status, dates: result.dates,
-                evidence: result.evidence.to_h.merge(historical_backlog: true))
+                checked_at: Time.current, status: confirmed ? "archived" : "unverified",
+                evidence: { source: "publisher_past_marker", positive: confirmed, language: page.language })
             if confirmed
               HistoricalExclusion.archive!(website: @website, url: page.url, language: page.language,
                 digest: @run.details.dig("snapshot", "configuration_digest"), probe: result)
@@ -103,10 +105,10 @@ module ResourceLists
           if @website.exclude_past_events? &&
               @run.id == @website.resource_list_refresh_runs.order(id: :desc).pick(:id) &&
               DiscoveryConfiguration.digest(@website) == @run.details.dig("snapshot", "configuration_digest")
-            @website.resource_list_date_evidences.find_or_initialize_by(url: page.url, language: page.language)
+            @website.resource_list_historical_checks.find_or_initialize_by(webpage_id: page.id)
               .update!(configuration_digest: @run.details.dig("snapshot", "configuration_digest"),
-                checked_at: Time.current, status: "unavailable", dates: [],
-                evidence: { historical_backlog: true, issue: "evidence_unavailable" })
+                checked_at: Time.current, status: "unavailable",
+                evidence: { issue: "evidence_unavailable" })
           end
         end
       end
