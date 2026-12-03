@@ -273,6 +273,18 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal "Dates missing; no confirmed past-event evidence", run.details.dig("held_candidates", event_url("fr", "b"))
   end
 
+  test "exclusion-only refresh does not need a pairing audit or manual review" do
+    @website.update!(auto_pair_events: false, exclude_past_events: true)
+    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
+    ResourceLists::PairingComparison.expects(:for_audit).never
+    capture
+    probe(good_dates)
+    run = refresh
+    assert_equal "imported", run.status, run.error_message
+    assert_equal 4, @website.webpages.event_pages.count
+    assert_empty @website.resource_list_exclusions
+  end
+
   test "explicit ResourceList keys pair without any Event Sources or Date probes" do
     @website.update!(exclude_past_events: false)
     assert_empty @website.sources.joins(:property).where(properties: { rdfs_class_id: @event_class.id })
