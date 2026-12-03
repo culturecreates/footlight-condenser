@@ -20,8 +20,16 @@ module ResourceLists
         # Historical backlog processing is independent of pairing/import. It
         # must never roll back an already committed successful ResourceList run.
         begin
+          # Record intent before enqueue: a synchronous queue adapter could
+          # finish the sweep before this method returns. Never overwrite its
+          # completed progress with a stale pre-sweep details hash.
+          result.with_lock do
+            result.update!(details: result.details.merge("historical_backlog_queued_at" => Time.current.iso8601(6)))
+          end
           job = HistoricalBacklogSweepJob.perform_later(website.id, result.id)
-          result.update!(details: result.details.merge("historical_backlog_queued_at" => Time.current.iso8601(6))) if job
+          unless job
+            result.with_lock { result.update!(details: result.details.except("historical_backlog_queued_at")) }
+          end
         rescue StandardError => error
           Rails.logger.warn(event: "resource_lists.historical_backlog_enqueue_failed",
             website_id: website.id, run_id: result.id, error_class: error.class.name)
@@ -82,9 +90,13 @@ module ResourceLists
         raise Invalid, "Incomplete ResourceList collection: #{@snapshot.errors.join(', ')}"
       end
       candidates = vet_candidates
-      @audit = StoredPairingAudit.from_snapshot(website: @website, snapshot: @snapshot.to_h, date_evidence: @probes)
-      @comparison = PairingComparison.for_audit(website: @website, audit: @audit)
-      raise Invalid, "Invalid reconciliation inputs: #{@comparison.errors.join(', ')}" if @comparison&.status == "invalid_records"
+      # Pairing audits must not veto an exclusion-only refresh. Both features
+      # share discovery evidence, but are separately enabled concerns.
+      if @website.auto_pair_events?
+        @audit = StoredPairingAudit.from_snapshot(website: @website, snapshot: @snapshot.to_h, date_evidence: @probes)
+        @comparison = PairingComparison.for_audit(website: @website, audit: @audit)
+        raise Invalid, "Invalid reconciliation inputs: #{@comparison.errors.join(', ')}" if @comparison&.status == "invalid_records"
+      end
       validate_date_presence
       groups = import_groups(candidates)
       annotate_reconciliation
