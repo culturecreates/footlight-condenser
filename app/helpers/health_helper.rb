@@ -33,7 +33,7 @@ module HealthHelper
         title: "Existence / acquisition",
         detail: "#{coverage_metrics[:acquired_source_urls]}/#{expected} expected source URLs acquired in the verified configured capture" }
     else
-      { state: "caution", title: "Existence / acquisition",
+      { state: "neutral", title: "Existence / acquisition",
         detail: "Expected source inventory not independently verified; missing Events have not been established" }
     end
 
