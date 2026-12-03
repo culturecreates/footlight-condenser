@@ -795,7 +795,7 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     website = build_website
     existing = website.webpages.sole
     mark_publishable(existing)
-    owner = build_website(with_webpage: false)
+    owner = build_website(with_webpage: false, seedurl: "runner-list-owner")
     list, statements = travel_to(3.days.ago) { discovery_list_for(existing, owner: owner) }
     class_statement = statements.fetch(AddWebpagesJob::RDF_CLASS_LABEL)
     class_statement.update_columns(status: "initial", cache_refreshed: nil)
@@ -1134,7 +1134,7 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
 
   def discovery_list_for(event, owner: event.website)
     resource_list = RdfsClass.find_or_create_by!(name: "ResourceList")
-    list = owner.webpages.create!(url: "#{event.url}/list", rdf_uri: "rdf:runner-list", rdfs_class: resource_list, language: "en",
+    list = owner.webpages.create!(url: "#{event.url}/list", rdf_uri: "rdf:runner-list", rdfs_class: resource_list, language: event.language,
       discovery_target_website: event.website == owner ? nil : event.website)
     values = {
       AddWebpagesJob::RDF_CLASS_LABEL => "Event",
@@ -1153,11 +1153,11 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     [list, statements]
   end
 
-  def build_website(with_webpage: true)
+  def build_website(with_webpage: true, seedurl: "runner-site")
     website = Website.create!(
       name: "Runner site",
-      seedurl: "runner-site",
-      graph_name: "https://example.org/runner-site",
+      seedurl: seedurl,
+      graph_name: "https://example.org/#{seedurl}",
       default_language: "en",
       distillator_mode: "shadow"
     )

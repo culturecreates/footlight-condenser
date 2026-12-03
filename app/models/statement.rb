@@ -161,6 +161,8 @@ end
     return unless selected_individual
 
     @property_uri ||= source.property.uri
+    return if @property_uri.blank?
+
     if @property_uri.include?('startDate') || @property_uri.include?('endDate')
       return if cache.nil?
 

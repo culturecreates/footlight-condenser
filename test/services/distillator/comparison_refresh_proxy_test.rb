@@ -54,10 +54,12 @@ class Distillator::ComparisonRefreshProxyTest < ActiveSupport::TestCase
     assert_equal 2, @helper.reconciliation_performance["cache_hits"]
   end
 
-  test "cached raw hits still apply each webpage's self-link exclusion" do
+  test "cached confirmed raw hits retain per-page self-link exclusion and reject unconfirmed alternatives" do
     @helper.stubs(:search_condenser).returns({ data: [] })
     HTTParty.expects(:get).once.returns({ "result" => [
-      { "name" => "Venue", "id" => "K1" }, { "name" => "Venue", "id" => "K2" }
+      { "name" => "Venue", "id" => "K1", "match" => true },
+      { "name" => "Venue", "id" => "K2", "match" => true },
+      { "name" => "Venue", "id" => "K3", "match" => false, "score" => 100 }
     ] })
     website = Struct.new(:province).new(nil)
     page_type = Struct.new(:website, :rdf_uri)
@@ -66,6 +68,8 @@ class Distillator::ComparisonRefreshProxyTest < ActiveSupport::TestCase
     second = @helper.search_for_uri("Venue", property, page_type.new(website, "http://kg.artsdata.ca/resource/K2"))
     assert_equal [["Venue", "http://kg.artsdata.ca/resource/K2"]], first.drop(2)
     assert_equal [["Venue", "http://kg.artsdata.ca/resource/K1"]], second.drop(2)
+    assert_equal 1, @helper.reconciliation_performance["http_requests"]
+    assert_equal 1, @helper.reconciliation_performance["cache_hits"]
   end
 
   test "timeouts and invalid responses are not cached" do

@@ -31,7 +31,7 @@ class BatchJobsController < ApplicationController
     website = Website.where(seedurl: params[:seedurl]).first
     webpages = website.webpages
     webpages.each do |wp|
-      RefreshWebpageJob.perform_later(wp.url)
+      RefreshWebpageJob.perform_later(wp.id)
     end
     redirect_to website_path(website), notice: "Created batch jobs for #{webpages.count} webpages. "
   end
@@ -48,6 +48,16 @@ class BatchJobsController < ApplicationController
 
 
   def check_for_new_webpages_jobs(seedurl, scheduled: false)
+    website = Website.find_by(seedurl: seedurl)
+    if website&.coordinated_resource_list_refresh?
+      stamp = Time.current.floor(6) if scheduled
+      active_plan = ResourceLists::DynamicDiscoveryPlan.parse(website: website, raw: website.resource_list_refresh_plan)
+      active_plan.pages.each do |page|
+        Monitoring::ResourceListRefresh.scheduled(page, at: stamp) if scheduled
+      end
+      CoordinatedResourceListRefreshJob.perform_later(website.id, stamp&.iso8601(6))
+      return
+    end
     website_ids = Website.where(seedurl: seedurl).select(:id)
     resource_list_webpages = Distillator::TransitionEventInventory.list_pages(website_ids)
     resource_list_webpages = resource_list_webpages.includes(:website, :discovery_target_website) if scheduled
@@ -56,9 +66,9 @@ class BatchJobsController < ApplicationController
       if scheduled && Monitoring::ResourceListRefresh.target_for(wp).monitorable?
         scheduled_at = Time.current.floor(6)
         Monitoring::ResourceListRefresh.scheduled(wp, at: scheduled_at)
-        RefreshWebpageJob.perform_later(wp.id, "resource_list", scheduled_at.iso8601(6))
+        queue_refresh(wp.id, "resource_list", scheduled_at.iso8601(6))
       else
-        RefreshWebpageJob.perform_later(wp.id, "resource_list")
+        queue_refresh(wp.id, "resource_list")
       end
     end
   end
@@ -70,8 +80,18 @@ class BatchJobsController < ApplicationController
     end_date = start_date + 5.years
     webpages = Webpage.includes(:website).where(websites: { seedurl: seedurl }, rdfs_class: event_class, archive_date: [start_date..end_date])
     webpages.each do |wp|
-      RefreshWebpageJob.perform_later(wp.url)
+      queue_refresh(wp.id)
     end
     return webpages.count
+  end
+
+  private
+
+  def queue_refresh(*arguments)
+    job = RefreshWebpageJob.perform_later(*arguments)
+    if Distillator::Pacing::Context.current&.cycle_id && !job
+      raise Distillator::RefreshCycle::RefreshFailed, "Queue did not accept refresh work"
+    end
+    job
   end
 end

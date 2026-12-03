@@ -7,7 +7,237 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:retry_resource_list_dates, :refresh_resource_lists, :retry_resource_list_exclusion, :run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+
+  # POST /websites/:id/copy_for_qa — creates a disabled, unpublished website.
+  def refresh_resource_lists
+    return redirect_to edit_website_path(@website), alert: "Enable automatic pairing or past-event handling in Website settings first.", status: :see_other unless
+      @website.coordinated_resource_list_refresh?
+    previous_run_id = @website.resource_list_refresh_runs.maximum(:id) || 0
+    CoordinatedResourceListRefreshJob.perform_later(@website.id)
+    redirect_to check_pairing_website_path(@website, follow_after: previous_run_id),
+      notice: "ResourceList collection and Event import queued. This report follows the new run.", status: :see_other
+  end
+
+  def retry_resource_list_exclusion
+    exclusion = @website.resource_list_exclusions.find(params[:exclusion_id])
+    exclusion.update!(retry_at: Time.current)
+    @website.resource_list_date_evidences.where(url: exclusion.url).delete_all
+    CoordinatedResourceListRefreshJob.perform_later(@website.id)
+    redirect_to website_path(@website), notice: "The excluded page will be checked again during refresh.", status: :see_other
+  end
+
+  def retry_resource_list_dates
+    run = @website.resource_list_refresh_runs.order(id: :desc).first
+    url = params[:candidate_url].to_s
+    return head :unprocessable_entity unless run&.details&.fetch("held_candidates", {})&.key?(url)
+    @website.resource_list_date_evidences.where(url: url).delete_all
+    CoordinatedResourceListRefreshJob.perform_later(@website.id)
+    redirect_to website_path(@website), notice: "Candidate Dates will be checked again.", status: :see_other
+  end
+
+  def copy_for_qa
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+
+    begin
+      copy = Websites::CreateTestCopy.call(source: @website, seedurl: params[:test_copy_seedurl].presence ||
+        Websites::CreateTestCopy.suggest_seedurl(@website.seedurl)).website
+      redirect_to website_path(copy), notice: "QA copy created; scheduling and publishing are disabled.", status: :see_other
+    rescue Websites::CreateTestCopy::InvalidCopy, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => error
+      redirect_to website_path(@website), alert: "Copy failed: #{error.message}", status: :see_other
+    end
+  end
+
+  # POST /websites/:id/preview_multilingual_pairing — no persistence or event import.
+  def preview_multilingual_pairing
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+    return head :forbidden unless ResourceLists::DanseDanseKeyedPreview.eligible?(@website)
+
+    @pairing_preview = ResourceLists::DanseDanseKeyedPreview.call(website: @website)
+    render :preview_multilingual_pairing
+  rescue ResourceLists::DanseDanseKeyedPreview::Invalid => error
+    redirect_to website_path(@website), alert: "Pairing preview unavailable: #{error.message}", status: :see_other
+  end
+
+  # Diagnostic only: never updates Statements or authorizes Event imports.
+  def run_resource_list_test
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+    plan = ResourceLists::DynamicDiscoveryPlan.parse(website: @website, raw: params[:dynamic_lists]) if params.key?(:dynamic_lists)
+    run = @website.with_lock do
+      ResourceListTestRun.recover_interrupted!(website: @website)
+      unless ResourceListTestRun.where(website: @website, status: %w[queued running]).exists?
+        ResourceListTestRun.create!(website: @website, status: "queued",
+          details: plan ? { request: { dynamic_lists: plan.lists } } : {})
+      end
+    end
+    return redirect_to resource_list_test_website_path(@website),
+      alert: "A ResourceList diagnostic is already in progress.", status: :see_other unless run
+    ResourceListGroupTestJob.perform_later(run.id)
+    redirect_to resource_list_test_website_path(@website), notice: "Read-only ResourceList test queued.",
+      status: :see_other
+  rescue ResourceLists::DynamicDiscoveryPlan::Invalid => error
+    redirect_to resource_list_test_website_path(@website), alert: error.message, status: :see_other
+  end
+
+  def resource_list_test
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+    @resource_list_test_run = ResourceListTestRun.latest_for(@website)
+    respond_to do |format|
+      format.html
+      format.json do
+        response.headers["Cache-Control"] = "no-store"
+        render json: { run_id: @resource_list_test_run&.id,
+          status: @resource_list_test_run&.status || "not_run" }
+      end
+    end
+  end
+
+  # GET /websites/:id/check_pairing — uses saved selected ResourceList caches.
+  # Available before and after AddWebpages. No fetching, import or persistence.
+  def check_pairing
+    unless @website.coordinated_resource_list_refresh? || Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+
+    @pairing_progress = ResourceLists::PairingWorkflowStatus.new(@website)
+    @pairing_refresh_run = @pairing_progress.latest_run
+    # The job creates its run after the worker starts. Track the last run ID
+    # observed before enqueue so the polling page cannot stop on an old result.
+    @pairing_follow_after = Integer(params[:follow_after], exception: false)
+    @pairing_follow_after = nil if @pairing_follow_after && @pairing_follow_after.negative?
+    @pairing_awaiting_run = @pairing_follow_after && (@pairing_refresh_run&.id || 0) <= @pairing_follow_after
+    if request.format.json?
+      response.headers["Cache-Control"] = "no-store"
+      response.headers["X-Content-Type-Options"] = "nosniff"
+      return render json: {
+        html: render_to_string(partial: "pairing_progress", formats: [:html],
+          locals: { progress: @pairing_progress, website: @website, awaiting_run: @pairing_awaiting_run }),
+        finished: !@pairing_awaiting_run && @pairing_progress.finished?
+      }
+    end
+    @pairing_audit = ResourceLists::StoredPairingAudit.call(website: @website)
+    @live_pairing_preview = ResourceLists::DiagnosticPairingPreview.call(
+      website: @website, run: ResourceListTestRun.latest_for(@website))
+    # Titles are display labels from already-saved Event Webpages, not live
+    # pairing evidence. The diagnostic URL/URI arrays remain authoritative
+    # only for the separate read-only candidate preview.
+    @live_pairing_titles = {}
+    if @pairing_audit.natural
+      @pairing_audit.natural.rows.each do |row|
+        %i[en fr].each do |language|
+          row.fetch(language, []).each do |item|
+            title = item.dig(:metadata, :title)
+            @live_pairing_titles[item[:url]] = title if title.present?
+          end
+        end
+      end
+    end
+    @live_pairing_table = if @live_pairing_preview
+      ResourceLists::PairingAuditTable.call(comparison: @live_pairing_preview.comparison,
+        query: params[:q], filter: params[:status_filter], page: params[:page])
+    end
+    @latest_pairing_verification = PairingVerificationRun.latest_for(@website)
+    if @latest_pairing_verification
+      verification_audit = @pairing_audit
+      if (discovery_id = @latest_pairing_verification.details["discovery_run_id"])
+        verification_audit = ResourceLists::DiscoveryPairingAudit.call(website: @website,
+          run: ResourceListTestRun.find_by(id: discovery_id, website_id: @website.id))
+      end
+      @pairing_verification_current = ResourceLists::StrictPairingVerification.current?(
+        run: @latest_pairing_verification, website: @website, audit: verification_audit) if verification_audit
+    end
+    @pairing_decisions = PairingReviewDecision.latest_for(@website)
+    @pairing_review_statuses = ResourceLists::PairingReviewStatus.call(website: @website,
+      audit: @pairing_audit, decisions: @pairing_decisions)
+    @pairing_import_manifest = ResourceLists::ReviewedImportManifest.call(website: @website,
+      audit: @pairing_audit, decisions: @pairing_decisions, statuses: @pairing_review_statuses)
+    @pairing_digest = ResourceLists::PairingReview.inventory_digest(@pairing_audit)
+    @pairing_reviewer = session[:pairing_reviewer]
+    @pairing_tables = %w[natural keyed observed observed_date].to_h do |mode|
+      comparison = @pairing_audit.public_send(mode)
+      [mode, comparison && ResourceLists::PairingAuditTable.call(comparison: comparison,
+        query: params[:q], filter: params[:status_filter], page: params[:page])]
+    end
+
+    if request.format.csv?
+      mode = params[:mode].presence_in(%w[natural keyed observed observed_date]) || "natural"
+      table = @pairing_tables.fetch(mode)
+      return head :unprocessable_entity unless table
+
+      filename = "pairing-#{@website.seedurl.to_s.gsub(/[^a-zA-Z0-9_-]/, "-")}-#{mode}.csv"
+      # Excel on Windows can ignore the HTTP charset when opening CSV files directly.
+      # Add the UTF-8 BOM only at the download boundary; keep Result#csv standard CSV.
+      send_data "\uFEFF#{table.csv}", filename: filename, type: "text/csv; charset=utf-8", disposition: "attachment"
+    end
+  end
+
+  # The QA button queues the same job used after scheduled ResourceList refresh.
+  def run_strict_pairing
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+    return redirect_to check_pairing_website_path(@website),
+      alert: "Select Strict verification in Website settings first.", status: :see_other unless
+      @website.strict_pairing_verification?
+
+    if params[:discovery_run_id].present?
+      discovery = ResourceListTestRun.find_by(id: params[:discovery_run_id], website_id: @website.id)
+      unless ResourceLists::DiscoveryPairingAudit.call(website: @website, run: discovery)
+        return redirect_to resource_list_test_website_path(@website),
+          alert: "A current, complete bilingual discovery snapshot is required.", status: :see_other
+      end
+      StrictPairingVerificationJob.perform_later(@website.id, discovery_run_id: discovery.id)
+    else
+      StrictPairingVerificationJob.perform_later(@website.id)
+    end
+    redirect_to check_pairing_website_path(@website),
+      notice: "Strict bilingual Dates verification queued.", status: :see_other
+  end
+
+  # POST /websites/:id/verify_pairing_date — independent, ephemeral DSL
+  # evidence. Never calls Statement refresh or persists an extracted date.
+  def verify_pairing_date
+    unless Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+
+    @pairing_date_check = ResourceLists::IndependentDateCheck.call(website: @website,
+      event_url: params[:event_url], language: params[:language])
+    check_pairing
+    render :check_pairing
+  rescue ResourceLists::IndependentDateCheck::Invalid => error
+    redirect_to check_pairing_website_path(@website), alert: "Date verification unavailable: #{error.message}", status: :see_other
+  end
+
+  # POST /websites/:id/review_pairing — records reviewer metadata only.
+  # It never changes Webpages, statements, ResourceLists or RDF identity.
+  def review_pairing
+    unless @website.coordinated_resource_list_refresh? || Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging?
+      return head :forbidden
+    end
+
+    reviewer = params[:reviewer].to_s.strip
+    ResourceLists::PairingReview.call(website: @website,
+      en_url: params[:en_url], fr_url: params[:review_action] == "pair" ? params[:fr_url] : nil,
+      action: params[:review_action], reviewer: reviewer, note: params[:note],
+      expected_digest: params[:inventory_digest])
+    if @website.coordinated_resource_list_refresh?
+      run = @website.resource_list_refresh_runs.order(id: :desc).first
+      CoordinatedResourceListRefreshJob.perform_later(@website.id, nil, run.id) if run&.details&.dig("snapshot")
+    end
+    session[:pairing_reviewer] = reviewer
+    redirect_to check_pairing_website_path(@website), notice: "Pairing review decision saved; RDF identities unchanged.", status: :see_other
+  rescue ResourceLists::PairingReview::Invalid, ActiveRecord::RecordInvalid => error
+    redirect_to check_pairing_website_path(@website), alert: "Review refused: #{error.message}", status: :see_other
+  end
 
   def test_api
     @websites = Website.all.order(:name)
@@ -219,9 +449,11 @@ class WebsitesController < ApplicationController
   # GET /websites/1
   # GET /websites/1.json
   def show
+    @resource_list_workflow_status = ResourceLists::WebsiteStatus.new(@website) if @website.coordinated_resource_list_refresh?
     cookies[:seedurl] = @website.seedurl
     return unless request.format.html?
 
+    @health_assessment = Health::Assessment.routine(website: @website)
     @validation_summary = website_validation_summary if @website.distillator_mode == "active"
     @migration_baselines = Distillator::MigrationBaseline.where(website: @website).latest_first.includes(:validation_run).to_a
     @validation_workflows = Distillator::WebsiteValidationHistory.workflows([@website.id]).to_a
@@ -405,7 +637,7 @@ class WebsitesController < ApplicationController
 
   # Never trust parameters from the scary internet, only allow the white list through.
   def website_params
-    params.require(:website).permit(:name, :seedurl, :graph_name, :default_language, :schedule_every_days, :schedule_time, :last_refresh, :distillator_mode, :monitorable)
+    params.require(:website).permit(:name, :seedurl, :graph_name, :default_language, :schedule_every_days, :schedule_time, :last_refresh, :distillator_mode, :pairing_verification_mode, :monitorable, :resource_list_refresh_plan, :auto_pair_events, :exclude_past_events, :resource_list_language_mode, :resource_list_pairing_mode, :fetch_pacing_mode, :fetch_pacing_min_delay_ms, :province, :city)
   end
 
   def configure_dashboard

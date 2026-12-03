@@ -15,6 +15,8 @@
   <p class="webpage-debug-id"><%= webpage_debug_id_label(@webpage) %></p>
 </section>
 
+<%= render "health/summary", assessment: @health_assessment, website: @webpage.website, webpage: @webpage if @health_assessment %>
+
 <%= render "shared/source_page_preview" if external_http_url?(@webpage.url) %>
 
 <% cache_links = webpage_cache_panel_links(@webpage) %>
@@ -63,7 +65,7 @@
 <section class="webpage-show-section">
   <h2>JSON-LD</h2>
   <ul class="webpage-show-link-list">
-    <li><%= link_to "Google JSON-LD", graphs_webpage_event_path(url: @webpage.url, format: :jsonld) %></li>
+    <li><%= link_to "Google JSON-LD", graphs_webpage_event_path(url: @webpage.url, website_id: @webpage.website_id, format: :jsonld) %></li>
     <li><%= link_to "Artsdata JSON-LD", graphs_webpage_event_artsdasta_path(url: @webpage.url, format: :jsonld) %></li>
   </ul>
 </section>

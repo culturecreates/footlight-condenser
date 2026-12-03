@@ -94,9 +94,10 @@ class EventsController < ApplicationController
       .includes({ source: [:property, :website] }, :webpage)
       .where(
         websites: { seedurl: seedurl },
-        webpages: { archive_date: archive_date_range, rdfs_class_id: RdfsClass.where(name: "Event") }
+        webpages: { resource_list_identity_pending: false, archive_date: archive_date_range, rdfs_class_id: RdfsClass.where(name: "Event") }
       )
       .where(selected_individual: true)
+    website_statements = Statements::EffectiveSelection.apply(website_statements)
     
     # Group by event URI
     events_by_uri = Hash.new { |h,k| h[k] = {} }

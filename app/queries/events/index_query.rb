@@ -24,6 +24,7 @@ module Events
     end
 
     def call
+      pending_uris = Webpage.joins(:website).where(websites: { seedurl: filters[:seedurl] }, resource_list_identity_pending: true).pluck(:rdf_uri)
       rows = website_statements_by_event.map do |rdf_uri, data|
         title = data.dig("title", :cache) || data.dig("title_fr", :cache) || data.dig("title_en", :cache)
         title = "Error" if title.blank? || title.to_s.include?("error:")
@@ -37,7 +38,7 @@ module Events
             to_review: data.any? { |_a, b| b.flatten.include?("initial") },
             updated: data.any? { |_a, b| b.flatten.include?("updated") },
             problem: data.any? { |_a, b| b.flatten.include?("problem") },
-            publishable: publishable?(data)
+            publishable: !pending_uris.include?(rdf_uri) && publishable?(data)
           }
         }
       end

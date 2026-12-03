@@ -214,6 +214,38 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, alternative.label
   end
 
+  test "ResourceList quick filter shows both list properties for the selected website" do
+    assert_read_only_page_does_not_fetch
+    site = websites(:two)
+    klass = RdfsClass.find_or_create_by!(name: "ResourceList")
+    url_prop = Property.create!(label: "Webpage URL List", uri: "urn:ui:resource-list-urls", rdfs_class: klass)
+    uri_prop = Property.create!(label: "URI List", uri: "urn:ui:resource-list-uris", rdfs_class: klass)
+    en = site.sources.create!(property: url_prop, selected: true, language: "en", algorithm_value: "xpath=//a/@href")
+    fr = site.sources.create!(property: uri_prop, selected: true, language: "fr", algorithm_value: "ruby=$array")
+    other_site = websites(:one).sources.create!(property: url_prop, selected: true, language: "en", algorithm_value: "xpath=//other")
+
+    get sources_url, params: { seedurl: site.seedurl, selected: "true", term: "xpath", per_page: 100 }
+    assert_response :success
+    quick = Nokogiri::HTML(response.body).css("a.cache-quick-filter").find { |link| link.text.strip == "ResourceList" }
+    assert quick, "Expected ResourceList quick filter"
+    params = Rack::Utils.parse_nested_query(URI.parse(quick["href"]).query)
+    assert_equal site.seedurl, params["seedurl"]
+    assert_equal "ResourceList", params["rdfs_class"]
+    assert_nil params["term"], "Quick filter must clear the default XPath term"
+    assert_nil params["language"], "Quick filter must show both languages"
+
+    get quick["href"]
+    assert_response :success
+    assert_select "select[name=rdfs_class] option[value=ResourceList][selected]", count: 1
+    assert_select "td.source-algorithm-cell pre", text: /xpath=\/\/a\/@href/
+    assert_select "td.source-algorithm-cell pre", text: /ruby=\$array/
+    assert_select ".source-filter-grid--single-row .sources-filter-actions", count: 1
+    assert_select ".source-filter-grid--single-row > div", count: 8
+    visible_ids = Nokogiri::HTML(response.body).css("tr[data-source-id]").map { |row| row["data-source-id"].to_i }
+    assert_equal [en.id, fr.id].sort, visible_ids.sort if visible_ids.any?
+    assert_not_includes response.body, other_site.algorithm_value
+  end
+
   test "explicit website filters and page size override defaults" do
     assert_read_only_page_does_not_fetch
     [10, 25].each do |page_size|
@@ -469,6 +501,25 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_match "Extraction algorithm", @response.body
     assert_match "Diagnostics", @response.body
     assert_match "Raw extraction DSL", @response.body
+  end
+
+  test "editing without seedurl keeps persisted website selected and DSL save does not move source" do
+    other = websites(:two)
+    original = websites(:one)
+    @source.update!(website: original)
+    get edit_source_url(@source)
+    assert_response :success
+    assert_select "#source_website_id option[value='#{original.id}'][selected]", 1
+    assert_select "#source_website_id option[value='#{other.id}'][selected]", 0
+
+    get edit_source_url(@source), params: { seedurl: other.seedurl }
+    assert_response :success
+    assert_select "#source_website_id option[value='#{original.id}'][selected]", 1
+
+    patch source_url(@source), params: { source: { algorithm_value: "xpath=//a/@href" } }
+    assert_redirected_to source_url(@source)
+    assert_equal original.id, @source.reload.website_id
+    assert_equal "xpath=//a/@href", @source.algorithm_value
   end
 
   test "should update source" do

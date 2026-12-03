@@ -71,7 +71,10 @@ module Distillator
     end
 
     def self.configuration_inputs(website)
-      inputs = [["dsl_contract", Dsl::Core::AlgorithmRunner::CONTRACT_VERSION], website.attributes.slice("seedurl", "default_language", "graph_name"),
+      settings = website.attributes.slice("seedurl", "default_language", "graph_name")
+      discovery = website.attributes.slice("resource_list_refresh_plan", "auto_pair_events", "exclude_past_events")
+      settings.merge!(discovery) if discovery.values.any?(&:present?)
+      inputs = [["dsl_contract", Dsl::Core::AlgorithmRunner::CONTRACT_VERSION], settings,
         website.sources.order(:id).pluck(*Source.column_names),
         Property.where(id: website.sources.select(:property_id)).order(:id).pluck(*Property.column_names),
         RdfsClass.order(:id).pluck(:id, :name)]

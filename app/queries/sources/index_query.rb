@@ -1,6 +1,6 @@
 module Sources
   class IndexQuery
-    FILTER_KEYS = %i[term algorithm_value selected auto_review render_js language website_id property_id].freeze
+    FILTER_KEYS = %i[term algorithm_value selected auto_review render_js language website_id property_id rdfs_class].freeze
     DEFAULT_SORT = "property_id".freeze
     DEFAULT_DIRECTION = "asc".freeze
     DEFAULT_PER_PAGE = 25
@@ -40,6 +40,11 @@ module Sources
       scope = scope.where(language: filters[:language]) if filters[:language].present?
       scope = scope.where(website_id: filters[:website_id]) if filters[:website_id].present?
       scope = scope.where(property_id: filters[:property_id]) if filters[:property_id].present?
+      # A Source's RDF class is defined by its Property, not by DSL text.
+      if filters[:rdfs_class].present?
+        scope = scope.where(property_id: Property.joins(:rdfs_class)
+          .where(rdfs_classes: { name: filters[:rdfs_class] }).select(:id))
+      end
       apply_sort(scope).paginate(page: page, per_page: per_page)
     end
 

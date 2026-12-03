@@ -12,6 +12,10 @@ module Distillator
     end
 
     def self.category(website)
+      # QA clones have an explicit database identity. Classify them as tests
+      # regardless of their name, seedurl or copied scheduling settings.
+      return :tests if website.test_copy_of_website_id.present?
+
       seed = website.seedurl.to_s.downcase
       name = website.name.to_s
       return :templates if TEMPLATE_SEEDS.include?(seed) || name.match?(/\btemplate\b/i)

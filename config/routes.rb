@@ -10,9 +10,25 @@ Rails.application.routes.draw do
 
   get "websites/wring", to: "wringer_compatibility#show", as: :wring_websites
 
+  get "websites/:website_id/health", to: "health#show", as: :website_health
+  post "websites/:website_id/health", to: "health#create"
+  get "webpages/:webpage_id/health", to: "health#show", as: :webpage_health
+  post "webpages/:webpage_id/health", to: "health#create"
+
   resources :websites do
     # API: get /websites 
     member do
+      post :copy_for_qa
+      post :preview_multilingual_pairing
+      get :check_pairing
+      post :run_strict_pairing
+      post :run_resource_list_test
+      post :refresh_resource_lists
+      post :retry_resource_list_exclusion
+      post :retry_resource_list_dates
+      get :resource_list_test
+      post :verify_pairing_date
+      post :review_pairing
       patch :preference
       post :activate_after_review
       post :confirm_cutover
@@ -31,6 +47,12 @@ Rails.application.routes.draw do
   end
 
   namespace :distillator do
+    resources :fetch_pacing, only: [:index, :update], controller: "fetch_pacing" do
+      post :resume, on: :member
+      post :restart_job, on: :collection
+      post :retry_task, on: :collection
+      post :retry_roots, on: :collection
+    end
     get :capabilities, to: "capabilities#index", as: :capabilities
     get :shadow_report, to: "shadow_reports#index", as: :shadow_report
     get "shadow_report/:id", to: "shadow_reports#show", as: :shadow_report_site

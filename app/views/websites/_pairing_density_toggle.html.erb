@@ -1,0 +1,10 @@
+<% target_density = pairing_density == "tight" ? "relaxed" : "tight" %>
+<% switch_label = "Switch to #{target_density} pairing rows" %>
+<%= link_to check_pairing_website_path(@website,
+    q: params[:q], status_filter: params[:status_filter], page: table.page,
+    density: (target_density == "tight" ? "tight" : nil),
+    visual_order: visual_order, anchor: anchor),
+  class: "pairing-density-switch", title: switch_label,
+  aria: { label: switch_label } do %>
+  <span aria-hidden="true">⚙</span><span><%= target_density.capitalize %></span>
+<% end %>

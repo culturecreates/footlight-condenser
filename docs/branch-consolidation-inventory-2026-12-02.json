@@ -1,0 +1,1620 @@
+{
+  "captured_at": "2026-12-03T00:35:18.459Z",
+  "branches": [
+    {
+      "name": "cleanup-history",
+      "sha": "11612fad48c911616951d8b8f6795148bb4646ba",
+      "prs": [
+        2
+      ],
+      "declared_base": "main",
+      "base_merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839",
+      "nearest_ancestor": null,
+      "same_head": [],
+      "contained_by": [
+        "docs/condenser-developer-handoff-2026-11",
+        "feat/adaptive-fetch-pacing",
+        "feat/check-pairing-readonly",
+        "feat/check-pairing-stored-audit",
+        "feat/consolidated-bilingual-pairing-qa",
+        "feat/keyed-resource-list-alignment",
+        "feat/pairing-audit-review-filters",
+        "feat/pairing-review-decisions",
+        "feat/resource-list-capture-proof",
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/reviewed-pairing-import-manifest",
+        "feat/website-event-health",
+        "fix/distillator-bilingual-publishability-20261125",
+        "fix/fresh-wringer-snapshot-blocking-issues",
+        "fix/local-test-runner-active-db-config",
+        "fix/pairing-full-suite-baseline",
+        "fix/transition-migration-guard",
+        "harden-dsl-reliability",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 6,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 0,
+        "behind": 226,
+        "merge_base": "11612fad48c911616951d8b8f6795148bb4646ba"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "Tracing, monitoring, initial execution safety; ancestor of staging. Retain PR #2 traceability until the eventual production release supersedes it.",
+      "comparison_base": "main",
+      "comparison_merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+    },
+    {
+      "name": "docker",
+      "sha": "636b15b882665ef06b346b9f82f3e6b03c5c1ebf",
+      "prs": [],
+      "declared_base": null,
+      "base_merge_base": "b24ddc27014dcd0eaf1d4e0b005680ed9c73b238",
+      "nearest_ancestor": null,
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 1,
+        "behind": 25,
+        "merge_base": "b24ddc27014dcd0eaf1d4e0b005680ed9c73b238"
+      },
+      "staging": {
+        "ahead": 1,
+        "behind": 254,
+        "merge_base": "b24ddc27014dcd0eaf1d4e0b005680ed9c73b238"
+      },
+      "globally_exclusive_commits": [
+        "636b15b882665ef06b346b9f82f3e6b03c5c1ebf"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "636b15b882665ef06b346b9f82f3e6b03c5c1ebf"
+        ],
+        "equivalent": []
+      },
+      "classification": "Obsolete, requiring confirmation",
+      "recommendation": "2025 Docker/Ruby 2.7.8 experiment, old DB wiring and a committed dump. Keep separate; do not replay DB reload scripts or downgrade runtime.",
+      "comparison_base": "main",
+      "comparison_merge_base": "b24ddc27014dcd0eaf1d4e0b005680ed9c73b238"
+    },
+    {
+      "name": "docs/condenser-developer-handoff-2026-11",
+      "sha": "1f196c68956a166f9cbf1a750c814fe6fabce48a",
+      "prs": [
+        7
+      ],
+      "declared_base": "harden-dsl-reliability",
+      "base_merge_base": "ad6eec81e8601355dd3808719c9844898022c4aa",
+      "nearest_ancestor": [
+        133,
+        "cleanup-history",
+        "11612fad48c911616951d8b8f6795148bb4646ba"
+      ],
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 139,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 3,
+        "behind": 96,
+        "merge_base": "ad6eec81e8601355dd3808719c9844898022c4aa"
+      },
+      "globally_exclusive_commits": [
+        "1f196c68956a166f9cbf1a750c814fe6fabce48a",
+        "669da7fc718928dd69f0ba9a14de6ae8a804809b",
+        "bad0f0dc0e2cc266b5575245b2355f0ddfb738e2"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "bad0f0dc0e2cc266b5575245b2355f0ddfb738e2",
+          "669da7fc718928dd69f0ba9a14de6ae8a804809b",
+          "1f196c68956a166f9cbf1a750c814fe6fabce48a"
+        ],
+        "equivalent": []
+      },
+      "classification": "Unique work requiring integration",
+      "recommendation": "PR #7: three documentation commits. Merged in rehearsal; preserve the November 17 snapshot as historical, not current status.",
+      "comparison_base": "harden-dsl-reliability",
+      "comparison_merge_base": "ad6eec81e8601355dd3808719c9844898022c4aa"
+    },
+    {
+      "name": "feat/adaptive-fetch-pacing",
+      "sha": "fb49f9313e51e2057f9d3a8038a1301ac9296b8c",
+      "prs": [
+        32
+      ],
+      "declared_base": "harden-dsl-reliability",
+      "base_merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b",
+      "nearest_ancestor": [
+        3,
+        "harden-dsl-reliability",
+        "ebf100a85ac6fb33e52f954f038ce096accb384b"
+      ],
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 235,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 3,
+        "behind": 0,
+        "merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+      },
+      "globally_exclusive_commits": [
+        "fb49f9313e51e2057f9d3a8038a1301ac9296b8c",
+        "66ad0f7a5451ff627eb0f0b64b840480a3ffdd41",
+        "3425bd87fd4a47d33059404aafb304c625105ee1"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "3425bd87fd4a47d33059404aafb304c625105ee1",
+          "66ad0f7a5451ff627eb0f0b64b840480a3ffdd41",
+          "fb49f9313e51e2057f9d3a8038a1301ac9296b8c"
+        ],
+        "equivalent": []
+      },
+      "classification": "Independent active work",
+      "recommendation": "PR #32: shared pacing, logical-URL redirect retries, completion-aware export and CI. Merged with cross-workflow completion fixes in rehearsal.",
+      "comparison_base": "harden-dsl-reliability",
+      "comparison_merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+    },
+    {
+      "name": "feat/check-pairing-readonly",
+      "sha": "7c3d613161b8f1a84820009bf1e50de682812352",
+      "prs": [
+        20
+      ],
+      "declared_base": "feat/keyed-resource-list-alignment",
+      "base_merge_base": "ad804fa895372d0e71670b01a6cb8bf6670095d1",
+      "nearest_ancestor": [
+        246,
+        "fix/fresh-wringer-snapshot-blocking-issues",
+        "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/check-pairing-stored-audit",
+        "feat/consolidated-bilingual-pairing-qa",
+        "feat/pairing-audit-review-filters",
+        "feat/pairing-review-decisions",
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/reviewed-pairing-import-manifest",
+        "feat/website-event-health",
+        "fix/pairing-full-suite-baseline",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 472,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 246,
+        "behind": 6,
+        "merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "PR #20 natural/keyed diagnostic table; exact ancestor of #29 and #31. Conditional retirement after destination acceptance.",
+      "comparison_base": "feat/keyed-resource-list-alignment",
+      "comparison_merge_base": "ad804fa895372d0e71670b01a6cb8bf6670095d1"
+    },
+    {
+      "name": "feat/check-pairing-stored-audit",
+      "sha": "d5e5d0b1ec802f810566f7ae67cd780e7695760e",
+      "prs": [
+        21
+      ],
+      "declared_base": "feat/check-pairing-readonly",
+      "base_merge_base": "7c3d613161b8f1a84820009bf1e50de682812352",
+      "nearest_ancestor": [
+        18,
+        "feat/check-pairing-readonly",
+        "7c3d613161b8f1a84820009bf1e50de682812352"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/consolidated-bilingual-pairing-qa",
+        "feat/pairing-audit-review-filters",
+        "feat/pairing-review-decisions",
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/reviewed-pairing-import-manifest",
+        "feat/website-event-health",
+        "fix/pairing-full-suite-baseline",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 490,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 264,
+        "behind": 6,
+        "merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "PR #21 saved-list, before/after audit; exact ancestor of #29 and #31. Conditional retirement.",
+      "comparison_base": "feat/check-pairing-readonly",
+      "comparison_merge_base": "7c3d613161b8f1a84820009bf1e50de682812352"
+    },
+    {
+      "name": "feat/consolidated-bilingual-pairing-qa",
+      "sha": "e462979d89fa1ef4b6b4d2a5f7b79e3c919df3a9",
+      "prs": [],
+      "declared_base": null,
+      "base_merge_base": "ab2d5d7fe914eb2c47382b31fa34cec4de4a2771",
+      "nearest_ancestor": [
+        5,
+        "fix/pairing-full-suite-baseline",
+        "ab2d5d7fe914eb2c47382b31fa34cec4de4a2771"
+      ],
+      "same_head": [
+        "feat/reviewed-pairing-import-manifest"
+      ],
+      "contained_by": [
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/reviewed-pairing-import-manifest",
+        "feat/website-event-health",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 529,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 303,
+        "behind": 6,
+        "merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Safe retirement candidate",
+      "recommendation": "Exact same head as reviewed-pairing-import-manifest, also in #29/#31. Alias contributes no unique object or patch.",
+      "comparison_base": "fix/pairing-full-suite-baseline",
+      "comparison_merge_base": "ab2d5d7fe914eb2c47382b31fa34cec4de4a2771"
+    },
+    {
+      "name": "feat/context-plumbing",
+      "sha": "108cf25973889882b08b8096c3b8c0c36e3356e6",
+      "prs": [
+        5
+      ],
+      "declared_base": null,
+      "base_merge_base": "c257e429ed856475bdd62767ca165f7104a1243f",
+      "nearest_ancestor": [
+        1,
+        "feat/helper-cleanup",
+        "c257e429ed856475bdd62767ca165f7104a1243f"
+      ],
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 12,
+        "behind": 2,
+        "merge_base": "634342d6593317da32b9ed62e203dbeb67005aaf"
+      },
+      "staging": {
+        "ahead": 13,
+        "behind": 232,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "globally_exclusive_commits": [
+        "108cf25973889882b08b8096c3b8c0c36e3356e6"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "634342d6593317da32b9ed62e203dbeb67005aaf",
+          "9c1f74ce480a8cd54223fd2e0e3581f819409637",
+          "ffef259494e7945b95d5300e36940242aaf319d5",
+          "e7fc95579efc1fe84deed1517d7ebaa353c5e65f",
+          "878a69c6bdd90233c1b3332766fdd5fedb94afd9",
+          "1ec1b71c47f16c1eac1fa91fde33311ee08d5e5d",
+          "06799abbd5c110459670d88fd1abbef9f943ff69",
+          "04adcb209c6ce2cbf6d2aef29637efac411d2724",
+          "9434ca460fec8220a9a351956440eb1664687deb",
+          "b69a28060e3e6ab885010b60b9143d5993e6848a",
+          "11975636d33bd867524e06970c001960d9315b66",
+          "c257e429ed856475bdd62767ca165f7104a1243f"
+        ],
+        "equivalent": []
+      },
+      "classification": "Unique work requiring integration",
+      "recommendation": "Contains PR #6 merge and the latest Cckg service/helper refactor. Twelve unmatched non-merge patches versus #31. D2 resolved: main\u2019s external Place policy is active in the candidate; the alternative stays separate.",
+      "comparison_base": "feat/website-context",
+      "comparison_merge_base": "ffef259494e7945b95d5300e36940242aaf319d5"
+    },
+    {
+      "name": "feat/helper-cleanup",
+      "sha": "c257e429ed856475bdd62767ca165f7104a1243f",
+      "prs": [
+        6
+      ],
+      "declared_base": null,
+      "base_merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839",
+      "nearest_ancestor": null,
+      "same_head": [],
+      "contained_by": [
+        "feat/context-plumbing"
+      ],
+      "main": {
+        "ahead": 11,
+        "behind": 2,
+        "merge_base": "634342d6593317da32b9ed62e203dbeb67005aaf"
+      },
+      "staging": {
+        "ahead": 12,
+        "behind": 232,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "634342d6593317da32b9ed62e203dbeb67005aaf",
+          "9c1f74ce480a8cd54223fd2e0e3581f819409637",
+          "ffef259494e7945b95d5300e36940242aaf319d5",
+          "e7fc95579efc1fe84deed1517d7ebaa353c5e65f",
+          "878a69c6bdd90233c1b3332766fdd5fedb94afd9",
+          "1ec1b71c47f16c1eac1fa91fde33311ee08d5e5d",
+          "06799abbd5c110459670d88fd1abbef9f943ff69",
+          "04adcb209c6ce2cbf6d2aef29637efac411d2724",
+          "9434ca460fec8220a9a351956440eb1664687deb",
+          "b69a28060e3e6ab885010b60b9143d5993e6848a",
+          "11975636d33bd867524e06970c001960d9315b66",
+          "c257e429ed856475bdd62767ca165f7104a1243f"
+        ],
+        "equivalent": []
+      },
+      "classification": "Superseded by newer implementation",
+      "recommendation": "Its head is an ancestor of context-plumbing. Resolver delegation, Zeitwerk fixes and WRINGER_URL setup must not be discarded; preserve via that lineage, not an independent old merge.",
+      "comparison_base": "feat/context-plumbing",
+      "comparison_merge_base": "c257e429ed856475bdd62767ca165f7104a1243f"
+    },
+    {
+      "name": "feat/keyed-resource-list-alignment",
+      "sha": "9617977182a709e762ed9955fd5a3247e7207979",
+      "prs": [
+        14
+      ],
+      "declared_base": "harden-dsl-reliability",
+      "base_merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50",
+      "nearest_ancestor": [
+        240,
+        "fix/fresh-wringer-snapshot-blocking-issues",
+        "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/website-event-health",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 466,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 240,
+        "behind": 6,
+        "merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "PR #14 QA-copy ownership, keyed alignment, URL collision safeguards; complete current head is in #29/#31.",
+      "comparison_base": "harden-dsl-reliability",
+      "comparison_merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+    },
+    {
+      "name": "feat/pairing-audit-review-filters",
+      "sha": "755b8fe06a0e04f091eacb3ddd9d7a2f5623c689",
+      "prs": [
+        24
+      ],
+      "declared_base": "feat/check-pairing-stored-audit",
+      "base_merge_base": "d5e5d0b1ec802f810566f7ae67cd780e7695760e",
+      "nearest_ancestor": [
+        7,
+        "feat/check-pairing-stored-audit",
+        "d5e5d0b1ec802f810566f7ae67cd780e7695760e"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/consolidated-bilingual-pairing-qa",
+        "feat/pairing-review-decisions",
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/reviewed-pairing-import-manifest",
+        "feat/website-event-health",
+        "fix/pairing-full-suite-baseline",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 497,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 271,
+        "behind": 6,
+        "merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "PR #24 search, filters and CSV; in #29/#31. Preserve through current UI rather than overlaying an older table.",
+      "comparison_base": "feat/check-pairing-stored-audit",
+      "comparison_merge_base": "d5e5d0b1ec802f810566f7ae67cd780e7695760e"
+    },
+    {
+      "name": "feat/pairing-review-decisions",
+      "sha": "6777e7050d351dd9e2eb012eee9077a50f30ee3b",
+      "prs": [
+        26
+      ],
+      "declared_base": "feat/pairing-audit-review-filters",
+      "base_merge_base": "755b8fe06a0e04f091eacb3ddd9d7a2f5623c689",
+      "nearest_ancestor": [
+        18,
+        "feat/pairing-audit-review-filters",
+        "755b8fe06a0e04f091eacb3ddd9d7a2f5623c689"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/consolidated-bilingual-pairing-qa",
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/reviewed-pairing-import-manifest",
+        "feat/website-event-health",
+        "fix/pairing-full-suite-baseline",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 515,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 289,
+        "behind": 6,
+        "merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "PR #26 durable reversible review decisions; in #29/#31 and consumed by the newer importer.",
+      "comparison_base": "feat/pairing-audit-review-filters",
+      "comparison_merge_base": "755b8fe06a0e04f091eacb3ddd9d7a2f5623c689"
+    },
+    {
+      "name": "feat/resource-list-capture-proof",
+      "sha": "bc5a35027c30bceefafae15be097c95bebd5ead5",
+      "prs": [
+        15
+      ],
+      "declared_base": "harden-dsl-reliability",
+      "base_merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50",
+      "nearest_ancestor": [
+        76,
+        "fix/fresh-wringer-snapshot-blocking-issues",
+        "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/website-event-health",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 302,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 76,
+        "behind": 6,
+        "merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "PR #15 bounded pagination/completion proofs; current head is in #29/#31. No separate merge necessary.",
+      "comparison_base": "harden-dsl-reliability",
+      "comparison_merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+    },
+    {
+      "name": "feat/resource-list-dsl-shortcuts-20261130",
+      "sha": "ccc5d54469270ac2601dc3662715fbeaf6632546",
+      "prs": [
+        30
+      ],
+      "declared_base": "integration/resource-list-discovery-pairing",
+      "base_merge_base": "a50d9799bf9b1e1f02b9dd143f4d27467d359c12",
+      "nearest_ancestor": [
+        291,
+        "feat/consolidated-bilingual-pairing-qa",
+        "e462979d89fa1ef4b6b4d2a5f7b79e3c919df3a9"
+      ],
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 820,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 588,
+        "behind": 0,
+        "merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+      },
+      "globally_exclusive_commits": [
+        "ccc5d54469270ac2601dc3662715fbeaf6632546",
+        "b1e497db1d77d009cde4956badb503833e69b662",
+        "266aa17cb624212c797a85ddda8de2ad15ffe940",
+        "6487bf44dfd6dbf54bd650f26b152faa8842711d",
+        "e3baf0c0800cfb61ca20dd5e5d36108742428306",
+        "e59baecb52357a7f9fd916383892bdb40f0ebad0",
+        "397922ec7b1cedf7e46db5d7012a48d6622fee39",
+        "03eb4707e9a34d8d5b435a1461a74ade3a4d86ef",
+        "ce62ab2a615587fd33b814da9b6f7c57d3070a74",
+        "c5b0fce7ea2ab823f492439127aa3b5c3c1c7c7c",
+        "4358d3a4b4c58c6c1a120d4755b87bf860e81199",
+        "99453a67bf3ea87ee69a8ef3709443bf3ecf09c0",
+        "401d619a9b0d91de38d025c527c405345762a459",
+        "faeaa028e3b5c64b3d42fe357bd35fc255447e07",
+        "7a9650523bedf3921c4927485e63ea0dad65b89f",
+        "b273fe82c0b551c0c7645fd004cb93cc471a0159",
+        "2c2a8a9fbb8998cfba4658ac9d4819db22a99531",
+        "5d4dc89097df957959c41e19fbac6e6ae4928635",
+        "b463f53fef5cbd8f3d5902ae39ca14b89161ce15",
+        "adecdc723a08df659c8778aca080af390af422e7"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "b463f53fef5cbd8f3d5902ae39ca14b89161ce15",
+          "5d4dc89097df957959c41e19fbac6e6ae4928635",
+          "2c2a8a9fbb8998cfba4658ac9d4819db22a99531",
+          "7a9650523bedf3921c4927485e63ea0dad65b89f",
+          "faeaa028e3b5c64b3d42fe357bd35fc255447e07",
+          "401d619a9b0d91de38d025c527c405345762a459",
+          "99453a67bf3ea87ee69a8ef3709443bf3ecf09c0",
+          "4358d3a4b4c58c6c1a120d4755b87bf860e81199",
+          "c5b0fce7ea2ab823f492439127aa3b5c3c1c7c7c",
+          "ce62ab2a615587fd33b814da9b6f7c57d3070a74",
+          "03eb4707e9a34d8d5b435a1461a74ade3a4d86ef",
+          "397922ec7b1cedf7e46db5d7012a48d6622fee39",
+          "e59baecb52357a7f9fd916383892bdb40f0ebad0",
+          "266aa17cb624212c797a85ddda8de2ad15ffe940",
+          "ccc5d54469270ac2601dc3662715fbeaf6632546"
+        ],
+        "equivalent": [
+          "adecdc723a08df659c8778aca080af390af422e7",
+          "b273fe82c0b551c0c7645fd004cb93cc471a0159",
+          "e3baf0c0800cfb61ca20dd5e5d36108742428306",
+          "6487bf44dfd6dbf54bd650f26b152faa8842711d",
+          "b1e497db1d77d009cde4956badb503833e69b662"
+        ]
+      },
+      "classification": "Superseded by newer implementation",
+      "recommendation": "PR #30 has 20 exclusive ancestry commits, 15 patch-unmatched versus #31. Core shortcuts are already rewritten into #31; preserve newer URI/safety logic and extra diagnostic/UI regression checks. Rehearsed ordinary merge.",
+      "comparison_base": "integration/resource-list-discovery-pairing",
+      "comparison_merge_base": "a50d9799bf9b1e1f02b9dd143f4d27467d359c12"
+    },
+    {
+      "name": "feat/resource-list-shortcuts-reconciled-20261130",
+      "sha": "c5f04bcd616c512d0bf3ebc0e179043ff5e56704",
+      "prs": [
+        31
+      ],
+      "declared_base": "integration/resource-list-discovery-pairing",
+      "base_merge_base": "abaad7baf57d35b438a543c94f6e1c6189cba891",
+      "nearest_ancestor": [
+        234,
+        "integration/resource-list-discovery-pairing",
+        "abaad7baf57d35b438a543c94f6e1c6189cba891"
+      ],
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 1041,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 809,
+        "behind": 0,
+        "merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+      },
+      "globally_exclusive_commits": [
+        "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1",
+        "056c18ed9d0945ea2924b5e550460fc22a69de8e",
+        "d93dfab88891a0e009831c5f1ef1b895015e1151",
+        "c09e9687efaf93fde7834dee1e2b29a0053173eb",
+        "857ceae4fef7d5cf8a8d0a65a6ee76daa59fe7bb",
+        "6e54600d08e5a3af1002c440b0569dfe18f95d9a",
+        "22ac2386b9b3b5616aefacc6d7f2e66afc42a5b4",
+        "4d2dd78064d876a679d731e773c3a3eeb9120e6a",
+        "b2d275aba642eacfa821320d7ca913dff62bca27",
+        "768e313efd9909f9f249ec061c40bf9dbc4b18d5",
+        "2a49aae542a94088eb5e90611e120566be4c47ae",
+        "dee77a6f74e78623d9b52737261053540be0e0fd",
+        "44d528cb1f5d58db44409ace7277ea876f38267e",
+        "374ec12d40e6c7d4a751e8c4775caa931389b604",
+        "750ef648af695a9f6c97582107bf3a1455b5ec43",
+        "4e7c6407f7db9959a4ce833394cd51a3fa001384",
+        "0f796e543cfcb90ad9a60704948a3606b2a1e0ec",
+        "f75bbee536f186d64667d436dbcb6cfda9572f45",
+        "083aa17d81fb324e362587d33b5edb40394c298b",
+        "cef14113b73b93090244825930e42f3d0cd71287",
+        "0fc212c78c4db66feec04d385ba2d0c19455357c",
+        "dae36c85eb65f8a91b4694ab14cf46312616c4c9",
+        "5d2958a681d9e6d84012c5eed07b8edc93f16806",
+        "f28d2f6a06cd1df438f7dec4191da869ff7be229",
+        "d6e8f29935b3e19a7abb67f1a398b7469409f710",
+        "a50414df5cf36f0b82bde67c2d664a87447a5208",
+        "fbad0aa6c611e919402d73a621f56dd7e7890bd0",
+        "f24fecbaafaea5aa0a815eaea654e6a4fb63e602",
+        "d052de890a16d372d9d8d63530ad0ce5e15db8d1",
+        "a4cf768d49ba7978263a017dec5d2074515c6edd",
+        "ac3a7c1668a0df5cc8c4a96b81cf5cdbe6f72ca9",
+        "9a069f142c7e8d90329374a5fa1b6b619a714198",
+        "d6e0433c0c97e7d5f3c7c0b1951c10c47248346b",
+        "4f6300dcf33fed3c84f0da64104e511fab7924a2",
+        "6a1f6967770e50cc548df87e57420441ed08eb22",
+        "e15d125ffa44dd48aa187c12a1903fc209f726e3",
+        "96fa4e825c49f6b3b7cd0d9a814e0a376bfc347f",
+        "a110142fc5634d527f883a7f2dbbc41feba10cde",
+        "941a53ece205fb4aa47c4e5a986e60a99b1df212",
+        "0ed1a1a59f9dc92c73804ed868477f0ee674507f",
+        "ac6a685b0d14754b05b34602a268ebffa0ee2f77",
+        "ac3f35317c8f4db60995a6bf2c7b86b519fdef9e",
+        "a00c8e45b73e24c7b09224e9f7f5ef2cad5f0a5b",
+        "a26919dad0050eb36147bc115f5b7744d09d9857",
+        "9f5c21744adde17cde140dcc489806f1cbdd7304",
+        "da705469be5cd4ca66e0eaff9ed10cd99485b45a",
+        "1b422d72093491b0003123ba92a19b2f1a359eec",
+        "119553c9c49b6903b83130ac293fbcde55d62754",
+        "aeb3409c8a6e1ab68836421db8d5ee30bd3d42ae",
+        "05f4c42129e98cc9007b5d867c7f97c3bfaa2c68",
+        "379484d025bef95ad576af2e5ad6ed2a46b4db28",
+        "13db08c76c13b2d1c1913bd1ce408bddbb6ec0a2",
+        "e889d25d12ced01528a4d0f2a081b705e660b9e0",
+        "c5f04bcd616c512d0bf3ebc0e179043ff5e56704"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Independent active work",
+      "recommendation": "PR #31: 238 commits beyond current #29, acquisition/pairing separation, generic pairing keys, identity-safe import and offline/image QA. Core rehearsal destination; D1 source-backed pairing approved.",
+      "comparison_base": "integration/resource-list-discovery-pairing",
+      "comparison_merge_base": "abaad7baf57d35b438a543c94f6e1c6189cba891",
+      "initial_sha": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1",
+      "previous_audited_sha": "e889d25d12ced01528a4d0f2a081b705e660b9e0"
+    },
+    {
+      "name": "feat/reviewed-pairing-import-manifest",
+      "sha": "e462979d89fa1ef4b6b4d2a5f7b79e3c919df3a9",
+      "prs": [
+        28
+      ],
+      "declared_base": "fix/pairing-full-suite-baseline",
+      "base_merge_base": "ab2d5d7fe914eb2c47382b31fa34cec4de4a2771",
+      "nearest_ancestor": [
+        5,
+        "fix/pairing-full-suite-baseline",
+        "ab2d5d7fe914eb2c47382b31fa34cec4de4a2771"
+      ],
+      "same_head": [
+        "feat/consolidated-bilingual-pairing-qa"
+      ],
+      "contained_by": [
+        "feat/consolidated-bilingual-pairing-qa",
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/website-event-health",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 529,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 303,
+        "behind": 6,
+        "merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "PR #28 read-only reviewed manifest and identity holds; in #29/#31. Do not restore the old diagnostic-only importer over the coordinated write path.",
+      "comparison_base": "fix/pairing-full-suite-baseline",
+      "comparison_merge_base": "ab2d5d7fe914eb2c47382b31fa34cec4de4a2771"
+    },
+    {
+      "name": "feat/website-context",
+      "sha": "8827083fdb3d8dc08293c3d955ebd899f6725114",
+      "prs": [
+        4
+      ],
+      "declared_base": null,
+      "base_merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839",
+      "nearest_ancestor": null,
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 3,
+        "behind": 2,
+        "merge_base": "634342d6593317da32b9ed62e203dbeb67005aaf"
+      },
+      "staging": {
+        "ahead": 4,
+        "behind": 232,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "globally_exclusive_commits": [
+        "8827083fdb3d8dc08293c3d955ebd899f6725114"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "634342d6593317da32b9ed62e203dbeb67005aaf",
+          "9c1f74ce480a8cd54223fd2e0e3581f819409637",
+          "ffef259494e7945b95d5300e36940242aaf319d5"
+        ],
+        "equivalent": []
+      },
+      "classification": "Superseded by newer implementation",
+      "recommendation": "Name is misleading: head includes PR #5 merge, not just Website fields. Production already has PR #4; later resolver work overlaps context-plumbing. Preserve until D2 integration, not a blind retirement.",
+      "comparison_base": "main",
+      "comparison_merge_base": "634342d6593317da32b9ed62e203dbeb67005aaf"
+    },
+    {
+      "name": "feat/website-event-health",
+      "sha": "61e2dea52e2f13c075c4c84948bc7847661d983a",
+      "prs": [
+        35
+      ],
+      "declared_base": "feat/resource-list-shortcuts-reconciled-20261130",
+      "base_merge_base": "65dd4c37f34fb58788843e9fd3587390309d3593",
+      "nearest_ancestor": [
+        187,
+        "integration/resource-list-discovery-pairing",
+        "abaad7baf57d35b438a543c94f6e1c6189cba891"
+      ],
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 990,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 758,
+        "behind": 0,
+        "merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+      },
+      "globally_exclusive_commits": [
+        "61e2dea52e2f13c075c4c84948bc7847661d983a",
+        "6f20610c0aec2daeabe0535b36f69f42c30e0efc",
+        "6bc984ee4a8bd5ab3d949b05842cc75f9e4dfffb"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "6bc984ee4a8bd5ab3d949b05842cc75f9e4dfffb",
+          "6f20610c0aec2daeabe0535b36f69f42c30e0efc",
+          "61e2dea52e2f13c075c4c84948bc7847661d983a"
+        ],
+        "equivalent": []
+      },
+      "classification": "Independent active work",
+      "recommendation": "PR #35: three Health commits on the old #31 snapshot 65dd4c37. Merged in rehearsal against the latest #31; preserve newer migration version and scoped evidence.",
+      "comparison_base": "feat/resource-list-shortcuts-reconciled-20261130",
+      "comparison_merge_base": "65dd4c37f34fb58788843e9fd3587390309d3593"
+    },
+    {
+      "name": "fix/distillator-bilingual-publishability-20261125",
+      "sha": "fd2772a7399079b67cc4cdab570b7794318bb91d",
+      "prs": [],
+      "declared_base": null,
+      "base_merge_base": "11612fad48c911616951d8b8f6795148bb4646ba",
+      "nearest_ancestor": [
+        192,
+        "cleanup-history",
+        "11612fad48c911616951d8b8f6795148bb4646ba"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/adaptive-fetch-pacing",
+        "feat/check-pairing-readonly",
+        "feat/check-pairing-stored-audit",
+        "feat/consolidated-bilingual-pairing-qa",
+        "feat/keyed-resource-list-alignment",
+        "feat/pairing-audit-review-filters",
+        "feat/pairing-review-decisions",
+        "feat/resource-list-capture-proof",
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/reviewed-pairing-import-manifest",
+        "feat/website-event-health",
+        "fix/fresh-wringer-snapshot-blocking-issues",
+        "fix/local-test-runner-active-db-config",
+        "fix/pairing-full-suite-baseline",
+        "harden-dsl-reliability",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 198,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 0,
+        "behind": 34,
+        "merge_base": "fd2772a7399079b67cc4cdab570b7794318bb91d"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "Exact ancestor of staging and #31. Required-field/resource grouping and multilingual publication behavior survive in current tests.",
+      "comparison_base": "harden-dsl-reliability",
+      "comparison_merge_base": "fd2772a7399079b67cc4cdab570b7794318bb91d"
+    },
+    {
+      "name": "fix/fresh-wringer-snapshot-blocking-issues",
+      "sha": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50",
+      "prs": [],
+      "declared_base": null,
+      "base_merge_base": "fd2772a7399079b67cc4cdab570b7794318bb91d",
+      "nearest_ancestor": [
+        28,
+        "fix/distillator-bilingual-publishability-20261125",
+        "fd2772a7399079b67cc4cdab570b7794318bb91d"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/adaptive-fetch-pacing",
+        "feat/check-pairing-readonly",
+        "feat/check-pairing-stored-audit",
+        "feat/consolidated-bilingual-pairing-qa",
+        "feat/keyed-resource-list-alignment",
+        "feat/pairing-audit-review-filters",
+        "feat/pairing-review-decisions",
+        "feat/resource-list-capture-proof",
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/reviewed-pairing-import-manifest",
+        "feat/website-event-health",
+        "fix/local-test-runner-active-db-config",
+        "fix/pairing-full-suite-baseline",
+        "harden-dsl-reliability",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 226,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 0,
+        "behind": 6,
+        "merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "Exact ancestor of staging; browser challenge/cache/transition fixes plus #22/#23 follow-ups are later in staging.",
+      "comparison_base": "harden-dsl-reliability",
+      "comparison_merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+    },
+    {
+      "name": "fix/local-test-runner-active-db-config",
+      "sha": "4390052de3f01fb491d378b8c1325ba06ac10b88",
+      "prs": [
+        25
+      ],
+      "declared_base": "harden-dsl-reliability",
+      "base_merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b",
+      "nearest_ancestor": [
+        9,
+        "harden-dsl-reliability",
+        "ebf100a85ac6fb33e52f954f038ce096accb384b"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/website-event-health",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 241,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 9,
+        "behind": 0,
+        "merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "PR #25: nine commits beyond staging, including evaluated active DB sentinel and PGHOSTADDR safety. In #29/#31; do not drop as merely an old runner patch.",
+      "comparison_base": "harden-dsl-reliability",
+      "comparison_merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+    },
+    {
+      "name": "fix/pairing-full-suite-baseline",
+      "sha": "ab2d5d7fe914eb2c47382b31fa34cec4de4a2771",
+      "prs": [
+        27
+      ],
+      "declared_base": "feat/pairing-review-decisions",
+      "base_merge_base": "6777e7050d351dd9e2eb012eee9077a50f30ee3b",
+      "nearest_ancestor": [
+        9,
+        "feat/pairing-review-decisions",
+        "6777e7050d351dd9e2eb012eee9077a50f30ee3b"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/consolidated-bilingual-pairing-qa",
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/reviewed-pairing-import-manifest",
+        "feat/website-event-health",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 524,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 298,
+        "behind": 6,
+        "merge_base": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "PR #27 fixture/full-suite fixes are ancestors of #29/#31; baseline rerun independently passed.",
+      "comparison_base": "feat/pairing-review-decisions",
+      "comparison_merge_base": "6777e7050d351dd9e2eb012eee9077a50f30ee3b"
+    },
+    {
+      "name": "fix/transition-migration-guard",
+      "sha": "3a43cb0c14f449a9d656f47ac637499b5acefb2e",
+      "prs": [],
+      "declared_base": null,
+      "base_merge_base": "11612fad48c911616951d8b8f6795148bb4646ba",
+      "nearest_ancestor": [
+        167,
+        "cleanup-history",
+        "11612fad48c911616951d8b8f6795148bb4646ba"
+      ],
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 173,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 1,
+        "behind": 60,
+        "merge_base": "c10c4b20e00aaff4f7768706cdfe3ff8947307ca"
+      },
+      "globally_exclusive_commits": [
+        "3a43cb0c14f449a9d656f47ac637499b5acefb2e"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "3a43cb0c14f449a9d656f47ac637499b5acefb2e"
+        ],
+        "equivalent": []
+      },
+      "classification": "Unique work requiring integration",
+      "recommendation": "One unmatched safety commit at 3a43cb0c, not in staging/#31: queue/cancel/recovery must tolerate pending schema. Clean ordinary merge in rehearsal, with original tests retained.",
+      "comparison_base": "harden-dsl-reliability",
+      "comparison_merge_base": "c10c4b20e00aaff4f7768706cdfe3ff8947307ca"
+    },
+    {
+      "name": "harden-dsl-reliability",
+      "sha": "ebf100a85ac6fb33e52f954f038ce096accb384b",
+      "prs": [
+        3
+      ],
+      "declared_base": "cleanup-history",
+      "base_merge_base": "11612fad48c911616951d8b8f6795148bb4646ba",
+      "nearest_ancestor": [
+        6,
+        "fix/fresh-wringer-snapshot-blocking-issues",
+        "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/adaptive-fetch-pacing",
+        "feat/resource-list-dsl-shortcuts-20261130",
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/website-event-health",
+        "fix/local-test-runner-active-db-config",
+        "integration/resource-list-discovery-pairing"
+      ],
+      "main": {
+        "ahead": 232,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 0,
+        "behind": 0,
+        "merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Independent active work",
+      "recommendation": "Permanent staging/integration baseline. Contains #2, merged #8\u2013#13/#22/#23, but is not an ancestor of production main. Never retire or directly update during this audit.",
+      "comparison_base": "cleanup-history",
+      "comparison_merge_base": "11612fad48c911616951d8b8f6795148bb4646ba"
+    },
+    {
+      "name": "integration/resource-list-discovery-pairing",
+      "sha": "abaad7baf57d35b438a543c94f6e1c6189cba891",
+      "prs": [
+        29
+      ],
+      "declared_base": "harden-dsl-reliability",
+      "base_merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b",
+      "nearest_ancestor": [
+        274,
+        "feat/consolidated-bilingual-pairing-qa",
+        "e462979d89fa1ef4b6b4d2a5f7b79e3c919df3a9"
+      ],
+      "same_head": [],
+      "contained_by": [
+        "feat/resource-list-shortcuts-reconciled-20261130",
+        "feat/website-event-health"
+      ],
+      "main": {
+        "ahead": 803,
+        "behind": 3,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "staging": {
+        "ahead": 571,
+        "behind": 0,
+        "merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+      },
+      "globally_exclusive_commits": [],
+      "patches_vs_pr31": {
+        "unmatched": [],
+        "equivalent": []
+      },
+      "classification": "Already incorporated",
+      "recommendation": "PR #29 includes capture, keyed/review/manifest/runner lineages; exact ancestor of #31. Do not merge each of #14\u2013#28 separately.",
+      "comparison_base": "harden-dsl-reliability",
+      "comparison_merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+    },
+    {
+      "name": "main",
+      "sha": "fde44ced8d8b83216d45cbf03cbbf2f2252427b0",
+      "prs": [],
+      "declared_base": null,
+      "base_merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839",
+      "nearest_ancestor": null,
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 0,
+        "behind": 0,
+        "merge_base": "fde44ced8d8b83216d45cbf03cbbf2f2252427b0"
+      },
+      "staging": {
+        "ahead": 3,
+        "behind": 232,
+        "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+      },
+      "globally_exclusive_commits": [
+        "fde44ced8d8b83216d45cbf03cbbf2f2252427b0",
+        "cef75ca71c1c11955cbe992b7b0ebcb3c0d86bb2"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "634342d6593317da32b9ed62e203dbeb67005aaf",
+          "fde44ced8d8b83216d45cbf03cbbf2f2252427b0"
+        ],
+        "equivalent": []
+      },
+      "classification": "Independent active work",
+      "recommendation": "Permanent production Git branch: three commits absent by ancestry from staging, including Website context and Ruby update. Back-merge rehearsed with production geography and approved staging graph validation; not a verified deployed release SHA.",
+      "comparison_base": "harden-dsl-reliability",
+      "comparison_merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+    },
+    {
+      "name": "recursion",
+      "sha": "1849c12bc237292575333fe103d657bea815badf",
+      "prs": [],
+      "declared_base": null,
+      "base_merge_base": "00da1768cfe94ef308c53c164f92587c1326a49d",
+      "nearest_ancestor": null,
+      "same_head": [],
+      "contained_by": [],
+      "main": {
+        "ahead": 10,
+        "behind": 698,
+        "merge_base": "00da1768cfe94ef308c53c164f92587c1326a49d"
+      },
+      "staging": {
+        "ahead": 10,
+        "behind": 927,
+        "merge_base": "00da1768cfe94ef308c53c164f92587c1326a49d"
+      },
+      "globally_exclusive_commits": [
+        "1849c12bc237292575333fe103d657bea815badf",
+        "339853c41e7bae83c7cf51b81bd12b3e0c457709",
+        "267ed6539e01cf5d2b16d7c55d32098c4409fbe7",
+        "1fe95c555d5b2bb008b2c87989f3d71379adc920",
+        "10aee8f0f65f07e80133d96fa43ff99aa3fade22",
+        "b5ba016611d01e894d43a8aee848afecd9716be7",
+        "351e550ff88efa0ea8653145a5326bcc786d6b89",
+        "ea2ee02066ec0e122b91597a070660eed643dbec",
+        "58282314bf801e945053f0d4111a5a97e2700baa",
+        "4692aabdf74ef49c9ea23661fb9b4ca7bcd7cdd3"
+      ],
+      "patches_vs_pr31": {
+        "unmatched": [
+          "4692aabdf74ef49c9ea23661fb9b4ca7bcd7cdd3",
+          "58282314bf801e945053f0d4111a5a97e2700baa",
+          "ea2ee02066ec0e122b91597a070660eed643dbec",
+          "351e550ff88efa0ea8653145a5326bcc786d6b89",
+          "b5ba016611d01e894d43a8aee848afecd9716be7",
+          "1fe95c555d5b2bb008b2c87989f3d71379adc920",
+          "267ed6539e01cf5d2b16d7c55d32098c4409fbe7",
+          "339853c41e7bae83c7cf51b81bd12b3e0c457709",
+          "1849c12bc237292575333fe103d657bea815badf"
+        ],
+        "equivalent": []
+      },
+      "classification": "Obsolete, requiring confirmation",
+      "recommendation": "2019 recursive exporter/manual anyURI experiment: 10 exclusive commits, nine patch-unmatched. Current exporter/manual URI paths differ; semantic obsolescence is not proven for every experimental route. Keep isolated pending owner confirmation.",
+      "comparison_base": "main",
+      "comparison_merge_base": "00da1768cfe94ef308c53c164f92587c1326a49d"
+    }
+  ],
+  "pull_requests": [
+    {
+      "number": 35,
+      "title": "feat: evidence-based Website and Event health with safe diagnostics",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/website-event-health",
+      "head_sha": "61e2dea52e2f13c075c4c84948bc7847661d983a",
+      "base": "feat/resource-list-shortcuts-reconciled-20261130",
+      "reported_base_sha": "65dd4c37f34fb58788843e9fd3587390309d3593"
+    },
+    {
+      "number": 32,
+      "title": "Add opt-in adaptive fetch pacing and completion-aware publishing",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/adaptive-fetch-pacing",
+      "head_sha": "fb49f9313e51e2057f9d3a8038a1301ac9296b8c",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+    },
+    {
+      "number": 31,
+      "title": "Draft: unify DSL-driven bilingual ResourceList reconciliation and safe import",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/resource-list-shortcuts-reconciled-20261130",
+      "head_sha": "c5f04bcd616c512d0bf3ebc0e179043ff5e56704",
+      "base": "integration/resource-list-discovery-pairing",
+      "reported_base_sha": "abaad7baf57d35b438a543c94f6e1c6189cba891",
+      "initial_head_sha": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1",
+      "previous_head_sha": "e889d25d12ced01528a4d0f2a081b705e660b9e0"
+    },
+    {
+      "number": 30,
+      "title": "Add ordered ResourceList DSL shortcuts",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/resource-list-dsl-shortcuts-20261130",
+      "head_sha": "ccc5d54469270ac2601dc3662715fbeaf6632546",
+      "base": "integration/resource-list-discovery-pairing",
+      "reported_base_sha": "a50d9799bf9b1e1f02b9dd143f4d27467d359c12"
+    },
+    {
+      "number": 29,
+      "title": "Enable dynamic ResourceList refresh and safe bilingual event import",
+      "state": "open",
+      "merged_at": null,
+      "head": "integration/resource-list-discovery-pairing",
+      "head_sha": "abaad7baf57d35b438a543c94f6e1c6189cba891",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+    },
+    {
+      "number": 28,
+      "title": "Draft: read-only reviewed bilingual pre-import manifest and identity holds",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/reviewed-pairing-import-manifest",
+      "head_sha": "e462979d89fa1ef4b6b4d2a5f7b79e3c919df3a9",
+      "base": "fix/pairing-full-suite-baseline",
+      "reported_base_sha": "ab2d5d7fe914eb2c47382b31fa34cec4de4a2771"
+    },
+    {
+      "number": 27,
+      "title": "Fix inherited full-suite failures exposed by pairing review test run",
+      "state": "open",
+      "merged_at": null,
+      "head": "fix/pairing-full-suite-baseline",
+      "head_sha": "ab2d5d7fe914eb2c47382b31fa34cec4de4a2771",
+      "base": "feat/pairing-review-decisions",
+      "reported_base_sha": "6777e7050d351dd9e2eb012eee9077a50f30ee3b"
+    },
+    {
+      "number": 26,
+      "title": "Draft QA: durable bilingual pairing review and reversible operator decisions",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/pairing-review-decisions",
+      "head_sha": "6777e7050d351dd9e2eb012eee9077a50f30ee3b",
+      "base": "feat/pairing-audit-review-filters",
+      "reported_base_sha": "755b8fe06a0e04f091eacb3ddd9d7a2f5623c689"
+    },
+    {
+      "number": 25,
+      "title": "Fix PR #23 runner: validate active PostgreSQL test connection rather than configs_for count",
+      "state": "open",
+      "merged_at": null,
+      "head": "fix/local-test-runner-active-db-config",
+      "head_sha": "4390052de3f01fb491d378b8c1325ba06ac10b88",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "ebf100a85ac6fb33e52f954f038ce096accb384b"
+    },
+    {
+      "number": 24,
+      "title": "Draft QA: scalable Check pairing search, review filters and CSV export",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/pairing-audit-review-filters",
+      "head_sha": "755b8fe06a0e04f091eacb3ddd9d7a2f5623c689",
+      "base": "feat/check-pairing-stored-audit",
+      "reported_base_sha": "d5e5d0b1ec802f810566f7ae67cd780e7695760e"
+    },
+    {
+      "number": 23,
+      "title": "Prevent recurring Rails test database purges with verified branch-isolated runner",
+      "state": "closed",
+      "merged_at": "2026-11-28T22:43:10Z",
+      "head": "fix/rails-test-database-preflight",
+      "head_sha": "430b2be306997cc6c8968b59f39102115661531b",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+    },
+    {
+      "number": 22,
+      "title": "Accept informational Wringer issues in fresh snapshot validation",
+      "state": "closed",
+      "merged_at": "2026-11-28T22:44:26Z",
+      "head": "fix/fresh-wringer-blocking-severity",
+      "head_sha": "1c0feef7d565b68e01d8489d8e05cfca9aa6c1b4",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+    },
+    {
+      "number": 21,
+      "title": "Draft QA: general Check pairing before and after AddWebpages from saved ResourceLists",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/check-pairing-stored-audit",
+      "head_sha": "d5e5d0b1ec802f810566f7ae67cd780e7695760e",
+      "base": "feat/check-pairing-readonly",
+      "reported_base_sha": "7c3d613161b8f1a84820009bf1e50de682812352"
+    },
+    {
+      "number": 20,
+      "title": "Draft QA: read-only Check pairing table with natural and keyed URL/title comparison",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/check-pairing-readonly",
+      "head_sha": "7c3d613161b8f1a84820009bf1e50de682812352",
+      "base": "feat/keyed-resource-list-alignment",
+      "reported_base_sha": "ad804fa895372d0e71670b01a6cb8bf6670095d1"
+    },
+    {
+      "number": 15,
+      "title": "Draft P0: verify bounded ResourceList pagination capture chains",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/resource-list-capture-proof",
+      "head_sha": "bc5a35027c30bceefafae15be097c95bebd5ead5",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+    },
+    {
+      "number": 14,
+      "title": "Draft QA: Danse Danse website copy, URL collision safety and keyed pairing harness",
+      "state": "open",
+      "merged_at": null,
+      "head": "feat/keyed-resource-list-alignment",
+      "head_sha": "9617977182a709e762ed9955fd5a3247e7207979",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "fb7c4e3e595ee58f3c949a0dd51f254d4d3aed50"
+    },
+    {
+      "number": 13,
+      "title": "fix(distillator): harden browser challenges and diagnostic cache titles",
+      "state": "closed",
+      "merged_at": "2026-11-27T05:27:03Z",
+      "head": "fix/browser-challenge-interstitial",
+      "head_sha": "325585a255ccb6a9ab7692b5a3a0d08fd335afc8",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "43b6b5fc00ad8e3671876ca9ad3ea27fd5cc178b"
+    },
+    {
+      "number": 12,
+      "title": "test: repair P0 website fixture and preserve Wringer no-delete contract",
+      "state": "closed",
+      "merged_at": "2026-11-26T21:40:19Z",
+      "head": "test/transition-status-website-and-redirect-policy",
+      "head_sha": "f0ba14358ba0dae0b42437ec691639228003ffe1",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "e01d13c4be745ebbe791358db6959acf1307704b"
+    },
+    {
+      "number": 11,
+      "title": "test: make rollback cache preservation and fail-closed serving explicit",
+      "state": "closed",
+      "merged_at": "2026-11-26T21:39:51Z",
+      "head": "fix/p0-rollback-cache-serving-contract",
+      "head_sha": "f6810db64be38ffc4be28b08fa5134d939a0870b",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "e01d13c4be745ebbe791358db6959acf1307704b"
+    },
+    {
+      "number": 10,
+      "title": "docs: minimize agent context loading with scoped AGENTS.md and doc map",
+      "state": "closed",
+      "merged_at": "2026-11-26T20:53:14Z",
+      "head": "docs/agent-context-routing",
+      "head_sha": "016e5b52e768a259baea364c01d54d920dfa4439",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "ccb038038b4d25b6fd14de864d01e4f0b4bae570"
+    },
+    {
+      "number": 9,
+      "title": "Accept empty paginated ResourceLists without false discovery failures",
+      "state": "closed",
+      "merged_at": "2026-11-26T21:23:41Z",
+      "head": "fix/resource-list-empty-pagination-health",
+      "head_sha": "1b6175c46048c2a95013b32244397d4928f1eb46",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "ccb038038b4d25b6fd14de864d01e4f0b4bae570"
+    },
+    {
+      "number": 8,
+      "title": "Add Client sites cohort to Distillator website filters",
+      "state": "closed",
+      "merged_at": "2026-11-25T21:41:33Z",
+      "head": "feature/client-sites-cohort-20261125",
+      "head_sha": "43adc585a297f11f4bfbf45bd0b195abebbc636e",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "67ea4414791523f30163fc7522b321494f00bf9f"
+    },
+    {
+      "number": 7,
+      "title": "docs: newcomer guide to Condenser changes and deployment state",
+      "state": "open",
+      "merged_at": null,
+      "head": "docs/condenser-developer-handoff-2026-11",
+      "head_sha": "1f196c68956a166f9cbf1a750c814fe6fabce48a",
+      "base": "harden-dsl-reliability",
+      "reported_base_sha": "ad6eec81e8601355dd3808719c9844898022c4aa"
+    },
+    {
+      "number": 6,
+      "title": "refactor(cckg): delegate resolution to service layer and simplify StatementsHelper",
+      "state": "closed",
+      "merged_at": "2026-04-17T19:55:46Z",
+      "head": "feat/helper-cleanup",
+      "head_sha": "c257e429ed856475bdd62767ca165f7104a1243f",
+      "base": "feat/context-plumbing",
+      "reported_base_sha": "ffef259494e7945b95d5300e36940242aaf319d5"
+    },
+    {
+      "number": 5,
+      "title": "feat(cckg): extract resolver, place resolution, and selection reasoning into service layer",
+      "state": "closed",
+      "merged_at": "2026-04-17T19:54:39Z",
+      "head": "feat/context-plumbing",
+      "head_sha": "ffef259494e7945b95d5300e36940242aaf319d5",
+      "base": "feat/website-context",
+      "reported_base_sha": "634342d6593317da32b9ed62e203dbeb67005aaf"
+    },
+    {
+      "number": 4,
+      "title": "feat(websites): add province and city metadata to website settings",
+      "state": "closed",
+      "merged_at": "2026-04-17T19:53:59Z",
+      "head": "feat/website-context",
+      "head_sha": "634342d6593317da32b9ed62e203dbeb67005aaf",
+      "base": "master",
+      "reported_base_sha": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+    },
+    {
+      "number": 3,
+      "title": "Harden DSL execution reliability: lock down show path, unify abort handling, isolate thread-local state",
+      "state": "open",
+      "merged_at": null,
+      "head": "harden-dsl-reliability",
+      "head_sha": "ebf100a85ac6fb33e52f954f038ce096accb384b",
+      "base": "cleanup-history",
+      "reported_base_sha": "11612fad48c911616951d8b8f6795148bb4646ba"
+    },
+    {
+      "number": 2,
+      "title": "DSL tracing infrastructure, execution safety fixes, and monitoring support",
+      "state": "open",
+      "merged_at": null,
+      "head": "cleanup-history",
+      "head_sha": "11612fad48c911616951d8b8f6795148bb4646ba",
+      "base": "main",
+      "reported_base_sha": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
+    }
+  ],
+  "rehearsal": {
+    "branch": "audit/branch-consolidation-20261202",
+    "root_inputs": [
+      "feat/resource-list-shortcuts-reconciled-20261130",
+      "feat/website-event-health",
+      "feat/adaptive-fetch-pacing",
+      "feat/resource-list-dsl-shortcuts-20261130",
+      "fix/transition-migration-guard",
+      "docs/condenser-developer-handoff-2026-11",
+      "main"
+    ],
+    "base_sha": "ebf100a85ac6fb33e52f954f038ce096accb384b",
+    "production_merge_commit": "e3d715a0cf0ccd8e5585879d21d11d5a48bd60cf",
+    "production_merge_tree": "d4180d083bf2bb85755238b73441a6b379b82c9f",
+    "alternative_branch": "preserve/cckg-resolver-alternative-20261202",
+    "alternative_sha": "14c588487fd9c14a7a0733c4cccd56bdfa8933bd",
+    "decision_pairing": "Latest source-backed pairing; Date problems separately",
+    "decision_graph_validation": "Retain staging validation",
+    "decision_place": "Resolved: main external confirmed Place matches and Search Exceptions; compatible local/geography/abort safeguards retained; alternative inactive",
+    "final_rails": {
+      "tests": 3367,
+      "assertions": 21359,
+      "failures": 0,
+      "errors": 0,
+      "skips": 1
+    },
+    "javascript_passed": 42,
+    "alternative_tests": 3,
+    "private_replay": "not_executed",
+    "late_pr31_update": {
+      "observed_at": "2026-12-03T01:12:25.819296+00:00",
+      "from": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1",
+      "to": "e889d25d12ced01528a4d0f2a081b705e660b9e0",
+      "commits": [
+        "379484d025bef95ad576af2e5ad6ed2a46b4db28",
+        "13db08c76c13b2d1c1913bd1ce408bddbb6ec0a2",
+        "e889d25d12ced01528a4d0f2a081b705e660b9e0"
+      ],
+      "files": [
+        "script/support/bilingual_acceptance/qa_trial.rb",
+        "test/services/dsl/qa_sitemap_document_context_test.rb"
+      ],
+      "app_changes": false,
+      "targeted_tests": {
+        "tests": 72,
+        "assertions": 297,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "merge_commit": "e8d7fd6c91ba0c2c382b42c44639e11bb916df7f"
+    },
+    "d2_followup": {
+      "pr31_sha": "c5f04bcd616c512d0bf3ebc0e179043ff5e56704",
+      "focused": {
+        "tests": 115,
+        "assertions": 403,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "full_guarded": {
+        "tests": 3367,
+        "assertions": 21359,
+        "failures": 0,
+        "errors": 0,
+        "skips": 1
+      },
+      "database": "footlight_condenser_consolidation_d2_test",
+      "transport": "explicit 127.0.0.1:55435; resets refused",
+      "runner_standalone": {
+        "tests": 13,
+        "assertions": 81,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "javascript_passed": 42
+    },
+    "pre_d2_rails": {
+      "tests": 3353,
+      "assertions": 21293,
+      "failures": 0,
+      "errors": 0,
+      "skips": 1
+    }
+  }
+}

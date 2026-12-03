@@ -1,12 +1,29 @@
 # Documentation map for targeted agent work
 
+For the frozen branch/PR inventory, tested rehearsal and policy decisions,
+read [the December 2 consolidation audit](branch-consolidation-audit-2026-12-02.md).
+
 Use this index to select **only the documents relevant to the task**. Files under `docs/` contain both live contracts and historical planning/audit records. Their presence does not require reading them before every change.
 
 Start with the affected source code and tests. Read the contract relevant to a change, and consult a historical audit only to resolve a specific compatibility question. If a document and executable behavior disagree, investigate the discrepancy rather than silently treating either as proof of intended behavior.
 
+For the combined dynamic ResourceList and bilingual pairing QA work, start with
+[the consolidation status and verification guide](resource-list-pairing-consolidation.md).
+It distinguishes the current integrated capabilities from historical tranche notes
+and from the production discovery/import/repair work that remains unfinished.
+For the opt-in ordinary import path and Place des Arts setup, read
+[coordinated refresh](coordinated-resource-list-refresh.md).
+For the current configured collector, shared candidate contract and remaining
+dependency-ordered TODOs, read [dynamic discovery](dynamic-resource-list-discovery.md).
+
+For Website/Event health definitions and safe diagnostic scope, read
+[Website and Event health](website-event-health.md). It separates source coverage,
+resource/Statement quality and actual delivery evidence.
+
 | When changing… | Read first (as relevant) | Additional references when needed |
 | --- | --- | --- |
 | Wringer-compatible fetches, cache, HTTP/renderer behavior | [Cache compatibility contract](distillator/cache_compatibility_contract.md), [Distillator/Wringer parity](distillator_wringer_parity.md) | [Wringer compatibility matrix](distillator/wringer_compatibility_matrix.md), [Phase 1 readiness](distillator_phase1_wringer_readiness.md) |
+| Adaptive HTTP pacing, deferred refreshes, completion-aware export | [Adaptive fetch pacing](adaptive_fetch_pacing.md) | [Cache compatibility contract](distillator/cache_compatibility_contract.md), [Preprocessing/refresh](preprocessing_refresh.md) |
 | Migration modes, qualification, validation and recovery | [Transition workflows](distillator_transition_workflows.md), [Transition check scope](distillator_transition_check_scope.md) | [Transition report states](distillator_transition_report_states.md), [P0 safety](distillator_p0_safety.md), [P1 integrity](distillator_p1_transition_integrity.md), [Rollout modes](rollout_modes.md) |
 | Website Action/Information dashboards and ResourceList evidence | [Website overview](website_index.md), [Transition workflows](distillator_transition_workflows.md) | [Monitoring](monitoring.md), [Preprocessing/refresh](preprocessing_refresh.md) |
 | DSL interpretation, refresh, source extraction and library | [DSL production accumulation contract](dsl_production_accumulation_contract.md), [DSL library](dsl_library.md) | [Preprocessing/refresh](preprocessing_refresh.md), [DSL URL placeholders](dsl_url_placeholders.md), [DSL library analysis](dsl_library_analysis.md) |

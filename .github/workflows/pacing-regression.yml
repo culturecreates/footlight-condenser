@@ -1,0 +1,89 @@
+name: Pacing regression
+
+on:
+  pull_request:
+    branches: [harden-dsl-reliability]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "app/services/distillator/pacing/**"
+      - "app/services/distillator/native_fetch.rb"
+      - "app/services/distillator/fetch_cache_store.rb"
+      - "app/services/distillator/fetch_service.rb"
+      - "test/services/distillator/**"
+      - "test/jobs/adaptive_refresh_test.rb"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - ".ruby-version"
+      - "db/schema.rb"
+      - ".github/workflows/pacing-regression.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pacing-regression-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pacing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RAILS_ENV: test
+      DISABLE_SPRING: "1"
+      PGHOST: /var/run/postgresql
+      PGPORT: "55433"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Select an isolated CI branch
+        run: git switch --create pacing-redirect-ci
+
+      - name: Install PostgreSQL client headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libpq-dev postgresql-client
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Check changed Ruby syntax
+        run: |
+          ruby -c app/services/distillator/pacing/transport.rb
+          ruby -c app/services/distillator/pacing/controller.rb
+          ruby -c test/services/distillator/pacing/transport_test.rb
+
+      - name: Start disposable PostgreSQL 17 on a local socket
+        run: |
+          pacing_socket_dir="/tmp/footlight-pacing-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sudo install -d -m 755 "$pacing_socket_dir"
+          docker run --detach --name footlight-pacing-postgres --env POSTGRES_HOST_AUTH_METHOD=trust --env PGPORT=55433 --mount "type=bind,source=$pacing_socket_dir,target=/var/run/postgresql" postgres:17 -p 55433 -c "listen_addresses=" -c shared_preload_libraries=pg_stat_statements
+          for attempt in $(seq 1 30); do
+            if docker exec footlight-pacing-postgres sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -p 55433'; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec footlight-pacing-postgres sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -p 55433'
+          sudo install -d -m 755 /var/run/postgresql
+          sudo ln -s "$pacing_socket_dir/.s.PGSQL.55433" /var/run/postgresql/.s.PGSQL.55433
+          if ! id postgres >/dev/null 2>&1; then
+            sudo useradd --system --no-create-home postgres
+          fi
+          pacing_owner="$(id -un)"
+          [[ "$pacing_owner" =~ ^[a-z_][a-z0-9_]*$ ]]
+          # This role exists only in this disposable container. Rails fixtures
+          # require permission to disable FK triggers; no shared DB is used.
+          printf 'CREATE ROLE "%s" WITH LOGIN SUPERUSER;\n' "$pacing_owner" | docker exec -i footlight-pacing-postgres psql -X -v ON_ERROR_STOP=1 -U postgres -p 55433 -d postgres
+
+      - name: Run guarded pacing and native-cache regressions
+        run: |
+          bash script/run_local_tests.sh --db footlight_condenser_pacing_redirect_ci_test --pgport 55433 --reset -- test/services/distillator/pacing test/services/distillator/native_fetch_test.rb test/services/distillator/fetch_cache_store_test.rb test/services/distillator/fetch_service_test.rb test/jobs/adaptive_refresh_test.rb
+
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: docker rm --force footlight-pacing-postgres

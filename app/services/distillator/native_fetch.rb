@@ -14,6 +14,7 @@ module Distillator
     def self.call(url:, render_js:, scrape_options:, agent: nil, logger: nil)
       logger = logger || Rails.logger
       if render_js
+        Distillator::Pacing::Controller.opaque!(url)
         return Distillator::RenderedFetch.call(
           url: url,
           uri_key: scrape_options[:uri_key] || scrape_options["uri_key"] || Distillator::WringerUrlKey.call(url).uri_key,
@@ -73,6 +74,10 @@ module Distillator
     end
 
     def self.fetch_response(agent, url, scrape_options)
+      Distillator::Pacing::Transport.with_agent(agent, url: url) { fetch_response_without_pacing(agent, url, scrape_options) }
+    end
+
+    def self.fetch_response_without_pacing(agent, url, scrape_options)
       return fetch_post_response(agent, url, scrape_options) if Distillator::FetchService.json_post?(scrape_options) == true
 
       if agent.respond_to?(:get)

@@ -286,11 +286,63 @@ module StatementsHelper
       return build_result.call
     end
 
+    # A configured aggregate list cannot be replaced by one Source's extraction
+    # from its index/first page. Direct Statement refresh uses the same atomic
+    # group publisher as scheduled and transition discovery refreshes.
+    target = stat.webpage.discovery_target_website || stat.webpage.website
+    if stat.selected_individual? && stat.source.selected? && stat.webpage.rdfs_class.name == "ResourceList" &&
+        stat.source.property.label.in?(["Webpage URL List", "URI List"]) && target.coordinated_resource_list_refresh? &&
+        ResourceLists::DiscoveryClass.coordinated_event_list?(stat.webpage)
+      run = ResourceLists::CoordinatedRefresh.call(website: target)
+      saved = run&.status.in?(%w[imported imported_with_issues])
+      data = JSON.parse(stat.reload.cache) if saved
+      error_messages << "Coordinated ResourceList refresh is still in progress" unless saved
+      return build_result.call
+    end
+
     # Detect trace mode via cookie
     trace_enabled = trace_enabled_for_request?
     abort_error_message = nil
 
     settings = statement_refresh_scrape_options(stat, scrape_options)
+    raw_url_order_capture = if stat.source.property.label == "Webpage URL List" &&
+      stat.webpage.rdfs_class.name == "ResourceList"
+      {}
+    end
+    settings[:raw_url_order_capture] = raw_url_order_capture if raw_url_order_capture
+    if stat.webpage.rdfs_class.name == "ResourceList" && stat.source.property.label == "URI List"
+      begin
+        steps = ResourceLists::DiagnosticExtraction.validate!(stat.source)
+      rescue ResourceLists::DiagnosticExtraction::Invalid => error
+        stat.errors.add(:base, error.message)
+        error_messages << error.message
+        return build_result.call
+      end
+      if steps.include?("%%RL-URL%%")
+        sibling = stat.webpage.statements.joins(source: :property)
+          .where(selected_individual: true, sources: { selected: true, website_id: stat.webpage.website_id },
+            properties: { label: "Webpage URL List" }).includes(:source).to_a
+        unless sibling.one? && sibling.first.source_id != stat.source_id && !sibling.first.manual?
+          stat.errors.add(:base, "Exactly one non-manual selected ResourceList URL Source is required")
+          return build_result.call
+        end
+        url_source = sibling.first.source
+        url_steps = ResourceLists::DiagnosticExtraction.validate!(url_source, allow_manual: false)
+        # Read the new URL array from the sibling Source using the same fetch
+        # observation. Never use or mutate the saved sibling cache.
+        url_settings = statement_scrape_options(source: url_source, webpage: stat.webpage,
+          scrape_options: settings.except(:raw_url_order_capture), source_id: url_source.id)
+        url_values = run_dsl(algorithm: url_steps.join(";"), render_js: url_source.render_js,
+          language: url_source.language, url: stat.webpage.url, scrape_options: url_settings)
+        unless url_values.is_a?(Array) && url_values.any? &&
+            url_values.all? { |u| u.is_a?(String) && u.match?(%r{\Ahttps?://}) } &&
+            url_values.uniq.size == url_values.size
+          stat.errors.add(:base, "ResourceList URL Source did not produce a valid, unique URL array")
+          return build_result.call
+        end
+        settings[:rl_urls] = url_values
+      end
+    end
     observation = settings.fetch(:page_fetch).observe_statement!
     dsl_result = run_dsl(
       algorithm: stat.source.algorithm_value,
@@ -344,6 +396,20 @@ module StatementsHelper
 
     # Format the result according to the property's datatype
     formatted = format_datatype(data, stat.source.property, stat.webpage)
+    # Keep the original ResourceList DSL portable: only its Event URI List
+    # output is namespaced when writing a QA-copy Statement cache.
+    if stat.source.property.label == "URI List" && stat.webpage.rdfs_class.name == "ResourceList" &&
+        stat.webpage.website.test_copy_of_website_id.present? &&
+        stat.webpage.statements.joins(source: :property)
+          .where(properties: { label: "RDF Class" }, cache: "Event", selected_individual: true).exists?
+      begin
+        formatted = ResourceLists::QaCopyUriList.call(website: stat.webpage.website, values: formatted)
+      rescue ResourceLists::QaCopyUriList::InvalidIdentity => error
+        stat.errors.add(:base, error.message)
+        error_messages << error.message
+        return build_result.call
+      end
+    end
     if abort_update_structure?(formatted)
       info = formatted.second || {}
       abort_error_message = compact_refresh_error(info)
@@ -363,7 +429,12 @@ module StatementsHelper
       stat.cache           = formatted
       stat.cache_refreshed = Time.zone.now
       proof = observation.snapshot(result: (data.present? ? "saved" : "empty"), recorded_at: stat.cache_refreshed)
-      stat.fetch_provenance = { "saved" => proof, "attempt" => proof }
+      provenance = { "saved" => proof, "attempt" => proof }
+      if raw_url_order_capture
+        raw_order = ResourceLists::ObservedUrlOrder.capture(raw: raw_url_order_capture, webpage: stat.webpage)
+        provenance["raw_url_order"] = raw_order if raw_order
+      end
+      stat.fetch_provenance = provenance
       saved = stat.save
       Monitoring::Recorder.success(stat) if saved
     end
@@ -1070,6 +1141,7 @@ module StatementsHelper
 
     begin
       hits = fetch_cckg_hits(str, rdfs_class, webpage, use_structured_query)
+      raise TypeError, "Invalid reconciliation result list" unless hits.is_a?(Array) && hits.all? { |hit| hit.is_a?(Hash) }
     rescue StandardError => e
       return {
         error: "No server running at #{artsdata_recon_url}",
@@ -1079,9 +1151,16 @@ module StatementsHelper
     end
 
     Rails.logger.debug { "[CCKG] hits=#{hits.size}" }
-    best_hits = select_cckg_hits(hits, str, rdfs_class, webpage, clean)
-    Rails.logger.debug { "[CCKG] best_hits=#{best_hits.size}" }
-    filtered_hits = filter_cckg_hits(best_hits, str, clean)
+    filtered_hits = if rdfs_class == "Place"
+      # Production policy: geography can constrain the request, but local
+      # name/score heuristics cannot promote an unconfirmed external Place.
+      # Keep all confirmed alternatives instead of inventing a ranked winner.
+      exceptions = SearchException.where(rdfs_class: RdfsClass.where(name: "Place")).pluck(:name)
+      hits.select { |hit| hit["match"] == true && !exceptions.include?(hit["name"]) }
+    else
+      best_hits = select_cckg_hits(hits, str, rdfs_class, webpage, clean)
+      filter_cckg_hits(best_hits, str, clean)
+    end
     Rails.logger.debug { "[CCKG] filtered_hits=#{filtered_hits.size}" }
     result = map_cckg_results(filtered_hits)
 
@@ -1115,7 +1194,7 @@ module StatementsHelper
         "#{artsdata_recon_url}?queries=#{CGI.escape(payload.to_json)}"
       )
 
-      response.dig("q0", "result") || []
+      response.fetch("q0").fetch("result")
     else
       escaped_query = CGI.escape(CGI.unescapeHTML(str))
                          .gsub('+', '%20')
@@ -1124,12 +1203,16 @@ module StatementsHelper
         "#{artsdata_recon_url}?query=#{escaped_query}&type=#{recon_type}"
       )
 
-      response["result"] || []
+      response.fetch("result")
     end
   end
 
   def reconciliation_response_for(url)
-    HTTParty.get(url)
+    response = HTTParty.get(url)
+    if response.respond_to?(:code) && response.code.to_i != 200
+      raise "Reconciliation HTTP #{response.code}"
+    end
+    response
   end
 
   def select_cckg_hits(hits, str, rdfs_class, webpage, clean)

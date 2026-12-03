@@ -43,6 +43,43 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     ENV["HEROKU_APP_NAME"] = @old_heroku_app_name
   end
 
+  test "Website page exposes QA copy on original sites and hides it on QA copies" do
+    get website_path(@website)
+    assert_response :success
+    assert_select 'a[href="#website-qa-copy"]', text: "Create QA copy", count: 1
+    assert_select "#website-qa-copy form[action='#{copy_for_qa_website_path(@website)}']", count: 1
+    assert_select '#website-qa-copy input[name="test_copy_seedurl"]', count: 1
+
+    copy = Websites::CreateTestCopy.call(source: @website).website
+    get website_path(copy)
+    assert_response :success
+    assert_select 'a[href="#website-qa-copy"]', count: 0
+    assert_select '#website-qa-copy', count: 0
+  end
+
+  test "QA copy action clones the original as an unscheduled test site" do
+    @website.update!(seedurl: "dansedanse-ca")
+    assert_difference("Website.count", 1) do
+      post copy_for_qa_website_path(@website), params: { test_copy_seedurl: "dansedansetest-ca" }
+      assert_response :see_other
+    end
+    copy = Website.find_by!(seedurl: "dansedansetest-ca")
+    assert_redirected_to website_path(copy)
+    assert_equal @website.id, copy.test_copy_of_website_id
+    assert_nil copy.schedule_every_days
+    assert_not copy.refresh_scheduled?
+    assert_equal @website.webpages.count, copy.webpages.count
+    assert_equal @website.sources.count, copy.sources.count
+  end
+
+  test "QA copy action rejects an existing seedurl without creating a partial clone" do
+    assert_no_difference("Website.count") do
+      post copy_for_qa_website_path(@website), params: { test_copy_seedurl: @website.seedurl }
+      assert_response :see_other
+      assert_redirected_to website_path(@website)
+    end
+  end
+
   test "should get index" do
     assert_read_only_page_does_not_fetch
     @website.update!(distillator_mode: "legacy")
@@ -227,6 +264,174 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "QA copies appear under Test sites and are excluded from bulk transition selection" do
+    original = Website.create!(name: "Amphithéâtre COGECO", seedurl: "amphitheatrecogeco-com",
+      graph_name: "https://example.org/amphitheatre", default_language: "fr", schedule_every_days: 1)
+    copy = Website.create!(name: "Amphithéâtre COGECO [QA copy]",
+      seedurl: "amphitheatrecogecotest-com", graph_name: "https://example.org/amphitheatre-qa",
+      default_language: "fr", test_copy_of_website: original, distillator_mode: "shadow")
+    get websites_url
+
+    assert_response :success
+    assert_select "#website-list-tests .website-index-row[data-website-id='#{copy.id}']", count: 1
+    assert_select "#website-list-unscheduled .website-index-row[data-website-id='#{copy.id}']", count: 0
+    assert_select "#website-transition-#{copy.id}", count: 0
+    assert_equal "shadow", copy.reload.distillator_mode
+    assert_nil copy.schedule_every_days
+  end
+
+  test "ResourceList group test is visible from filtered Sources and shows evidence of a passing run" do
+    website = Website.create!(name: "Test diagnostic site", seedurl: "test-diagnostic-com",
+      graph_name: "https://example.org/diagnostic", default_language: "en", distillator_mode: "shadow")
+    run = ResourceListTestRun.create!(website: website, status: "passed", started_at: 1.minute.ago,
+      completed_at: Time.current, details: {
+        page_count: 1, sources_passed: 3, sources_total: 3, discovered_urls: 1,
+        errors: [], import_authorized: false,
+        pages: [{ webpage_id: 123, language: "en", url: "https://example.org/calendar",
+          status: "passed", results: {
+            "Webpage URL List" => { source_id: 321, status: "passed", count: 1,
+              values: ["https://example.org/event-one"] },
+            "URI List" => { source_id: 322, status: "passed", count: 1,
+              values: ["footlight:test-diagnostic-com_event-one"] },
+            "RDF Class" => { source_id: 323, status: "passed", count: 1, values: ["Event"] }
+          } }] })
+
+    get sources_url, params: { seedurl: website.seedurl, rdfs_class: "ResourceList", per_page: 100 }
+    assert_response :success
+    assert_select "#resource-list-group-actions form[action=?][method=post]",
+      run_resource_list_test_website_path(website), count: 1
+    assert_select "#resource-list-group-actions a[href=?]", resource_list_test_website_path(website)
+
+    get resource_list_test_website_url(website)
+    assert_response :success
+    assert_select "#resource-list-group-report", 1
+    assert_select "h2", text: /Passed/
+    assert_includes response.body, "https://example.org/event-one"
+    assert_includes response.body, "footlight:test-diagnostic-com_event-one"
+    assert_includes response.body, "Inspect 1 values"
+    assert_includes response.body, "Import authorized:"
+    assert_equal "passed", run.reload.status
+  end
+
+  test "Check pairing shows recent diagnostic candidate keys without altering saved evidence" do
+    site = Website.create!(name: "Recent diagnostic", seedurl: "recent-diagnostic-com",
+      graph_name: "https://example.org/recent-diagnostic", default_language: "en", distillator_mode: "shadow")
+    details = {
+      configuration_digest: ResourceLists::DiscoveryConfiguration.digest(site),
+      verdicts: { extraction: "passed" },
+      pages: %w[en fr].each_with_index.map do |language, i|
+        { webpage_id: 9400 + i, language: language, status: "passed", results: {
+          "Webpage URL List" => { values: ["https://example.org/#{language}/event"] },
+          "URI List" => { values: ["http://kg.footlight.io/resource/recent-diagnostic-com_shared"] },
+          "RDF Class" => { values: ["Event"] }
+        } }
+      end
+    }
+    ResourceListTestRun.create!(website: site, status: "passed", details: details,
+      started_at: 1.minute.ago, completed_at: Time.current)
+
+    get check_pairing_website_url(site)
+    assert_response :success
+    assert_select "#live-diagnostic-pairing", 1
+    assert_select "#live-diagnostic-pairing td", text: /Candidate pair/i
+    assert_select "#live-diagnostic-pairing .pairing-live-scroll", 1
+    assert_select "#live-diagnostic-pairing table.pairing-live-table", 1
+    assert_select "#live-diagnostic-pairing th", text: "Event"
+    assert_select "#live-diagnostic-pairing a", text: "English page"
+    assert_select "#live-diagnostic-pairing a", text: "French page"
+    assert_select "#live-diagnostic-pairing details summary", text: "Technical evidence"
+    assert_select "#live-diagnostic-pairing th .pairing-density-switch", text: /Tight/, count: 1
+    assert_select "#live-diagnostic-pairing th .pairing-density-switch[aria-label=?]",
+      "Switch to tight pairing rows", count: 1
+    get check_pairing_website_url(site), params: { density: "tight" }
+    assert_response :success
+    assert_select "#website-check-pairing.pairing-review-page--tight", 1
+    assert_select "#live-diagnostic-pairing th .pairing-density-switch", text: /Relaxed/, count: 1
+    assert_select "#live-diagnostic-pairing th .pairing-density-switch[aria-label=?]",
+      "Switch to relaxed pairing rows", count: 1
+    assert_select "h2", text: /ResourceList reconciliation/
+    assert_includes response.body, "not the saved Statement caches"
+    assert_includes response.body, "Import authorized: No"
+  end
+
+  test "ResourceList group test action queues a diagnostic, never Strict import" do
+    site = Website.create!(name: "Diagnostic action", seedurl: "diagnostic-action-com",
+      graph_name: "https://example.org/diagnostic-action", default_language: "en",
+      distillator_mode: "shadow")
+    StrictPairingVerificationJob.expects(:perform_later).never
+    AddWebpagesJob.expects(:perform_later).never
+    ResourceListGroupTestJob.expects(:perform_later).once
+
+    assert_difference "ResourceListTestRun.count", 1 do
+      post run_resource_list_test_website_url(site)
+    end
+    assert_redirected_to resource_list_test_website_path(site)
+    assert_equal "queued", ResourceListTestRun.latest_for(site).status
+  end
+
+  test "repeated diagnostic requests reuse the in-progress run" do
+    run = ResourceListTestRun.create!(website: @website, status: "queued")
+    ResourceListGroupTestJob.expects(:perform_later).never
+    assert_no_difference("ResourceListTestRun.count") { post run_resource_list_test_website_url(@website) }
+    assert_redirected_to resource_list_test_website_path(@website)
+    assert_equal "queued", run.reload.status
+  end
+
+  test "dynamic discovery queues a bounded explicit plan without changing Sources" do
+    site = Website.create!(name: "Dynamic request", seedurl: "dynamic-request", default_language: "en",
+      graph_name: "https://example.org/dynamic-request", distillator_mode: "shadow")
+    list = site.webpages.create!(url: "https://example.org/calendar?page=1", language: "en",
+      rdf_uri: "urn:dynamic:request", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+    config = { list.id.to_s => { "page_parameter" => "page", "max_pages" => 3,
+      "next_xpath" => "//a[@rel='next']/@href", "terminal_xpath" => "//button[@disabled]" } }
+    ResourceListGroupTestJob.expects(:perform_later).once
+    assert_no_difference ["Webpage.count", "Source.count", "Statement.count"] do
+      assert_difference("ResourceListTestRun.count", 1) do
+        post run_resource_list_test_website_url(site), params: { dynamic_lists: JSON.generate(config) }
+      end
+    end
+    assert_redirected_to resource_list_test_website_path(site)
+    assert_equal config, ResourceListTestRun.latest_for(site).details.dig("request", "dynamic_lists")
+    get resource_list_test_website_url(site)
+    assert_select "#dynamic-resource-list-request textarea[name=dynamic_lists]", 1
+  end
+
+  test "invalid dynamic plans and unavailable discovery snapshots cannot enqueue work" do
+    ResourceListGroupTestJob.expects(:perform_later).never
+    StrictPairingVerificationJob.expects(:perform_later).never
+    assert_no_difference("ResourceListTestRun.count") do
+      post run_resource_list_test_website_url(@website), params: { dynamic_lists: '{"not-a-page":{}}' }
+    end
+    assert_redirected_to resource_list_test_website_path(@website)
+    @website.update!(pairing_verification_mode: "strict")
+    post run_strict_pairing_website_url(@website), params: { discovery_run_id: 99999999 }
+    assert_redirected_to resource_list_test_website_path(@website)
+    assert_match(/complete bilingual discovery/, flash[:alert])
+  end
+
+  test "ResourceList status polling is a lightweight read-only GET" do
+    run = ResourceListTestRun.create!(website: @website, status: "running")
+    ResourceLists::GroupTest.expects(:call).never
+    ResourceLists::DiscoveryConfiguration.expects(:digest).never
+    ResourceListGroupTestJob.expects(:perform_later).never
+    assert_no_difference ["ResourceListTestRun.count", "Statement.count", "Webpage.count"] do
+      get resource_list_test_website_url(@website, format: :json)
+    end
+    assert_response :success
+    assert_equal({ "run_id" => run.id, "status" => "running" }, response.parsed_body)
+    assert_equal "no-store", response.headers["Cache-Control"]
+  end
+
+  test "retrying diagnostics recovers an interrupted guarded run before queuing its replacement" do
+    run = ResourceListTestRun.create!(website: @website, status: "running", started_at: 1.minute.ago,
+      details: { execution_guard: ResourceListTestRun::EXECUTION_GUARD })
+    ResourceListGroupTestJob.expects(:perform_later).once
+    assert_difference("ResourceListTestRun.count", 1) { post run_resource_list_test_website_url(@website) }
+    assert_redirected_to resource_list_test_website_path(@website)
+    assert_equal "failed", run.reload.status
+    assert_equal "queued", ResourceListTestRun.latest_for(@website).status
+  end
+
   test "Resource List websites are listed separately and excluded from event transition selection" do
     site = Website.create!(name: "Gatineau preprocessing", seedurl: "gatineau-cloud-RList", graph_name: "https://example.org/lists", default_language: "fr", schedule_every_days: 1)
     get websites_url
@@ -384,7 +589,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
 
   test "should create website" do
     assert_difference('Website.count') do
-      post websites_url, params: { website: { name: @website.name, seedurl: @website.seedurl, distillator_mode: "shadow" } }
+      post websites_url, params: { website: { name: "New QA website", seedurl: "created-website-qa", graph_name: "https://example.org/created-website-qa", default_language: "en", distillator_mode: "shadow" } }
     end
 
     assert_redirected_to website_url(Website.last)
@@ -1321,13 +1526,13 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
   test "index composes filtering with sorting" do
     Website.create!(
       name: "compose sort b",
-      seedurl: "compose-seed",
+      seedurl: "compose-seed-b",
       graph_name: "http://example.com/compose-b",
       default_language: "en"
     )
     Website.create!(
       name: "compose sort a",
-      seedurl: "compose-seed",
+      seedurl: "compose-seed-a",
       graph_name: "http://example.com/compose-a",
       default_language: "en"
     )

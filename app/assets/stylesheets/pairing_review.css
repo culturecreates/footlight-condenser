@@ -1,0 +1,101 @@
+/* Pairing uses the Website overview's compact rows, status chips and expandable detail pattern. */
+.pairing-review-page { width: 100%; }
+.pairing-review-page .pairing-audit-filters { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: end; margin: .8rem 0; }
+.pairing-review-page .pairing-audit-filters label { font-weight: 650; }
+.pairing-review-page .pairing-audit-filters input { min-width: 18rem; }
+.pairing-review-page .pairing-review-table { table-layout: fixed; min-width: 65rem; width: 100%; }
+.pairing-review-page .pairing-review-table th:nth-child(1) { width: 3%; }
+.pairing-review-page .pairing-review-table th:nth-child(2),
+.pairing-review-page .pairing-review-table th:nth-child(3) { width: 30%; }
+.pairing-review-page .pairing-review-table th:nth-child(4) { width: 13%; }
+.pairing-review-page .pairing-review-table th:nth-child(5) { width: 15%; }
+.pairing-review-page .pairing-review-table th:nth-child(6) { width: 9%; text-align: right; }
+.pairing-review-page .pairing-review-row > td { padding: .35rem .65rem; height: 2.15rem; }
+.pairing-review-page .pairing-review-row[data-review-flagged="true"] > td:first-child { box-shadow: inset 4px 0 var(--operator-review); }
+.pairing-review-page .pairing-review-row:hover { background: var(--operator-selection); }
+.pairing-review-page .pairing-review-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pairing-review-page .pairing-review-title-link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pairing-review-page .pairing-review-muted { color: var(--operator-muted); font-size: .875rem; }
+.pairing-review-page .pairing-review-flag { margin-inline-start: .45rem; color: var(--operator-review); font-weight: 650; }
+.pairing-review-page .pairing-review-detail-row > td { padding: .75rem 1rem; white-space: normal; background: var(--operator-tint); }
+.pairing-review-page .pairing-review-detail-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(16rem, .8fr); }
+.pairing-review-page .pairing-review-detail-grid dl { grid-template-columns: 5rem minmax(0, 1fr); }
+.pairing-review-page .pairing-review-detail-grid :is(dd, code, a, .pairing-review-long) { overflow-wrap: anywhere; white-space: normal; }
+.pairing-review-page .pairing-review-operation { display: grid; gap: .4rem; }
+.pairing-review-page .pairing-review-operation label { display: block; font-weight: 600; }
+.pairing-review-page .pairing-review-operation :is(input[type="text"], select) { max-width: 100%; width: 100%; box-sizing: border-box; }
+.pairing-review-page .pairing-review-table .website-index-detail-row[hidden] { display: none !important; }
+@media (max-width: 80rem) {
+  .pairing-review-page .pairing-review-detail-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pairing-review-page .pairing-review-detail-grid section:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 50rem) {
+  .pairing-review-page .pairing-review-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .pairing-review-page .pairing-review-detail-grid section:last-child { grid-column: auto; }
+}
+
+/* In tight mode the page, not the table, scrolls vertically. Keep horizontal overflow available. */
+.pairing-review-page--tight .website-index-table-scroll.operator-table-scroll {
+  max-height: none;
+}
+
+/* Optional high-density scan view: the existing full-row Details behavior is unchanged. */
+.pairing-review-page--tight .pairing-review-row > td { padding: .12rem .5rem; height: auto; line-height: 1.25; }
+.pairing-review-page--tight .pairing-review-row .operator-status { padding: .03rem .3rem; line-height: 1.2; }
+.pairing-review-page--tight .pairing-review-row .website-index-actions button {
+  background: transparent; border: 0; border-radius: 0; padding: 0;
+  color: var(--operator-primary); text-decoration: underline;
+  text-underline-offset: .15em; font: inherit;
+}
+.pairing-review-page--tight .pairing-review-row .website-index-actions button:hover { background: transparent; }
+/* Place the density gear in the header of both live and saved pairing tables. */
+.pairing-review-page .pairing-density-heading {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .2rem .4rem;
+}
+.pairing-review-page .pairing-density-switch {
+  display: inline-flex; align-items: center; gap: .2rem; white-space: nowrap;
+  font-size: .85rem; font-weight: 500; text-decoration: none;
+  padding: .15rem .3rem; border: 1px solid var(--operator-line); border-radius: .25rem;
+}
+.pairing-review-page .pairing-density-switch:hover,
+.pairing-review-page .pairing-density-switch:focus-visible {
+  background: var(--operator-selection); text-decoration: underline;
+}
+.pairing-review-page .pairing-density-switch span[aria-hidden="true"] { font-size: 1.15em; }
+.pairing-review-page--tight .pairing-live-table :is(th, td) { padding: .18rem .4rem; line-height: 1.25; }
+
+/* Live GroupTest pairing has four columns, not the six-column saved audit.
+   Explicitly override the audit table's positional column widths. */
+.pairing-review-page .pairing-live-scroll { width: 100%; min-width: 0; overflow-x: auto; }
+.pairing-review-page .pairing-live-table { table-layout: fixed; width: 100%; min-width: 38rem; }
+.pairing-review-page .pairing-live-table th:nth-child(1) { width: 43%; text-align: left; }
+.pairing-review-page .pairing-live-table th:nth-child(2),
+.pairing-review-page .pairing-live-table th:nth-child(3) { width: 12%; text-align: left; }
+.pairing-review-page .pairing-live-table th:nth-child(4) { width: 33%; text-align: left; }
+.pairing-review-page .pairing-live-table :is(th, td) {
+  min-width: 0;
+  height: auto;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.pairing-review-page .pairing-live-table :is(code, a, p) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pairing-review-page .pairing-live-table td > details { max-width: 100%; }
+.pairing-review-page .pairing-live-table td > details > summary { cursor: pointer; }
+.pairing-review-page .pairing-live-table td > details > p { margin: .35rem 0; }
+
+/* Same persistent, polling workflow convention as the transition report. */
+.pairing-workflow-report { margin-block: .8rem 1.4rem; padding: 1rem; border: 1px solid var(--operator-line); border-radius: .4rem; }
+.pairing-progress__heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.pairing-progress__heading h2 { margin-top: 0; }
+.pairing-progress__metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: 1rem 0; }
+.pairing-progress__metrics > div { display: flex; flex-direction: column; gap: .2rem; padding: .6rem .8rem; background: var(--operator-tint); border-radius: .3rem; }
+.pairing-progress__metrics span { font-size: .85rem; color: var(--operator-muted); }
+.pairing-progress__metrics strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.pairing-progress__extraction-label { display: block; margin-block: .5rem .25rem; }
+.pairing-progress progress { width: 100%; }

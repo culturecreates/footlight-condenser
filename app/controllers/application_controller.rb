@@ -4,6 +4,13 @@ class ApplicationController < ActionController::Base
   before_action :authenticate, unless: -> { Rails.env.test? }
   before_action :set_sticky_seedurl
   helper_method :safe_relative_return_path?, :safe_return_to_param, :preserved_return_to_params
+  rescue_from Distillator::Pacing::Deferred do |error|
+    response.set_header("Retry-After", [(error.retry_at - Time.current).ceil, 0].max.to_s) if error.retry_at
+    respond_to do |format|
+      format.html { render plain: "Fetch deferred: #{error.reason}. Use queued refresh work to resume paced multi-request extraction.", status: :service_unavailable }
+      format.json { render json: { error: "fetch_deferred", reason: error.reason, retry_at: error.retry_at&.iso8601 }, status: :service_unavailable }
+    end
+  end
 
   private
 
