@@ -61,6 +61,61 @@ class ResourceLists::HistoricalBacklogSweepTest < ActiveSupport::TestCase
     assert_equal 1, @run.reload.details.dig("historical_backlog", "examined")
   end
 
+  test "an explicit retry recovers a policy-archived unlisted page on verified future Dates" do
+    original_uri = @old.rdf_uri
+    original_statements = @old.statements.order(:id).pluck(:id, :cache)
+    first_probe, = mock_probe(@old.url => observation(past: true))
+    first = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: first_probe, limit: 1)
+    assert_equal 1, first.archived
+    assert @old.reload.archive_date.past?
+    receipt = @site.resource_list_exclusions.find_by!(url: @old.url)
+    check = @site.resource_list_historical_checks.find_by!(webpage: @old)
+
+    receipt.update!(retry_at: Time.current)
+    check.update!(evidence: check.evidence.merge("retry_requested_at" => Time.current.iso8601(6)))
+    recheck, calls = mock_probe(@old.url => observation(status: "dated", dates: ["2027-03-01"]))
+    result = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: recheck, limit: 1)
+    assert_equal 1, result.examined
+    assert_equal [@old.url], calls
+    assert @old.reload.archive_date.future?
+    assert_equal original_uri, @old.rdf_uri
+    assert_equal original_statements, @old.statements.order(:id).pluck(:id, :cache)
+    assert_not @site.resource_list_exclusions.exists?(url: @old.url)
+    assert_equal "unverified", check.reload.status
+    assert_equal true, check.evidence["recovered_future_dates"]
+    assert_nil check.evidence["retry_requested_at"]
+    assert_empty @site.resource_list_date_evidences
+  end
+
+  test "ordinary archived pages are never swept without a policy exclusion receipt" do
+    unrelated = health_event(5, dates: false)
+    unrelated.update!(archive_date: 1.day.ago)
+    probe, calls = mock_probe(@old.url => observation, @unknown.url => observation,
+      @future.url => observation)
+    result = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: probe)
+    assert_equal 3, result.examined
+    assert_equal [@old.url, @unknown.url, @future.url], calls
+    assert unrelated.reload.archive_date.past?
+    assert_not @site.resource_list_exclusions.exists?(url: unrelated.url)
+  end
+
+  test "an inconclusive recheck retains the archived policy page without falsely reviving it" do
+    first_probe, = mock_probe(@old.url => observation(past: true))
+    ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: first_probe, limit: 1)
+    receipt = @site.resource_list_exclusions.find_by!(url: @old.url)
+    check = @site.resource_list_historical_checks.find_by!(webpage: @old)
+    receipt.update!(retry_at: Time.current)
+    check.update!(evidence: check.evidence.merge("retry_requested_at" => Time.current.iso8601(6)))
+    probe, calls = mock_probe(@old.url => observation)
+    result = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: probe, limit: 1)
+    assert_equal 1, result.unverified
+    assert_equal [@old.url], calls
+    assert @old.reload.archive_date.past?
+    assert @site.resource_list_exclusions.exists?(url: @old.url)
+    assert_equal "unverified", check.reload.status
+    assert_nil check.evidence["retry_requested_at"]
+  end
+
   test "a future Date on a bilingual sibling prevents historical backlog archiving" do
     @old.update!(rdf_uri: @future.rdf_uri)
     probe, calls = mock_probe(@old.url => observation(past: true))
