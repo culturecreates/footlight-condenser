@@ -31,6 +31,35 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_equal "event", response.parsed_body.dig("assessment", "scope")
   end
 
+  test "traffic lights distinguish existence validity and freshness without implying a failed site" do
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-traffic-headline.health-traffic--good", text: /No material problem detected/
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution", count: 1
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good", text: /1\/1 current Events/
+    assert_select "#website-health [data-health-signal='freshness'].health-traffic--good", count: 1
+    assert_select "#website-health .health-traffic--danger", count: 0
+    assert_select "#website-health .health-evidence-details:not([open]) [data-health-dimension]", count: 5
+  end
+
+  test "traffic light shows missing required location while retaining separately unknown existence" do
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution"
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--danger", text: /0\/1 current Events/
+    assert_select "#website-health [data-health-signal='freshness'].health-traffic--good"
+  end
+
+  test "traffic light displays saved EN FR identities without claiming independent Date parity" do
+    health_event(2, language: "en", rdf_uri: @page.rdf_uri)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-evidence", text: /1 current pairs/
+    assert_select "#website-health .health-evidence", text: /Independent Date parity is a separate verification/
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
+  end
+
   test "Website summary ignores missing optional VirtualLocation when physical Location is usable" do
     virtual = Property.create!(rdfs_class: @event_class, label: "VirtualLocation", uri: "http://schema.org/virtualLocation")
     source = @site.sources.create!(property: virtual, selected: true, language: "", algorithm_value: "manual=unused")
