@@ -52,6 +52,12 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     report = Health::Assessment.call(website: @site)
     assert_equal 0, report.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
     assert report[:findings].any? { |finding| finding[:code] == "missing_usable_location" }
+
+    title = @page.statements.find_by!(source: @sources.fetch(@title_property))
+    title.update_columns(status: "problem")
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-statement-attention", text: /1 problem/
   end
 
   test "POST records queued state before dispatch and GET never starts a diagnostic" do
