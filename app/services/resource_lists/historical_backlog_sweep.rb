@@ -52,7 +52,7 @@ module ResourceLists
         digest = DiscoveryConfiguration.digest(@website)
         snapshot = @run.details["snapshot"]
         return nil unless snapshot && DiscoverySnapshot.digest_for(snapshot) == snapshot["digest"] &&
-          snapshot["configuration_digest"] == digest && snapshot["status"] == "complete_capture"
+          snapshot["configuration_digest"] == digest && snapshot["status"].in?(%w[complete_capture no_event_discovery])
       end
 
       discovered_urls = Array(@run.details.dig("snapshot", "candidates")).filter_map { |candidate| candidate["discovered_url"] }
