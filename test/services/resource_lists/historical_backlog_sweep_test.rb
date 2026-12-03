@@ -88,6 +88,21 @@ class ResourceLists::HistoricalBacklogSweepTest < ActiveSupport::TestCase
     assert_empty @site.resource_list_date_evidences
   end
 
+  test "an expired seven-day policy receipt can recover an unlisted page on a later complete capture" do
+    initial, = mock_probe(@old.url => observation(past: true))
+    ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: initial, limit: 1)
+    assert @old.reload.archive_date.past?
+    travel 8.days
+    current_run = health_inventory([@listed.url])
+    refreshed_probe, calls = mock_probe(@old.url => observation(status: "dated", dates: ["2027-03-01"]),
+      @unknown.url => observation, @future.url => observation)
+    RefreshWebpageJob.expects(:perform_later).once.with(@old.id).returns(Object.new)
+    ResourceLists::HistoricalBacklogSweep.call(website: @site, run: current_run, probe: refreshed_probe, limit: 3)
+    assert_includes calls, @old.url
+    assert @old.reload.archive_date.future?
+    assert_not @site.resource_list_exclusions.exists?(url: @old.url)
+  end
+
   test "ordinary archived pages are never swept without a policy exclusion receipt" do
     unrelated = health_event(5, dates: false)
     unrelated.update!(archive_date: 1.day.ago)
