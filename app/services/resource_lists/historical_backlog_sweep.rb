@@ -20,7 +20,8 @@ module ResourceLists
     end
 
     def call
-      return nil unless @website.exclude_past_events? && %w[imported imported_with_issues].include?(@run.status)
+      return nil unless @website.exclude_past_events? && historical_marker_supported? &&
+        %w[imported imported_with_issues].include?(@run.status)
       @website.with_lock do
         # The latest completed inventory is the only authority for identifying
         # absent URLs. Stale runs must not create historical assumptions.
@@ -31,15 +32,15 @@ module ResourceLists
           snapshot["configuration_digest"] == digest && snapshot["status"] == "complete_capture"
       end
 
-      excluded_urls = Array(@run.details.dig("snapshot", "candidates")).filter_map { |candidate| candidate["discovered_url"] }
+      discovered_urls = Array(@run.details.dig("snapshot", "candidates")).filter_map { |candidate| candidate["discovered_url"] }
       pages = @website.webpages.event_pages.public_source_urls.active
-        .where.not(url: excluded_urls).order(:id).to_a
+        .where.not(url: discovered_urls).order(:id).to_a
       evidence = @website.resource_list_date_evidences.where(url: pages.map(&:url)).index_by { |row| [row.url, row.language] }
       # Never keep cycling through the same unverified URLs while unchecked
       # backlog candidates remain. Recheck inconclusive candidates later.
       eligible = pages.reject do |page|
         row = evidence[[page.url, page.language]]
-        row && row.evidence["historical_backlog"] == true && row.checked_at > RETRY_AFTER.ago
+        row && row.evidence.to_h["historical_backlog"] == true && row.checked_at > RETRY_AFTER.ago
       end.sort_by do |page|
         row = evidence[[page.url, page.language]]
         [row&.checked_at ? 1 : 0, row&.checked_at || Time.at(0), page.id]
@@ -85,11 +86,16 @@ module ResourceLists
         end
       end
 
+      # Pending means not yet examined, not the total number of old pages.
       remaining = [eligible.size - @limit, 0].max
       Result.new(examined: examined, archived: archived, unverified: unverified, failed: failed, remaining: remaining)
     end
 
     private
+
+    def historical_marker_supported?
+      @website.seedurl == "placedesarts-com" || @website.test_copy_of_website&.seedurl == "placedesarts-com"
+    end
 
     def reviewed_or_sibling_future_dates?(page)
       siblings = @website.webpages.event_pages.where(rdf_uri: page.rdf_uri)
