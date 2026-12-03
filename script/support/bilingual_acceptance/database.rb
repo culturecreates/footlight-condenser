@@ -142,13 +142,9 @@ module BilingualAcceptance
       list, extension_required = self.class.filtered_restore_toc(toc || command!(["pg_restore", "--list", archive]))
       restore_list = File.join(@output, "private-restore-#{name}.toc")
       File.write(restore_list, list, mode: "w", perm: 0o600)
-      raise ArgumentError, "Privileged extension bootstrap requires a local Unix socket" if extension_required && !host.start_with?("/")
       create_database(name)
       if extension_required
-        STDERR.puts "Installing pg_stat_statements in disposable acceptance database #{name} (local sudo)"
-        command!(["sudo", "-u", "postgres", "psql", "-X", "-v", "ON_ERROR_STOP=1",
-          "-h", host, "-p", port.to_s, "-U", "postgres", "-d", name,
-          "-c", "CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;"])
+        bootstrap_statistics_extension!(name)
         with_connection(name, readonly: true) do |connection|
           raise "pg_stat_statements bootstrap not confirmed" unless
             connection.exec("SELECT 1 FROM pg_extension WHERE extname='pg_stat_statements'").ntuples == 1
@@ -156,6 +152,25 @@ module BilingualAcceptance
       end
       command!(["pg_restore", "--no-owner", "--no-privileges", "--single-transaction", "--exit-on-error",
         "--use-list", restore_list, "-d", name, archive])
+    end
+    def bootstrap_statistics_extension!(name)
+      raise ArgumentError, "Not an acceptance original database" unless name == original
+      if host.start_with?("/")
+        command!(["sudo", "-u", "postgres", "psql", "-X", "-v", "ON_ERROR_STOP=1",
+          "-h", host, "-p", port.to_s, "-U", "postgres", "-d", name,
+          "-c", "CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;"])
+      else
+        raise ArgumentError, "Explicit executor loopback required" unless host == "127.0.0.1" &&
+          evidence["transport"] == "explicit_isolated_executor_loopback"
+        with_connection(name) do |connection|
+          row = connection.exec("SELECT r.rolsuper, pg_get_userbyid(d.datdba) AS owner, current_user AS role " \
+            "FROM pg_database d JOIN pg_roles r ON r.rolname=current_user WHERE d.datname=current_database()").first
+          raise ArgumentError, "Executor bootstrap requires owned database and local superuser" unless
+            row && row["rolsuper"] == "t" && row["owner"] == Etc.getpwuid.name && row["role"] == Etc.getpwuid.name
+          connection.exec("CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public")
+        end
+        evidence["extension_bootstrap"] = "owned_isolated_executor_database"
+      end
     end
     def create_database(name, template: nil)
       with_connection("postgres") do |connection|

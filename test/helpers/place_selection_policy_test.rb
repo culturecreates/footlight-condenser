@@ -69,6 +69,30 @@ class PlaceSelectionPolicyTest < ActionView::TestCase
     assert_equal "Place", result.second[:expected_class]
   end
 
+  test "production local lookup retains Montreal and Sudbury homonyms despite current website geography" do
+    query = "Place des Arts"
+    local = statements(:three)
+    local.source.update!(selected: true)
+    local.webpage.website.update!(province: "QC", city: "Montréal")
+    local.update!(cache: query, manual: true, selected_individual: true)
+    other_site = Website.create!(name: "Sudbury venue", seedurl: "sudbury-local", province: "ON", city: "Sudbury")
+    other_page = other_site.webpages.create!(url: "https://example.org/sudbury", language: "en",
+      rdf_uri: "urn:place:sudbury", rdfs_class: rdfs_classes(:place))
+    other_source = other_site.sources.create!(property: local.source.property, selected: true, language: "en", algorithm_value: "manual=Place des Arts")
+    other = other_page.statements.create!(source: other_source, cache: query, status: "ok", manual: true, selected_individual: true)
+    before = [local, other].map { |statement| statement.reload.attributes }
+    identities = [local.webpage, other_page].map(&:rdf_uri)
+    HTTParty.expects(:get).never
+    result = search_everywhere(query, "Place", local.webpage)
+    assert_equal [query, "Place"], result.first(2)
+    assert_equal [[query, "http://kg.artsdata.ca/resource/K11-11"], [query, "urn:place:sudbury"]].sort, result.drop(2).sort
+    assert_equal before, [local, other].map { |statement| statement.reload.attributes }
+    assert_equal identities, [local.webpage, other_page].map { |record| record.reload.rdf_uri }
+    # Characterize the inherited policy, without blessing a geographical winner.
+    SearchException.create!(rdfs_class: rdfs_classes(:place), name: query)
+    assert_empty search_condenser(query, "Place")[:data]
+  end
+
   test "malformed reconciliation result lists fail closed with structured evidence" do
     stubs(:search_condenser).returns(data: [])
     [{ "result" => "not-a-list" }, { "error" => "backend unavailable" }].each do |response|

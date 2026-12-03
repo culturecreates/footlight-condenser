@@ -110,6 +110,48 @@ class ResourceLists::WebpageAcquisitionTest < ActiveSupport::TestCase
     assert_equal '["last-good"]', @lists["fr"].statements.joins(source: :property).find_by!(properties: { label: "Webpage URL List" }).cache
   end
 
+  test "completed partial import exports only resolved owners and proposed list keys cannot promote held acquisitions" do
+    owner = @site.webpages.create!(url: url("fr", "bonjour"), language: "fr", rdf_uri: "urn:reviewed:owner", rdfs_class: @event)
+    title_source = @site.sources.joins(:property).find_by!(language: "fr", properties: { label: "Title" })
+    manual = owner.statements.create!(source: title_source, cache: "Reviewed title", manual: true, selected_individual: true, status: "ok")
+    before = manual.reload.attributes
+    run = discover
+    %w[fr en].each do |language|
+      (language == "fr" ? %w[bonjour salut] : %w[hello hi]).each { |slug| extract(language, slug) }
+    end
+    review_pairs(["hello", "bonjour"])
+    result = reconcile(run)
+    assert_equal "imported_with_issues", result.status
+    assert result.details.fetch("held_candidates").key?(url("en", "hi"))
+    held = [page("fr", "salut"), page("en", "hi")]
+    provisional = held.map(&:rdf_uri)
+    assert held.all?(&:resource_list_identity_pending?)
+    assert_equal [owner.rdf_uri], EventsController.new.publishable_events(@site.seedurl)
+    assert_equal [owner.rdf_uri], JsonldGenerator.load_all_statements([owner.rdf_uri, *provisional]).keys
+    exported = ExportArtsdataService.call(seedurl: @site.seedurl)
+    assert_includes exported, owner.rdf_uri
+    provisional.each { |identity| refute_includes exported, identity }
+    assert_equal before, manual.reload.attributes
+
+    @lists.each_value do |list|
+      lists = list.statements.joins(source: :property).to_h { |statement| [statement.source.property.label, statement.cache] }
+      urls = JSON.parse(lists.fetch("Webpage URL List"))
+      keys = JSON.parse(lists.fetch("URI List"))
+      held_key = keys.fetch(urls.index(held.find { |record| record.language == list.language }.url))
+      assert_not_includes provisional, held_key
+      assert_empty JsonldGenerator.load_uri_statements(held_key)
+      refute_includes exported, held_key
+      assert_no_difference ["Webpage.count", "Statement.count"] do
+        AddWebpagesJob.perform_now(list.id, selected_only: true, refresh_new: false,
+          expected_discovery: { website_id: @site.id, contents_digest: Distillator::TransitionEventInventory.list_digest(urls, keys) })
+      end
+    end
+    assert_equal provisional, held.map { |record| record.reload.rdf_uri }
+    assert held.all?(&:resource_list_identity_pending?)
+    assert_equal before, manual.reload.attributes
+    assert_equal [owner.rdf_uri], EventsController.new.publishable_events(@site.seedurl)
+  end
+
   test "wrong initial order and equal Date collisions retain every page and its extracted statements" do
     run = discover(en: %w[hi hello])
     %w[fr en].each do |language|

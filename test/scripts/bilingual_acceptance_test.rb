@@ -133,6 +133,34 @@ class BilingualAcceptanceTest < ActiveSupport::TestCase
     assert_equal "PASS", left.compare(right)["status"]
   end
 
+  test "executor extension bootstrap requires an explicitly admitted owned superuser database" do
+    database = BilingualAcceptance::Database.allocate
+    database.instance_variable_set(:@original, "footlight_condenser_acceptance_bootstrap_original")
+    database.instance_variable_set(:@host, "127.0.0.1")
+    database.instance_variable_set(:@evidence, { "transport" => "explicit_isolated_executor_loopback", "socket_plan_gate" => "INCONCLUSIVE" })
+    connection = mock
+    connection.expects(:exec).with(regexp_matches(/SELECT r.rolsuper/)).returns([
+      { "rolsuper" => "t", "owner" => Etc.getpwuid.name, "role" => Etc.getpwuid.name }])
+    connection.expects(:exec).with("CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public")
+    database.expects(:with_connection).with(database.original).yields(connection)
+    database.send(:bootstrap_statistics_extension!, database.original)
+    assert_equal "INCONCLUSIVE", database.evidence["socket_plan_gate"]
+    assert_raises(ArgumentError) { database.send(:bootstrap_statistics_extension!, "existing_development") }
+  end
+
+  test "executor extension bootstrap rejects nonprivileged or foreign-owned databases" do
+    [{ "rolsuper" => "f", "owner" => Etc.getpwuid.name }, { "rolsuper" => "t", "owner" => "another" }].each do |row|
+      database = BilingualAcceptance::Database.allocate
+      database.instance_variable_set(:@original, "footlight_condenser_acceptance_bootstrap_original")
+      database.instance_variable_set(:@host, "127.0.0.1")
+      database.instance_variable_set(:@evidence, { "transport" => "explicit_isolated_executor_loopback" })
+      connection = mock
+      connection.expects(:exec).with(regexp_matches(/SELECT r.rolsuper/)).returns([row.merge("role" => Etc.getpwuid.name)])
+      database.expects(:with_connection).with(database.original).yields(connection)
+      assert_raises(ArgumentError) { database.send(:bootstrap_statistics_extension!, database.original) }
+    end
+  end
+
   test "subevents are never counted as root identities and semantic graph changes fail" do
     original = graph([event("#{SCHEMA}subEvent" => [{ "@id" => "#{ROOT}#0" }]), { "@id" => "#{ROOT}#0", "@type" => ["#{SCHEMA}Event"], "#{SCHEMA}startDate" => [{ "@value" => "2027-05-01" }] }])
     changed = graph([event("#{SCHEMA}subEvent" => [{ "@id" => "#{ROOT}#0" }]), { "@id" => "#{ROOT}#0", "@type" => ["#{SCHEMA}Event"], "#{SCHEMA}startDate" => [{ "@value" => "2027-05-02" }] }])
