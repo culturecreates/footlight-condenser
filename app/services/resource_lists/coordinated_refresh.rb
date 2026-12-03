@@ -352,7 +352,6 @@ module ResourceLists
       raise Invalid, "Unsupported Event language" unless candidates.all? { |candidate| %w[en fr].include?(candidate.language) }
       @resolved_identities = {}
       groups = if !@website.auto_pair_events? || @plan.pages.map(&:language).uniq.one?
-        raise Invalid, "Strict bilingual import requires automatic pairing" if !@website.auto_pair_events? && @website.strict_pairing_verification? && @plan.pages.map(&:language).uniq.size > 1
         candidates.map { |candidate| [candidate] }
       else
         raise Invalid, "Bilingual reconciliation unavailable" unless @comparison
