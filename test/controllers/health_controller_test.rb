@@ -85,6 +85,18 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
   end
 
+  test "paired RDF identity does not mask duplicate language-neutral selected fields" do
+    health_event(2, language: "en", rdf_uri: @page.rdf_uri)
+    assessment = Health::Assessment.call(website: @site)
+    assert_equal 1, assessment.dig(:dimensions, "consistency", :metrics, :bilingual_current_identities_paired)
+    assert_equal 0, assessment.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--danger",
+      text: /0\/1 current Events/
+  end
+
   test "freshness age warning does not change valid data or source existence verdict" do
     @page.statements.find_by!(source: @sources.fetch(@title_property)).update_columns(cache_refreshed: 4.days.ago)
     get website_path(@site)
