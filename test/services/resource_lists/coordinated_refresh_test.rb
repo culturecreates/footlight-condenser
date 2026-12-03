@@ -126,6 +126,29 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_empty @website.resource_list_exclusions
   end
 
+  test "strict verification permits bilingual discovery without automatic pairing" do
+    @website.update!(pairing_verification_mode: "strict", auto_pair_events: false,
+      resource_list_language_mode: "bilingual")
+    assert @website.valid?
+    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
+    ResourceLists::PairingComparison.expects(:for_audit).never
+
+    capture
+    probe(good_dates)
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal 4, @website.webpages.event_pages.count
+    assert_equal 4, @website.webpages.event_pages.distinct.count(:rdf_uri)
+    assert_nil run.details["reconciliation"]
+    assert_empty @website.resource_list_exclusions
+    [@fr, @en].each do |list|
+      urls = JSON.parse(list.statements.joins(source: :property)
+        .find_by!(properties: { label: "Webpage URL List" }).reload.cache)
+      assert_equal 2, urls.length
+      assert urls.all? { |url| url.include?("/#{list.language}/") }
+    end
+  end
+
   test "one to two to one to two languages preserves identities, past exclusions and repeatability" do
     # Retain both ResourceList definitions throughout; the setting determines
     # which language is actively discovered, never which Webpages are deleted.
