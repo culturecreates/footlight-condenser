@@ -65,6 +65,7 @@ module ResourceLists
       discovered_urls = Array(@run.details.dig("snapshot", "candidates")).filter_map { |candidate| candidate["discovered_url"] }
       pages = @website.webpages.event_pages.public_source_urls.active
         .where.not(url: discovered_urls).order(:id).to_a
+        .select { |page| @website.active_resource_list_language?(page.language) }
       evidence = @website.resource_list_historical_checks.where(webpage_id: pages.map(&:id)).index_by(&:webpage_id)
       # Backlog audit timestamps never alter ResourceListDateEvidence (used by
       # normal imports). Allow rechecking after a cooldown, oldest first.
