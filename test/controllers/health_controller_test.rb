@@ -35,7 +35,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_path(@site)
     assert_response :success
     assert_select "#website-health .health-traffic-headline.health-traffic--caution", text: /Refresh or review recommended/
-    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution", count: 1
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--neutral", count: 1
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good", text: /1\/1 current Events/
     assert_select "#website-health [data-health-signal='freshness'].health-traffic--good", count: 1
     assert_select "#website-health .health-traffic--danger", count: 0
@@ -59,7 +59,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
     get website_path(@site)
     assert_response :success
-    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution"
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--neutral"
     assert_select "#website-health [data-health-signal='validity'].health-traffic--danger", text: /0\/1 current Events/
     assert_select "#website-health [data-health-signal='freshness'].health-traffic--good"
   end
@@ -104,7 +104,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health .health-traffic-headline.health-traffic--caution"
     assert_select "#website-health [data-health-signal='freshness'].health-traffic--caution", text: /1\/3 selected Statements/
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
-    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution"
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--neutral"
   end
 
   test "fresh configured inventory establishes existence without independently certifying validity or age" do
@@ -116,6 +116,26 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health [data-health-signal='existence'].health-traffic--good", text: /1\/1 expected source URLs/
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
     assert_select "#website-health [data-health-signal='freshness'].health-traffic--good"
+  end
+
+  test "unverified inventory is grey while a known overdue schedule remains orange" do
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: list_class)
+    @site.update_column(:last_refresh, 4.days.ago)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--neutral"
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
+    assert_select "#website-health [data-health-issue='refresh_overdue'].health-traffic--caution"
+    assert_select "#website-health .health-traffic-headline.health-traffic--caution"
+  end
+
+  test "missing required Location directs the next diagnostic to affected Statements" do
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    report = Health::Assessment.call(website: @site)
+    assert_equal "Inspect affected Event Statements", report.dig(:next_diagnostic, :label)
+    assert_equal Rails.application.routes.url_helpers.statements_path(seedurl: @site.seedurl), report.dig(:next_diagnostic, :path)
   end
 
   test "a missing ResourceList is orange even when scheduling is disabled or absent" do
