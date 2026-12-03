@@ -391,7 +391,9 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     # A synthetic response exercises recovery, not independent live evidence.
     dates[["fr", "a"]] = [1.year.from_now.iso8601]
     receipt.update!(retry_at: 1.minute.ago)
-    calls.clear
+    # A positive past marker must disappear when publisher evidence changes.
+    # Otherwise the importer must hold conflicting past/future claims.
+    calls = install_recording_probe(dates)
     capture
     assert_equal "imported_with_issues", refresh.status
     assert_includes calls, old_url
