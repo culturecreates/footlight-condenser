@@ -398,6 +398,19 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_empty @website.pairing_review_decisions
   end
 
+  test "historical-only refresh bypasses bilingual pairing audit" do
+    @website.update!(auto_pair_events: false, resource_list_language_mode: "single")
+    ResourceLists::PairingComparison.expects(:for_audit).never
+    capture
+    probe({ ["fr", "a"] => [], ["fr", "b"] => [] }, past: true)
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal 2, @website.resource_list_exclusions.count
+    assert_equal 0, @website.webpages.event_pages.active.count
+    assert_equal [], JSON.parse(@fr.statements.joins(source: :property)
+      .find_by!(properties: { label: "Webpage URL List" }).cache)
+  end
+
   test "undated XML pages leave small receipts and do not return on subsequent refreshes" do
     dates = good_dates.transform_values { [] }
     capture
