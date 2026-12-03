@@ -358,6 +358,20 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_empty run.details.fetch("held_candidates")
   end
 
+  test "historical exclusion works without enabling bilingual pairing or review" do
+    @website.update!(auto_pair_events: false, resource_list_language_mode: "single")
+    capture
+    probe({ ["fr", "a"] => [], ["fr", "b"] => [] }, past: true)
+    run = refresh
+    assert_equal "imported", run.status, run.error_message
+    assert_equal 2, @website.resource_list_exclusions.count
+    assert_equal 0, @website.webpages.event_pages.active.count
+    assert_equal 2, @website.webpages.event_pages.archived.count
+    assert_equal [], JSON.parse(@fr.statements.joins(source: :property)
+      .find_by!(properties: { label: "Webpage URL List" }).cache)
+    assert_equal 0, @website.pairing_review_decisions.count
+  end
+
   test "undated XML pages leave small receipts and do not return on subsequent refreshes" do
     dates = good_dates.transform_values { [] }
     capture
