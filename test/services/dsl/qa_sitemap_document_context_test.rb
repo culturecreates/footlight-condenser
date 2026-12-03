@@ -64,13 +64,9 @@ class QaSitemapDocumentContextTest < ActiveSupport::TestCase
     event_class = Struct.new(:name).new("Event")
     owners = { EN_ONE => Struct.new(:rdf_uri, :rdfs_class).new("footlight:placedesartstest-com_one", event_class),
       EN_TWO => Struct.new(:rdf_uri, :rdfs_class).new("footlight:placedesartstest-com_two", event_class) }
-    Webpage.stub(:find_by, ->(**query) {
-      assert_equal 587, query.fetch(:website_id)
-      assert_equal "en", query.fetch(:language)
-      owners[query.fetch(:url)]
-    }) do
-      assert_equal [owners.fetch(EN_TWO).rdf_uri, owners.fetch(EN_ONE).rdf_uri],
-        run_dsl(trial.send(:identity_dsl))
-    end
+    Webpage.expects(:find_by).with(website_id: 587, language: "en", url: EN_TWO).returns(owners.fetch(EN_TWO))
+    Webpage.expects(:find_by).with(website_id: 587, language: "en", url: EN_ONE).returns(owners.fetch(EN_ONE))
+    assert_equal [owners.fetch(EN_TWO).rdf_uri, owners.fetch(EN_ONE).rdf_uri],
+      run_dsl(trial.send(:identity_dsl))
   end
 end
