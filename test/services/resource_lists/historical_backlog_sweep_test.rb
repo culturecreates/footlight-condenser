@@ -74,6 +74,7 @@ class ResourceLists::HistoricalBacklogSweepTest < ActiveSupport::TestCase
     receipt.update!(retry_at: Time.current)
     check.update!(evidence: check.evidence.merge("retry_requested_at" => Time.current.iso8601(6)))
     recheck, calls = mock_probe(@old.url => observation(status: "dated", dates: ["2027-03-01"]))
+    RefreshWebpageJob.expects(:perform_later).once.with(@old.id).returns(Object.new)
     result = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: recheck, limit: 1)
     assert_equal 1, result.examined
     assert_equal [@old.url], calls
