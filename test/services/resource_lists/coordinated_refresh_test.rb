@@ -384,6 +384,20 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal 0, @website.pairing_review_decisions.count
   end
 
+  test "historical exclusion without pairing needs no pairing audit or manual pairing review" do
+    @website.update!(auto_pair_events: false)
+    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
+    ResourceLists::PairingComparison.expects(:for_audit).never
+    capture
+    probe(good_dates.transform_values { [] }, past: true)
+    result = refresh
+    assert_equal "imported", result.status
+    assert_equal 4, @website.resource_list_exclusions.count
+    assert_equal 0, @website.webpages.event_pages.active.count
+    assert_nil result.details["reconciliation"]
+    assert_empty @website.pairing_review_decisions
+  end
+
   test "undated XML pages leave small receipts and do not return on subsequent refreshes" do
     dates = good_dates.transform_values { [] }
     capture
