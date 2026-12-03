@@ -76,6 +76,8 @@ module ResourceLists
           candidate = DiscoverySnapshot::Candidate.new(language: page.language, discovered_url: page.url,
             identity_url: nil, fetch_url: page.url, proposed_rdf_uri: page.rdf_uri, context: {}, observations: [])
           result = @probe.call(website: @website, candidate: candidate)
+          raise ArgumentError, "Historical probe returned no usable result" unless
+            result && %w[dated undated].include?(result.status.to_s)
           confirmed = HistoricalExclusion.confirmed_past?(result)
           confirmed &&= !reviewed_or_sibling_future_dates?(page)
           @website.with_lock do
