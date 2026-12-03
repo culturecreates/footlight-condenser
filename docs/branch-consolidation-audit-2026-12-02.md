@@ -16,7 +16,7 @@ Reliability takes priority over reducing the branch count. An ancestor is eviden
 of integration history, not proof of retained behavior. Conversely an unmatched
 patch is not proof of a missing feature: #30 illustrates this directly.
 
-**Frozen remote snapshot:** 2026-12-03T00:35:18.459Z (December 2 in Toronto). 27 branches, 28 PR records: 17 open and 11 merged/closed. All fit one 100-record API page. Branch heads were checked again after rehearsal and had not moved.
+**Frozen remote snapshot:** 2026-12-03T00:35:18.459Z (December 2 in Toronto). 27 branches, 28 PR records: 17 open and 11 merged/closed. All fit one 100-record API page. A final recheck found a concurrent three-commit advance of #31; all other original input heads were unchanged. The late update below is incorporated separately.
 
 Sources: fresh `git fetch origin --prune --tags`, fetched PR head refs,
 GitHub REST branch/PR metadata, actual merge bases, all-head ancestry comparisons,
@@ -50,7 +50,7 @@ Full classifications/recommendations follow immediately below the numeric table.
 | `feat/pairing-review-decisions` | `6777e7050d351dd9e2eb012eee9077a50f30ee3b` | 515/3 | 289/6 | 0 |
 | `feat/resource-list-capture-proof` | `bc5a35027c30bceefafae15be097c95bebd5ead5` | 302/3 | 76/6 | 0 |
 | `feat/resource-list-dsl-shortcuts-20261130` | `ccc5d54469270ac2601dc3662715fbeaf6632546` | 820/3 | 588/0 | 20 |
-| `feat/resource-list-shortcuts-reconciled-20261130` | `e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1` | 1037/3 | 805/0 | 50 |
+| `feat/resource-list-shortcuts-reconciled-20261130` | `e889d25d12ced01528a4d0f2a081b705e660b9e0` | 1040/3 | 808/0 | 53 |
 | `feat/reviewed-pairing-import-manifest` | `e462979d89fa1ef4b6b4d2a5f7b79e3c919df3a9` | 529/3 | 303/6 | 0 |
 | `feat/website-context` | `8827083fdb3d8dc08293c3d955ebd899f6725114` | 3/2 | 4/232 | 1 |
 | `feat/website-event-health` | `61e2dea52e2f13c075c4c84948bc7847661d983a` | 990/3 | 758/0 | 3 |
@@ -80,7 +80,7 @@ Full classifications/recommendations follow immediately below the numeric table.
 | `feat/pairing-review-decisions` | Already incorporated | PR #26 durable reversible review decisions; in #29/#31 and consumed by the newer importer. |
 | `feat/resource-list-capture-proof` | Already incorporated | PR #15 bounded pagination/completion proofs; current head is in #29/#31. No separate merge necessary. |
 | `feat/resource-list-dsl-shortcuts-20261130` | Superseded by newer implementation | PR #30 has 20 exclusive ancestry commits, 15 patch-unmatched versus #31. Core shortcuts are already rewritten into #31; preserve newer URI/safety logic and extra diagnostic/UI regression checks. Rehearsed ordinary merge. |
-| `feat/resource-list-shortcuts-reconciled-20261130` | Independent active work | PR #31: 234 commits beyond current #29, acquisition/pairing separation, generic pairing keys, identity-safe import and offline/image QA. Core rehearsal destination; source-backed identity policy D1 approved. |
+| `feat/resource-list-shortcuts-reconciled-20261130` | Independent active work | PR #31: 237 commits beyond current #29, acquisition/pairing separation, generic pairing keys, identity-safe import and offline/image QA. Core rehearsal destination; source-backed identity policy D1 approved. |
 | `feat/reviewed-pairing-import-manifest` | Already incorporated | PR #28 read-only reviewed manifest and identity holds; in #29/#31. Do not restore the old diagnostic-only importer over the coordinated write path. |
 | `feat/website-context` | Superseded by newer implementation | Name is misleading: head includes PR #5 merge, not just Website fields. Production already has PR #4; later resolver work overlaps context-plumbing. Preserve unfinished work outside rehearsal; not a blind retirement. |
 | `feat/website-event-health` | Independent active work | PR #35: three Health commits on the old #31 snapshot 65dd4c37. Merged in rehearsal against the latest #31; preserve newer migration version and scoped evidence. |
@@ -327,6 +327,7 @@ for the isolated resolver tests. No pre-existing application DB was touched.
 | zeitwerk:check | Passed | Rails eager loading on combined candidate |
 | Production-schema → all candidate migrations | Passed with synthetic data | Six original business-table projections, stable RDF URI, reviewed cache/status/selection flags unchanged; internal Pairing Key metadata and both new feature schemas present |
 | Latest four migrations down/up | Passed; synthetic preservation reverified | Pairing-key metadata, Health, acquisition tracking and pacing; disposable DB only |
+| Final documentation checks | 10 tests / 362 assertions passed | Audit links, routes and existing documentation contracts |
 | Whitespace | git diff --check passed | No conflict markers or whitespace errors in final changes |
 | Final seven-root full non-browser suite | **3,353 tests / 21,293 assertions / 0 failures / 0 errors / 1 existing skip** | Includes production Website reconciliation and all six-root features; exact Place-policy adoption remains pending |
 | Production Website focused checks | 6 tests / 36 assertions / 0 failures / 0 errors | Graph/geography decisions, retained Health/workflow controls and completion tests |
@@ -391,6 +392,27 @@ private RDF baseline/EventSeries issues already documented on #31, and mixed
 worker deployment of new job payloads. The old #31 acceptance report explicitly
 retains FAIL/INCONCLUSIVE publication gates; passing this regression suite does
 not turn those into PASS. Do not delete private evidence or alter expected RDF.
+
+## Late concurrent PR #31 advance
+
+The last remote check found #31 advanced from the initially audited/tested
+`e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1` to
+`e889d25d12ced01528a4d0f2a081b705e660b9e0` while this audit was running:
+
+- `379484d`: load sitemap XML for URI/image-key replay.
+- `13db08c`: cover namespaced sitemap URI/image-key DSL replay.
+- `e889d25`: explicitly load the primary image-key audit helper.
+
+Only `script/support/bilingual_acceptance/qa_trial.rb` and its new DSL regression
+file changed; production `app/`, schema and dependencies did not. The rehearsal
+includes a further ordinary merge of that exact head. The 3,353-test full result
+above predates these QA-only changes; the new test, DSL shortcut regressions and
+all `test/scripts` were run separately after this merge. **72 tests / 297 assertions / 0 failures / 0 errors / 0 skips passed.**
+This is still a fixture-based check, not a real private replay. The initial #31
+baseline remains 3,250 tests at e9c6521; it is not relabelled a baseline of e889d25.
+The numeric inventory now records e889d25, its 1040/3 and 808/0 counts, and the
+initial SHA as provenance. Root integrations remain seven; #31 was refreshed twice
+because of concurrent development. No remote #31 head was changed by this audit.
 
 ## Conditional cleanup and final topology
 

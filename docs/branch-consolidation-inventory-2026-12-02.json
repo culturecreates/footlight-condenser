@@ -647,7 +647,7 @@
     },
     {
       "name": "feat/resource-list-shortcuts-reconciled-20261130",
-      "sha": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1",
+      "sha": "e889d25d12ced01528a4d0f2a081b705e660b9e0",
       "prs": [
         31
       ],
@@ -661,12 +661,12 @@
       "same_head": [],
       "contained_by": [],
       "main": {
-        "ahead": 1037,
+        "ahead": 1040,
         "behind": 3,
         "merge_base": "85d9868b30f2cac4ef264f7665b5decb8f49e839"
       },
       "staging": {
-        "ahead": 805,
+        "ahead": 808,
         "behind": 0,
         "merge_base": "ebf100a85ac6fb33e52f954f038ce096accb384b"
       },
@@ -720,16 +720,20 @@
         "1b422d72093491b0003123ba92a19b2f1a359eec",
         "119553c9c49b6903b83130ac293fbcde55d62754",
         "aeb3409c8a6e1ab68836421db8d5ee30bd3d42ae",
-        "05f4c42129e98cc9007b5d867c7f97c3bfaa2c68"
+        "05f4c42129e98cc9007b5d867c7f97c3bfaa2c68",
+        "379484d025bef95ad576af2e5ad6ed2a46b4db28",
+        "13db08c76c13b2d1c1913bd1ce408bddbb6ec0a2",
+        "e889d25d12ced01528a4d0f2a081b705e660b9e0"
       ],
       "patches_vs_pr31": {
         "unmatched": [],
         "equivalent": []
       },
       "classification": "Independent active work",
-      "recommendation": "PR #31: 234 commits beyond current #29, acquisition/pairing separation, generic pairing keys, identity-safe import and offline/image QA. Core rehearsal destination; D1 source-backed pairing approved.",
+      "recommendation": "PR #31: 237 commits beyond current #29, acquisition/pairing separation, generic pairing keys, identity-safe import and offline/image QA. Core rehearsal destination; D1 source-backed pairing approved.",
       "comparison_base": "integration/resource-list-discovery-pairing",
-      "comparison_merge_base": "abaad7baf57d35b438a543c94f6e1c6189cba891"
+      "comparison_merge_base": "abaad7baf57d35b438a543c94f6e1c6189cba891",
+      "initial_sha": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1"
     },
     {
       "name": "feat/reviewed-pairing-import-manifest",
@@ -1267,9 +1271,10 @@
       "state": "open",
       "merged_at": null,
       "head": "feat/resource-list-shortcuts-reconciled-20261130",
-      "head_sha": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1",
+      "head_sha": "e889d25d12ced01528a4d0f2a081b705e660b9e0",
       "base": "integration/resource-list-discovery-pairing",
-      "reported_base_sha": "abaad7baf57d35b438a543c94f6e1c6189cba891"
+      "reported_base_sha": "abaad7baf57d35b438a543c94f6e1c6189cba891",
+      "initial_head_sha": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1"
     },
     {
       "number": 30,
@@ -1550,6 +1555,29 @@
     },
     "javascript_passed": 42,
     "alternative_tests": 3,
-    "private_replay": "not_executed"
+    "private_replay": "not_executed",
+    "late_pr31_update": {
+      "observed_at": "2026-12-03T01:12:25.819296+00:00",
+      "from": "e9c6521d8651cbdcc58e3185e8b0bbfa889ef8b1",
+      "to": "e889d25d12ced01528a4d0f2a081b705e660b9e0",
+      "commits": [
+        "379484d025bef95ad576af2e5ad6ed2a46b4db28",
+        "13db08c76c13b2d1c1913bd1ce408bddbb6ec0a2",
+        "e889d25d12ced01528a4d0f2a081b705e660b9e0"
+      ],
+      "files": [
+        "script/support/bilingual_acceptance/qa_trial.rb",
+        "test/services/dsl/qa_sitemap_document_context_test.rb"
+      ],
+      "app_changes": false,
+      "targeted_tests": {
+        "tests": 72,
+        "assertions": 297,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "merge_commit": "e8d7fd6c91ba0c2c382b42c44639e11bb916df7f"
+    }
   }
 }
