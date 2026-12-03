@@ -1,0 +1,93 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class ResourceLists::HistoricalBacklogSweepTest < ActiveSupport::TestCase
+  include HealthFixtures
+  self.fixture_table_names = []
+
+  setup do
+    build_health_site
+    @site.update_columns(seedurl: "placedesarts-com", exclude_past_events: true)
+    @listed = health_event(1)
+    @old = health_event(2, dates: false)
+    @unknown = health_event(3, dates: false)
+    @future = health_event(4)
+    @run = health_inventory([@listed.url])
+  end
+
+  teardown { travel_back }
+
+  def mock_probe(observations)
+    calls = []
+    probe = Object.new
+    probe.define_singleton_method(:call) do |website:, candidate:|
+      calls << candidate.discovered_url
+      observations.fetch(candidate.discovered_url)
+    end
+    [probe, calls]
+  end
+
+  def observation(status: "undated", dates: [], past: false)
+    ResourceLists::EventDatesProbe::Result.new(status: status, dates: dates,
+      evidence: past ? { past_event: { kind: "site_past_event_marker" } } : {})
+  end
+
+  test "bounded sweeps archive confirmed old but retain unverified and current webpages without changing importer evidence" do
+    original_uri = @old.rdf_uri
+    probe, calls = mock_probe(@old.url => observation(past: true), @unknown.url => observation,
+      @future.url => observation(past: true))
+    assert_no_difference("ResourceListDateEvidence.count") do
+      first = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: probe, limit: 1)
+      assert_equal [1, 1, 0, 0, 2], first.to_h.values_at(:examined, :archived, :unverified, :failed, :remaining)
+      assert @old.reload.archive_date.past?
+      assert_equal original_uri, @old.rdf_uri
+      assert @listed.reload.archive_date.future?
+      assert_equal 1, @site.resource_list_exclusions.count
+      assert_equal "archived", @site.resource_list_historical_checks.find_by!(webpage: @old).status
+
+      second = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: probe, limit: 1)
+      assert_equal [1, 0, 1, 0, 1], second.to_h.values_at(:examined, :archived, :unverified, :failed, :remaining)
+      assert @unknown.reload.archive_date.future?
+      assert_not @site.resource_list_exclusions.exists?(url: @unknown.url)
+
+      third = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: probe, limit: 1)
+      assert_equal [1, 0, 1, 0, 0], third.to_h.values_at(:examined, :archived, :unverified, :failed, :remaining)
+      assert @future.reload.archive_date.future?
+    end
+    assert_equal [@old.url, @unknown.url, @future.url], calls
+    assert_equal 3, @site.resource_list_historical_checks.count
+    assert_equal 1, @site.resource_list_exclusions.count
+    assert_equal 1, @run.reload.details.dig("historical_backlog", "examined")
+  end
+
+  test "a stale refresh or disabled exclusion cannot archive old webpages" do
+    probe, calls = mock_probe(@old.url => observation(past: true))
+    @site.update_column(:exclude_past_events, false)
+    assert_nil ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: probe)
+    @site.update_column(:exclude_past_events, true)
+    @site.resource_list_refresh_runs.create!(status: "imported", completed_at: Time.current)
+    assert_nil ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: probe)
+    assert_empty calls
+    assert @old.reload.archive_date.future?
+    assert_empty @site.resource_list_exclusions
+  end
+
+  test "a failed historical probe is isolated from ordinary Date evidence" do
+    probe = Object.new
+    probe.define_singleton_method(:call) { |**_| raise "network timeout" }
+    result = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: probe, limit: 1)
+    assert_equal 1, result.failed
+    assert_equal "unavailable", @site.resource_list_historical_checks.find_by!(webpage: @old).status
+    assert @old.reload.archive_date.future?
+    assert_empty @site.resource_list_exclusions
+    assert_empty @site.resource_list_date_evidences
+  end
+
+  test "incomplete or corrupted source evidence cannot authorize historical sweep" do
+    probe, calls = mock_probe(@old.url => observation(past: true))
+    @run.update!(details: @run.details.deep_merge("snapshot" => { "status" => "incomplete" }))
+    assert_nil ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, probe: probe)
+    assert_empty calls
+  end
+end
