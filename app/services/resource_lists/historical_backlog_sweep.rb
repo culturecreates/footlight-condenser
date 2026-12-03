@@ -53,6 +53,13 @@ module ResourceLists
         snapshot = @run.details["snapshot"]
         return nil unless snapshot && DiscoverySnapshot.digest_for(snapshot) == snapshot["digest"] &&
           snapshot["configuration_digest"] == digest && snapshot["status"].in?(%w[complete_capture no_event_discovery])
+        captures = Array(snapshot["pages"])
+        # Absence from a feed is only useful after its complete, verified fetch.
+        return nil unless captures.any? && captures.all? do |capture|
+          fetch = capture["fetch"] || {}
+          capture["status"] == "passed" && fetch["result"] == "ok" &&
+            fetch["http_status"].to_i.between?(200, 299) && fetch["usage"] == "fetched"
+        end
       end
 
       discovered_urls = Array(@run.details.dig("snapshot", "candidates")).filter_map { |candidate| candidate["discovered_url"] }
