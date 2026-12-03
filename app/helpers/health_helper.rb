@@ -11,6 +11,7 @@ module HealthHelper
     sign = assessment[:findings].first&.dig(:sign)
     return "danger" if %w[stop danger].include?(sign)
     return "caution" if sign == "caution"
+    return "caution" if health_traffic_items(assessment).any? { |item| item[:title] == "Freshness / extraction" && item[:state] == "caution" }
     correctness = assessment.dig(:dimensions, "correctness")
     return "neutral" unless correctness && correctness[:state] == "observed"
     "good"
