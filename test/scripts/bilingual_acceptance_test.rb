@@ -19,6 +19,29 @@ class BilingualAcceptanceTest < ActiveSupport::TestCase
     { "uri" => uri, "html" => body, "http_response_code" => status, "scrape_date" => "2026-11-26", "successful_refresh" => marker }
   end
 
+  test "image lifecycle cohort requires identical independent and replayed XML keys" do
+    en_a, fr_a = "https://www.placedesarts.com/en/event/a", "https://www.placedesarts.com/evenement/a"
+    en_b, fr_b = "https://www.placedesarts.com/en/event/b", "https://www.placedesarts.com/evenement/b"
+    independent = [
+      { "en" => en_a, "fr" => fr_a, "key" => "image-set:stable" },
+      { "en" => en_b, "fr" => fr_b, "key" => "image-set:changed" }
+    ]
+    replay = [
+      { "en" => en_a, "fr" => fr_a, "key" => "image-set:stable" },
+      { "en" => en_b, "fr" => fr_b, "key" => "image-set:other" }
+    ]
+    agreement = BilingualAcceptance::PrimaryKeyAudit.replay_agreement(
+      independent_pairs: independent, replay_pairs: replay)
+    assert_equal [independent.first], agreement.fetch("agreed")
+    assert_equal [independent.last.merge("replay_key" => "image-set:other")], agreement.fetch("not_reproduced")
+    assert_equal 1, agreement.fetch("agreed").size
+    assert_equal 1, agreement.fetch("not_reproduced").size
+    missing = BilingualAcceptance::PrimaryKeyAudit.replay_agreement(independent_pairs: independent, replay_pairs: [])
+    assert_empty missing.fetch("agreed")
+    assert_equal 2, missing.fetch("not_reproduced").size
+    assert missing.fetch("not_reproduced").all? { |row| row["replay_key"].nil? }
+  end
+
   test "independent image evidence file pairs by images without consulting expected mappings" do
     en = "https://www.placedesarts.com/en/event/swan-lake"
     fr = "https://www.placedesarts.com/evenement/lac-des-cygnes"

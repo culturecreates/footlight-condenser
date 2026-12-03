@@ -77,6 +77,22 @@ module BilingualAcceptance
         "evidence_source" => data["source"].to_s.first(180))
     end
 
+    # A separate image snapshot can qualify the discovery audit, but a write
+    # lifecycle must be exercised only on correspondence keys also reproduced
+    # from the exact XML records replayed by the importer. Report disagreements
+    # explicitly; never choose a pair from title, Dates, order or oracle fallback.
+    def self.replay_agreement(independent_pairs:, replay_pairs:)
+      replay = Array(replay_pairs).to_h do |pair|
+        [[pair.fetch("en"), pair.fetch("fr")], pair.fetch("key")]
+      end
+      agreed, mismatched = Array(independent_pairs).partition do |pair|
+        replay[[pair.fetch("en"), pair.fetch("fr")]] == pair.fetch("key")
+      end
+      { "agreed" => agreed, "not_reproduced" => mismatched.map do |pair|
+        pair.merge("replay_key" => replay[[pair.fetch("en"), pair.fetch("fr")]])
+      end }
+    end
+
     def self.call(records:, oracle: [])
       inventory = LANGUAGES.to_h do |language|
         by_url = {}
