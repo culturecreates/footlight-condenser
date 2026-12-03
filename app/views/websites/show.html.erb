@@ -92,11 +92,12 @@
       <p>Refresh upcoming events to validate fetching and extraction after activation.</p>
     <% end %>
     <% counts = operation.statement_counts %>
-    <% if counts.any? %>
-      <p>Selected statements on upcoming event pages:
-        <%= counts.fetch("problem", 0) %> problems,
-        <%= counts.fetch("missing", 0) %> missing,
-        <%= counts.fetch("initial", 0) %> awaiting review.</p>
+    <% problem_count = counts.fetch("problem", 0) %>
+    <% review_count = counts.fetch("initial", 0) %>
+    <% if problem_count.positive? || review_count.positive? %>
+      <p id="website-statement-attention">Selected statements needing attention:
+        <%= [(pluralize(problem_count, "problem") if problem_count.positive?),
+          ("#{review_count} awaiting review" if review_count.positive?)].compact.join(", ") %>.</p>
     <% end %>
     <%= link_to "Refresh upcoming events", refresh_upcoming_events_batch_jobs_path(seedurl: @website.seedurl) %>
   </section>
