@@ -346,8 +346,12 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
   test "historical exclusion without auto pairing does not execute the pairing audit" do
     @website.update!(auto_pair_events: false, resource_list_language_mode: "single", default_language: "fr")
     capture
-    dates = { ["fr", "a"] => [], ["fr", "b"] => ["2026-12-20T20:00:00-05:00"] }
-    probe(dates, past: true)
+    @probe.expects(:call).with { |website:, candidate:| candidate.discovered_url == event_url("fr", "a") }
+      .returns(ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [],
+        evidence: { past_event: { kind: "site_past_event_marker" } }))
+    @probe.expects(:call).with { |website:, candidate:| candidate.discovered_url == event_url("fr", "b") }
+      .returns(ResourceLists::EventDatesProbe::Result.new(status: "dated",
+        dates: ["2026-12-20T20:00:00-05:00"], evidence: {}))
     ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
     run = refresh
     assert_equal "imported", run.status
