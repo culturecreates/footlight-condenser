@@ -69,4 +69,35 @@ class QaSitemapDocumentContextTest < ActiveSupport::TestCase
     assert_equal [owners.fetch(EN_TWO).rdf_uri, owners.fetch(EN_ONE).rdf_uri],
       run_dsl(trial.send(:identity_dsl))
   end
+
+  test "negative pairing QA accepts held provisional acquisition without changing existing owners" do
+    existing = [1, "footlight:placedesartstest-com_one", EN_ONE, "en", nil]
+    new_url = FR_ONE
+    acquired = [2, "urn:footlight:acquisition:587:#{Digest::SHA256.hexdigest(new_url)}", new_url, "fr", nil]
+    result = trial.send(:negative_page_integrity, before: [existing], after: [existing, acquired],
+      urls: [EN_ONE, new_url], holds: { new_url => "Declared language alternatives conflict" }, pending: { 2 => true })
+    assert_equal true, result.fetch("existing_page_rows_preserved")
+    assert_equal true, result.fetch("only_held_pages_acquired")
+    assert_equal true, result.fetch("acquired_pages_provisional")
+    assert_equal 1, result.fetch("acquired_page_count")
+  end
+
+  test "negative pairing QA rejects reassigned owners and prematurely resolved acquisitions" do
+    existing = [1, "footlight:placedesartstest-com_one", EN_ONE, "en", nil]
+    changed = [1, "footlight:placedesartstest-com_other", EN_ONE, "en", nil]
+    acquired = [2, "footlight:placedesartstest-com_one", FR_ONE, "fr", nil]
+    result = trial.send(:negative_page_integrity, before: [existing], after: [changed, acquired],
+      urls: [EN_ONE, FR_ONE], holds: { FR_ONE => "Held for review" }, pending: { 2 => false })
+    assert_equal false, result.fetch("existing_page_rows_preserved")
+    assert_equal true, result.fetch("only_held_pages_acquired")
+    assert_equal false, result.fetch("acquired_pages_provisional")
+  end
+
+  test "negative pairing QA rejects acquisition of a URL that was not held" do
+    acquired = [2, "urn:footlight:acquisition:587:#{Digest::SHA256.hexdigest(FR_ONE)}", FR_ONE, "fr", nil]
+    result = trial.send(:negative_page_integrity, before: [], after: [acquired],
+      urls: [FR_ONE], holds: {}, pending: { 2 => true })
+    assert_equal false, result.fetch("only_held_pages_acquired")
+    assert_equal true, result.fetch("acquired_pages_provisional")
+  end
 end
