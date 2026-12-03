@@ -111,6 +111,21 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     calls.clear
   end
 
+  test "bilingual ResourceLists can exclude past events without enabling pairing" do
+    @website.update!(auto_pair_events: false, resource_list_language_mode: "bilingual")
+    assert @website.valid?
+    assert @website.exclude_past_events?
+    refute @website.auto_pair_events?
+    ResourceLists::PairingComparison.expects(:for_audit).never
+
+    capture
+    probe(good_dates)
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal 4, @website.webpages.event_pages.count
+    assert_empty @website.resource_list_exclusions
+  end
+
   test "one to two to one to two languages preserves identities, past exclusions and repeatability" do
     # Retain both ResourceList definitions throughout; the setting determines
     # which language is actively discovered, never which Webpages are deleted.
