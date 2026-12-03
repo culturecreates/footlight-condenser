@@ -126,7 +126,11 @@ class Website < ApplicationRecord
   validates :fetch_pacing_mode, inclusion: { in: %w[off observe enforce] }
   validates :fetch_pacing_min_delay_ms, numericality: { only_integer: true, greater_than_or_equal_to: 1000, less_than_or_equal_to: 60000 }, allow_nil: true
 
-  before_save :default_values
+  VALID_PROVINCES = %w[QC ON BC AB MB SK NS NB NL PE NT YT NU].freeze
+  validates :province, inclusion: { in: VALID_PROVINCES }, allow_nil: true
+  validates :city, length: { maximum: 100 }, allow_nil: true
+
+  before_validation :default_values, :normalize_province, :normalize_city
   before_validation :auto_set_monitorable
 
   def default_values
@@ -216,5 +220,14 @@ class Website < ApplicationRecord
 
   def auto_set_monitorable
     self.monitorable = false if monitoring_excluded?
+  end
+
+  def normalize_province
+    normalized = province.to_s.strip.upcase
+    self.province = VALID_PROVINCES.include?(normalized) ? normalized : nil
+  end
+
+  def normalize_city
+    self.city = city.to_s.strip.presence
   end
 end

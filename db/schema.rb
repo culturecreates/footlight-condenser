@@ -14,8 +14,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
+  enable_extension "heroku_ext.pg_stat_statements"
   enable_extension "pg_catalog.plpgsql"
-  enable_extension "pg_stat_statements"
 
   create_table "distillator_fetch_attempts", force: :cascade do |t|
     t.bigint "profile_id", null: false

@@ -273,6 +273,8 @@ module WebsitesHelper
     [
       ["Seedurl", website.seedurl],
       ["Default language", website.default_language],
+      ["Province", website.province.presence || "—"],
+      ["City", website.city.presence || "—"],
       ["Graph name", website.graph_name]
     ]
   end

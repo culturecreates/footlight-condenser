@@ -55,6 +55,9 @@
               <%= link_to website.name.presence || website.seedurl, website, title: website.seedurl %>
               <% if action_view %><span class="website-state-badge"><%= state.humanize %></span><% end %>
             </div>
+            <% if website.province.present? || website.city.present? %>
+              <div class="muted" data-website-geography><%= [website.province, website.city].compact_blank.join(" · ") %></div>
+            <% end %>
           </th>
           <% if action_view %>
             <%= render "action_cells", website: website, action: @primary_actions[website.id] %>
