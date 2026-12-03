@@ -9,7 +9,8 @@ module ResourceLists
 
     def self.confirmed_past?(probe, today: Time.zone.today)
       return false unless probe && %w[dated undated].include?(probe.status.to_s)
-      return false if probe.status.to_s == "dated" && Array(probe.dates).empty?
+      return false if (probe.status.to_s == "dated" && Array(probe.dates).empty?) ||
+        (probe.status.to_s == "undated" && Array(probe.dates).any?)
       marker = probe.evidence.to_h.with_indifferent_access.dig(:past_event, :kind)
       return false unless marker == "site_past_event_marker"
 
