@@ -48,7 +48,12 @@ module Health
 
     def expected_urls
       return [] unless inventory
-      urls = inventory[:urls]
+      eligible_expected_urls(inventory[:urls])
+    end
+
+    def eligible_expected_urls(urls)
+      # A bounded sample cannot rule out protected future evidence outside it.
+      return urls unless complete_sample?
       receipts = website.resource_list_exclusions.where(url: urls).index_by(&:url)
       future_urls = groups.values.select { |members| future?(members) || members.any? { |page| @uncertain_date_pages.include?(page.id) } }.flatten.map(&:url)
       urls.reject { |url| past_receipt?(receipts[url]) && !future_urls.include?(url) }
