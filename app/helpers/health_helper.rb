@@ -9,11 +9,12 @@ module HealthHelper
   # Missing independent evidence never becomes a red failure.
   def health_traffic_state(assessment)
     operational = Array(assessment[:operational_issues])
-    return "danger" if operational.any? { |issue| issue[:state] == "danger" }
-    return "caution" if operational.any? { |issue| issue[:state] == "caution" }
-    sign = assessment[:findings].first&.dig(:sign)
-    return "danger" if %w[stop danger].include?(sign)
-    return "caution" if sign == "caution"
+    signs = Array(assessment[:findings]).map { |finding| finding[:sign] }
+    # All confirmed red risks outrank any orange review request, regardless
+    # of whether they originate in operational triage or semantic integrity.
+    return "danger" if operational.any? { |issue| issue[:state] == "danger" } ||
+      signs.any? { |sign| %w[stop danger].include?(sign) }
+    return "caution" if operational.any? { |issue| issue[:state] == "caution" } || signs.include?("caution")
     return "caution" if health_traffic_items(assessment).any? { |item| item[:title] == "Freshness / extraction" && item[:state] == "caution" }
     correctness = assessment.dig(:dimensions, "correctness")
     return "neutral" unless correctness && correctness[:state] == "observed"
