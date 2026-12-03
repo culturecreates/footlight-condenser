@@ -257,6 +257,22 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal identities, @website.webpages.event_pages.order(:url).pluck(:url, :rdf_uri).to_h
   end
 
+  test "historical exclusion runs with automatic pairing disabled" do
+    @website.update!(auto_pair_events: false, resource_list_language_mode: "single")
+    capture(fr: %w[a b])
+    @probe.expects(:call).with { |website:, candidate:| candidate.discovered_url == event_url("fr", "a") }
+      .returns(ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [],
+        evidence: { past_event: { kind: "site_past_event_marker" } }))
+    @probe.expects(:call).with { |website:, candidate:| candidate.discovered_url == event_url("fr", "b") }
+      .returns(ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [], evidence: {}))
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    assert_equal 1, @website.resource_list_exclusions.count
+    assert @website.webpages.event_pages.find_by!(url: event_url("fr", "a")).archive_date.past?
+    assert @website.webpages.event_pages.find_by!(url: event_url("fr", "b")).archive_date.future?
+    assert_equal "Dates missing; no confirmed past-event evidence", run.details.dig("held_candidates", event_url("fr", "b"))
+  end
+
   test "explicit ResourceList keys pair without any Event Sources or Date probes" do
     @website.update!(exclude_past_events: false)
     assert_empty @website.sources.joins(:property).where(properties: { rdfs_class_id: @event_class.id })
