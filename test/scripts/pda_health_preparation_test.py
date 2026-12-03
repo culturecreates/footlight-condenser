@@ -3,10 +3,18 @@ import pathlib
 import sys
 import unittest
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[2]/"script/qa"))
-from prepare_pda_health_data import copy_value,dates,PastMarker
+from prepare_pda_health_data import copy_value,dates,PastMarker,keep_statement
 from audit_pda_cleanup_candidates import classify,console_rows,slug
 
 class PdaHealthPreparationTest(unittest.TestCase):
+    def test_unselected_reviewed_history_remains_required(self):
+        self.assertTrue(keep_statement({"manual":"t","selected_individual":"f","status":"ok"},"Photo"))
+        self.assertTrue(keep_statement({"manual":"t","selected_individual":"f","status":"missing"},"Dates"))
+    def test_unselected_unreviewed_values_do_not_invent_requirements(self):
+        self.assertFalse(keep_statement({"manual":"f","selected_individual":"f","status":"ok"},"Dates"))
+    def test_selected_required_and_failed_optional_evidence_is_retained(self):
+        for label,status in (("Dates","ok"),("Event type","problem")):
+            self.assertTrue(keep_statement({"manual":"f","selected_individual":"t","status":status},label))
     def test_copy_escapes_and_null(self):
         self.assertIsNone(copy_value(r"\N"))
         self.assertEqual("line\nnext\tcolumn\\path",copy_value(r"line\nnext\tcolumn\\path"))

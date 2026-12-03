@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-03",
+  "scope": "saved_evidence_health",
+  "overall": "NOT_READY_FOR_RELEASE",
+  "tested_integration_runtime_head": "4a552c2640117e12845f873f545cf5ff13aabd97",
+  "verification": {
+    "full_guarded_rails": {
+      "tests": 3452,
+      "assertions": 21883,
+      "failures": 0,
+      "errors": 0,
+      "skips": 1
+    },
+    "focused_guarded_rails": {
+      "tests": 98,
+      "assertions": 441,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0
+    },
+    "javascript": {
+      "tests": 42,
+      "failures": 0
+    },
+    "python_preparation": {
+      "tests": 14,
+      "failures": 0
+    },
+    "private_reduced_health_contract": {
+      "tests": 5,
+      "assertions": 33,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0
+    },
+    "proposed_publication_contract": {
+      "tests": 5,
+      "assertions": 5,
+      "failures": 1,
+      "errors": 0,
+      "skips": 0,
+      "failing_case": "C4 invalid nonempty saved Dates"
+    }
+  },
+  "candidate_audit": {
+    "candidates": 566,
+    "safe_fixture_omissions": 551,
+    "retain_ambiguous": 15,
+    "retain_current_candidates": 0
+  },
+  "fixture": {
+    "sha256": "cafaecce32b3727faf7c667ce42ee4fe68ac16808435f4b7ae60a8234b3d6366",
+    "bytes": 3132813,
+    "event_pages": 432,
+    "webpages": 513,
+    "statements": 4997,
+    "sources": 82,
+    "reviewed_statements": 3264,
+    "unselected_reviewed_statements": 1296,
+    "current_events": 194,
+    "current_publication_requirements_met": 154,
+    "expected_saved_urls": 428,
+    "fixture_missing_urls": 0,
+    "additional_acquired_urls": 4,
+    "retained_historical_sample": 8
+  },
+  "immutable_inputs": {
+    "cache_sha256": "93f50223a87bcaf6e1334e19e81fa9fb0b6c945eebd4fb73b192565de962bb71",
+    "classification_csv_sha256": "5503dc1f6dac4352ee9ec24a992ed5cdb6902d72ff26dcb90390368bfc414a56",
+    "dump_sha256": "7d604e113e2124785d2304c9fa73445e6c5f0a97f6adf5abaacfca765dd63ba1",
+    "historical_sample": 8,
+    "no_live_or_synthetic_exclusion_receipts": true,
+    "policy": "omit-only-audited-console-historical-candidates-v1"
+  },
+  "remaining_blockers": [
+    "Invalid saved Dates publication requirement (explicit proposed contract fails).",
+    "Complete live Shadow qualification not executed.",
+    "Full real-data bilingual lifecycle and published RDF parity not established by this Health work."
+  ],
+  "safety": {
+    "original_dump_unchanged": true,
+    "production_or_staging_access": false,
+    "publisher_requests": false,
+    "artsdata_publication": false
+  }
+}

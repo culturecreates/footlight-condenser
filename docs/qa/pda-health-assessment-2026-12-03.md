@@ -1,6 +1,16 @@
 # PdA saved-evidence Health assessment — December 3, 2026
 
-## Scope and status
+## Current status after executor recovery
+
+The environment returned with an older workspace snapshot. The committed A+B integration head `4a552c2` was restored and tested using the existing Ruby/PostgreSQL installation and a newly created disposable PostgreSQL 17 database. The full guarded suite passed **3,452 tests / 21,883 assertions / 0 failures / 0 errors / 1 existing skip**; JavaScript passed **42/42**. The restored focused Health/cache run passed **98 tests / 441 assertions**.
+
+The reducer was then corrected to retain unselected reviewed Statements on retained Webpages. The regenerated dataset has **432 Events, 513 Webpages, 4,997 Statements, 82 Sources**, including **3,264 reviewed Statements / 1,296 unselected reviewed Statements**. All 194 current Events remain. Actual reduced-data Health acceptance passed **5 tests / 33 assertions** with unchanged identities and saved Statements; preparation tests passed **14/14**. No runtime or export policy changed after the full-suite run.
+
+The explicit proposed invalid-Dates publication contract was rerun: **4 passed / 1 failed** (C4), with no errors or skips. This known policy failure remains visible and unresolved. Complete live Shadow qualification and real bilingual/publication parity remain unverified.
+
+The sections below preserve the earlier interruption ledger; this recovery section supersedes their execution and unselected-history blockers.
+
+## Earlier scope and interruption status
 
 This independent draft adds persisted-configuration readiness and selected saved-ResourceList URL comparison to Website Health. It does not fetch, evaluate extraction DSL, reconcile identities, change publication rules, or alter reviewed Statements. Event Health retains its existing scope. This is PR B; fetch/cache infrastructure belongs to PR #40 (PR A).
 
@@ -111,3 +121,20 @@ The loopback database must first be newly created and loaded with the repository
 5. PR #40 removes the reproduced collision/history blockers but does not establish complete live Shadow parity. Native/internal controlled XML capture is the executed boundary.
 6. Do not run live discovery, automatic pairing or refresh-triggered backlog acceptance until the applicable P0 regressions pass on the integrated head.
 7. Complete real-data bilingual lifecycle and published RDF acceptance separately; this work grants no merge, deployment or publication approval.
+
+## Recovered reproducible saved-evidence entry point
+
+The entry point refuses an existing output directory, checks the guarded local database before writing output, hashes immutable inputs, regenerates the 566-row audit and checksum-bound reduced fixture, runs preparation tests, then executes the real Health contract against transactional fixture copies. It never resets the database or contacts a publisher. Missing input is an error, never an empty extraction or skipped assertion.
+
+```sh
+bash script/qa/run_pda_saved_health.sh \
+  --dump /private/condenser-staging.dump \
+  --cache /private/wringer-selected-cache.csv.gz \
+  --console /private/console-events-2026-11-28.txt \
+  --output-dir /private/new-pda-health-results \
+  --db footlight_condenser_health_resumed_test --pgport 55438
+```
+
+Use the already initialized, owned local test database; see the guarded runner for schema/extension requirements. This is saved-evidence Health acceptance, not live discovery/pairing/publication acceptance.
+
+The regenerated fixture SHA-256 is `cafaecce32b3727faf7c667ce42ee4fe68ac16808435f4b7ae60a8234b3d6366` (3,132,813 bytes). No dump-derived fixture is committed. The original dump's 2,925 unselected reviewed Statements were inspected; 1,296 belong to retained Webpages and are preserved byte-for-byte in saved cache/status/selection data. Unselected values do not become selected requirements.
