@@ -19,6 +19,20 @@
       </div>
     <% end %>
   </div>
+  <% if Array(assessment[:operational_issues]).any? %>
+    <section class="health-operational-issues" aria-label="Operational issues by impact">
+      <h3>Operational attention — highest site impact first</h3>
+      <ol>
+        <% assessment[:operational_issues].each do |issue| %>
+          <li class="health-operational-issue health-traffic--<%= issue[:state] %>" data-health-issue="<%= issue[:code] %>">
+            <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
+            <%= issue[:summary] %>
+            <%= link_to "Inspect", issue[:path] %>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
   <% paired = assessment.dig(:dimensions, "consistency", :metrics, :bilingual_current_identities_paired) %>
   <% if paired.to_i.positive? %>
     <p class="health-evidence">Saved EN/FR identities linked: <strong><%= paired %></strong> current pairs.
