@@ -145,6 +145,28 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     end
   end
 
+  test "explicit retry marks an unlisted policy-archived page for backlog rechecking" do
+    @website.update!(resource_list_refresh_plan: @plan)
+    page = @website.webpages.create!(url: "https://example.org/en/old-unlisted", language: "en",
+      rdfs_class: RdfsClass.find_by!(name: "Event"), rdf_uri: "urn:old-unlisted",
+      archive_date: 1.day.ago)
+    receipt = @website.resource_list_exclusions.create!(url: page.url, language: "en",
+      reason: "past_event", configuration_digest: "a" * 64, checked_at: Time.current,
+      retry_at: 7.days.from_now, evidence: { past_event: { kind: "site_past_event_marker" } })
+    check = @website.resource_list_historical_checks.create!(webpage: page,
+      configuration_digest: "a" * 64, checked_at: Time.current, status: "archived",
+      evidence: { positive: true })
+
+    assert_enqueued_with(job: CoordinatedResourceListRefreshJob, args: [@website.id]) do
+      post retry_resource_list_exclusion_website_path(@website), params: { exclusion_id: receipt.id }
+    end
+    assert_redirected_to website_path(@website)
+    assert receipt.reload.retry_at <= Time.current
+    assert check.reload.evidence["retry_requested_at"].present?
+    assert_equal true, check.evidence["positive"]
+    assert page.reload.archive_date.past?
+  end
+
   test "scheduled discovery queues one coordinated job and retains monitoring receipts" do
     @website.update!(resource_list_refresh_plan: @plan, monitorable: true)
     assert_enqueued_jobs 1, only: CoordinatedResourceListRefreshJob do
