@@ -446,6 +446,8 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
 
   test "cold historical exclusion, warm reuse, deleted URL reappearance, and future recovery" do
     @website.update!(auto_pair_events: false, resource_list_language_mode: "single", default_language: "fr")
+    # Historical-only import must not require or invoke the pairing engine.
+    ResourceLists::PairingComparison.expects(:for_audit).never
     dates = { ["fr", "a"] => [], ["fr", "b"] => [] }
     calls = install_recording_probe(dates, past_key: "a")
     old_url, unknown_url = event_url("fr", "a"), event_url("fr", "b")
