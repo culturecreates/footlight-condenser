@@ -23,6 +23,23 @@ module ResourceLists
     def call
       return nil unless @website.exclude_past_events? && historical_marker_supported? &&
         %w[imported imported_with_issues].include?(@run.status)
+
+      # Duplicate Sidekiq deliveries must not run two overlapping live sweeps.
+      # This lock is distinct from the main ResourceList importer lock.
+      Website.with_connection do |connection|
+        key = "hashtextextended(#{connection.quote("historical_backlog:#{@website.id}")}, 0)"
+        return nil unless connection.select_value("SELECT pg_try_advisory_lock(#{key})")
+        begin
+          execute
+        ensure
+          connection.execute("SELECT pg_advisory_unlock(#{key})")
+        end
+      end
+    end
+
+    private
+
+    def execute
       @website.with_lock do
         # The latest completed inventory is the only authority for identifying
         # absent URLs. Stale runs must not create historical assumptions.
@@ -98,13 +115,13 @@ module ResourceLists
       remaining = [eligible.size - @limit, 0].max
       result = Result.new(examined: examined, archived: archived, unverified: unverified, failed: failed, remaining: remaining)
       @run.with_lock do
+        # The run may already have been superseded; retain its own audit without
+        # modifying the new refresh run or any published list.
         @run.update!(details: @run.details.merge("historical_backlog" => result.to_h.stringify_keys.merge(
           "scope" => SCOPE, "completed_at" => Time.current.iso8601(6))))
       end
       result
     end
-
-    private
 
     def historical_marker_supported?
       @website.seedurl == "placedesarts-com" || @website.test_copy_of_website&.seedurl == "placedesarts-com"
