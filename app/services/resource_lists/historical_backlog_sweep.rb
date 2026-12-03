@@ -98,6 +98,9 @@ module ResourceLists
             next unless @website.webpages.event_pages.active.exists?(id: page.id)
             # Recheck protected or future Dates immediately before archival,
             # not only before waiting for the Website write lock.
+            # Do not partially archive an RDF identity if another language
+            # still appears in the captured inventory.
+            confirmed &&= !@website.webpages.event_pages.where(rdf_uri: page.rdf_uri, url: discovered_urls).exists?
             confirmed &&= !reviewed_or_sibling_future_dates?(page)
             # Commit the archival decision and its separate audit receipt
             # atomically. The importer’s Date-evidence cache is untouched.
