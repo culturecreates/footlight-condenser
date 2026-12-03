@@ -47,6 +47,7 @@ module Health
           publisher_catalogue_completeness: "unverified", reviewed_statement_history: "unverified",
           inventory_scope: "configured_resource_list_capture",
           inventory_evidence: @evidence.inventory&.slice(:run_id, :kind, :observed_at, :completed_at, :comparable) },
+        operational_issues: operational_issues,
         findings: ranked, highest_hazard: ranked.first&.fetch(:sign),
         next_diagnostic: next_diagnostic,
         limitations: ["Saved values do not prove agreement with the live publisher.",
@@ -58,6 +59,91 @@ module Health
 
     def site = @evidence.website
     def routes = Rails.application.routes.url_helpers
+
+    # A separate site-impact triage queue. Keep five-dimensional evidence and
+    # Risk findings unchanged: a missing receipt is not a confirmed failure.
+    def operational_issues
+      return [] if @evidence.webpage
+
+      issues = []
+      cycle = site.refresh_cycles.order(id: :desc).first
+      if cycle&.status == "failed" && cycle.error_message.to_s.start_with?("Export requires review")
+        issues << operational_issue("artsdata_export_failed", 1, "danger",
+          "The latest scheduled Artsdata export failed; delivery needs investigation.",
+          routes.website_path(site, anchor: "website-transition-workflow"))
+      end
+
+      # A ResourceList may be owned by another Website and target this one.
+      # Absence is an orange configuration risk, never proof of a failed fetch.
+      lists = Distillator::TransitionEventInventory.list_pages(site.id)
+      languages = lists.distinct.pluck(:language).compact.map(&:downcase).uniq
+      expected_languages = case site.resource_list_language_mode
+      when "bilingual" then %w[en fr]
+      when "single" then [site.default_language.to_s.downcase]
+      else
+        observed_languages = site.webpages.event_pages.distinct.pluck(:language).compact.map(&:downcase)
+        (observed_languages + [site.default_language.to_s.downcase]).uniq
+      end
+      missing_languages = expected_languages.reject(&:blank?) - languages
+      if missing_languages.any?
+        issues << operational_issue("missing_resource_list_language", 2, "caution",
+          "No ResourceList is configured for #{missing_languages.map(&:upcase).join(', ')}; check discovery settings before new Events are missed.",
+          routes.webpages_path(seedurl: site.seedurl))
+      elsif languages.empty?
+        issues << operational_issue("no_resource_list", 2, "caution",
+          "No ResourceList is configured; confirm whether this Website intentionally uses another discovery method.",
+          routes.webpages_path(seedurl: site.seedurl))
+      end
+
+      # A website-wide required-property failure can prevent any current Event
+      # from being publishable. Location OR VirtualLocation satisfies location.
+      if current_resolved.any?
+        requirements = current_resolved.transform_values { |members| @evidence.issues_for(members) }
+        %w[Title Dates Location].each do |label|
+          next unless requirements.values.all? { |missing| missing.any? { |item| item[:field] == label } }
+          issues << operational_issue("all_current_events_missing_#{label.downcase}", 3, "danger",
+            "All #{requirements.size} current Events lack usable #{label == 'Location' ? 'Location or VirtualLocation' : label} data; this blocks the publication requirement.",
+            routes.statements_path(seedurl: site.seedurl))
+        end
+      end
+
+      if cycle&.status == "blocked"
+        issues << operational_issue("refresh_cycle_blocked", 4, "danger",
+          "The latest refresh cycle is blocked; inspect failed or suspended jobs.",
+          routes.website_path(site, anchor: "website-transition-workflow"))
+      elsif site.refresh_scheduled? && site.last_refresh < @evidence.as_of - site.schedule_every_days.days * 1.25
+        issues << operational_issue("refresh_overdue", 4, "caution",
+          "The last recorded refresh scheduling is overdue; this timestamp does not prove successful execution.",
+          routes.website_path(site))
+      end
+
+      if current_resolved.any?
+        affected = current_resolved.count { |_key, members| @evidence.issues_for(members).any? }
+        if affected.positive? && affected < current_resolved.size
+          issues << operational_issue("individual_event_requirements", 5, "caution",
+            "#{affected}/#{current_resolved.size} current Events lack usable publication requirements.",
+            routes.webpages_path(seedurl: site.seedurl))
+        end
+      end
+
+      # Optional missing values and manually protected overrides are not
+      # website-level Statement errors.
+      problems = Statement.joins(:source).where(webpage_id: @evidence.pages.map(&:id),
+        status: "problem", selected_individual: true, manual: false,
+        sources: { website_id: site.id, selected: true }).count
+      if problems.positive?
+        issues << operational_issue("selected_extraction_problems", 6, "caution",
+          "#{problems} selected non-manual Statements have extraction problems.",
+          routes.statements_path(seedurl: site.seedurl))
+      end
+
+      issues.sort_by { |issue| [issue[:priority], issue[:code]] }
+    end
+
+    def operational_issue(code, priority, state, summary, path)
+      { code: code, priority: priority, state: state, summary: summary, path: path }
+    end
+
     def current_pending = @evidence.pending.slice(*@evidence.current.keys)
     def current_resolved = @evidence.current.reject { |key, _members| @evidence.pending.key?(key) }
     def page_links(members)
