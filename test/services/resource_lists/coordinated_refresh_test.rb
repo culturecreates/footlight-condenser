@@ -411,6 +411,21 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
       .find_by!(properties: { label: "Webpage URL List" }).cache)
   end
 
+  test "exclusion-only refresh does not require or invoke bilingual pairing audits" do
+    @website.update!(auto_pair_events: false, resource_list_language_mode: "single",
+      default_language: "fr", exclude_past_events: true)
+    ResourceLists::StoredPairingAudit.expects(:from_snapshot).never
+    ResourceLists::PairingComparison.expects(:for_audit).never
+    capture
+    probe({ ["fr", "a"] => ["2026-12-20T20:00:00-05:00"],
+      ["fr", "b"] => ["2026-12-20T20:00:00-05:00"] })
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal 2, @website.webpages.event_pages.count
+    assert_empty @website.resource_list_exclusions
+    assert_nil run.details["reconciliation"]
+  end
+
   test "undated XML pages leave small receipts and do not return on subsequent refreshes" do
     dates = good_dates.transform_values { [] }
     capture
