@@ -637,7 +637,7 @@ class WebsitesController < ApplicationController
 
   # Never trust parameters from the scary internet, only allow the white list through.
   def website_params
-    params.require(:website).permit(:name, :seedurl, :graph_name, :default_language, :schedule_every_days, :schedule_time, :last_refresh, :distillator_mode, :pairing_verification_mode, :monitorable, :resource_list_refresh_plan, :auto_pair_events, :exclude_past_events, :resource_list_language_mode, :resource_list_pairing_mode)
+    params.require(:website).permit(:name, :seedurl, :graph_name, :default_language, :schedule_every_days, :schedule_time, :last_refresh, :distillator_mode, :pairing_verification_mode, :monitorable, :resource_list_refresh_plan, :auto_pair_events, :exclude_past_events, :resource_list_language_mode, :resource_list_pairing_mode, :fetch_pacing_mode, :fetch_pacing_min_delay_ms)
   end
 
   def configure_dashboard

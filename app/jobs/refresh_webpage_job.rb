@@ -28,12 +28,13 @@ class RefreshWebpageJob < ApplicationJob
       if target&.strict_pairing_verification? && event_list
         # Only Event lists use bilingual verification. Non-event ResourceLists
         # retain their normal import behavior under the same website.
-        StrictPairingVerificationJob.perform_later(target.id)
+        child = StrictPairingVerificationJob.perform_later(target.id)
       elsif @resource_list_observation
-        AddWebpagesJob.perform_later(job.arguments.first, monitoring_observation: @resource_list_observation)
+        child = AddWebpagesJob.perform_later(job.arguments.first, monitoring_observation: @resource_list_observation)
       else
-        AddWebpagesJob.perform_later(job.arguments.first)
+        child = AddWebpagesJob.perform_later(job.arguments.first)
       end
+      raise Distillator::RefreshCycle::RefreshFailed, "Queue did not accept discovery work" if refresh_cycle_id && !child
     end
   end
 
@@ -70,11 +71,13 @@ class RefreshWebpageJob < ApplicationJob
         next
       end
       started_at = Time.current.floor(6)
-      Distillator::RefreshRunner.call(
+      errors = Distillator::RefreshRunner.call(
         webpage: webpage,
         refresh_helper: ApplicationController.helpers,
         scrape_options: extract_scrape_options(options)
       )
+      raise Distillator::Pacing::Context.current.deferral if Distillator::Pacing::Context.current&.deferral
+      raise Distillator::RefreshCycle::RefreshFailed, "Webpage refresh reported extraction errors" if refresh_cycle_id && errors.present?
 
       if webpage.resource_list_refresh_requested_at
         requested_at, digest = webpage.resource_list_refresh_requested_at, webpage.resource_list_extraction_digest

@@ -128,7 +128,10 @@ class AddWebpagesJob < ApplicationJob
     end
     return created_pages.map(&:id) unless refresh_new
 
-    created_pages.each { |page| RefreshWebpageJob.perform_later(page.id) }
+    created_pages.each do |page|
+      job = RefreshWebpageJob.perform_later(page.id)
+      raise Distillator::RefreshCycle::RefreshFailed, "Queue did not accept discovered refresh work" if refresh_cycle_id && !job
+    end
   rescue StandardError => error
     if monitoring_observation
       Monitoring::ResourceListRefresh.failed(webpage, scheduled_at: Time.iso8601(monitoring_observation.fetch(:scheduled_at)),

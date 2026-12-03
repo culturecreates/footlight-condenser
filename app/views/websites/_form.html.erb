@@ -107,6 +107,15 @@
   </div>
 
   <div class="actions">
+    <fieldset>
+      <legend>Source fetch pacing</legend>
+      <%= form.label :fetch_pacing_mode, "Pacing mode" %>
+      <%= form.select :fetch_pacing_mode, [["Off", "off"], ["Observe", "observe"], ["Enforce", "enforce"]] %>
+      <%= form.label :fetch_pacing_min_delay_ms, "Minimum delay (milliseconds, optional)" %>
+      <%= form.number_field :fetch_pacing_min_delay_ms, min: 1000, max: 60000 %>
+      <p>Start with Observe. Enforcement requires native HTTP fetching. Websites sharing a host share its strictest pacing policy.</p>
+      <%= link_to "Review fetch pacing", distillator_fetch_pacing_index_path %>
+    </fieldset>
     <%= form.submit %>
   </div>
 <% end %>

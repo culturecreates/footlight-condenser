@@ -733,11 +733,11 @@ module Dsl
 
     def fetch_result_for(url:, render_js:, scrape_options:, observe: true)
       @page_fetch&.before_fetch&.call(url)
-      options, log_context = sanitized_scrape_options(scrape_options)
-      result = if use_wringer_compatibility_client?(options)
-        wringer_client.fetch(url: url, render_js: render_js, scrape_options: options)
-      else
-        fetch_result_from_cache(url: url, render_js: render_js, scrape_options: options, log_context: log_context)
+      _, fetch_context = sanitized_scrape_options(scrape_options)
+      result = Distillator::Pacing::Context.with_website(scrape_options[:website] || scrape_options[:website_id] || fetch_context[:website_id]) do
+        Distillator::Pacing::Ledger.logical(url: url, render_js: render_js, scrape_options: scrape_options, agent: @agent) do
+          fetch_result_for_without_pacing(url: url, render_js: render_js, scrape_options: scrape_options, observe: observe)
+        end
       end
       @page_fetch&.record_response(url, result)
       @page_fetch&.after_fetch&.call(result)
@@ -745,6 +745,17 @@ module Dsl
         provenance = Statements::FetchProvenance.document(url, result)
         @page_fetch.observation&.observe(provenance, primary: false) if observe
         result = result.merge(fetch_provenance: provenance) unless observe
+      end
+      result
+    end
+
+    def fetch_result_for_without_pacing(url:, render_js:, scrape_options:, observe: true)
+      options, log_context = sanitized_scrape_options(scrape_options)
+      result = if use_wringer_compatibility_client?(options)
+        Distillator::Pacing::Controller.opaque!(url)
+        wringer_client.fetch(url: url, render_js: render_js, scrape_options: options)
+      else
+        fetch_result_from_cache(url: url, render_js: render_js, scrape_options: options, log_context: log_context)
       end
       result
     end

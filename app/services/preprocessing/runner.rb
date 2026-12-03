@@ -35,6 +35,7 @@ module Preprocessing
             raise RefreshFailed, policy.identity_error(statement) if policy.identity_error(statement)
             raise RefreshFailed, Statement::MANUAL_REFRESH_BLOCKED if statement.manual?
             result = helper.refresh_statement_helper(statement)
+            raise Distillator::Pacing::Context.current.deferral if Distillator::Pacing::Context.current&.deferral
             errors = Array(result[:errors]) + statement.errors.full_messages
             raise RefreshFailed, errors.first(3).join("; ") if errors.any?
             raise RefreshFailed, "Refresh returned without saving a new successful result" unless result[:saved] == true
@@ -49,6 +50,14 @@ module Preprocessing
             end
           end
         end
+      rescue Distillator::Pacing::Deferred => error
+        policy.with_lock do
+          if policy.active_run_id == run.id
+            run.update!(status: "queued", started_at: nil)
+            policy.update!(lease_expires_at: (error.retry_at || Time.current + 1.day) + RUNNING_LEASE)
+          end
+        end
+        raise
       rescue LeaseLost
         # Its statement writes have rolled back. Never complete a replacement.
         policy.with_lock do

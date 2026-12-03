@@ -17,6 +17,23 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
 
+  create_table "distillator_fetch_attempts", force: :cascade do |t|
+    t.bigint "profile_id", null: false
+    t.bigint "website_id"
+    t.string "token", null: false
+    t.string "mode", null: false
+    t.string "status", default: "running", null: false
+    t.string "outcome"
+    t.integer "http_status"
+    t.float "duration_ms"
+    t.datetime "started_at", null: false
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["profile_id"], name: "index_distillator_fetch_attempts_on_profile_id"
+    t.index ["token"], name: "index_distillator_fetch_attempts_on_token", unique: true
+  end
+
   create_table "distillator_fetch_caches", force: :cascade do |t|
     t.string "uri_key", null: false
     t.string "normalized_url"
@@ -73,6 +90,71 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
     t.index ["uri_key"], name: "index_distillator_fetch_caches_on_uri_key", unique: true
   end
 
+  create_table "distillator_fetch_deferred_jobs", force: :cascade do |t|
+    t.bigint "profile_id"
+    t.string "active_job_id", null: false
+    t.string "job_class", null: false
+    t.string "status", null: false
+    t.string "reason", null: false
+    t.jsonb "job_payload", default: {}, null: false
+    t.datetime "retry_at"
+    t.integer "deferrals", default: 0, null: false
+    t.integer "failed_fetches", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active_job_id"], name: "unique_fetch_deferred_job", unique: true
+  end
+
+  create_table "distillator_fetch_host_profiles", force: :cascade do |t|
+    t.string "host", null: false
+    t.string "mode", default: "inherit", null: false
+    t.integer "delay_ms", default: 5000, null: false
+    t.integer "min_delay_ms", default: 1000, null: false
+    t.integer "max_delay_ms", default: 60000, null: false
+    t.float "latency_ema_ms"
+    t.integer "success_streak", default: 0, null: false
+    t.integer "failure_streak", default: 0, null: false
+    t.bigint "requests_count", default: 0, null: false
+    t.datetime "next_request_at"
+    t.datetime "cooldown_until"
+    t.datetime "suspended_at"
+    t.string "suspension_reason"
+    t.datetime "last_increase_at"
+    t.datetime "last_request_at"
+    t.datetime "last_enforced_at"
+    t.datetime "last_throttled_at"
+    t.string "last_outcome"
+    t.integer "last_status"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["host"], name: "index_distillator_fetch_host_profiles_on_host", unique: true
+  end
+
+  create_table "distillator_fetch_host_sites", force: :cascade do |t|
+    t.bigint "profile_id", null: false
+    t.bigint "website_id", null: false
+    t.bigint "requests_count", default: 0, null: false
+    t.string "last_outcome"
+    t.datetime "last_seen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["profile_id", "website_id"], name: "unique_fetch_host_site", unique: true
+    t.index ["profile_id"], name: "index_distillator_fetch_host_sites_on_profile_id"
+    t.index ["website_id"], name: "index_distillator_fetch_host_sites_on_website_id"
+  end
+
+  create_table "distillator_fetch_pacing_receipts", force: :cascade do |t|
+    t.string "active_job_id", null: false
+    t.string "kind", null: false
+    t.integer "position", null: false
+    t.string "request_digest", null: false
+    t.jsonb "payload", null: false
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active_job_id", "kind", "position"], name: "unique_fetch_pacing_receipt", unique: true
+  end
+
   create_table "distillator_migration_baselines", force: :cascade do |t|
     t.bigint "website_id", null: false
     t.bigint "validation_run_id", null: false
@@ -87,6 +169,34 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
     t.datetime "created_at", null: false
     t.index ["website_id", "validated_at", "validation_run_id"], name: "distillator_migration_baseline_history"
     t.index ["website_id", "validation_run_id"], name: "unique_distillator_migration_validation", unique: true
+  end
+
+  create_table "distillator_refresh_cycles", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "status", default: "building", null: false
+    t.text "root_url", null: false
+    t.text "error_message"
+    t.datetime "completed_at"
+    t.datetime "queue_completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id"], name: "index_distillator_refresh_cycles_on_website_id"
+    t.index ["website_id"], name: "one_open_refresh_cycle", unique: true, where: "((status)::text = ANY ((ARRAY['building'::character varying, 'running'::character varying, 'blocked'::character varying, 'ready'::character varying, 'exporting'::character varying, 'failed'::character varying])::text[]))"
+  end
+
+  create_table "distillator_refresh_tasks", force: :cascade do |t|
+    t.bigint "cycle_id", null: false
+    t.string "active_job_id", null: false
+    t.string "job_class", null: false
+    t.string "status", default: "queued", null: false
+    t.jsonb "job_payload", default: {}, null: false
+    t.text "error_message"
+    t.datetime "retry_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active_job_id"], name: "unique_distillator_refresh_task", unique: true
+    t.index ["cycle_id"], name: "index_distillator_refresh_tasks_on_cycle_id"
   end
 
   create_table "distillator_rollout_events", force: :cascade do |t|
@@ -558,13 +668,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
     t.boolean "auto_pair_events", default: false, null: false
     t.boolean "exclude_past_events", default: false, null: false
     t.index "lower((seedurl)::text)", name: "index_websites_on_lower_seedurl_unique", unique: true
+    t.string "fetch_pacing_mode", default: "off", null: false
+    t.integer "fetch_pacing_min_delay_ms"
     t.index ["distillator_mode"], name: "index_websites_on_distillator_mode"
     t.index ["test_copy_of_website_id"], name: "index_websites_on_test_copy_of_website_id"
     t.index ["transition_check_requested_at"], name: "index_websites_on_transition_check_requested_at"
     t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying::text, 'strict'::character varying::text])", name: "website_pairing_verification_mode_allowed"
   end
 
+  add_foreign_key "distillator_fetch_attempts", "distillator_fetch_host_profiles", column: "profile_id"
+  add_foreign_key "distillator_fetch_host_sites", "distillator_fetch_host_profiles", column: "profile_id"
+  add_foreign_key "distillator_fetch_host_sites", "websites"
   add_foreign_key "distillator_migration_baselines", "websites", on_delete: :cascade
+  add_foreign_key "distillator_refresh_cycles", "websites"
+  add_foreign_key "distillator_refresh_tasks", "distillator_refresh_cycles", column: "cycle_id"
   add_foreign_key "distillator_rollout_events", "websites"
   add_foreign_key "distillator_site_transitions", "distillator_transition_batches", column: "batch_id"
   add_foreign_key "distillator_site_transitions", "distillator_transition_runs", column: "post_run_id", on_delete: :nullify

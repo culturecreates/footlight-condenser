@@ -10,6 +10,7 @@ module Distillator
       safe_wringer_call: nil,
       logger: nil
     )
+      Distillator::Pacing::Controller.opaque!(url)
       return fetch_with_client(client, url: url, render_js: render_js, scrape_options: scrape_options) if client
 
       client = Dsl::Support::WringerClient.new(
@@ -25,6 +26,7 @@ module Distillator
     end
 
     def self.fetch_wringer_backed(url:, render_js:, scrape_options:, agent:, use_wringer:, safe_wringer_call:, logger:)
+      Distillator::Pacing::Controller.opaque!(url)
       agent = agent || Mechanize.new
       use_wringer = use_wringer || ApplicationController.helpers.method(:use_wringer)
       safe_wringer_call = safe_wringer_call || ApplicationController.helpers.method(:safe_wringer_call)

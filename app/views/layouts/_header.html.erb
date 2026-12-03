@@ -12,6 +12,7 @@
           <%= header_navigation_link "Transition report", distillator_shadow_report_path,
                 section: %w[distillator/shadow_reports distillator/transition_checks distillator/transition_batches distillator/site_transitions] %>
           <%= header_navigation_link "Cache", distillator_cache_index_path, section: "distillator/cache" %>
+          <%= header_navigation_link "Fetch pacing", distillator_fetch_pacing_index_path, section: "distillator/fetch_pacing" %>
           <%= link_to "Job queue", sidekiq_web_path %>
           <%= header_navigation_link "Databus", databus_index_path, section: "databus" %>
           <%= header_navigation_link "Messages", messages_path, section: "messages" %>
