@@ -1,0 +1,174 @@
+{
+  "status": "Publication cleanup HELD",
+  "legacy_commit": "fde44ced8d8b83216d45cbf03cbbf2f2252427b0",
+  "local_investigation_commit": "5a9276107ab959f387f60a7757d1045489582012",
+  "investigation_tests": {
+    "tests": 6,
+    "assertions": 89,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "source_published": false
+  },
+  "identity_format": "parent URI + # + lexical startDate with colons removed; time and offset preserved",
+  "published_PdA": {
+    "series": 90,
+    "subevent_links": 394,
+    "matching_links": 394,
+    "same_day_series": 34
+  },
+  "checks": {
+    "legacy_current_identity_parity": "PASS",
+    "fresh_repeated_exports": "PASS",
+    "process_and_Rails_timezones": "PASS",
+    "same_day_multiple_performances": "PASS",
+    "DST_repeated_clock": "PASS",
+    "identities_after_graph_reprocessing": "PASS",
+    "whole_graph_reprocessing_idempotency": "FAIL_INHERITED",
+    "equivalent_instant_lexical_offset_identity": "FAIL_INHERITED"
+  },
+  "combined": {
+    "commit": "94a137647b2231e7ced924f2546ed714b79c3640",
+    "tests": 3448,
+    "assertions": 21874,
+    "failures": 0,
+    "errors": 0,
+    "existing_skips": 1,
+    "wall_seconds": 258.756721,
+    "test_run_seconds": 251.379822,
+    "setup_seconds": 19.511376,
+    "other_overhead_seconds": 7.376899
+  },
+  "shadow": {
+    "full_control": {
+      "local_commit": "5a9276107ab959f387f60a7757d1045489582012",
+      "tests": 3452,
+      "assertions": 21883,
+      "failures": 0,
+      "errors": 0,
+      "existing_skips": 1,
+      "wall_seconds": 265.087469,
+      "test_run_seconds": 256.285204,
+      "setup_seconds": 20.424103,
+      "other_overhead_seconds": 8.802264
+    },
+    "completed_scope_only": [
+      {
+        "id": "scope-health",
+        "selected": 633,
+        "full": 3452,
+        "misses": 0
+      },
+      {
+        "id": "scope-cross-component",
+        "selected": 3452,
+        "full": 3452,
+        "misses": 0
+      },
+      {
+        "id": "scope-shared-dsl",
+        "selected": 3452,
+        "full": 3452,
+        "misses": 0
+      },
+      {
+        "id": "scope-unknown",
+        "selected": 3452,
+        "full": 3452,
+        "misses": 0
+      },
+      {
+        "id": "scope-release",
+        "selected": 3452,
+        "full": 3452,
+        "misses": 0
+      }
+    ],
+    "actual_fault_comparisons": "INCONCLUSIVE_INTERRUPTED",
+    "unknown_new_test_fault_check": "NOT_COMPLETED",
+    "authoritative_full_CI": "unchanged"
+  },
+  "focused_PRs": {
+    "f09": {
+      "url": "https://github.com/culturecreates/footlight-condenser/pull/44",
+      "head": "926996e99ceef3178afed5fb425fdd7410e351b3",
+      "commits": [
+        {
+          "local": "f8c4541b37b9de472542e2fa77b3297c2c783210",
+          "remote": "1c4df010868d9b6fe42f19d9de28de79ca7331fb",
+          "tree": "25a8f999bc88086dd73a68ca3adc3037143683be"
+        },
+        {
+          "local": "6055ce9363dd0b02d5ee8ed0c913f4068e024f70",
+          "remote": "fd3776d141617d03a026b35b7602b81e29d60918",
+          "tree": "812d12a478d9a69b57e3fe1506e1e215edd26d56"
+        },
+        {
+          "local": "de3de07c2b46d2e7785b9204f582b9500d707a33",
+          "remote": "926996e99ceef3178afed5fb425fdd7410e351b3",
+          "tree": "eade2a927246eff7b86f302de41ceee7363a16ad"
+        }
+      ]
+    },
+    "transport": {
+      "url": "https://github.com/culturecreates/footlight-condenser/pull/45",
+      "head": "cc5846ca3fe13affef1c27a73b4e94276a879e7b",
+      "commits": [
+        {
+          "local": "f0b90ce944fb2ebfbb803415a3354c9d3de1a8ca",
+          "remote": "26ba48a365c880761f98e8c9160b76137c8c9a57",
+          "tree": "4ba4920d12c34752c7304962854702484422f5b1"
+        },
+        {
+          "local": "1ce3391a8d0f0616c3082894060c732f65813443",
+          "remote": "cc5846ca3fe13affef1c27a73b4e94276a879e7b",
+          "tree": "623adbe778e435c2e133228d1672efee45c94383"
+        }
+      ]
+    },
+    "identity": {
+      "url": "https://github.com/culturecreates/footlight-condenser/pull/46",
+      "head": "8902383e2a9c611aef7db4006820c7d2155d724e",
+      "commits": [
+        {
+          "local": "66fb48d222fd4bef4884beb5e59ea2b9e0cbecd6",
+          "remote": "7eb6de6d0079189cde0271039a0f2ab55519a79f",
+          "tree": "0fa001c9ae757dd8e0ff383be5e9207570eee4e5"
+        },
+        {
+          "local": "a3785266ac895376fbc79d6b3ab4b9a8376abe7a",
+          "remote": "8902383e2a9c611aef7db4006820c7d2155d724e",
+          "tree": "c2a9ca71cfc4fe94a17ff6a4c55a0eeb3d9bbb9c"
+        }
+      ]
+    },
+    "operations": {
+      "url": "https://github.com/culturecreates/footlight-condenser/pull/47",
+      "head": "96d56315684aa57259f796fb776e2754fc5a4ba6",
+      "commits": [
+        {
+          "local": "5dce4a7c29ac374d325c23f255eceaff14e3c3d9",
+          "remote": "c7aac341321e5192b360fb43ec34583478a83031",
+          "tree": "25fdcdf9e6f18412ed3fa9674bd933b65c01e67c"
+        },
+        {
+          "local": "109dbbd07a37a69302b4b3aac377db71156a24bf",
+          "remote": "96d56315684aa57259f796fb776e2754fc5a4ba6",
+          "tree": "132884d21378559524c5eb4d4d746d38796f5a69"
+        }
+      ]
+    }
+  },
+  "recovery": {
+    "environment": "offline; no environment recreation capability exposed",
+    "local_architecture_path": "/workspace/scratch/bdfe72e18079/condenser-phase3",
+    "latest_observed_fault": "fault-cache-hint",
+    "warning": "Verify git diff and pinned mutation bytes before resuming. Do not assume finally restored sources on environment loss. Preserve unrelated committed work. No interrupted fault is recorded as detected.",
+    "unpublished_work": [
+      "shadow execution and hierarchy consistency implementation",
+      "opt-in EventSeries investigation source",
+      "ranked rationalization backlog",
+      "combined runtime model and detailed shadow evidence"
+    ]
+  }
+}
