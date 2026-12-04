@@ -601,6 +601,20 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal 4, enqueued_jobs.count { |job| job[:job] == RefreshWebpageJob }
   end
 
+  test "mixed bilingual lifecycle evidence does not suppress normal extraction of a released URL" do
+    @website.update!(resource_list_language_mode: "bilingual")
+    capture(fr: %w[a], en: %w[a])
+    probe({ ["fr", "a"] => [] }, past: true)
+    probe({ ["en", "a"] => ["2027-03-01T20:00:00-05:00"] })
+    run = refresh
+    assert_equal "imported_with_issues", run.status
+    assert_empty @website.resource_list_exclusions
+    assert_equal 2, @website.webpages.event_pages.count
+    assert_equal 2, enqueued_jobs.count { |job| job[:job] == RefreshWebpageJob }
+    assert_includes run.details.fetch("held_candidates"), event_url("fr", "a")
+    assert_includes run.details.fetch("held_candidates"), event_url("en", "a")
+  end
+
   test "independent historical classification archives only publisher-proven past URLs before ordinary extraction" do
     @website.update!(resource_list_language_mode: "single", auto_pair_events: false, default_language: "fr")
     ResourceLists::PairingComparison.expects(:for_audit).never
