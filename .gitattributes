@@ -1,0 +1,4 @@
+# Reproducible audit evidence; review generators and human reports first.
+docs/qa/hierarchical-clusters/*.json linguist-generated=true
+docs/qa/hierarchical-clusters/*.csv linguist-generated=true
+docs/qa/hierarchical-clusters/*.gz linguist-generated=true

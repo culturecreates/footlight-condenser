@@ -1,0 +1,95 @@
+{
+  "original_tests": 3452,
+  "proposed_retained_tests": 3446,
+  "proposed_removed_cases": 6,
+  "original_assertions": 21883,
+  "retained_assertions": 21855,
+  "method_source_lines_proposed_for_removal": 53,
+  "clusters": [
+    {
+      "id": "T",
+      "name": "Transport, cache and pacing",
+      "original_count": 1091,
+      "retained_count": 1088,
+      "original_assertions": 8981,
+      "retained_assertions": 8972,
+      "optimization_status": "bounded_reduction_proposed"
+    },
+    {
+      "id": "D",
+      "name": "ResourceList discovery",
+      "original_count": 565,
+      "retained_count": 565,
+      "original_assertions": 2075,
+      "retained_assertions": 2075,
+      "optimization_status": "no_safe_reduction_demonstrated"
+    },
+    {
+      "id": "E",
+      "name": "Extraction and reviewed Statements",
+      "original_count": 253,
+      "retained_count": 253,
+      "original_assertions": 1070,
+      "retained_assertions": 1070,
+      "optimization_status": "no_safe_reduction_demonstrated"
+    },
+    {
+      "id": "I",
+      "name": "Acquisition and bilingual identity",
+      "original_count": 164,
+      "retained_count": 163,
+      "original_assertions": 1009,
+      "retained_assertions": 1006,
+      "optimization_status": "bounded_reduction_proposed"
+    },
+    {
+      "id": "H",
+      "name": "Historical lifecycle and recovery",
+      "original_count": 32,
+      "retained_count": 32,
+      "original_assertions": 282,
+      "retained_assertions": 282,
+      "optimization_status": "no_safe_reduction_demonstrated"
+    },
+    {
+      "id": "P",
+      "name": "Publication and completion",
+      "original_count": 239,
+      "retained_count": 238,
+      "original_assertions": 1062,
+      "retained_assertions": 1061,
+      "optimization_status": "bounded_reduction_proposed"
+    },
+    {
+      "id": "O",
+      "name": "Operations and Health",
+      "original_count": 849,
+      "retained_count": 848,
+      "original_assertions": 5838,
+      "retained_assertions": 5823,
+      "optimization_status": "bounded_reduction_proposed"
+    },
+    {
+      "id": "Q",
+      "name": "Migration and release qualification",
+      "original_count": 259,
+      "retained_count": 259,
+      "original_assertions": 1566,
+      "retained_assertions": 1566,
+      "optimization_status": "no_safe_reduction_demonstrated"
+    }
+  ],
+  "relation_counts": {
+    "Unverified": 389,
+    "Independent": 4,
+    "Partially subsumed": 2,
+    "Subsumed": 6
+  },
+  "success_criterion": "partially_demonstrated; clusters without a justified reduction remain explicitly unresolved",
+  "limitations": [
+    "Not all 3452 assertion/helper/data contracts have been manually certified.",
+    "TracePoint observes main-thread Ruby calls including setup and teardown, not branch or assertion coverage.",
+    "The two new ownership probes are opt-in audit evidence, not retroactive protection of the original suite.",
+    "No original test or application source is removed. Cleanup changes require review."
+  ]
+}

@@ -1,0 +1,451 @@
+{
+  "original_full": {
+    "tests": 3452,
+    "assertions": 21883,
+    "failures": 0,
+    "errors": 0,
+    "skips": [
+      "DslContractTest#test_real_world_ticket_extraction_pipeline_preserves_semantics"
+    ]
+  },
+  "retained_full": {
+    "mode": "retained",
+    "clusters": [
+      "pipeline"
+    ],
+    "tests": 3446,
+    "assertions": 21855,
+    "failures": 0,
+    "errors": 0,
+    "skips": [
+      "DslContractTest#test_real_world_ticket_extraction_pipeline_preserves_semantics"
+    ],
+    "exit": 0,
+    "no_tests_deleted": true
+  },
+  "clusters": [
+    {
+      "mode": "retained",
+      "clusters": [
+        "T"
+      ],
+      "tests": 1088,
+      "assertions": 8972,
+      "failures": 0,
+      "errors": 0,
+      "skips": [],
+      "exit": 0,
+      "no_tests_deleted": true,
+      "definition_loading": "full_normal_suite; selection filters execution only"
+    },
+    {
+      "mode": "retained",
+      "clusters": [
+        "D"
+      ],
+      "tests": 565,
+      "assertions": 2075,
+      "failures": 0,
+      "errors": 0,
+      "skips": [],
+      "exit": 0,
+      "no_tests_deleted": true,
+      "definition_loading": "full_normal_suite; selection filters execution only"
+    },
+    {
+      "mode": "retained",
+      "clusters": [
+        "E"
+      ],
+      "tests": 253,
+      "assertions": 1070,
+      "failures": 0,
+      "errors": 0,
+      "skips": [
+        "DslContractTest#test_real_world_ticket_extraction_pipeline_preserves_semantics"
+      ],
+      "exit": 0,
+      "no_tests_deleted": true,
+      "definition_loading": "full_normal_suite; selection filters execution only"
+    },
+    {
+      "mode": "retained",
+      "clusters": [
+        "I"
+      ],
+      "tests": 163,
+      "assertions": 1006,
+      "failures": 0,
+      "errors": 0,
+      "skips": [],
+      "exit": 0,
+      "no_tests_deleted": true,
+      "definition_loading": "full_normal_suite; selection filters execution only"
+    },
+    {
+      "mode": "retained",
+      "clusters": [
+        "H"
+      ],
+      "tests": 32,
+      "assertions": 282,
+      "failures": 0,
+      "errors": 0,
+      "skips": [],
+      "exit": 0,
+      "no_tests_deleted": true,
+      "definition_loading": "full_normal_suite; selection filters execution only"
+    },
+    {
+      "mode": "retained",
+      "clusters": [
+        "P"
+      ],
+      "tests": 238,
+      "assertions": 1061,
+      "failures": 0,
+      "errors": 0,
+      "skips": [],
+      "exit": 0,
+      "no_tests_deleted": true,
+      "definition_loading": "full_normal_suite; selection filters execution only"
+    },
+    {
+      "mode": "retained",
+      "clusters": [
+        "O"
+      ],
+      "tests": 848,
+      "assertions": 5823,
+      "failures": 0,
+      "errors": 0,
+      "skips": [],
+      "exit": 0,
+      "no_tests_deleted": true,
+      "definition_loading": "full_normal_suite; selection filters execution only"
+    },
+    {
+      "mode": "retained",
+      "clusters": [
+        "Q"
+      ],
+      "tests": 259,
+      "assertions": 1566,
+      "failures": 0,
+      "errors": 0,
+      "skips": [],
+      "exit": 0,
+      "no_tests_deleted": true,
+      "definition_loading": "full_normal_suite; selection filters execution only"
+    }
+  ],
+  "isolated_cluster_union_count": 3446,
+  "per_test_assertion_differences_from_original": [],
+  "ci_examples": {
+    "ci-cache-leaf": {
+      "mode": "retained",
+      "clusters": [
+        "pipeline"
+      ],
+      "tests": 619,
+      "assertions": 5054,
+      "failures": 0,
+      "errors": 0,
+      "skips": [],
+      "exit": 0,
+      "no_tests_deleted": true,
+      "definition_loading": "full_normal_suite; selection filters execution only"
+    },
+    "scenario-S02": {
+      "mode": "retained",
+      "clusters": [
+        "S02"
+      ],
+      "tests": 188,
+      "assertions": 507,
+      "failures": 0,
+      "errors": 0,
+      "skips": [],
+      "exit": 0,
+      "no_tests_deleted": true,
+      "definition_loading": "full_normal_suite; selection filters execution only"
+    }
+  },
+  "ci_selector_unit_tests": 12,
+  "definition_context_investigation": {
+    "initial_rejected_results": [
+      {
+        "id": "StatementsHelperTest#test_format_datatype_EventStatus_with_postponed",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_format_datatype_with_INVALID_time_zone",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_format_datatype_EventStatus_with_hidden_rescheduled",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_array_string_input_for_any:URI",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_link_to_attendanceMode_In-person",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_format_datatype_with_time_zone",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_link_to_additionalType_schema:ComedyEvent",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_format_datatype_EventStatus_with_cancelled",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_format_datatype_EventStatus_with_rescheduled",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_string_input_for_any:URI_manual_source",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_array_string_input_for_any:URI_returns_structured_abort_when_a_downstream_linked-data_lookup_aborts",
+        "cluster": "E",
+        "original_assertions": 5,
+        "initial_partial_definition_assertions": 3
+      },
+      {
+        "id": "StatementsHelperTest#test_format_datatype_EventStatus_with_scheduled",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_format_datatype_with_NO_time_zone",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_link_to_additionalType_ado:ComedyEvent",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "StatementsHelperTest#test_EMPTY_string_input_for_any:URI",
+        "cluster": "E",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "Distillator::FreshWringerSnapshotTest#test_exhausts_retries_for_upstream_HTTP_failures_without_accepting_cached_HTML",
+        "cluster": "T",
+        "original_assertions": 7,
+        "initial_partial_definition_assertions": 6
+      },
+      {
+        "id": "Distillator::FreshWringerSnapshotTest#test_records_a_timed_out_request_that_recovers_on_retry",
+        "cluster": "T",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 2
+      },
+      {
+        "id": "Distillator::FreshWringerSnapshotTest#test_does_not_reject_normal_legacy_event_HTML_mentioning_browser_verification",
+        "cluster": "T",
+        "original_assertions": 8,
+        "initial_partial_definition_assertions": 7
+      },
+      {
+        "id": "Distillator::FreshWringerSnapshotTest#test_leaves_the_fetch_incomplete_when_Retry-After_or_the_check_budget_prevents_another_request",
+        "cluster": "T",
+        "original_assertions": 4,
+        "initial_partial_definition_assertions": 2
+      },
+      {
+        "id": "Distillator::FreshWringerSnapshotTest#test_rendered_and_fragment_options_are_explicit_only_when_enabled",
+        "cluster": "T",
+        "original_assertions": 2,
+        "initial_partial_definition_assertions": 1
+      },
+      {
+        "id": "Distillator::FreshWringerSnapshotTest#test_empty_body_malformed_JSON_and_timeout_never_fall_back_to_a_cache_listing",
+        "cluster": "T",
+        "original_assertions": 4,
+        "initial_partial_definition_assertions": 3
+      },
+      {
+        "id": "Distillator::FreshWringerSnapshotTest#test_honors_short_Retry-After_and_records_recovery_from_a_fresh_response",
+        "cluster": "T",
+        "original_assertions": 7,
+        "initial_partial_definition_assertions": 6
+      },
+      {
+        "id": "Distillator::FreshWringerSnapshotTest#test_forces_a_new_scrape_on_the_explicit_legacy_backend_without_cache_lookup",
+        "cluster": "T",
+        "original_assertions": 9,
+        "initial_partial_definition_assertions": 6
+      },
+      {
+        "id": "Distillator::TransitionCheckRunnerTest#test_a_fresh_Wringer_retry_and_body_drift_do_not_block_matching_strict_statements_and_export",
+        "cluster": "T",
+        "original_assertions": 12,
+        "initial_partial_definition_assertions": 11
+      },
+      {
+        "id": "Distillator::TransitionCheckRunnerTest#test_failed_fresh_Wringer_scrape_cannot_compare_its_retained_last_good_HTML",
+        "cluster": "T",
+        "original_assertions": 10,
+        "initial_partial_definition_assertions": 8
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_background_probes_outside_DSL_continuation_scope_always_use_actual_transport_and_never_replay_qualification_evidence",
+        "cluster": "T",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 2
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_observe_permits_requests_without_admission_while_opaque_Wringer_responses_cannot_teach_source_tolerance",
+        "cluster": "T",
+        "original_assertions": 5,
+        "initial_partial_definition_assertions": 4
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_an_unpaced_origin_still_admits_a_redirect_host_enforced_by_another_website",
+        "cluster": "T",
+        "original_assertions": 6,
+        "initial_partial_definition_assertions": 4
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_observation_overload_does_not_defer_source_fetching_while_enforced_hosts_fail_closed",
+        "cluster": "T",
+        "original_assertions": 4,
+        "initial_partial_definition_assertions": 2
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_network_timeout_records_one_adverse_outcome_and_no_synthetic_successful_attempt",
+        "cluster": "T",
+        "original_assertions": 5,
+        "initial_partial_definition_assertions": 4
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_wire_continuation_retains_compressed_response_bytes_without_a_second_network_observation",
+        "cluster": "T",
+        "original_assertions": 4,
+        "initial_partial_definition_assertions": 3
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_a_redirect_from_an_unpaced_origin_respects_the_destination_cooldown",
+        "cluster": "T",
+        "original_assertions": 7,
+        "initial_partial_definition_assertions": 5
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_a_redirect_from_an_unpaced_origin_respects_a_destination_request_in_flight",
+        "cluster": "T",
+        "original_assertions": 3,
+        "initial_partial_definition_assertions": 2
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_redirected_429_retries_the_logical_cache_URL_instead_of_serving_its_fresh_failure",
+        "cluster": "T",
+        "original_assertions": 14,
+        "initial_partial_definition_assertions": 11
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_a_redirect_from_an_unpaced_origin_cannot_bypass_destination_suspension",
+        "cluster": "T",
+        "original_assertions": 5,
+        "initial_partial_definition_assertions": 4
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_a_redirected_timeout_retries_the_logical_cache_URL_instead_of_serving_its_fresh_failure",
+        "cluster": "T",
+        "original_assertions": 13,
+        "initial_partial_definition_assertions": 10
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_DSL_retry_reuses_its_completed_primary_fetch_with_original_provenance_before_fetching_its_secondary_URL",
+        "cluster": "T",
+        "original_assertions": 8,
+        "initial_partial_definition_assertions": 5
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_fresh_cache_hits_neither_reserve_slots_nor_produce_healthy_observations",
+        "cluster": "T",
+        "original_assertions": 4,
+        "initial_partial_definition_assertions": 3
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_same_host_redirect_resumes_at_the_deferred_hop_without_refetching_the_prefix",
+        "cluster": "T",
+        "original_assertions": 9,
+        "initial_partial_definition_assertions": 5
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_redirect_Retry-After_also_delays_a_cross-host_destination_without_refetching_the_redirect",
+        "cluster": "T",
+        "original_assertions": 10,
+        "initial_partial_definition_assertions": 6
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_actual_429_preserves_last_good_cache_and_defers_until_Retry-After_before_a_forced_retry",
+        "cluster": "T",
+        "original_assertions": 9,
+        "initial_partial_definition_assertions": 7
+      },
+      {
+        "id": "Distillator::Pacing::TransportTest#test_redirected_503_retries_the_logical_cache_URL_instead_of_serving_its_fresh_failure",
+        "cluster": "T",
+        "original_assertions": 14,
+        "initial_partial_definition_assertions": 11
+      }
+    ],
+    "cause": "Selected file list omitted class reopening setup callbacks. Runner now loads all normal suite definitions and filters execution only.",
+    "accepted_as_equivalent": false,
+    "total_initial_assertions_missing": 79,
+    "corrected_cluster_assertion_differences": []
+  },
+  "no_original_tests_or_application_sources_changed": true,
+  "assertion_loss_guard_check": {
+    "mode": "retained",
+    "clusters": [
+      "S02"
+    ],
+    "tests": 188,
+    "assertions": 507,
+    "failures": 0,
+    "errors": 0,
+    "skips": [],
+    "exit": 0,
+    "no_tests_deleted": true,
+    "definition_loading": "full_normal_suite; selection filters execution only",
+    "per_test_assertion_losses": []
+  }
+}
