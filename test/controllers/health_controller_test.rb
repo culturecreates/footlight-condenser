@@ -51,7 +51,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_health_path(@site)
     assert_response :success
     assert_select "a[href='#{website_health_path(@site)}']", count: 0
-    assert_select "a[href='#{statements}']", count: 1
+    assert_select "#website-health a[href='#{statements}']", count: 0
+    assert_select "#health-findings a[href='#{statements}']", count: 1
     assert_select "#website-health .health-hazard", count: 0
     assert_select "#health-findings details.health-hazard", minimum: 1
 
