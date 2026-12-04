@@ -4,11 +4,15 @@ Updated: December 4, 2026 (America/Toronto).
 
 ## Current checkpoint
 
-- Authorized working branch: `feat/test-architecture-shadow-recovered-20261204`.
-- Parent: `f052129ec6ad8c43a11a95eab8caab1d14881a25`, published in draft PR #48. This checkpoint adds guidance and a ledger; it does not change application behavior or tests.
-- Frozen baseline: PR #43, `9ba9bd300b7427030a7ca2a58811d9a104347c68`; preceding PR #42, `be9deb208b8226a069fc60b729432710ff049f2a`. Preserve their audit artifacts.
-- Recovered worktree: `/workspace/scratch/bdfe72e18079/condenser-phase3`. Installed Ruby/PostgreSQL files survived. The newer worktrees and detailed shadow experiment logs did not survive the environment rollback. No test process is running at this checkpoint.
-- The ledger's containing commit and published head are discoverable from `git log -1 -- docs/qa/phase3/recovery-ledger.md` and the matching remote branch. Do not hard-code a self-referential commit hash inside this file.
+- Working branch: `feat/test-architecture-shadow-recovered-20261204`; draft [PR #49](https://github.com/culturecreates/footlight-condenser/pull/49).
+- Reconstructed harness source **published before experiments**: `8fb75b1e34af4cf9efe6f8db2f5af54d89201266`. Independent validation: 48 tooling tests passed. No application or existing test/fixture change.
+- Fresh reconstructed-source full control: **3,452 tests / 21,883 assertions**, zero failures/errors, one existing skip; published checkpoint `d673d0bb8b5e14490cbc1ee3cb10bf9bd328db4e`.
+- Cache comparison: **PASS**; selected 621 versus full 3,452; all three full-run failures detected, no passing-assertion loss; restored 13-test control passed. Full-run checkpoint `c583feb3fd3cd5c28bf9e09aa49b6640ac86fbe3`; paired/restored checkpoint `b4e07b9e807950b92ee4058e8a60db494c39ffe2`.
+- Resume verification passed: the completed control's checksums and fingerprint were verified and reused **without a fresh test execution**. Receipt: `shadow-recovery/resume-verification.json`.
+- Current work: Health comparison running (planned 633 selected tests); new-test/stale-selector comparison pending. Do not assume unfinished steps passed. Source may contain the controlled Health mutation while the process is active; do not restore it out from under that process.
+- Configuration fingerprint: `c89d433522a16f87f943b42acc723fae63099a65a2fe41157d9a32c713c5103d`. Isolated PostgreSQL 17 database: `footlight_condenser_shadow_recovered_test`, loopback port 55444. Original imported databases/dumps untouched.
+- Evidence: `docs/qa/phase3/shadow-recovery/run/` (archived original result, inventory, timing, log and summary bytes; step manifests retain checksums). Live runtime output: `/workspace/scratch/bdfe72e18079/runtime/shadow-recovered/campaign`.
+- Frozen audits PR #42/#43 remain unchanged. The four completed cleanup campaigns below have **not** been rerun. Publication cleanup remains **HELD**.
 
 ## Published completed work
 

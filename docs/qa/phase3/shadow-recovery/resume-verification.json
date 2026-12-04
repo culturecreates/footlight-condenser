@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "source_commit": "8fb75b1e34af4cf9efe6f8db2f5af54d89201266",
+  "configuration_fingerprint": "c89d433522a16f87f943b42acc723fae63099a65a2fe41157d9a32c713c5103d",
+  "verified_step_fingerprint": "dc0bb720bc7bbb7a13a95a7d625bbfbec3a2e90df9deb50db2b7d892751fd222",
+  "command": [
+    "python3",
+    "script/qa/shadow_checkpoint.py",
+    "--case",
+    "control",
+    "--source-commit",
+    "8fb75b1e34af4cf9efe6f8db2f5af54d89201266",
+    "--db",
+    "footlight_condenser_shadow_recovered_test",
+    "--pgport",
+    "55444",
+    "--output",
+    "../runtime/shadow-recovered/campaign"
+  ],
+  "environment_flag": "CONDENSER_AUDIT_FAULTS=1",
+  "exit": 0,
+  "observed_message": "control: verified completed checkpoint reused",
+  "fresh_test_execution": false,
+  "reused_tests": 3452,
+  "reused_assertions": 21883
+}
