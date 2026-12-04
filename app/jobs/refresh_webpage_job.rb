@@ -86,7 +86,11 @@ class RefreshWebpageJob < ApplicationJob
             .update_all(resource_list_refreshed_at: Time.current)
         end
         run = webpage.website.resource_list_refresh_runs.order(id: :desc).first
-        CoordinatedResourceListRefreshJob.perform_later(webpage.website_id, nil, run.id) if run&.details&.dig("snapshot")
+        # Historical classification has already been completed independently
+        # before these ordinary Event refreshes were queued. Only older,
+        # still-pending workflows need reconciliation on each completion.
+        CoordinatedResourceListRefreshJob.perform_later(webpage.website_id, nil, run.id) if
+          run&.details&.dig("snapshot") && !run.details["historical_classification_complete"]
       end
       removal_candidate = Distillator::WebpageRemovalCandidate.call(
         webpage,
@@ -101,7 +105,11 @@ class RefreshWebpageJob < ApplicationJob
       if webpage&.persisted? && webpage.resource_list_refresh_requested_at
         webpage.update!(resource_list_refreshed_at: nil)
         run = webpage.website.resource_list_refresh_runs.order(id: :desc).first
-        CoordinatedResourceListRefreshJob.perform_later(webpage.website_id, nil, run.id) if run&.details&.dig("snapshot")
+        # Historical classification has already been completed independently
+        # before these ordinary Event refreshes were queued. Only older,
+        # still-pending workflows need reconciliation on each completion.
+        CoordinatedResourceListRefreshJob.perform_later(webpage.website_id, nil, run.id) if
+          run&.details&.dig("snapshot") && !run.details["historical_classification_complete"]
       end
       Monitoring::ResourceListRefresh.failed(webpage, scheduled_at: scheduled_at, phase: :refresh, error: error) if scheduled_at
       raise
