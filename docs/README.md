@@ -2,6 +2,8 @@
 
 For interrupted test-architecture work, read the concise
 [recovery ledger](qa/phase3/recovery-ledger.md) before rerunning experiments.
+The [reconstructed shadow assessment](qa/phase3/shadow-recovery/assessment.md)
+records completed cache, Health and stale-selector fault comparisons.
 
 For the frozen branch/PR inventory, tested rehearsal and policy decisions,
 read [the December 2 consolidation audit](branch-consolidation-audit-2026-12-02.md).
