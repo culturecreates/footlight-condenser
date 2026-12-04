@@ -79,6 +79,8 @@ def main(argv=None):
     parser.add_argument('--changed', action='append', default=[], metavar='REPO_PATH')
     parser.add_argument('--db', help='Optional disposable branch _test DB')
     parser.add_argument('--pgport', help='Optional local PostgreSQL port (default: 5433)')
+    parser.add_argument('--reset', action='store_true',
+                        help='DESTRUCTIVE: recreate only the selected local branch _test database')
     parser.add_argument('--plan-only', action='store_true')
     parser.add_argument('--full-fallback', action='store_true',
                         help='Explicitly authorize full tests if selection cannot be validated')
@@ -95,6 +97,8 @@ def main(argv=None):
     if args.plan_only:
         return 0
     cmd = ['bash', 'script/run_local_tests.sh']
+    if args.reset:
+        cmd.append('--reset')
     if args.db:
         cmd += ['--db', args.db]
     if args.pgport:

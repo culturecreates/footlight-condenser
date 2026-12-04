@@ -68,5 +68,31 @@ class PdaRegressionTiersTest(unittest.TestCase):
         self.assertEqual(['test/services/example_test.rb'], runner.inventory_drift(self.model, self.root))
 
 
+    def test_reset_forwards_flag_and_custom_database_without_running_it_directly(self):
+        with patch.object(runner.subprocess, 'run') as process:
+            process.return_value.returncode = 0
+            exit_code = runner.main(['--tier', 'focused', '--reset',
+                                     '--db', 'footlight_condenser_example_test', '--pgport', '5433'])
+        self.assertEqual(0, exit_code)
+        command = process.call_args.args[0]
+        self.assertEqual(['bash', 'script/run_local_tests.sh', '--reset', '--db',
+                          'footlight_condenser_example_test', '--pgport', '5433', '--'], command[:8])
+        self.assertEqual(runner.FOCUSED, command[8:])
+
+    def test_normal_execution_does_not_forward_reset(self):
+        with patch.object(runner.subprocess, 'run') as process:
+            process.return_value.returncode = 0
+            self.assertEqual(0, runner.main(['--tier', 'focused']))
+        command = process.call_args.args[0]
+        self.assertNotIn('--reset', command)
+        self.assertEqual(['bash', 'script/run_local_tests.sh', '--'], command[:3])
+        self.assertEqual(runner.FOCUSED, command[3:])
+
+    def test_plan_only_cannot_reset_database(self):
+        with patch.object(runner.subprocess, 'run') as process:
+            self.assertEqual(0, runner.main(['--tier', 'focused', '--reset', '--plan-only']))
+            process.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()
