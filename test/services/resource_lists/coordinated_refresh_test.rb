@@ -636,6 +636,28 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
         .find_by!(properties: { label: "Webpage URL List" }).cache).sort
   end
 
+  test "ordinary Event refresh completion does not requeue lifecycle reconciliation" do
+    @website.update!(resource_list_language_mode: "single", auto_pair_events: false)
+    capture(fr: %w[a], en: [])
+    probe({ ["fr", "a"] => ["2027-01-01T20:00:00-05:00"] })
+    run = refresh
+    assert_equal "imported", run.status
+    assert_equal true, run.details["historical_classification_complete"]
+
+    event = @website.webpages.event_pages.find_by!(url: event_url("fr", "a"))
+    event.update!(resource_list_refresh_requested_at: Time.current,
+      resource_list_extraction_digest: "event-source-fingerprint")
+    ResourceLists::DiscoveryConfiguration.stubs(:event_extraction_digest).returns("event-source-fingerprint")
+    Distillator::RefreshRunner.expects(:call).once.returns([])
+    Distillator::WebpageRemovalCandidate.stubs(:call).returns(
+      Distillator::WebpageRemovalCandidate::Result.new(delete: false, reason: :no_delete))
+    CoordinatedResourceListRefreshJob.expects(:perform_later).never
+
+    RefreshWebpageJob.perform_now(event.id)
+    assert event.reload.resource_list_refreshed_at >= event.resource_list_refresh_requested_at
+    assert_equal run.id, @website.resource_list_refresh_runs.order(id: :desc).first.id
+  end
+
   test "a new independent probe retries an old Event extraction pending receipt" do
     @website.update!(resource_list_language_mode: "single", auto_pair_events: false)
     url = event_url("fr", "a")
