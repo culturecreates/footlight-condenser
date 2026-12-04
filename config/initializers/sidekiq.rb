@@ -8,7 +8,8 @@ Sidekiq.configure_server do |config|
   config.on(:quiet) { quiet = true }
   config.on(:beat) do
     now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    if !quiet && now >= next_sweep_at
+    # Do not spawn Async jobs inside a separately launched Sidekiq process.
+    if !quiet && Rails.application.config.active_job.queue_adapter == :sidekiq && now >= next_sweep_at
       Rails.application.executor.wrap do
         job = Distillator::TransitionBatchReconcileJob.perform_later
         next_sweep_at = now + 60 if job
