@@ -97,6 +97,10 @@ module ResourceLists
       @digest = @snapshot.to_h.fetch("configuration_digest")
       raise Invalid, "ResourceList configuration changed" unless DiscoveryConfiguration.digest(@website) == @digest
       unless %w[complete_capture no_event_discovery].include?(@snapshot.status)
+        # Keep the existing independent acquisition guarantee on partial XML
+        # captures. Never use an incomplete inventory to authorize exclusion.
+        acquire_webpages unless @reconcile_run_id
+        @held.merge!(Array(@acquired_urls).index_with { "Incomplete inventory; webpage acquisition continues independently" })
         raise Invalid, "Incomplete ResourceList collection: #{@snapshot.errors.join(', ')}"
       end
       # Save the verified capture *before* the first bounded probe batch.
