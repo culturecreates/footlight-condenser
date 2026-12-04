@@ -1,0 +1,54 @@
+{
+  "tested_source_commit": "f8c4541b37b9de472542e2fa77b3297c2c783210",
+  "base_commit": "9ba9bd300b7427030a7ca2a58811d9a104347c68",
+  "full": {
+    "commit": "f8c4541b37b9de472542e2fa77b3297c2c783210",
+    "app_test_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exit": 0,
+    "tests": 3453,
+    "assertions": 21901,
+    "failures": [],
+    "skips": [
+      "DslContractTest#test_real_world_ticket_extraction_pipeline_preserves_semantics"
+    ],
+    "wall_seconds": 311.234853,
+    "test_run_seconds": 304.008046,
+    "bootstrap_guard_report_seconds": 7.226807,
+    "setup_seconds": null,
+    "setup_timing_samples": 0,
+    "definition_context": "complete normal suite; only execution is filtered"
+  },
+  "cluster": {
+    "commit": "f8c4541b37b9de472542e2fa77b3297c2c783210",
+    "app_test_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exit": 0,
+    "tests": 165,
+    "assertions": 1027,
+    "failures": [],
+    "skips": [],
+    "wall_seconds": 25.842139,
+    "test_run_seconds": 20.335031,
+    "bootstrap_guard_report_seconds": 5.507108,
+    "setup_seconds": null,
+    "setup_timing_samples": 0,
+    "definition_context": "complete normal suite; only execution is filtered"
+  },
+  "removed_test_ids": [],
+  "added_test_ids": [
+    "ResourceLists::CoordinatedRefreshTest#test_late_established_owner_conflict_rolls_back_publication_while_preserving_reviewed_values_and_acquired_work"
+  ],
+  "remaining_cases_checked": 3452,
+  "per_case_assertion_losses": [],
+  "faults": [
+    {
+      "id": "F09",
+      "verdict": "detected",
+      "detected_by": [
+        "ResourceLists::CoordinatedRefreshTest#test_late_established_owner_conflict_rolls_back_publication_while_preserving_reviewed_values_and_acquired_work"
+      ]
+    }
+  ],
+  "all_sources_restored": true,
+  "source_application_diff_from_base": "",
+  "publication_cleanup": "Held; neither original EventSeries test nor its fixture changed."
+}
