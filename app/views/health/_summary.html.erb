@@ -33,6 +33,22 @@
       </ol>
     </section>
   <% end %>
+  <% if !webpage && (cleanup = Health::HistoricalCleanup.call(website: website)) %>
+    <section class="health-traffic-item health-traffic--<%= cleanup[:state] %>" id="historical-cleanup-status" aria-label="Historical cleanup status">
+      <strong>Historical cleanup · <%= cleanup[:headline] %></strong>
+      <span><%= cleanup[:detail] %></span>
+      <span>Latest import excluded <strong><%= cleanup[:excluded_from_latest_import] %></strong> confirmed-past source URLs;
+        backlog checks archived <strong><%= cleanup[:archived_since_import] %></strong> pages since that import;
+        <strong><%= cleanup[:confirmed_receipts] %></strong> past-event exclusion receipts are retained.
+        <% unless cleanup[:remaining_eligible].nil? %>
+          <%= cleanup[:remaining_eligible] %> pages were still eligible after the last batch; this is not the total unresolved historical inventory.
+        <% end %>
+      </span>
+      <% if cleanup[:state] == "caution" %>
+        <%= link_to "Inspect Event discovery", website_path(website, anchor: "resource-list-refresh") %>
+      <% end %>
+    </section>
+  <% end %>
   <% paired = assessment.dig(:dimensions, "consistency", :metrics, :bilingual_current_identities_paired) %>
   <% if paired.to_i.positive? %>
     <p class="health-evidence">Saved EN/FR identities linked: <strong><%= paired %></strong> current pairs.
