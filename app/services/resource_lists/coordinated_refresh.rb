@@ -304,9 +304,12 @@ module ResourceLists
           end
           @fresh_probe_count += 1
           raise Invalid, "Unconfirmed Event Dates" unless %w[dated undated].include?(evidence.status)
-          @website.resource_list_date_evidences.find_or_initialize_by(url: candidate.discovered_url, language: candidate.language)
-            .update!(configuration_digest: @digest, status: evidence.status, dates: evidence.dates,
-              evidence: evidence.evidence.to_h.merge(classification_run_id: @run.id), checked_at: Time.current)
+          row = @website.resource_list_date_evidences.find_or_initialize_by(
+            url: candidate.discovered_url, language: candidate.language)
+          row.update!(configuration_digest: @digest, status: evidence.status, dates: evidence.dates,
+            evidence: evidence.evidence.to_h.merge(classification_run_id: @run.id), checked_at: Time.current)
+          # Transactional validation compares exactly what was persisted.
+          evidence = row.result
         end
         if evidence.status == "unavailable"
           @held[candidate.discovered_url] = evidence.evidence.with_indifferent_access[:issue] || "Dates extraction unavailable"
