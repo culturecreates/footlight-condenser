@@ -1,5 +1,8 @@
 # Documentation map for targeted agent work
 
+For interrupted test-architecture work, read the concise
+[recovery ledger](qa/phase3/recovery-ledger.md) before rerunning experiments.
+
 For the frozen branch/PR inventory, tested rehearsal and policy decisions,
 read [the December 2 consolidation audit](branch-consolidation-audit-2026-12-02.md).
 
