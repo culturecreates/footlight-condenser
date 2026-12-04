@@ -1,0 +1,278 @@
+{
+  "schema_version": 1,
+  "inventory_commit": "be9deb208b8226a069fc60b729432710ff049f2a",
+  "clusters": [
+    {
+      "id": "T",
+      "name": "Transport, cache and pacing",
+      "contract": "An admitted actual request returns qualified evidence or a structured failure while retaining safe last-good content and request identity.",
+      "scenarios": [
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14",
+        "S22",
+        "S29"
+      ],
+      "consumers": [
+        "D",
+        "E",
+        "I",
+        "H",
+        "P",
+        "O",
+        "Q"
+      ],
+      "workflow_files": [
+        "test/integration/wringer_contract_distillator_test.rb",
+        "test/integration/resource_list_cache_reentrancy_test.rb",
+        "test/integration/distillator_render_js_export_test.rb",
+        "test/integration/distillator_json_post_export_test.rb",
+        "test/jobs/adaptive_refresh_test.rb"
+      ],
+      "path_patterns": [
+        "app/services/distillator/(fetch|native|cache|pacing|render|wringer|url_safety|page_evidence|phantomjs)",
+        "app/controllers/wringer",
+        "app/services/monitoring/blocked"
+      ]
+    },
+    {
+      "id": "D",
+      "name": "ResourceList discovery",
+      "contract": "The existing DSL produces the ordered eligible inventory; pagination completion and partial evidence remain explicit.",
+      "scenarios": [
+        "S01",
+        "S02",
+        "S16"
+      ],
+      "consumers": [
+        "E",
+        "I",
+        "H",
+        "P",
+        "O",
+        "Q"
+      ],
+      "workflow_files": [
+        "test/services/resource_lists/dynamic_discovery_test.rb",
+        "test/services/resource_lists/coordinated_refresh_test.rb"
+      ],
+      "path_patterns": [
+        "app/services/resource_lists/(discovery|dynamic|pagination|configured|numbered|offset|ajax|algolia|labeled|short_page|observed_url)"
+      ]
+    },
+    {
+      "id": "E",
+      "name": "Extraction and reviewed Statements",
+      "contract": "Selected DSL execution preserves accumulation, aborts atomically and keeps reviewed values authoritative while producing typed Dates, Prices and Locations.",
+      "scenarios": [
+        "S15",
+        "S17",
+        "S18"
+      ],
+      "consumers": [
+        "I",
+        "H",
+        "P",
+        "O",
+        "Q"
+      ],
+      "workflow_files": [
+        "test/integration/statements_helper_scrape_integration_test.rb",
+        "test/integration/distillator_manual_link_export_test.rb",
+        "test/integration/distillator_refresh_then_export_test.rb"
+      ],
+      "path_patterns": [
+        "app/services/dsl/",
+        "app/helpers/statements_helper.rb",
+        "app/services/statements/",
+        "app/services/resource_lists/saved_event_dates",
+        "app/helpers/linked_data"
+      ]
+    },
+    {
+      "id": "I",
+      "name": "Acquisition and bilingual identity",
+      "contract": "Eligible webpages progress independently; correspondence can merge identities only with supported authority and no ownership or reviewed-value conflict.",
+      "scenarios": [
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S24"
+      ],
+      "consumers": [
+        "E",
+        "P",
+        "O",
+        "Q"
+      ],
+      "workflow_files": [
+        "test/services/resource_lists/coordinated_refresh_test.rb",
+        "test/services/resource_lists/webpage_acquisition_test.rb",
+        "test/integration/stored_pairing_audit_test.rb"
+      ],
+      "path_patterns": [
+        "app/services/resource_lists/(coordinated|pair|keyed|reviewed|stored|diagnostic|independent_language|language_refresh)",
+        "app/models/pairing_review"
+      ]
+    },
+    {
+      "id": "H",
+      "name": "Historical lifecycle and recovery",
+      "contract": "Only current positive evidence excludes past Events; uncertainty, reviewed future Dates and retryable receipts preserve recoverability.",
+      "scenarios": [
+        "S08",
+        "S09"
+      ],
+      "consumers": [
+        "I",
+        "P",
+        "O",
+        "Q"
+      ],
+      "workflow_files": [
+        "test/services/resource_lists/coordinated_refresh_test.rb",
+        "test/services/resource_lists/historical_backlog_sweep_test.rb"
+      ],
+      "path_patterns": [
+        "app/services/resource_lists/historical",
+        "app/services/resource_lists/event_dates_probe",
+        "app/models/resource_list_exclusion"
+      ]
+    },
+    {
+      "id": "P",
+      "name": "Publication and completion",
+      "contract": "Only resolved eligible Events publish with preserved RDF semantics, after actual refresh completion and without partial unsafe identity publication.",
+      "scenarios": [
+        "S19",
+        "S20",
+        "S21",
+        "S30"
+      ],
+      "consumers": [
+        "O",
+        "Q"
+      ],
+      "workflow_files": [
+        "test/integration/distillator_refresh_then_export_test.rb",
+        "test/services/resource_lists/webpage_acquisition_test.rb",
+        "test/jobs/consolidated_refresh_completion_test.rb",
+        "test/services/distillator/export_invariance_test.rb"
+      ],
+      "path_patterns": [
+        "app/services/(jsonld|export|rdf_loader|local_graph)",
+        "app/queries/events/",
+        "app/jobs/",
+        "app/models/distillator/refresh",
+        "app/controllers/events_controller"
+      ]
+    },
+    {
+      "id": "O",
+      "name": "Operations and Health",
+      "contract": "Operators see scoped evidence and save intended configuration without converting unknown state into verified source or Event health.",
+      "scenarios": [
+        "S25",
+        "S26",
+        "S27",
+        "S28"
+      ],
+      "consumers": [
+        "Q"
+      ],
+      "workflow_files": [
+        "test/controllers/health_controller_test.rb",
+        "test/controllers/statements_controller_test.rb",
+        "test/controllers/websites_controller_test.rb",
+        "test/integration/harmonized_ui_inventory_test.rb"
+      ],
+      "path_patterns": [
+        "app/services/health/",
+        "app/controllers/",
+        "app/views/",
+        "app/helpers/",
+        "app/presenters/",
+        "app/queries/"
+      ]
+    },
+    {
+      "id": "Q",
+      "name": "Migration and release qualification",
+      "contract": "Legacy/native/Shadow changes, copies, schema evolution and frozen replay retain data identities and report unavailable acceptance evidence honestly.",
+      "scenarios": [
+        "S23",
+        "S31",
+        "S32"
+      ],
+      "consumers": [],
+      "workflow_files": [
+        "test/integration/distillator_rollout_rollback_test.rb",
+        "test/integration/distillator_transition_copy_test.rb",
+        "test/services/distillator/databus_replay_test.rb",
+        "test/services/resource_lists/danse_danse_virgin_copy_lifecycle_test.rb"
+      ],
+      "path_patterns": [
+        "app/services/distillator/(transition|rollout|migration|databus|qa_)",
+        "app/services/websites/create_test_copy",
+        "app/services/resource_lists/(qa_|offline|replay)"
+      ]
+    }
+  ],
+  "full_pipeline_patterns": [
+    "^db/",
+    "^config/",
+    "^Gemfile",
+    "^Rakefile$",
+    "^test/",
+    "^script/run_local_tests",
+    "^script/support/",
+    "^\\.github/",
+    "^app/models/(website|webpage|statement|source|property|rdfs_class)\\.rb$",
+    "^app/services/dsl/",
+    "^app/helpers/statements_helper\\.rb$",
+    "^app/services/jsonld_generator\\.rb$"
+  ],
+  "external_gates": [
+    "JavaScript 42-test suite and browser contracts remain separately required.",
+    "Private PdA/Cogeco and frozen published RDF replay must run for release/migration qualification; synthetic cluster passes cannot replace them.",
+    "Known invalid-Dates publication contract and existing ticket-extraction skip remain explicit unresolved obligations."
+  ],
+  "leaf_parent_files": {
+    "test/services/distillator/wringer_url_key_test.rb": [
+      "test/integration/wringer_contract_distillator_test.rb"
+    ],
+    "test/services/distillator/fetch_cache_write_race_test.rb": [
+      "test/integration/resource_list_cache_reentrancy_test.rb"
+    ],
+    "test/services/resource_lists/saved_event_dates_test.rb": [
+      "test/services/resource_lists/coordinated_refresh_test.rb"
+    ],
+    "test/services/resource_lists/historical_exclusion_test.rb": [
+      "test/services/resource_lists/coordinated_refresh_test.rb"
+    ]
+  },
+  "reviewed_leaf_rules": [
+    {
+      "pattern": "^app/services/health/configuration_readiness[.]rb$",
+      "nodes": [
+        "S25",
+        "S28",
+        "S23"
+      ],
+      "reason": "Read-only readiness affects Health and operator displays, with copy/qualification checks; every observed caller is also retained."
+    },
+    {
+      "pattern": "^app/services/distillator/cache_index_query[.]rb$",
+      "nodes": [
+        "S29",
+        "S28",
+        "S23"
+      ],
+      "reason": "Operational cache query does not change fetching; retain query/UI/qualification nodes and every observed caller."
+    }
+  ]
+}

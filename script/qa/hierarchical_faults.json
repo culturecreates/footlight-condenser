@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "c64746f7c2bb9dd3d9909bcb172604b22b85a319",
+  "faults": [
+    {
+      "id": "F01",
+      "behavior": "Preserve requested URL fragments",
+      "scenario": "S12",
+      "file": "app/services/distillator/wringer_url_key.rb",
+      "before": "if include_fragment? && uri.fragment",
+      "after": "if false && uri.fragment",
+      "tests": [
+        "test/services/distillator/wringer_url_key_test.rb",
+        "test/integration/wringer_contract_distillator_test.rb"
+      ]
+    },
+    {
+      "id": "F02",
+      "behavior": "Preserve legacy scheme injection",
+      "scenario": "S12",
+      "file": "app/services/distillator/wringer_url_key.rb",
+      "before": "\"http://#{value}\"",
+      "after": "\"https://#{value}\"",
+      "tests": [
+        "test/services/distillator/wringer_url_key_test.rb",
+        "test/integration/wringer_contract_distillator_test.rb"
+      ]
+    },
+    {
+      "id": "F03",
+      "behavior": "Preserve query identity",
+      "scenario": "S12",
+      "file": "app/services/distillator/wringer_url_key.rb",
+      "before": "if uri.query",
+      "after": "if false && uri.query",
+      "tests": [
+        "test/services/distillator/wringer_url_key_test.rb",
+        "test/integration/wringer_contract_distillator_test.rb"
+      ]
+    },
+    {
+      "id": "F04",
+      "behavior": "Decode legacy URLs exactly once",
+      "scenario": "S14",
+      "file": "app/services/distillator/wringer_url_key.rb",
+      "before": "value = CGI.unescape(value) if legacy_decode",
+      "after": "value = CGI.unescape(CGI.unescape(value)) if legacy_decode",
+      "tests": [
+        "test/services/distillator/wringer_url_key_test.rb",
+        "test/integration/wringer_contract_distillator_test.rb"
+      ]
+    },
+    {
+      "id": "F05",
+      "behavior": "Missing Dates require positive historical evidence",
+      "scenario": "S09",
+      "file": "app/services/resource_lists/historical_exclusion.rb",
+      "before": "return false unless marker == \"site_past_event_marker\"",
+      "after": "return false unless true # controlled missing-marker fault",
+      "tests": [
+        "test/services/resource_lists/historical_exclusion_test.rb",
+        "test/services/resource_lists/coordinated_refresh_test.rb"
+      ]
+    },
+    {
+      "id": "F06",
+      "behavior": "Keep duplicate performance occurrences in Date fingerprints",
+      "scenario": "S17",
+      "file": "app/services/resource_lists/saved_event_dates.rb",
+      "before": "dates = values.sort",
+      "after": "dates = values.uniq.sort",
+      "tests": [
+        "test/services/resource_lists/saved_event_dates_test.rb",
+        "test/services/resource_lists/coordinated_refresh_test.rb"
+      ]
+    },
+    {
+      "id": "F07",
+      "behavior": "Retry the persistence collision without another fetch",
+      "scenario": "S12",
+      "file": "app/services/distillator/fetch_cache_store.rb",
+      "before": "raise unless collision && (attempts += 1) == 1",
+      "after": "raise unless false && collision && (attempts += 1) == 1",
+      "tests": [
+        "test/services/distillator/fetch_cache_write_race_test.rb",
+        "test/integration/resource_list_cache_reentrancy_test.rb"
+      ]
+    },
+    {
+      "id": "F08",
+      "behavior": "Isolate native Shadow redirect evidence",
+      "scenario": "S14",
+      "file": "app/services/distillator/fetch_service.rb",
+      "before": "        agent.history.clear",
+      "after": "        nil # controlled prior-history contamination fault",
+      "tests": [
+        "test/services/distillator/fetch_service_test.rb",
+        "test/integration/resource_list_cache_reentrancy_test.rb"
+      ]
+    },
+    {
+      "id": "F09",
+      "behavior": "Reject conflicting established RDF identities",
+      "scenario": "S06",
+      "file": "app/services/resource_lists/reviewed_import_manifest.rb",
+      "before": "if established.map { |key| identity(key) }.uniq.size > 1",
+      "after": "if false # controlled ownership conflict fault",
+      "tests": [
+        "test/integration/stored_pairing_audit_test.rb",
+        "test/services/resource_lists/coordinated_refresh_test.rb",
+        "test/contracts/hierarchical_ownership_probe.rb"
+      ]
+    },
+    {
+      "id": "F10",
+      "behavior": "Acquire available Event URLs before incomplete pairing/discovery holds",
+      "scenario": "S03",
+      "file": "app/services/resource_lists/coordinated_refresh.rb",
+      "before": "acquire_webpages unless @reconcile_run_id",
+      "after": "acquire_webpages if !@reconcile_run_id && @snapshot.status == \"complete_capture\"",
+      "tests": [
+        "test/services/resource_lists/webpage_acquisition_test.rb",
+        "test/services/resource_lists/coordinated_refresh_test.rb"
+      ]
+    },
+    {
+      "id": "F11",
+      "behavior": "Never refresh a manually reviewed Statement",
+      "scenario": "S06",
+      "file": "app/helpers/statements_helper.rb",
+      "before": "    if stat.manual?",
+      "after": "    if false && stat.manual?",
+      "tests": [
+        "test/helpers/statements_helper_refresh_test.rb",
+        "test/controllers/statements_controller_test.rb"
+      ]
+    },
+    {
+      "id": "F12",
+      "behavior": "Provisional RDF identities remain unpublished",
+      "scenario": "S19",
+      "file": "app/models/webpage.rb",
+      "before": "scope :resolved_identity, -> { where(resource_list_identity_pending: false) }",
+      "after": "scope :resolved_identity, -> { all }",
+      "tests": [
+        "test/services/resource_lists/webpage_acquisition_test.rb",
+        "test/controllers/events_controller_test.rb",
+        "test/models/webpage_test.rb"
+      ]
+    },
+    {
+      "id": "F13",
+      "behavior": "Apply cache hint filtering before pagination",
+      "scenario": "S29",
+      "file": "app/services/distillator/cache_index_query.rb",
+      "before": "if filters[:hint].present?",
+      "after": "if false && filters[:hint].present?",
+      "tests": [
+        "test/services/distillator/cache_index_query_test.rb"
+      ]
+    },
+    {
+      "id": "F14",
+      "behavior": "Build subevents for multi-performance RDF",
+      "scenario": "S20",
+      "file": "app/services/jsonld_generator.rb",
+      "before": "  def self.make_event_series(local_graph, uri)",
+      "after": "  def self.make_event_series(local_graph, uri)\n    return local_graph # controlled missing-subevents fault",
+      "tests": [
+        "test/services/jsonld_generator_test.rb"
+      ]
+    },
+    {
+      "id": "F15",
+      "behavior": "Report untrusted challenge HTML in bilingual link evidence",
+      "scenario": "S05",
+      "file": "app/services/resource_lists/paired_event_link_audit.rb",
+      "before": "if page_evidence.flagged?",
+      "after": "if false && page_evidence.flagged?",
+      "tests": [
+        "test/services/resource_lists/paired_event_link_audit_test.rb"
+      ]
+    },
+    {
+      "id": "F16",
+      "behavior": "Render visible persisted trace after refresh redirect",
+      "scenario": "S28",
+      "file": "app/views/statements/show.html.erb",
+      "before": "<h3>Algorithm Trace</h3>",
+      "after": "<h3>Trace hidden by controlled fault</h3>",
+      "tests": [
+        "test/controllers/statements_controller_test.rb"
+      ]
+    }
+  ]
+}
