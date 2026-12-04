@@ -121,7 +121,12 @@ module ResourceLists
         @comparison = PairingComparison.for_audit(website: @website, audit: @audit)
         raise Invalid, "Invalid reconciliation inputs: #{@comparison.errors.join(', ')}" if @comparison&.status == "invalid_records"
       end
+      initially_excluded = @excluded.keys
       validate_date_presence
+      # A bilingual conflict can revoke an earlier per-language historical
+      # exclusion. The released URL must still enter normal extraction even
+      # though its full refresh was intentionally skipped in the first pass.
+      acquire_webpages if @website.exclude_past_events? && (initially_excluded - @excluded.keys).any?
       groups = import_groups(candidates)
       annotate_reconciliation
       # All network/DSL work precedes the database transaction. No partially
