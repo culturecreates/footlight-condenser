@@ -17,9 +17,18 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     @site.update_columns(seedurl: "placedesarts-com", exclude_past_events: true)
     get website_path(@site)
     assert_response :success
-    assert_select "#historical-cleanup-status.health-traffic--caution", text: /verified discovery is needed|Awaiting initial/
+    assert_select "#historical-cleanup-status.health-traffic--neutral", text: /Awaiting initial verified discovery/
+    assert_select "#historical-cleanup-status a", count: 0
+
+    # A missing schedule is actionable; an enabled schedule should not ask
+    # operators to repeatedly trigger discovery just to start cleanup.
+    @site.update_columns(schedule_every_days: nil, schedule_time: nil, last_refresh: nil)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#historical-cleanup-status.health-traffic--caution", text: /A verified discovery is needed/
     assert_select "#historical-cleanup-status a", text: /Inspect Event discovery/
 
+    @site.update_columns(schedule_every_days: 1, schedule_time: Time.current, last_refresh: Time.current)
     run = health_inventory([@page.url])
     run.update!(details: run.details.merge("excluded_urls" => [@page.url],
       "historical_backlog_progress" => { "status" => "scheduled", "batch" => 1,
