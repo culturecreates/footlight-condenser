@@ -290,9 +290,9 @@ module ResourceLists
           raise DatesPending if probe_budget_exhausted?
           begin
             evidence = probe_historical_dates(candidate)
-          rescue QaFetchPacer::Stopped => error
-            # A rate limit, denied access or QA request cap stops the entire
-            # acceptance refresh before the ResourceList import transaction.
+          rescue QaFetchPacer::Stopped, EventDatesProbe::Blocked => error
+            # A rate limit, publisher denial or QA request cap stops the
+            # entire acceptance refresh before any ResourceList publication.
             raise Invalid, error.message
           rescue StandardError => error
             @held[candidate.discovered_url] = error.is_a?(Invalid) ? error.message : "Dates extraction unavailable (#{error.class.name})"
