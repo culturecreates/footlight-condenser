@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "command": "python3 -m unittest discover -s test/scripts -p '*_test.py'",
+  "tests": 48,
+  "new_harness_tests": 22,
+  "failures": 0,
+  "errors": 0,
+  "python": "3.12.16",
+  "source_sha256": {
+    "script/qa/shadow_checkpoint.py": "59246e0dd68e41afdc15a13c54b549da0e6c072f45e4b7737e306463d02479b5",
+    "test/contracts/shadow_timing.rb": "6d17c327520050f63d9cb4028026d776b76697600d1f18fb0df147cc45db6540",
+    "test/scripts/shadow_checkpoint_test.py": "3cfdb4cf12a80488b69de6fbc342f5edc368217db65f7371c642d6f0a047cd0e"
+  },
+  "scope": "Independent tooling tests with temporary Git repositories and synthetic subprocess reporters; no Rails or source-website experiment executed.",
+  "guards_verified": [
+    "changed commit/source/configuration rejected",
+    "corrupted artifacts rejected",
+    "interrupted step quarantined",
+    "completed step reused",
+    "new definitions force unfiltered discovery",
+    "mutation restored on exception",
+    "boot/reporter failures do not count as detections",
+    "assertion loss and missed faults fail comparison"
+  ]
+}
