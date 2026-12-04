@@ -43,3 +43,26 @@ may differ from the 3,440-test PdA QA integration branch.
 
 This is a trial: do not treat it as proven until an actual Actions run
 finishes successfully. Do not merge the trial PR or deploy automatically.
+
+## First trial result and correction
+
+Trial tag `ci/manual-rails/trial-1` ran commit `92215b9`:
+[GitHub Actions run #47448000684](https://github.com/culturecreates/footlight-condenser/actions/runs/47448000684).
+The isolated PostgreSQL and guarded test runner both worked. Rails executed
+3,377 tests, with 505 errors and three failures. All 505 errors were
+`color_theme.js` missing from the asset pipeline; the three inventory
+failures expected a separate `main` reference tree in
+`../master/footlight-condenser`.
+
+The second trial adds Node 26 / Yarn 1.22.22 asset generation and a
+**read-only checkout of main as a test fixture**. It does not execute tests
+against main, modify main, or deploy anything. These corrections have not
+yet passed an actual Actions run.
+
+To trigger the corrected workflow, use the **new commit** and a fresh tag:
+
+```bash
+git fetch origin ci/manual-staging-rails-20261204
+git tag ci/manual-rails/trial-2 origin/ci/manual-staging-rails-20261204
+git push origin refs/tags/ci/manual-rails/trial-2
+```

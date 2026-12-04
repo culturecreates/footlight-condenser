@@ -43,6 +43,21 @@ jobs:
           git rev-parse HEAD | tee tmp/ci/source-commit.txt
           printf '%s\n' "$GITHUB_REF" > tmp/ci/manual-trigger-ref.txt
 
+      # The inventory audit compares the staging source tree with a read-only
+      # snapshot of production 'main'. We do NOT run tests on main.
+      - name: Check out production reference tree (read-only fixture)
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: master/footlight-condenser
+          persist-credentials: false
+
+      - name: Expose expected legacy reference path
+        run: |
+          test -f master/footlight-condenser/test/controllers/webpages_controller_test.rb
+          ln -s "$PWD/master" ../master
+          test -f ../master/footlight-condenser/test/controllers/webpages_controller_test.rb
+
       - name: Install PostgreSQL client headers
         run: |
           sudo apt-get update
@@ -52,6 +67,21 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+
+      # JS assets are generated (not tracked). Missing assets caused 505
+      # ActionView errors in the first CI run; build them before Rails tests.
+      - name: Install Node 26 and build application assets
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Build JavaScript assets
+        run: |
+          npm install --global yarn@1.22.22
+          yarn install --frozen-lockfile --non-interactive
+          yarn build
+          test -s app/assets/builds/color_theme.js
+          test -s app/assets/builds/application.js
 
       # Reuses the existing pacing-regression PostgreSQL 17 isolation pattern.
       # No services or credentials are pointed at staging or production.
