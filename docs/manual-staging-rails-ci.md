@@ -41,8 +41,8 @@ separate test obligations. Test output, the exact source SHA and the exit
 code are uploaded as a short-retention GitHub artifact. Expected test counts
 may differ from the 3,440-test PdA QA integration branch.
 
-This is a trial: do not treat it as proven until an actual Actions run
-finishes successfully. Do not merge the trial PR or deploy automatically.
+The manual trial was validated by the successful second Actions run below.
+Merge this change only into `harden-dsl-reliability` after review; no deployment.
 
 ## First trial result and correction
 
@@ -56,8 +56,7 @@ failures expected a separate `main` reference tree in
 
 The second trial adds Node 26 / Yarn 1.22.22 asset generation and a
 **read-only checkout of main as a test fixture**. It does not execute tests
-against main, modify main, or deploy anything. These corrections have not
-yet passed an actual Actions run.
+against main, modify main, or deploy anything. These corrections passed the second Actions run.
 
 To trigger the corrected workflow, use the **new commit** and a fresh tag:
 
@@ -66,3 +65,7 @@ git fetch origin ci/manual-staging-rails-20261204
 git tag ci/manual-rails/trial-2 origin/ci/manual-staging-rails-20261204
 git push origin refs/tags/ci/manual-rails/trial-2
 ```
+
+## Verified result
+
+[Trial 2 run #47448896037](https://github.com/culturecreates/footlight-condenser/actions/runs/47448896037) executed commit `84ae3c5c21a04750145785a334a9c36be2e1dae7` successfully: **3,377 runs, 21,482 assertions, 0 failures, 0 errors, 1 skip**, with 91.63% line and 74.45% branch coverage. All CI setup and cleanup steps succeeded. The corrected workflow is identical; this documentation update does not change CI execution or Rails code.
