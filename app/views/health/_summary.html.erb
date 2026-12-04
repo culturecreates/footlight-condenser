@@ -1,5 +1,6 @@
 <% latest = HealthDiagnosticRun.for_scope(website, webpage).order(id: :desc).first %>
 <% completed = HealthDiagnosticRun.for_scope(website, webpage).where(status: "completed").order(id: :desc).first %>
+<% detail_view = local_assigns.fetch(:detail_view, false) %>
 <section class="website-show-section health-summary" id="<%= webpage ? 'event-health' : 'website-health' %>" aria-label="<%= webpage ? 'Event health' : 'Website health' %>">
   <h2><%= webpage ? "Event health" : "Website Health" %></h2>
   <% traffic = health_traffic_state(assessment) %>
@@ -54,7 +55,7 @@
     <p class="health-evidence">Saved EN/FR identities linked: <strong><%= paired %></strong> current pairs.
       Independent Date parity is a separate verification.</p>
   <% end %>
-  <% if (hazard = assessment[:findings].first) %>
+  <% if !detail_view && (hazard = assessment[:findings].first) %>
     <p class="health-hazard health-hazard--<%= hazard[:sign] %>"><strong><%= health_state_label(hazard[:sign]) %>:</strong> <%= hazard[:reason] %>
       <% if hazard[:denominator] %><span>(<%= hazard[:affected] %>/<%= hazard[:denominator] %> <%= hazard[:unit] %>)</span><% end %></p>
   <% end %>
@@ -80,8 +81,10 @@
   <p class="health-evidence">Saved scope inspected: <%= assessment.dig(:confidence, :inspected_webpages) || "Unknown" %>/<%= assessment.dig(:confidence, :scope_webpages) || "Unknown" %> webpages.
     Assessment calculated <time datetime="<%= assessment[:as_of] %>"><%= assessment[:as_of] %></time>.
     These are saved webpage counts, not a source catalogue completeness percentage.</p>
-  <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %> ·
-    <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %></p>
+  <% unless detail_view %>
+    <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %> ·
+      <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %></p>
+  <% end %>
   <% action_label = latest&.status == "running" ? "Check worker and retry if interrupted" : latest&.status == "queued" ? "Retry queued diagnostic" : "Run saved-evidence diagnostic" %>
   <%= button_to action_label, health_path_for(website, webpage), method: :post %>
   <p>No network requests, Statement refresh, identity changes, repair or publication.</p>

@@ -44,6 +44,29 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#historical-cleanup-status", count: 0
   end
 
+  test "detail Health page has no self-navigation or duplicated Statement drill-down" do
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    statements = statements_path(seedurl: @site.seedurl)
+
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "a[href='#{website_health_path(@site)}']", count: 0
+    assert_select "a[href='#{statements}']", count: 1
+    assert_select "#website-health .health-hazard", count: 0
+    assert_select "#health-findings details.health-hazard", minimum: 1
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health a[href='#{website_health_path(@site)}']", count: 1
+
+    get webpage_health_path(@page)
+    assert_response :success
+    assert_select "a[href='#{webpage_health_path(@page)}']", count: 0
+    get webpage_path(@page)
+    assert_response :success
+    assert_select "#event-health a[href='#{webpage_health_path(@page)}']", count: 1
+  end
+
   test "site and Event entry points expose the same five definitions with explicit scopes" do
     get website_path(@site)
     assert_response :success

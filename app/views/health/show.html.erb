@@ -1,8 +1,8 @@
 <h1><%= @health_webpage ? "Event" : "Website" %> health evidence — <%= @health_website.name %></h1>
 <p><%= link_to "Back to website", website_path(@health_website) %>
   <% if @health_webpage %> · <%= link_to "Event webpage and Statements", webpage_path(@health_webpage) %><% end %>
-  · <%= link_to "Refresh diagnostic status", health_path_for(@health_website, @health_webpage, run_id: @selected_diagnostic&.id) %></p>
-<%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage %>
+</p>
+<%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
 <% if @selected_diagnostic %>
   <section id="health-diagnostic-result">
     <h2>Diagnostic #<%= @selected_diagnostic.id %> · <%= @selected_diagnostic.status.humanize %></h2>
@@ -31,5 +31,8 @@
       <ul><% finding[:links].each do |link| %><li><%= link_to link[:label], link[:path] %></li><% end %></ul>
     </details>
   <% end %>
-  <p><%= @assessment[:next_diagnostic][:reason] %> <%= link_to @assessment[:next_diagnostic][:label], @assessment[:next_diagnostic][:path] %></p>
+  <p><%= @assessment[:next_diagnostic][:reason] %>
+    <% unless @assessment[:next_diagnostic][:path] == health_path_for(@health_website, @health_webpage) %>
+      <%= link_to @assessment[:next_diagnostic][:label], @assessment[:next_diagnostic][:path] %>
+    <% end %></p>
 </section>
