@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "c64746f7c2bb9dd3d9909bcb172604b22b85a319",
+  "faults": [
+    {
+      "id": "F13", "behavior": "Apply cache hint filtering before pagination", "scenario": "S29",
+      "file": "app/services/distillator/cache_index_query.rb",
+      "before": "if filters[:hint].present?", "after": "if false && filters[:hint].present?",
+      "tests": ["test/services/distillator/cache_index_query_test.rb"]
+    },
+    {
+      "id": "F14", "behavior": "Build subevents for multi-performance RDF", "scenario": "S20",
+      "file": "app/services/jsonld_generator.rb",
+      "before": "  def self.make_event_series(local_graph, uri)", "after": "  def self.make_event_series(local_graph, uri)\n    return local_graph # controlled missing-subevents fault",
+      "tests": ["test/services/jsonld_generator_test.rb"]
+    },
+    {
+      "id": "F15", "behavior": "Report untrusted challenge HTML in bilingual link evidence", "scenario": "S05",
+      "file": "app/services/resource_lists/paired_event_link_audit.rb",
+      "before": "if page_evidence.flagged?", "after": "if false && page_evidence.flagged?",
+      "tests": ["test/services/resource_lists/paired_event_link_audit_test.rb"]
+    },
+    {
+      "id": "F16", "behavior": "Render visible persisted trace after refresh redirect", "scenario": "S28",
+      "file": "app/views/statements/show.html.erb",
+      "before": "<h3>Algorithm Trace</h3>", "after": "<h3>Trace hidden by controlled fault</h3>",
+      "tests": ["test/controllers/statements_controller_test.rb"]
+    }
+  ]
+}

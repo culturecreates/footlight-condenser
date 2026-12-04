@@ -1,0 +1,62 @@
+{
+  "runtime_tests": 3452,
+  "runtime_files": 335,
+  "all_tests_have_structural_bodies": true,
+  "mapping_basis": {
+    "path_rule": 3364,
+    "workflow_name_rule": 88
+  },
+  "scenario_counts": {
+    "S01": 63,
+    "S02": 188,
+    "S03": 4,
+    "S04": 31,
+    "S05": 72,
+    "S06": 11,
+    "S07": 3,
+    "S08": 19,
+    "S09": 13,
+    "S10": 62,
+    "S11": 134,
+    "S12": 26,
+    "S13": 16,
+    "S14": 581,
+    "S15": 158,
+    "S16": 314,
+    "S17": 36,
+    "S18": 59,
+    "S19": 20,
+    "S20": 127,
+    "S21": 5,
+    "S22": 55,
+    "S23": 41,
+    "S24": 43,
+    "S25": 51,
+    "S26": 37,
+    "S27": 507,
+    "S28": 254,
+    "S29": 217,
+    "S30": 87,
+    "S31": 137,
+    "S32": 81
+  },
+  "structural_overlap_groups": 9,
+  "cross_file_identical_body_groups": 1,
+  "migration_hold_tests": 759,
+  "limitations": [
+    "Path/name mapping is triage, not manually certified per-assertion subsumption.",
+    "Same generated body with different parameters is not a duplicate scenario.",
+    "JavaScript, browser, private-data and opt-in requirements contracts are outside the 3452 count and remain protected."
+  ],
+  "static_non_browser_test_files": 343,
+  "runnable_empty_files": [
+    "test/models/jsonld_output_test.rb",
+    "test/models/message_test.rb",
+    "test/models/property_test.rb",
+    "test/models/rdfs_class_test.rb",
+    "test/models/search_exception_test.rb",
+    "test/models/source_test.rb",
+    "test/services/export_artsdata_integration_test.rb",
+    "test/services/export_artsdata_task_test.rb"
+  ]
+}

@@ -1,0 +1,290 @@
+[
+  {
+    "id": "S01",
+    "behavior": "Extract ordered Event URLs through existing DSL",
+    "distinct_failure_conditions": "Format independence, exact URLs/order, no invented collection configuration",
+    "workflow_example": "test/services/resource_lists/dynamic_discovery_test.rb",
+    "targeted_example": "test/services/resource_lists/saved_dsl_replay_test.rb",
+    "decision": "Review semantic overlap; preserve XML/HTML/JSON and nested fetch boundaries",
+    "mapped_tests": 63
+  },
+  {
+    "id": "S02",
+    "behavior": "Capture complete paginated inventories",
+    "distinct_failure_conditions": "Repeated filters, encoded query syntax, observed shards, budgets, terminal proofs",
+    "workflow_example": "test/services/resource_lists/dynamic_discovery_test.rb",
+    "targeted_example": "test/services/resource_lists/numbered_page_query_test.rb",
+    "decision": "Retain platform/query/terminal failure partitions until separately fault-tested",
+    "mapped_tests": 188
+  },
+  {
+    "id": "S03",
+    "behavior": "Acquire before correspondence is resolved",
+    "distinct_failure_conditions": "Partial inventory, interrupted extraction, equal-Date collisions, unrelated progress",
+    "workflow_example": "test/services/resource_lists/webpage_acquisition_test.rb",
+    "targeted_example": "test/services/resource_lists/coordinated_refresh_test.rb",
+    "decision": "Retain acquisition independence and no-refetch reconciliation",
+    "mapped_tests": 4
+  },
+  {
+    "id": "S04",
+    "behavior": "Propose natural correspondence without authorizing merges",
+    "distinct_failure_conditions": "Shifted order, overlap, missing counterparts, positional ambiguity",
+    "workflow_example": "test/services/resource_lists/coordinated_refresh_test.rb",
+    "targeted_example": "test/services/resource_lists/pairing_comparison_test.rb",
+    "decision": "Retain natural proposal versus correspondence distinction",
+    "mapped_tests": 31
+  },
+  {
+    "id": "S05",
+    "behavior": "Use explicit keys and publisher-backed correspondence",
+    "distinct_failure_conditions": "Key collision, unpair decisions, disjoint keys, declared alternates",
+    "workflow_example": "test/services/resource_lists/coordinated_refresh_test.rb",
+    "targeted_example": "test/services/resource_lists/keyed_calendar_review_test.rb",
+    "decision": "Review happy-path duplication; retain authority/conflict variants",
+    "mapped_tests": 72
+  },
+  {
+    "id": "S06",
+    "behavior": "Protect RDF owners and reviewed Statements",
+    "distinct_failure_conditions": "Cross-site owner, conflicting established identities, manual selections, transaction rechecks",
+    "workflow_example": "test/integration/stored_pairing_audit_test.rb",
+    "targeted_example": "test/helpers/statements_helper_refresh_test.rb",
+    "decision": "Retain identity and manual protection at independent consumers",
+    "mapped_tests": 11
+  },
+  {
+    "id": "S07",
+    "behavior": "Reverse one/two language modes safely",
+    "distinct_failure_conditions": "FR/EN default changes, retained inactive pages, ownership and Statement stability",
+    "workflow_example": "test/services/resource_lists/coordinated_refresh_test.rb",
+    "targeted_example": "test/services/resource_lists/language_refresh_parity_test.rb",
+    "decision": "Migration hold: keep lifecycle and language-specific selection tests",
+    "mapped_tests": 3
+  },
+  {
+    "id": "S08",
+    "behavior": "Exclude only independently confirmed historical Events",
+    "distinct_failure_conditions": "Publisher marker, archive/receipt reversibility, expiry and future recovery",
+    "workflow_example": "test/services/resource_lists/coordinated_refresh_test.rb",
+    "targeted_example": "test/services/resource_lists/historical_exclusion_test.rb",
+    "decision": "Happy marker overlaps; retain receipt persistence/recovery boundaries",
+    "mapped_tests": 19
+  },
+  {
+    "id": "S09",
+    "behavior": "Keep missing or uncertain Dates out of permanent exclusions",
+    "distinct_failure_conditions": "No Dates, failed probes, ambiguous reviewed Dates, future evidence, archive clusters",
+    "workflow_example": "test/services/resource_lists/coordinated_refresh_test.rb",
+    "targeted_example": "test/services/resource_lists/event_dates_probe_test.rb",
+    "decision": "Retain negative historical classification conditions",
+    "mapped_tests": 13
+  },
+  {
+    "id": "S10",
+    "behavior": "Admit only safe network requests and redirects",
+    "distinct_failure_conditions": "Private hops, URL normalization, unsupported schemes, SSRF and response guard",
+    "workflow_example": "test/integration/resource_list_cache_reentrancy_test.rb",
+    "targeted_example": "test/services/distillator/fetch_guard_test.rb",
+    "decision": "Retain wire-level guard tests independent of mocked workflow transport",
+    "mapped_tests": 62
+  },
+  {
+    "id": "S11",
+    "behavior": "Keep last-good data through failed fetches",
+    "distinct_failure_conditions": "404 retained body, 503, content challenge, force/freshness, abort-without-write",
+    "workflow_example": "test/integration/wringer_contract_distillator_test.rb",
+    "targeted_example": "test/services/distillator/fetch_cache_store_test.rb",
+    "decision": "Review happy cache-hit overlaps; retain failure/profile/last-good semantics",
+    "mapped_tests": 134
+  },
+  {
+    "id": "S12",
+    "behavior": "Preserve cache identity and collision safety",
+    "distinct_failure_conditions": "URL keys, fragments, one decode, nested writes, model and database races",
+    "workflow_example": "test/integration/resource_list_cache_reentrancy_test.rb",
+    "targeted_example": "test/services/distillator/fetch_cache_write_race_test.rb",
+    "decision": "Two aggregate URL-key copies are retirement candidates; real races retained",
+    "mapped_tests": 26
+  },
+  {
+    "id": "S13",
+    "behavior": "Fetch rendered and JSON POST variants correctly",
+    "distinct_failure_conditions": "Renderer absence, JSON method/body, content profile and backend provenance",
+    "workflow_example": "test/integration/distillator_render_js_export_test.rb",
+    "targeted_example": "test/services/distillator/rendered_fetch_test.rb",
+    "decision": "Migration hold: separate rendering/POST/runtime paths",
+    "mapped_tests": 16
+  },
+  {
+    "id": "S14",
+    "behavior": "Compare backends and roll back safely",
+    "distinct_failure_conditions": "Legacy/native identity differences, Shadow history, failures and read-only rollback",
+    "workflow_example": "test/integration/distillator_rollout_rollback_test.rb",
+    "targeted_example": "test/services/distillator/fetch_service_test.rb",
+    "decision": "Migration hold; similar outputs are not evidence of shared implementations",
+    "mapped_tests": 581
+  },
+  {
+    "id": "S15",
+    "behavior": "Honor DSL abort and accumulation state",
+    "distinct_failure_conditions": "Nested arrays, atomic abort, conditional stop, thread/context reset",
+    "workflow_example": "test/integration/statements_helper_scrape_integration_test.rb",
+    "targeted_example": "test/services/dsl/production_accumulation_contract_test.rb",
+    "decision": "Retain production/differential contracts until old path is formally retired",
+    "mapped_tests": 158
+  },
+  {
+    "id": "S16",
+    "behavior": "Execute selected DSL/library definitions faithfully",
+    "distinct_failure_conditions": "Selectors, URL steps, library shortcuts, placeholders and safe nested operations",
+    "workflow_example": "test/integration/statements_helper_scrape_integration_test.rb",
+    "targeted_example": "test/services/dsl/library_expander_test.rb",
+    "decision": "Review helper duplication only after caller and DSL boundary comparison",
+    "mapped_tests": 314
+  },
+  {
+    "id": "S17",
+    "behavior": "Compare independently saved Date evidence",
+    "distinct_failure_conditions": "ISO validity, no guessed zone, performance multisets and duplicate occurrences",
+    "workflow_example": "test/services/resource_lists/coordinated_refresh_test.rb",
+    "targeted_example": "test/services/resource_lists/saved_event_dates_test.rb",
+    "decision": "Retain duplicate/invalid Date fingerprint tests",
+    "mapped_tests": 36
+  },
+  {
+    "id": "S18",
+    "behavior": "Reconcile Price and Location with production policy",
+    "distinct_failure_conditions": "Confirmed match=true, Search Exceptions, geography, local lookup, price variants",
+    "workflow_example": "test/integration/distillator_manual_link_export_test.rb",
+    "targeted_example": "test/helpers/place_selection_policy_test.rb",
+    "decision": "Retain confirmed/unconfirmed/geographical partitions",
+    "mapped_tests": 59
+  },
+  {
+    "id": "S19",
+    "behavior": "Publish only eligible resolved Events/Series",
+    "distinct_failure_conditions": "Pending identity suppression, required fields, optional values, EventSeries safety",
+    "workflow_example": "test/services/resource_lists/webpage_acquisition_test.rb",
+    "targeted_example": "test/services/event_series_export_safety_test.rb",
+    "decision": "Retain pending-owner and Series failure tests; invalid-Dates policy remains open",
+    "mapped_tests": 20
+  },
+  {
+    "id": "S20",
+    "behavior": "Preserve exported RDF semantics",
+    "distinct_failure_conditions": "RDF identities, graph isomorphism, subevents, language tags, offers, locations",
+    "workflow_example": "test/integration/distillator_refresh_then_export_test.rb",
+    "targeted_example": "test/services/distillator/export_invariance_test.rb",
+    "decision": "Retain frozen golden, production-equivalent and semantic-baseline guards",
+    "mapped_tests": 127
+  },
+  {
+    "id": "S21",
+    "behavior": "Wait for actual refresh completion before export",
+    "distinct_failure_conditions": "Descendant jobs, failed/suspended work, completion versus scheduling timestamps",
+    "workflow_example": "test/jobs/consolidated_refresh_completion_test.rb",
+    "targeted_example": "test/jobs/adaptive_refresh_test.rb",
+    "decision": "Retain completion/retry/export gating",
+    "mapped_tests": 5
+  },
+  {
+    "id": "S22",
+    "behavior": "Pace actual requests across workers",
+    "distinct_failure_conditions": "Redirect admission, shared slots, Retry-After, cache hits, logical retry URL",
+    "workflow_example": "test/jobs/adaptive_refresh_test.rb",
+    "targeted_example": "test/services/distillator/pacing/transport_test.rb",
+    "decision": "Retain concurrency/wire-admission tests; mocked jobs do not subsume them",
+    "mapped_tests": 55
+  },
+  {
+    "id": "S23",
+    "behavior": "Migrate schemas and copies without identity loss",
+    "distinct_failure_conditions": "Production-only columns, test-copy isolation, upgrade/rollback and repair",
+    "workflow_example": "test/integration/distillator_transition_copy_test.rb",
+    "targeted_example": "test/services/distillator/staging_rollout_repair_test.rb",
+    "decision": "Migration hold until actual upgrade and published parity acceptance",
+    "mapped_tests": 41
+  },
+  {
+    "id": "S24",
+    "behavior": "Review diagnostics without granting import authority",
+    "distinct_failure_conditions": "Saved previews, operator decisions, stale manifests and invalid inputs",
+    "workflow_example": "test/integration/stored_pairing_audit_test.rb",
+    "targeted_example": "test/services/resource_lists/diagnostic_pairing_preview_test.rb",
+    "decision": "Review preview overlap; keep decision journal/admission differences",
+    "mapped_tests": 43
+  },
+  {
+    "id": "S25",
+    "behavior": "Assess Website health from qualified evidence",
+    "distinct_failure_conditions": "Configuration readiness, saved versus independent inventory, source scope/freshness",
+    "workflow_example": "test/controllers/health_controller_test.rb",
+    "targeted_example": "test/services/health/configuration_readiness_test.rb",
+    "decision": "Retain configuration/evidence provenance versus actual source validity",
+    "mapped_tests": 51
+  },
+  {
+    "id": "S26",
+    "behavior": "Assess Event and Statement health without inventing history",
+    "distinct_failure_conditions": "Logical bilingual resources, current/historical cohorts, invalid/unknown evidence",
+    "workflow_example": "test/controllers/health_controller_test.rb",
+    "targeted_example": "test/services/health/pda_saved_evidence_safety_test.rb",
+    "decision": "Retain read-only and unknown-versus-failed semantics",
+    "mapped_tests": 37
+  },
+  {
+    "id": "S27",
+    "behavior": "Maintain operator configuration and data selections",
+    "distinct_failure_conditions": "Website/Source/Statement CRUD, validation and selection persistence",
+    "workflow_example": "test/controllers/websites_controller_test.rb",
+    "targeted_example": "test/models/statement_test.rb",
+    "decision": "Provisional broad bucket: manually review independent CRUD/validation conditions",
+    "mapped_tests": 507
+  },
+  {
+    "id": "S28",
+    "behavior": "Keep routes API/UI and access contracts usable",
+    "distinct_failure_conditions": "Response shape, auth, navigation, filters, pagination, accessible actions",
+    "workflow_example": "test/controllers/events_controller_test.rb",
+    "targeted_example": "test/queries/events/index_query_test.rb",
+    "decision": "Review repeated rendering setup; preserve endpoint-specific contracts",
+    "mapped_tests": 254
+  },
+  {
+    "id": "S29",
+    "behavior": "Inspect and maintain cache operational evidence",
+    "distinct_failure_conditions": "Cache index, comparison, diagnostics, freshness/provenance and UI actions",
+    "workflow_example": "test/controllers/distillator/cache_controller_test.rb",
+    "targeted_example": "test/services/distillator/cache_compare_test.rb",
+    "decision": "Review duplicated view assertions without removing stored-evidence cases",
+    "mapped_tests": 217
+  },
+  {
+    "id": "S30",
+    "behavior": "Resume interrupted jobs idempotently",
+    "distinct_failure_conditions": "Advisory locks, repeated imports, interrupted receipts and no partial publication",
+    "workflow_example": "test/jobs/refresh_website_job_test.rb",
+    "targeted_example": "test/services/resource_lists/coordinated_refresh_test.rb",
+    "decision": "Retain locks/retries and crash recovery distinct from successful refresh",
+    "mapped_tests": 87
+  },
+  {
+    "id": "S31",
+    "behavior": "Replay frozen QA evidence without live side effects",
+    "distinct_failure_conditions": "Private snapshots, replay completeness, held/provisional identities, QA isolation",
+    "workflow_example": "test/services/resource_lists/danse_danse_virgin_copy_lifecycle_test.rb",
+    "targeted_example": "test/services/resource_lists/offline_cached_page_audit_test.rb",
+    "decision": "Migration/data hold: synthetic pass is not published real-data parity",
+    "mapped_tests": 137
+  },
+  {
+    "id": "S32",
+    "behavior": "Keep test boot schema and documentation guards trustworthy",
+    "distinct_failure_conditions": "Disposable database checks, migration readiness, environment and fixture hygiene",
+    "workflow_example": "test/scripts/run_local_tests_test.rb",
+    "targeted_example": "test/foreign_key_ordered_fixtures_test.rb",
+    "decision": "Retain test-environment safety; never trade it for fewer tests",
+    "mapped_tests": 81
+  }
+]

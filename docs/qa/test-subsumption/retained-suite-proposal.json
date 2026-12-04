@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "c64746f7c2bb9dd3d9909bcb172604b22b85a319",
+  "scope": "full previously executed non-browser Rails suite",
+  "runtime_test_count": 3452,
+  "proposed_retained_count": 3446,
+  "exclude_test_ids": [
+    "Distillator::CacheIndexQueryTest#test_applies_ruby-derived_hint_filtering_before_pagination",
+    "Distillator::WringerUrlKeyTest#test_uri_key_exact_outputs_match_rollout_contract_cases",
+    "JsonldGeneratorTest#test_convert_multiple_locations_to_subEvents",
+    "ResourceLists::PairedEventLinkAuditTest#test_challenge_response_cannot_verify_the_pairing",
+    "StatementsControllerTest#test_show_retrieves_trace_after_redirect_and_keeps_session_trace",
+    "WringerContractDistillatorTest#test_wringer_url-key_contract_exact_cases_match_legacy_outputs"
+  ],
+  "disposition": "proposal_only_no_tests_deleted",
+  "restriction": "Fault experiments are sampled evidence, not proof of a globally minimal suite. All other tests remain retained."
+}
