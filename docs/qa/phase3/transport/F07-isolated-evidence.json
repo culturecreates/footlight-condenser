@@ -1,0 +1,86 @@
+{
+  "original": [
+    {
+      "exit": 0,
+      "tests": [
+        {
+          "id": "Distillator::FetchCacheWriteRaceTest#test_a_nested_successful_write_is_retained_when_the_outer_attempt_fails",
+          "assertions": 8,
+          "seconds": 0.1185562860000573,
+          "outcome": "pass",
+          "failure_classes": []
+        }
+      ]
+    },
+    {
+      "exit": 1,
+      "tests": [
+        {
+          "id": "Distillator::FetchCacheWriteRaceTest#test_a_validation-time_uniqueness_collision_also_retries_against_the_committed_winner",
+          "assertions": 0,
+          "seconds": 0.160141018999866,
+          "outcome": "error",
+          "failure_classes": [
+            "Minitest::UnexpectedError"
+          ]
+        }
+      ]
+    },
+    {
+      "exit": 1,
+      "tests": [
+        {
+          "id": "Distillator::FetchCacheWriteRaceTest#test_concurrent_cache_misses_retry_the_unique-index_collision_without_refetching",
+          "assertions": 0,
+          "seconds": 0.12636095900006694,
+          "outcome": "error",
+          "failure_classes": [
+            "Minitest::UnexpectedError"
+          ]
+        }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "exit": 0,
+      "tests": [
+        {
+          "id": "Distillator::FetchCacheWriteRaceTest#test_a_nested_successful_write_is_retained_when_the_outer_attempt_fails",
+          "assertions": 8,
+          "seconds": 0.13081097099984618,
+          "outcome": "pass",
+          "failure_classes": []
+        }
+      ]
+    },
+    {
+      "exit": 1,
+      "tests": [
+        {
+          "id": "Distillator::FetchCacheWriteRaceTest#test_a_validation-time_uniqueness_collision_also_retries_against_the_committed_winner",
+          "assertions": 0,
+          "seconds": 0.12705512600018665,
+          "outcome": "error",
+          "failure_classes": [
+            "Minitest::UnexpectedError"
+          ]
+        }
+      ]
+    },
+    {
+      "exit": 1,
+      "tests": [
+        {
+          "id": "Distillator::FetchCacheWriteRaceTest#test_concurrent_cache_misses_retry_the_unique-index_collision_without_refetching",
+          "assertions": 0,
+          "seconds": 0.12071627799991802,
+          "outcome": "error",
+          "failure_classes": [
+            "Minitest::UnexpectedError"
+          ]
+        }
+      ]
+    }
+  ]
+}
