@@ -149,6 +149,20 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal "danger", report.dig(:dimensions, "reliability", :state)
   end
 
+  test "a failure from obsolete discovery settings remains recorded but is not a live Health danger" do
+    page = health_event(1)
+    good = health_inventory([page.url])
+    failed = @site.resource_list_refresh_runs.create!(status: "failed", completed_at: Time.current,
+      details: { "snapshot" => { "configuration_digest" => "old" } })
+    report = assess
+
+    assert_equal failed.id, report.dig(:dimensions, "reliability", :metrics, :latest_attempt_id)
+    assert_equal good.id, report.dig(:dimensions, "reliability", :metrics, :last_success_id)
+    assert_equal true, report.dig(:dimensions, "reliability", :metrics, :latest_attempt_obsolete)
+    refute report[:findings].any? { |finding| finding[:code] == "latest_collection_failed" }
+    assert_equal "unverified", report.dig(:dimensions, "reliability", :state)
+  end
+
   test "old configuration and partial samples remain unverified rather than healthy" do
     pages = 10.times.map { |i| health_event(i) }
     health_inventory(pages.map(&:url), digest: "old-configuration")
