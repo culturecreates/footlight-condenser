@@ -687,6 +687,21 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal run.id, @website.resource_list_refresh_runs.order(id: :desc).first.id
   end
 
+  test "publisher refusal aborts classification before queuing full extraction" do
+    @website.update!(resource_list_language_mode: "single", auto_pair_events: false)
+    capture(fr: %w[a], en: [])
+    ResourceLists::EventDatesProbe.expects(:call).once.raises(
+      ResourceLists::EventDatesProbe::Blocked, "Publisher refused independent Dates probing (HTTP 429)")
+
+    assert_raises(ResourceLists::CoordinatedRefresh::Invalid) do
+      ResourceLists::CoordinatedRefresh.call(website: @website)
+    end
+    assert_empty @website.resource_list_exclusions
+    assert_empty @website.webpages.event_pages
+    assert_equal "failed", @website.resource_list_refresh_runs.last.status
+    assert_empty enqueued_jobs.select { |job| job[:job] == RefreshWebpageJob }
+  end
+
   test "a new independent probe retries an old Event extraction pending receipt" do
     @website.update!(resource_list_language_mode: "single", auto_pair_events: false)
     url = event_url("fr", "a")
