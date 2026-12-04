@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "c64746f7c2bb9dd3d9909bcb172604b22b85a319",
+  "faults": [
+    {
+      "id": "F09", "behavior": "Reject conflicting established RDF identities", "scenario": "S06",
+      "file": "app/services/resource_lists/reviewed_import_manifest.rb",
+      "before": "if established.map { |key| identity(key) }.uniq.size > 1", "after": "if false # controlled ownership conflict fault",
+      "tests": ["test/integration/stored_pairing_audit_test.rb", "test/services/resource_lists/coordinated_refresh_test.rb"]
+    },
+    {
+      "id": "F10", "behavior": "Acquire available Event URLs before incomplete pairing/discovery holds", "scenario": "S03",
+      "file": "app/services/resource_lists/coordinated_refresh.rb",
+      "before": "acquire_webpages unless @reconcile_run_id", "after": "acquire_webpages if !@reconcile_run_id && @snapshot.status == \"complete_capture\"",
+      "tests": ["test/services/resource_lists/webpage_acquisition_test.rb", "test/services/resource_lists/coordinated_refresh_test.rb"]
+    },
+    {
+      "id": "F11", "behavior": "Never refresh a manually reviewed Statement", "scenario": "S06",
+      "file": "app/helpers/statements_helper.rb",
+      "before": "    if stat.manual?", "after": "    if false && stat.manual?",
+      "tests": ["test/helpers/statements_helper_refresh_test.rb", "test/controllers/statements_controller_test.rb"]
+    },
+    {
+      "id": "F12", "behavior": "Provisional RDF identities remain unpublished", "scenario": "S19",
+      "file": "app/models/webpage.rb",
+      "before": "scope :resolved_identity, -> { where(resource_list_identity_pending: false) }", "after": "scope :resolved_identity, -> { all }",
+      "tests": ["test/services/resource_lists/webpage_acquisition_test.rb", "test/controllers/events_controller_test.rb", "test/models/webpage_test.rb"]
+    }
+  ]
+}

@@ -19,3 +19,8 @@ Keep context small and preserve behavior. This Rails repository is migrating leg
 - Start with relevant focused tests; the README documents `DISABLE_SPRING=1 bin/rails test:distillator_fast` and the full suite. For release-sensitive or cross-cutting changes, run broader integration/contract tests before proposing a merge.
 - Report commands and results actually observed, relevant test coverage, remaining risks, and any checks not run. Never claim passing tests without evidence.
 - Do not merge a PR, deploy, or alter production/staging data unless explicitly asked. Keep secrets and private database contents out of logs and reports.
+
+## Test additions and consolidation
+- Before adding a test, identify the critical behavior and distinct failure condition, and check whether an existing higher-level scenario already verifies it. Extend that scenario when it exercises the same implementation path and data assumptions; add a separate test when it protects a distinct boundary or makes a failure otherwise unobservable.
+- Matching assertions or successful outputs do not prove subsumption. Compare inputs, setup, mocks, implementation paths and failure handling. Retain independent legacy/native/Shadow and frozen-data protections until migration acceptance permits retirement.
+- Propose removals with named retained tests and controlled-fault evidence. Do not delete tests merely because they are slow, share a source body, or increase the test count.

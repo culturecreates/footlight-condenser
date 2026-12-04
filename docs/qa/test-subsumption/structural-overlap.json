@@ -1,0 +1,114 @@
+[
+  {
+    "body_sha256": "0be6ebff6e7ff081db32c3152aeb3a08acf84d25635c1ad8ba694f7ea0c95709",
+    "test_ids": [
+      "Distillator::CacheIndexQueryTest#test_applies_ruby-derived_hint_filtering_before_pagination",
+      "Distillator::CacheIndexQueryTest#test_filters_by_hint_through_sql_without_loading_every_record"
+    ],
+    "source_locations": [
+      "test/services/distillator/cache_index_query_test.rb:113",
+      "test/services/distillator/cache_index_query_test.rb:143"
+    ],
+    "classification": "candidate_only_setup_and_parameter_context_not_compared"
+  },
+  {
+    "body_sha256": "25235bb80535ddd78927b020e237eaeed1bb1a4c2f7ca217d4b4b27f2bb6cfe2",
+    "test_ids": [
+      "Distillator::WringerUrlKeyTest#test_uri_key_exact_outputs_match_rollout_contract_cases",
+      "WringerContractDistillatorTest#test_wringer_url-key_contract_exact_cases_match_legacy_outputs"
+    ],
+    "source_locations": [
+      "test/integration/wringer_contract_distillator_test.rb:191",
+      "test/services/distillator/wringer_url_key_test.rb:85"
+    ],
+    "classification": "candidate_only_setup_and_parameter_context_not_compared"
+  },
+  {
+    "body_sha256": "6569cf11daa790b9ef6bfa1843f12a73f8f4183bec54c7284419575cdc15799a",
+    "test_ids": [
+      "Health::ConfigurationReadinessTest#test_automatic_pairing_independently_requires_EN_ResourceList_in_all_mode",
+      "Health::ConfigurationReadinessTest#test_automatic_pairing_independently_requires_EN_ResourceList_in_single_mode"
+    ],
+    "source_locations": [
+      "test/services/health/configuration_readiness_test.rb:34"
+    ],
+    "classification": "candidate_only_setup_and_parameter_context_not_compared"
+  },
+  {
+    "body_sha256": "2caeb01f384a2121c219918e79f75753f8ba0e0eeb0489bad4980cf155a1b75f",
+    "test_ids": [
+      "JsonldGeneratorTest#test_convert_multiple_locations_only_start_dates_to_subEvents",
+      "JsonldGeneratorTest#test_convert_multiple_locations_to_subEvents"
+    ],
+    "source_locations": [
+      "test/services/jsonld_generator_test.rb:100",
+      "test/services/jsonld_generator_test.rb:90"
+    ],
+    "classification": "candidate_only_setup_and_parameter_context_not_compared"
+  },
+  {
+    "body_sha256": "22a8f592c98c741e7aa29f1cbf134382e0a7475cf2a098b839cf130f21da334c",
+    "test_ids": [
+      "ResourceLists::PairedEventLinkAuditTest#test_challenge_response_cannot_verify_the_pairing",
+      "ResourceLists::PairedEventLinkAuditTest#test_challenge_without_HTML_language_remains_unverified_instead_of_crashing"
+    ],
+    "source_locations": [
+      "test/services/resource_lists/paired_event_link_audit_test.rb:45",
+      "test/services/resource_lists/paired_event_link_audit_test.rb:58"
+    ],
+    "classification": "candidate_only_setup_and_parameter_context_not_compared"
+  },
+  {
+    "body_sha256": "963eae490cc4b53bacd740642063d5be48ad24165ed6bf6764ec89ddb06f48fa",
+    "test_ids": [
+      "Statements::RefreshWebpageStatementsServiceTest#test_active_refresh_preserves_ok_reviewed_performers_while_refreshing_automatic_statements",
+      "Statements::RefreshWebpageStatementsServiceTest#test_active_refresh_preserves_updated_reviewed_performers_while_refreshing_automatic_statements",
+      "Statements::RefreshWebpageStatementsServiceTest#test_legacy_refresh_preserves_ok_reviewed_performers_while_refreshing_automatic_statements",
+      "Statements::RefreshWebpageStatementsServiceTest#test_legacy_refresh_preserves_updated_reviewed_performers_while_refreshing_automatic_statements",
+      "Statements::RefreshWebpageStatementsServiceTest#test_shadow_refresh_preserves_ok_reviewed_performers_while_refreshing_automatic_statements",
+      "Statements::RefreshWebpageStatementsServiceTest#test_shadow_refresh_preserves_updated_reviewed_performers_while_refreshing_automatic_statements"
+    ],
+    "source_locations": [
+      "test/services/statements/refresh_webpage_statements_service_test.rb:134"
+    ],
+    "classification": "candidate_only_setup_and_parameter_context_not_compared"
+  },
+  {
+    "body_sha256": "40c5466e566cd13a68a3e83e708dc8c118a60f9a25ea5ff75f0e850243cbae40",
+    "test_ids": [
+      "Statements::RefreshWebpageStatementsServiceTest#test_mixed_sources_share_one_page_fetch_during_forced_refresh",
+      "Statements::RefreshWebpageStatementsServiceTest#test_plain_sources_share_one_page_fetch_during_forced_refresh",
+      "Statements::RefreshWebpageStatementsServiceTest#test_rendered_sources_share_one_page_fetch_during_forced_refresh"
+    ],
+    "source_locations": [
+      "test/services/statements/refresh_webpage_statements_service_test.rb:201"
+    ],
+    "classification": "candidate_only_setup_and_parameter_context_not_compared"
+  },
+  {
+    "body_sha256": "8207c18f01270803cd373613c540e90d1038b1bca71a7a01406918f39034e036",
+    "test_ids": [
+      "StatementsControllerTest#test_always_trace_visibility_always_shows_trace",
+      "StatementsControllerTest#test_show_retrieves_trace_after_redirect_and_keeps_session_trace"
+    ],
+    "source_locations": [
+      "test/controllers/statements_controller_test.rb:1078",
+      "test/controllers/statements_controller_test.rb:1299"
+    ],
+    "classification": "candidate_only_setup_and_parameter_context_not_compared"
+  },
+  {
+    "body_sha256": "3b736da5b5347d69f019b2d6959d1877fa16a4493140d84a7a5c00fe9ca159fd",
+    "test_ids": [
+      "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_initial",
+      "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_missing",
+      "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_ok",
+      "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_problem",
+      "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_updated"
+    ],
+    "source_locations": [
+      "test/helpers/statements_helper_refresh_test.rb:41"
+    ],
+    "classification": "candidate_only_setup_and_parameter_context_not_compared"
+  }
+]

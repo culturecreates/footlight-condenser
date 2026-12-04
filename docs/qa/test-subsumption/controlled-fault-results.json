@@ -1,0 +1,570 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "c64746f7c2bb9dd3d9909bcb172604b22b85a319",
+  "fault_count": 16,
+  "detected_faults": 15,
+  "surviving_faults": [
+    "F09"
+  ],
+  "unique_baselined_test_ids": 409,
+  "control_runs": [
+    {
+      "group": "fault-run",
+      "phase": "baseline",
+      "tests": 123,
+      "assertions": 1057,
+      "skips": 0,
+      "exit": 0
+    },
+    {
+      "group": "fault-run",
+      "phase": "restored_control",
+      "tests": 123,
+      "assertions": 1057,
+      "skips": 0,
+      "exit": 0
+    },
+    {
+      "group": "workflow-fault-run",
+      "phase": "baseline",
+      "tests": 272,
+      "assertions": 2375,
+      "skips": 0,
+      "exit": 0
+    },
+    {
+      "group": "workflow-fault-run",
+      "phase": "restored_control",
+      "tests": 272,
+      "assertions": 2375,
+      "skips": 0,
+      "exit": 0
+    },
+    {
+      "group": "duplicate-fault-run",
+      "phase": "baseline",
+      "tests": 170,
+      "assertions": 1085,
+      "skips": 0,
+      "exit": 0
+    },
+    {
+      "group": "duplicate-fault-run",
+      "phase": "restored_control",
+      "tests": 170,
+      "assertions": 1085,
+      "skips": 0,
+      "exit": 0
+    }
+  ],
+  "faults": [
+    {
+      "id": "F01",
+      "scenario": "S12",
+      "behavior": "Preserve requested URL fragments",
+      "file": "app/services/distillator/wringer_url_key.rb",
+      "source_sha256": "76b5894ca67ffb2edea874fbd5fa2adaae9057f6478394390de26b8113b6d8d4",
+      "verdict": "detected",
+      "observed_test_count": 30,
+      "assertion_failures": 6,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "Distillator::WringerUrlKeyTest": {
+          "failure": 4,
+          "pass": 12
+        },
+        "WringerContractDistillatorTest": {
+          "pass": 12,
+          "failure": 2
+        }
+      },
+      "detected_by": [
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity",
+        "Distillator::WringerUrlKeyTest#test_uri_key_exact_outputs_match_rollout_contract_cases",
+        "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_include_fragment_is_string_true",
+        "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_requested_like_legacy_make_uri_key",
+        "WringerContractDistillatorTest#test_include_fragment_true_keeps_the_fragment_in_the_cache_key",
+        "WringerContractDistillatorTest#test_wringer_url-key_contract_exact_cases_match_legacy_outputs"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity",
+        "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_include_fragment_is_string_true",
+        "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_requested_like_legacy_make_uri_key",
+        "WringerContractDistillatorTest#test_include_fragment_true_keeps_the_fragment_in_the_cache_key"
+      ]
+    },
+    {
+      "id": "F02",
+      "scenario": "S12",
+      "behavior": "Preserve legacy scheme injection",
+      "file": "app/services/distillator/wringer_url_key.rb",
+      "source_sha256": "76b5894ca67ffb2edea874fbd5fa2adaae9057f6478394390de26b8113b6d8d4",
+      "verdict": "detected",
+      "observed_test_count": 30,
+      "assertion_failures": 6,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "Distillator::WringerUrlKeyTest": {
+          "pass": 12,
+          "failure": 4
+        },
+        "WringerContractDistillatorTest": {
+          "pass": 12,
+          "failure": 2
+        }
+      },
+      "detected_by": [
+        "Distillator::WringerUrlKeyTest#test_uri_key_exact_outputs_match_rollout_contract_cases",
+        "Distillator::WringerUrlKeyTest#test_uri_key_preserves_legacy_case-sensitive_scheme_quirk_for_uppercase_scheme_input",
+        "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_injects_http_like_legacy_make_uri_key",
+        "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_preserves_trailing_path_slash_like_legacy_make_uri_key",
+        "WringerContractDistillatorTest#test_wring_route_stores_cache_using_the_exact_wringer-compatible_key",
+        "WringerContractDistillatorTest#test_wringer_url-key_contract_exact_cases_match_legacy_outputs"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "Distillator::WringerUrlKeyTest#test_uri_key_preserves_legacy_case-sensitive_scheme_quirk_for_uppercase_scheme_input",
+        "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_injects_http_like_legacy_make_uri_key",
+        "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_preserves_trailing_path_slash_like_legacy_make_uri_key",
+        "WringerContractDistillatorTest#test_wring_route_stores_cache_using_the_exact_wringer-compatible_key"
+      ]
+    },
+    {
+      "id": "F03",
+      "scenario": "S12",
+      "behavior": "Preserve query identity",
+      "file": "app/services/distillator/wringer_url_key.rb",
+      "source_sha256": "76b5894ca67ffb2edea874fbd5fa2adaae9057f6478394390de26b8113b6d8d4",
+      "verdict": "detected",
+      "observed_test_count": 30,
+      "assertion_failures": 3,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "Distillator::WringerUrlKeyTest": {
+          "pass": 13,
+          "failure": 3
+        },
+        "WringerContractDistillatorTest": {
+          "pass": 14
+        }
+      },
+      "detected_by": [
+        "Distillator::WringerUrlKeyTest#test_legacy_Culture3R_input_matches_the_recorded_remote_Wringer_key_after_one_decode",
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity",
+        "Distillator::WringerUrlKeyTest#test_uri_key_preserves_query_like_legacy_make_uri_key"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "Distillator::WringerUrlKeyTest#test_legacy_Culture3R_input_matches_the_recorded_remote_Wringer_key_after_one_decode",
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity",
+        "Distillator::WringerUrlKeyTest#test_uri_key_preserves_query_like_legacy_make_uri_key"
+      ]
+    },
+    {
+      "id": "F04",
+      "scenario": "S14",
+      "behavior": "Decode legacy URLs exactly once",
+      "file": "app/services/distillator/wringer_url_key.rb",
+      "source_sha256": "76b5894ca67ffb2edea874fbd5fa2adaae9057f6478394390de26b8113b6d8d4",
+      "verdict": "detected",
+      "observed_test_count": 30,
+      "assertion_failures": 1,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "WringerContractDistillatorTest": {
+          "pass": 14
+        },
+        "Distillator::WringerUrlKeyTest": {
+          "pass": 15,
+          "failure": 1
+        }
+      },
+      "detected_by": [
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity"
+      ]
+    },
+    {
+      "id": "F05",
+      "scenario": "S09",
+      "behavior": "Missing Dates require positive historical evidence",
+      "file": "app/services/resource_lists/historical_exclusion.rb",
+      "source_sha256": "4e200a2ed0c5535e7c62d94d7e8b0f9f85c76c2314491f9842bc4d495e43924b",
+      "verdict": "detected",
+      "observed_test_count": 49,
+      "assertion_failures": 5,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "ResourceLists::CoordinatedRefreshTest": {
+          "pass": 44,
+          "failure": 3
+        },
+        "ResourceLists::HistoricalExclusionTest": {
+          "failure": 2
+        }
+      },
+      "detected_by": [
+        "ResourceLists::CoordinatedRefreshTest#test_cold_historical_exclusion,_warm_reuse,_deleted_URL_reappearance,_and_future_recovery",
+        "ResourceLists::CoordinatedRefreshTest#test_missing_Dates_and_identical_past_archive_dates_never_exclude_or_archive_pages",
+        "ResourceLists::CoordinatedRefreshTest#test_single_language_Date_holds_remain_visible_and_retryable_in_the_same_reconciliation_table",
+        "ResourceLists::HistoricalExclusionTest#test_historical_archiving_preserves_Statements_and_RDF_identity_and_keeps_a_reversible_receipt",
+        "ResourceLists::HistoricalExclusionTest#test_only_a_positive_publisher_marker_plus_past_or_empty_Dates_confirms_a_historical_Event"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "ResourceLists::CoordinatedRefreshTest#test_cold_historical_exclusion,_warm_reuse,_deleted_URL_reappearance,_and_future_recovery",
+        "ResourceLists::CoordinatedRefreshTest#test_missing_Dates_and_identical_past_archive_dates_never_exclude_or_archive_pages",
+        "ResourceLists::CoordinatedRefreshTest#test_single_language_Date_holds_remain_visible_and_retryable_in_the_same_reconciliation_table",
+        "ResourceLists::HistoricalExclusionTest#test_historical_archiving_preserves_Statements_and_RDF_identity_and_keeps_a_reversible_receipt",
+        "ResourceLists::HistoricalExclusionTest#test_only_a_positive_publisher_marker_plus_past_or_empty_Dates_confirms_a_historical_Event"
+      ]
+    },
+    {
+      "id": "F06",
+      "scenario": "S17",
+      "behavior": "Keep duplicate performance occurrences in Date fingerprints",
+      "file": "app/services/resource_lists/saved_event_dates.rb",
+      "source_sha256": "b3624ff876edb7a8c624c3d04a543f203ade129f8112fed8c73ce64310a07f43",
+      "verdict": "detected",
+      "observed_test_count": 51,
+      "assertion_failures": 1,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "SavedEventDatesTest": {
+          "pass": 3,
+          "failure": 1
+        },
+        "ResourceLists::CoordinatedRefreshTest": {
+          "pass": 47
+        }
+      },
+      "detected_by": [
+        "SavedEventDatesTest#test_complete_performance_multisets_retain_repeated_date_occurrences"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "SavedEventDatesTest#test_complete_performance_multisets_retain_repeated_date_occurrences"
+      ]
+    },
+    {
+      "id": "F07",
+      "scenario": "S12",
+      "behavior": "Retry the persistence collision without another fetch",
+      "file": "app/services/distillator/fetch_cache_store.rb",
+      "source_sha256": "a4071fe58573544318382b0957685c241d31211e93cd9d42baeb2a84e65dc736",
+      "verdict": "detected",
+      "observed_test_count": 10,
+      "assertion_failures": 0,
+      "behavior_errors": 3,
+      "suite_outcomes": {
+        "Distillator::FetchCacheWriteRaceTest": {
+          "pass": 3,
+          "error": 3
+        },
+        "ResourceListCacheReentrancyTest": {
+          "pass": 4
+        }
+      },
+      "detected_by": [
+        "Distillator::FetchCacheWriteRaceTest#test_a_concurrent_different_body_profile_remains_stored_but_is_not_served_after_a_failed_request",
+        "Distillator::FetchCacheWriteRaceTest#test_a_validation-time_uniqueness_collision_also_retries_against_the_committed_winner",
+        "Distillator::FetchCacheWriteRaceTest#test_concurrent_cache_misses_retry_the_unique-index_collision_without_refetching"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "Distillator::FetchCacheWriteRaceTest#test_a_concurrent_different_body_profile_remains_stored_but_is_not_served_after_a_failed_request",
+        "Distillator::FetchCacheWriteRaceTest#test_a_validation-time_uniqueness_collision_also_retries_against_the_committed_winner",
+        "Distillator::FetchCacheWriteRaceTest#test_concurrent_cache_misses_retry_the_unique-index_collision_without_refetching"
+      ]
+    },
+    {
+      "id": "F08",
+      "scenario": "S14",
+      "behavior": "Isolate native Shadow redirect evidence",
+      "file": "app/services/distillator/fetch_service.rb",
+      "source_sha256": "57a10e3d5eb7b1ef3e382affb90c6d1635f145e3717128cfd68871a2948f2bf2",
+      "verdict": "detected",
+      "observed_test_count": 34,
+      "assertion_failures": 1,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "Distillator::FetchServiceTest": {
+          "pass": 30
+        },
+        "ResourceListCacheReentrancyTest": {
+          "pass": 3,
+          "failure": 1
+        }
+      },
+      "detected_by": [
+        "ResourceListCacheReentrancyTest#test_Shadow_native_comparison_excludes_prior_localhost_history_but_retains_native_request_evidence"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "ResourceListCacheReentrancyTest#test_Shadow_native_comparison_excludes_prior_localhost_history_but_retains_native_request_evidence"
+      ]
+    },
+    {
+      "id": "F09",
+      "scenario": "S06",
+      "behavior": "Reject conflicting established RDF identities",
+      "file": "app/services/resource_lists/reviewed_import_manifest.rb",
+      "source_sha256": "7061380dbbc455cc25bded056616657431f9fde5a4f3f71b1e241fdac46333b3",
+      "verdict": "survived",
+      "observed_test_count": 93,
+      "assertion_failures": 0,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "ResourceLists::CoordinatedRefreshTest": {
+          "pass": 47
+        },
+        "StoredPairingAuditTest": {
+          "pass": 46
+        }
+      },
+      "detected_by": [],
+      "detected_by_proposed_retained_tests": []
+    },
+    {
+      "id": "F10",
+      "scenario": "S03",
+      "behavior": "Acquire available Event URLs before incomplete pairing/discovery holds",
+      "file": "app/services/resource_lists/coordinated_refresh.rb",
+      "source_sha256": "21b3b267574be8881ee37811e94a27d75c0cbef924401c9dd2cde6c477e21dc6",
+      "verdict": "detected",
+      "observed_test_count": 55,
+      "assertion_failures": 2,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "ResourceLists::CoordinatedRefreshTest": {
+          "pass": 47
+        },
+        "ResourceLists::WebpageAcquisitionTest": {
+          "pass": 6,
+          "failure": 2
+        }
+      },
+      "detected_by": [
+        "ResourceLists::WebpageAcquisitionTest#test_a_broken_URI_DSL_cannot_discard_successfully_extracted_Event_links",
+        "ResourceLists::WebpageAcquisitionTest#test_missing_counterparts_and_incomplete_list_fetches_never_block_the_available_webpages"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "ResourceLists::WebpageAcquisitionTest#test_a_broken_URI_DSL_cannot_discard_successfully_extracted_Event_links",
+        "ResourceLists::WebpageAcquisitionTest#test_missing_counterparts_and_incomplete_list_fetches_never_block_the_available_webpages"
+      ]
+    },
+    {
+      "id": "F11",
+      "scenario": "S06",
+      "behavior": "Never refresh a manually reviewed Statement",
+      "file": "app/helpers/statements_helper.rb",
+      "source_sha256": "d3596d2cfa405b08eb71e27385d5da74e0609e34d6c25f57a2255d2c85fa7f84",
+      "verdict": "detected",
+      "observed_test_count": 153,
+      "assertion_failures": 5,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "StatementsHelperRefreshTest": {
+          "pass": 39,
+          "failure": 5
+        },
+        "StatementsControllerTest": {
+          "pass": 109
+        }
+      },
+      "detected_by": [
+        "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_initial",
+        "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_missing",
+        "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_ok",
+        "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_problem",
+        "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_updated"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_initial",
+        "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_missing",
+        "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_ok",
+        "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_problem",
+        "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_updated"
+      ]
+    },
+    {
+      "id": "F12",
+      "scenario": "S19",
+      "behavior": "Provisional RDF identities remain unpublished",
+      "file": "app/models/webpage.rb",
+      "source_sha256": "822169fab8b367c3c4d3289ded2cc965730d7f01975f148d746121f1e187abf3",
+      "verdict": "detected",
+      "observed_test_count": 26,
+      "assertion_failures": 2,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "EventsControllerTest": {
+          "pass": 16
+        },
+        "WebpageTest": {
+          "pass": 2
+        },
+        "ResourceLists::WebpageAcquisitionTest": {
+          "pass": 6,
+          "failure": 2
+        }
+      },
+      "detected_by": [
+        "ResourceLists::WebpageAcquisitionTest#test_completed_partial_import_exports_only_resolved_owners_and_proposed_list_keys_cannot_promote_held_acquisitions",
+        "ResourceLists::WebpageAcquisitionTest#test_wrong_initial_order_and_equal_Date_collisions_retain_every_page_and_its_extracted_statements"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "ResourceLists::WebpageAcquisitionTest#test_completed_partial_import_exports_only_resolved_owners_and_proposed_list_keys_cannot_promote_held_acquisitions",
+        "ResourceLists::WebpageAcquisitionTest#test_wrong_initial_order_and_equal_Date_collisions_retain_every_page_and_its_extracted_statements"
+      ]
+    },
+    {
+      "id": "F13",
+      "scenario": "S29",
+      "behavior": "Apply cache hint filtering before pagination",
+      "file": "app/services/distillator/cache_index_query.rb",
+      "source_sha256": "b6f0ffc04bc275a0e2ef32ab91a62d7328b86205479b48363cde804261f9b0ea",
+      "verdict": "detected",
+      "observed_test_count": 13,
+      "assertion_failures": 3,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "Distillator::CacheIndexQueryTest": {
+          "failure": 3,
+          "pass": 10
+        }
+      },
+      "detected_by": [
+        "Distillator::CacheIndexQueryTest#test_applies_ruby-derived_hint_filtering_before_pagination",
+        "Distillator::CacheIndexQueryTest#test_combines_sql_and_ruby_filtering_before_pagination",
+        "Distillator::CacheIndexQueryTest#test_filters_by_hint_through_sql_without_loading_every_record"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "Distillator::CacheIndexQueryTest#test_combines_sql_and_ruby_filtering_before_pagination",
+        "Distillator::CacheIndexQueryTest#test_filters_by_hint_through_sql_without_loading_every_record"
+      ]
+    },
+    {
+      "id": "F14",
+      "scenario": "S20",
+      "behavior": "Build subevents for multi-performance RDF",
+      "file": "app/services/jsonld_generator.rb",
+      "source_sha256": "9925953e604c45a89cc3fdf9ff324d9e6403b3a996095c855952436322e8241b",
+      "verdict": "detected",
+      "observed_test_count": 37,
+      "assertion_failures": 7,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "JsonldGeneratorTest": {
+          "pass": 30,
+          "failure": 7
+        }
+      },
+      "detected_by": [
+        "JsonldGeneratorTest#test_convert_2_places_2_endDates_to_subEvents",
+        "JsonldGeneratorTest#test_convert_2_startDates_and_2_endDates_to_subEvents",
+        "JsonldGeneratorTest#test_convert_2_startDates_and_mismatched_endDates_to_subEvents",
+        "JsonldGeneratorTest#test_convert_2_startDates_on_same_day_to_subEvents",
+        "JsonldGeneratorTest#test_convert_multiple_locations_only_start_dates_to_subEvents",
+        "JsonldGeneratorTest#test_convert_multiple_locations_to_subEvents",
+        "JsonldGeneratorTest#test_convert_only_startDates_to_subEvents"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "JsonldGeneratorTest#test_convert_2_places_2_endDates_to_subEvents",
+        "JsonldGeneratorTest#test_convert_2_startDates_and_2_endDates_to_subEvents",
+        "JsonldGeneratorTest#test_convert_2_startDates_and_mismatched_endDates_to_subEvents",
+        "JsonldGeneratorTest#test_convert_2_startDates_on_same_day_to_subEvents",
+        "JsonldGeneratorTest#test_convert_multiple_locations_only_start_dates_to_subEvents",
+        "JsonldGeneratorTest#test_convert_only_startDates_to_subEvents"
+      ]
+    },
+    {
+      "id": "F15",
+      "scenario": "S05",
+      "behavior": "Report untrusted challenge HTML in bilingual link evidence",
+      "file": "app/services/resource_lists/paired_event_link_audit.rb",
+      "source_sha256": "40775b3477ceecf27c5c4cf69541339df181cbbfae4b647be075bf18f6a57457",
+      "verdict": "detected",
+      "observed_test_count": 11,
+      "assertion_failures": 2,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "ResourceLists::PairedEventLinkAuditTest": {
+          "pass": 9,
+          "failure": 2
+        }
+      },
+      "detected_by": [
+        "ResourceLists::PairedEventLinkAuditTest#test_challenge_response_cannot_verify_the_pairing",
+        "ResourceLists::PairedEventLinkAuditTest#test_challenge_without_HTML_language_remains_unverified_instead_of_crashing"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "ResourceLists::PairedEventLinkAuditTest#test_challenge_without_HTML_language_remains_unverified_instead_of_crashing"
+      ]
+    },
+    {
+      "id": "F16",
+      "scenario": "S28",
+      "behavior": "Render visible persisted trace after refresh redirect",
+      "file": "app/views/statements/show.html.erb",
+      "source_sha256": "63b26a6e18ced3d54f6470db6ad7ed8e9a40dd5677b5942bf81d92c909e81b08",
+      "verdict": "detected",
+      "observed_test_count": 109,
+      "assertion_failures": 11,
+      "behavior_errors": 0,
+      "suite_outcomes": {
+        "StatementsControllerTest": {
+          "pass": 98,
+          "failure": 11
+        }
+      },
+      "detected_by": [
+        "StatementsControllerTest#test_always_trace_visibility_always_shows_trace",
+        "StatementsControllerTest#test_defaults_trace_view_mode_to_trace_rendering_when_cookie_is_missing",
+        "StatementsControllerTest#test_error_+_auto_trace_visibility_shows_trace",
+        "StatementsControllerTest#test_error_and_trace_both_visible",
+        "StatementsControllerTest#test_error_is_not_swallowed_when_trace_is_present",
+        "StatementsControllerTest#test_error_step_is_always_visible_even_with_large_trace",
+        "StatementsControllerTest#test_error_with_trace_shows_alert_and_keeps_trace_rendering",
+        "StatementsControllerTest#test_refresh_+_show_uses_real_DSL_pipeline",
+        "StatementsControllerTest#test_show_retrieves_trace_after_redirect_and_keeps_session_trace",
+        "StatementsControllerTest#test_success_with_trace_shows_notice_and_trace_on_redirected_show_page",
+        "StatementsControllerTest#test_trace_displays_state_transitions_instead_of_table"
+      ],
+      "detected_by_proposed_retained_tests": [
+        "StatementsControllerTest#test_always_trace_visibility_always_shows_trace",
+        "StatementsControllerTest#test_defaults_trace_view_mode_to_trace_rendering_when_cookie_is_missing",
+        "StatementsControllerTest#test_error_+_auto_trace_visibility_shows_trace",
+        "StatementsControllerTest#test_error_and_trace_both_visible",
+        "StatementsControllerTest#test_error_is_not_swallowed_when_trace_is_present",
+        "StatementsControllerTest#test_error_step_is_always_visible_even_with_large_trace",
+        "StatementsControllerTest#test_error_with_trace_shows_alert_and_keeps_trace_rendering",
+        "StatementsControllerTest#test_refresh_+_show_uses_real_DSL_pipeline",
+        "StatementsControllerTest#test_success_with_trace_shows_notice_and_trace_on_redirected_show_page",
+        "StatementsControllerTest#test_trace_displays_state_transitions_instead_of_table"
+      ]
+    }
+  ],
+  "proposed_retirement_preserves_all_observed_detections": true,
+  "mathematical_minimum_for_detected_fault_sample_only": {
+    "test_count": 13,
+    "test_ids": [
+      "Distillator::CacheIndexQueryTest#test_combines_sql_and_ruby_filtering_before_pagination",
+      "Distillator::FetchCacheWriteRaceTest#test_a_concurrent_different_body_profile_remains_stored_but_is_not_served_after_a_failed_request",
+      "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity",
+      "Distillator::WringerUrlKeyTest#test_uri_key_preserves_legacy_case-sensitive_scheme_quirk_for_uppercase_scheme_input",
+      "JsonldGeneratorTest#test_convert_2_places_2_endDates_to_subEvents",
+      "ResourceListCacheReentrancyTest#test_Shadow_native_comparison_excludes_prior_localhost_history_but_retains_native_request_evidence",
+      "ResourceLists::CoordinatedRefreshTest#test_cold_historical_exclusion,_warm_reuse,_deleted_URL_reappearance,_and_future_recovery",
+      "ResourceLists::PairedEventLinkAuditTest#test_challenge_without_HTML_language_remains_unverified_instead_of_crashing",
+      "ResourceLists::WebpageAcquisitionTest#test_a_broken_URI_DSL_cannot_discard_successfully_extracted_Event_links",
+      "ResourceLists::WebpageAcquisitionTest#test_completed_partial_import_exports_only_resolved_owners_and_proposed_list_keys_cannot_promote_held_acquisitions",
+      "SavedEventDatesTest#test_complete_performance_multisets_retain_repeated_date_occurrences",
+      "StatementsControllerTest#test_always_trace_visibility_always_shows_trace",
+      "StatementsHelperRefreshTest#test_a_manual_override_is_protected_with_status_initial"
+    ],
+    "not_a_recommended_production_suite": true,
+    "reason": "The controlled sample omits many critical behaviors and has a survivor."
+  },
+  "limitations": [
+    "These are targeted behavioral faults, not exhaustive mutation analysis.",
+    "Fault detections were observed in focused groups including the proposed removals; retained detections are the remaining recorded test failures, not an independently rerun filtered mutant suite.",
+    "A restored passing control follows each experiment group. Boot failures or absent reporter output are invalid evidence, never killed mutants."
+  ]
+}

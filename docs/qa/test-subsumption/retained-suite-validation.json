@@ -1,0 +1,19 @@
+{
+  "exit": 0,
+  "tests": 3446,
+  "assertions": 21855,
+  "failures": 0,
+  "errors": 0,
+  "skips": [
+    "DslContractTest#test_real_world_ticket_extraction_pipeline_preserves_semantics"
+  ],
+  "excluded_ids": [
+    "Distillator::CacheIndexQueryTest#test_applies_ruby-derived_hint_filtering_before_pagination",
+    "Distillator::WringerUrlKeyTest#test_uri_key_exact_outputs_match_rollout_contract_cases",
+    "JsonldGeneratorTest#test_convert_multiple_locations_to_subEvents",
+    "ResourceLists::PairedEventLinkAuditTest#test_challenge_response_cannot_verify_the_pairing",
+    "StatementsControllerTest#test_show_retrieves_trace_after_redirect_and_keeps_session_trace",
+    "WringerContractDistillatorTest#test_wringer_url-key_contract_exact_cases_match_legacy_outputs"
+  ],
+  "no_tests_deleted": true
+}

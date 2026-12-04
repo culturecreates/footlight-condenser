@@ -1,0 +1,88 @@
+[
+  {
+    "candidate_id": "C1",
+    "proposed_remove": "Distillator::CacheIndexQueryTest#test_applies_ruby-derived_hint_filtering_before_pagination",
+    "retained_tests": [
+      "Distillator::CacheIndexQueryTest#test_filters_by_hint_through_sql_without_loading_every_record"
+    ],
+    "fault_evidence": [
+      "F13"
+    ],
+    "rationale": "Same method calls, inputs, setup and result assertion; SQL execution is not asserted by either title.",
+    "decision": "propose_consolidation_no_test_deleted",
+    "scope_limit": "Claim concerns the current setup/input/assertion contract. The finite fault sample is corroboration, not an exhaustive proof against unknown faults."
+  },
+  {
+    "candidate_id": "C2",
+    "proposed_remove": "Distillator::WringerUrlKeyTest#test_uri_key_exact_outputs_match_rollout_contract_cases",
+    "retained_tests": [
+      "Distillator::WringerUrlKeyTest#test_http_culturecreates_root_matches_legacy_make_uri_key",
+      "Distillator::WringerUrlKeyTest#test_uri_key_excludes_fragment_by_default_like_legacy_make_uri_key",
+      "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_requested_like_legacy_make_uri_key",
+      "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_preserves_trailing_path_slash_like_legacy_make_uri_key"
+    ],
+    "fault_evidence": [
+      "F01",
+      "F02"
+    ],
+    "rationale": "The four aggregate assertions are repeated by dedicated native URL-key tests that also assert normalized URLs. The integration copy calls WringerUrlKey directly; it exercises no request or legacy backend.",
+    "decision": "propose_consolidation_no_test_deleted",
+    "scope_limit": "Claim concerns the current setup/input/assertion contract. The finite fault sample is corroboration, not an exhaustive proof against unknown faults."
+  },
+  {
+    "candidate_id": "C3",
+    "proposed_remove": "JsonldGeneratorTest#test_convert_multiple_locations_to_subEvents",
+    "retained_tests": [
+      "JsonldGeneratorTest#test_convert_multiple_locations_only_start_dates_to_subEvents"
+    ],
+    "fault_evidence": [
+      "F14"
+    ],
+    "rationale": "Same input/output RDF files, subject URI and triple-count assertion. The retained oracle still needs semantic-strength review.",
+    "decision": "propose_consolidation_no_test_deleted",
+    "scope_limit": "Claim concerns the current setup/input/assertion contract. The finite fault sample is corroboration, not an exhaustive proof against unknown faults."
+  },
+  {
+    "candidate_id": "C4",
+    "proposed_remove": "ResourceLists::PairedEventLinkAuditTest#test_challenge_response_cannot_verify_the_pairing",
+    "retained_tests": [
+      "ResourceLists::PairedEventLinkAuditTest#test_challenge_without_HTML_language_remains_unverified_instead_of_crashing"
+    ],
+    "fault_evidence": [
+      "F15"
+    ],
+    "rationale": "Both supposed challenge variants use exactly the same no-language HTML and expectations.",
+    "decision": "propose_consolidation_no_test_deleted",
+    "scope_limit": "Claim concerns the current setup/input/assertion contract. The finite fault sample is corroboration, not an exhaustive proof against unknown faults."
+  },
+  {
+    "candidate_id": "C5",
+    "proposed_remove": "StatementsControllerTest#test_show_retrieves_trace_after_redirect_and_keeps_session_trace",
+    "retained_tests": [
+      "StatementsControllerTest#test_always_trace_visibility_always_shows_trace"
+    ],
+    "fault_evidence": [
+      "F16"
+    ],
+    "rationale": "Same Statement DSL, refresh PATCH, cookies, session checks, redirect helper and rendered-trace assertion.",
+    "decision": "propose_consolidation_no_test_deleted",
+    "scope_limit": "Claim concerns the current setup/input/assertion contract. The finite fault sample is corroboration, not an exhaustive proof against unknown faults."
+  },
+  {
+    "candidate_id": "C6",
+    "proposed_remove": "WringerContractDistillatorTest#test_wringer_url-key_contract_exact_cases_match_legacy_outputs",
+    "retained_tests": [
+      "Distillator::WringerUrlKeyTest#test_http_culturecreates_root_matches_legacy_make_uri_key",
+      "Distillator::WringerUrlKeyTest#test_uri_key_excludes_fragment_by_default_like_legacy_make_uri_key",
+      "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_requested_like_legacy_make_uri_key",
+      "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_preserves_trailing_path_slash_like_legacy_make_uri_key"
+    ],
+    "fault_evidence": [
+      "F01",
+      "F02"
+    ],
+    "rationale": "The four aggregate assertions are repeated by dedicated native URL-key tests that also assert normalized URLs. The integration copy calls WringerUrlKey directly; it exercises no request or legacy backend.",
+    "decision": "propose_consolidation_no_test_deleted",
+    "scope_limit": "Claim concerns the current setup/input/assertion contract. The finite fault sample is corroboration, not an exhaustive proof against unknown faults."
+  }
+]

@@ -33,6 +33,9 @@ resource/Statement quality and actual delivery evidence.
 For the independent saved-evidence PdA Health work and its interrupted final verification,
 read [the December 3 assessment](qa/pda-health-assessment-2026-12-03.md).
 
+For behavior-first test consolidation, read [the controlled-fault subsumption audit](test-subsumption-audit-2026-12-04.md).
+It inventories the complete non-browser suite, preserves migration boundaries and proposes removals without deleting tests.
+
 ## Historical status and investigations
 
 These are useful when their specific history is relevant, not as default context for new code edits:
