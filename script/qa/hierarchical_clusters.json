@@ -135,12 +135,17 @@
       ],
       "workflow_files": [
         "test/services/resource_lists/coordinated_refresh_test.rb",
-        "test/services/resource_lists/historical_backlog_sweep_test.rb"
+        "test/services/resource_lists/historical_backlog_sweep_test.rb",
+        "test/services/resource_lists/event_dates_probe_test.rb",
+        "test/services/resource_lists/historical_exclusion_test.rb",
+        "test/jobs/historical_backlog_sweep_job_test.rb"
       ],
       "path_patterns": [
         "app/services/resource_lists/historical",
         "app/services/resource_lists/event_dates_probe",
-        "app/models/resource_list_exclusion"
+        "app/models/resource_list_exclusion",
+        "app/services/resource_lists/coordinated_refresh",
+        "app/jobs/refresh_webpage_job"
       ]
     },
     {
