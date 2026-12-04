@@ -496,6 +496,21 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal "failed", @website.resource_list_refresh_runs.last.status
   end
 
+  test "partial XML capture keeps independently acquired URLs without historical exclusions" do
+    body = "<urlset><url><loc>#{event_url("fr", "a")}</loc></url></urlset>"
+    Distillator::FetchService.expects(:fetch_result).once.with { |**args| args[:url] == @fr.url }
+      .returns(response(@fr.url, body))
+    Distillator::FetchService.expects(:fetch_result).once.with { |**args| args[:url] == @en.url }
+      .returns(response(@en.url, "").merge(status: :abort, http_code: 503))
+    @probe.expects(:call).never
+
+    assert_raises(ResourceLists::CoordinatedRefresh::Invalid) { refresh }
+    assert @website.webpages.event_pages.exists?(url: event_url("fr", "a"))
+    assert_empty @website.resource_list_exclusions
+    assert_equal "failed", @website.resource_list_refresh_runs.last.status
+    assert_equal 1, enqueued_jobs.count { |job| job[:job] == RefreshWebpageJob }
+  end
+
   test "independent Date disagreement is QA evidence, not a keyed pairing veto" do
     capture
     dates = good_dates.merge(["en", "b"] => ["2026-12-21T20:00:00-05:00"])
