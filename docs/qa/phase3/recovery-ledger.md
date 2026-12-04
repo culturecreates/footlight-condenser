@@ -46,12 +46,11 @@ The four ordinary full suites passed with zero failures/errors and one existing 
 
 ## Next steps, in order
 
-1. Inspect current Git status and this ledger. The recovered branch has no active controlled mutation. If other old files reappear, compare pinned source hashes before restoring only a known experiment change; do not reset unrelated work.
-2. Reconstruct the missing opt-in investigation and advisory shadow/consistency tooling from recorded requirements and existing PR #43 infrastructure. Validate and **commit/publish the source before running long experiments**. Keep Publication tests and fixture untouched.
-3. Add step-level resume support. Before an expensive step, persist a `running` record. On completion, atomically persist its source/configuration fingerprint, command, runtime test IDs/assertions, tool versions, database identity, outcome and source restoration checks. Publish safe evidence before proceeding. Treat a `running` record without a verified completion as interrupted.
-4. Resume only missing or invalidated comparisons. The reconstructed source differs from the unavailable original, so establish the required control for that source; do not rerun the four completed cleanup campaigns merely because their worktrees were lost.
-5. Finish selected/full cache and Health fault comparisons and the new-test/stale-model fallback check. Compare identical source states, preserve complete test-definition loading, report missed failures and assertion loss, and restore mutation bytes even on ordinary errors.
-6. Publish the remaining evidence and concise assessment on the authorized feature branch. Keep draft PRs, main/staging and all real-data acceptance obligations unchanged.
+1. If interrupted, inspect Git status and live step manifests first. The current Health run may own a controlled mutation. Never restore files while its process is active. For an abandoned attempt, verify the exact pinned before/after bytes and restore only that mutation, preserving unrelated work.
+2. Finish Health, then the new-test/stale-selector comparison, using published source `8fb75b1` and the resumable harness. Only completed, checksum-verified steps with matching source/configuration/environment fingerprints may be reused. Do not treat an incomplete reporter or `running` record as acceptance.
+3. Export each completed invocation's original reporter, inventory, timing, log, summary and step manifest to the archived evidence directory; verify checksums and publish the checkpoint before another expensive comparison. Archive restoration requires decompressing files back to their original names.
+4. Publish the final assessment and update this ledger to completed or explicitly blocked. Keep full CI authoritative and Publication cleanup held. The four completed cleanup campaigns are not repeated without a relevant invalidating change.
+5. The old EventSeries investigation source is still unavailable; its observations remain historical evidence in PR #48, not a checked-in reproducible probe. Treat any separate reconstruction as new work and revalidate it before using it to resolve the Publication hold.
 
 ## Safe evidence record contract
 
