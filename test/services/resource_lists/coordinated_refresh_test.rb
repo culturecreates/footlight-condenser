@@ -568,22 +568,90 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_match(/interrupted/, old.error_message)
   end
 
-  test "large manifests resume date evidence without publishing a partial inventory" do
+  test "large manifests resume independent Dates probes using the same immutable XML snapshot" do
     capture
     probe(good_dates.select { |(language, _key), _value| language == "fr" })
     ResourceLists::CoordinatedRefresh.any_instance.expects(:probe_budget_exhausted?).times(3).returns(false, false, true)
     before = Statement.order(:id).pluck(:cache)
-    assert_difference("Webpage.event_pages.count", 4) do
-      assert_equal "awaiting_dates", refresh.status
+    pending = nil
+    assert_no_difference("Webpage.event_pages.count") do
+      pending = refresh
+      assert_equal "awaiting_dates", pending.status
     end
     assert_equal before, Statement.order(:id).pluck(:cache)
     assert_equal 2, @website.resource_list_date_evidences.count
-    assert_enqueued_jobs 1, only: CoordinatedResourceListRefreshJob
-    capture
+    assert_equal "complete_capture", pending.details.dig("snapshot", "status")
+    assert_equal 1, enqueued_jobs.count { |job| job[:job] == CoordinatedResourceListRefreshJob }
+    assert_equal [@website.id, nil, pending.id],
+      enqueued_jobs.find { |job| job[:job] == CoordinatedResourceListRefreshJob }[:args]
+
+    # No second XML fetch. Until the entire population is classified, no
+    # full Event Statements are refreshed or published.
+    Distillator::FetchService.expects(:fetch_result).never
     probe(good_dates.select { |(language, _key), _value| language == "en" })
     ResourceLists::CoordinatedRefresh.any_instance.stubs(:probe_budget_exhausted?).returns(false)
-    assert_no_difference("Webpage.event_pages.count") { assert_equal "imported", refresh.status }
+    completed = nil
+    assert_difference("Webpage.event_pages.count", 4) do
+      completed = ResourceLists::CoordinatedRefresh.call(website: @website, probe: @probe, reconcile_run_id: pending.id)
+    end
+    assert_equal pending.id, completed.id
+    assert_equal "imported", completed.status
+    assert_equal true, completed.details["historical_classification_complete"]
     assert_equal 4, @website.resource_list_date_evidences.count
+    assert_equal 4, enqueued_jobs.count { |job| job[:job] == RefreshWebpageJob }
+  end
+
+  test "independent historical classification archives only publisher-proven past URLs before ordinary extraction" do
+    @website.update!(resource_list_language_mode: "single", auto_pair_events: false, default_language: "fr")
+    ResourceLists::PairingComparison.expects(:for_audit).never
+    capture(fr: %w[old future unknown broken])
+    observations = {
+      "old" => ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [],
+        evidence: { past_event: { kind: "site_past_event_marker" } }),
+      "future" => ResourceLists::EventDatesProbe::Result.new(status: "dated", dates: ["2027-06-01T20:00:00-04:00"],
+        evidence: { past_event: { kind: "site_past_event_marker" } }),
+      "unknown" => ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [], evidence: {})
+    }
+    observations.each do |key, result|
+      ResourceLists::EventDatesProbe.expects(:call).with do |website:, candidate:|
+        website.id == @website.id && candidate.discovered_url == event_url("fr", key)
+      end.returns(result)
+    end
+    ResourceLists::EventDatesProbe.expects(:call).with do |website:, candidate:|
+      candidate.discovered_url == event_url("fr", "broken")
+    end.raises(ArgumentError, "Invalid Event Dates")
+
+    run = ResourceLists::CoordinatedRefresh.call(website: @website)
+    assert_equal "imported_with_issues", run.status
+    assert_equal true, run.details["historical_classification_complete"]
+    assert_equal 4, @website.webpages.event_pages.count
+    assert @website.webpages.event_pages.find_by!(url: event_url("fr", "old")).archive_date.past?
+    assert_equal [event_url("fr", "old")], @website.resource_list_exclusions.pluck(:url)
+    assert_equal 1, run.details.fetch("excluded_urls").size
+    assert_equal 3, enqueued_jobs.count { |job| job[:job] == RefreshWebpageJob }
+    assert_equal 0, enqueued_jobs.count { |job| job[:job] == CoordinatedResourceListRefreshJob }
+    assert_equal "unavailable", @website.resource_list_date_evidences.find_by!(url: event_url("fr", "broken")).status
+    assert_equal [event_url("fr", "future"), event_url("fr", "unknown"), event_url("fr", "broken")].sort,
+      JSON.parse(@fr.statements.joins(source: :property)
+        .find_by!(properties: { label: "Webpage URL List" }).cache).sort
+  end
+
+  test "a new independent probe retries an old Event extraction pending receipt" do
+    @website.update!(resource_list_language_mode: "single", auto_pair_events: false)
+    url = event_url("fr", "a")
+    @website.resource_list_date_evidences.create!(url: url, language: "fr",
+      configuration_digest: ResourceLists::DiscoveryConfiguration.digest(@website),
+      checked_at: Time.current, status: "unavailable", dates: [],
+      evidence: { issue: "Event extraction pending" })
+    capture(fr: %w[a], en: [])
+    ResourceLists::EventDatesProbe.expects(:call).once.returns(
+      ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [],
+        evidence: { past_event: { kind: "site_past_event_marker" } }))
+    run = ResourceLists::CoordinatedRefresh.call(website: @website)
+    assert_equal "imported", run.status
+    assert_equal 1, @website.resource_list_exclusions.count
+    assert_equal "undated", @website.resource_list_date_evidences.find_by!(url: url).status
+    assert_empty enqueued_jobs.select { |job| job[:job] == RefreshWebpageJob }
   end
 
   test "a saved unpair decision blocks automatic association" do
@@ -655,6 +723,9 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
   end
 
   test "direct refresh and Statement refresh share the atomic publisher and keep capture receipts" do
+    # This test checks ResourceList publication, not historical Dates: pairing
+    # alone does not require a Date Source or probe.
+    @website.update!(exclude_past_events: false)
     ResourceLists::EventDatesProbe.expects(:call).never
     capture
     assert_equal [], Distillator::RefreshRunner.call(webpage: @fr, refresh_helper: ApplicationController.helpers)
