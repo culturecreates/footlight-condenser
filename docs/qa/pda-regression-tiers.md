@@ -7,14 +7,16 @@ campaigns or changing Rails production code, CI or the guarded database runner.
 ## Quick start (on this integration branch)
 
 The branch-specific PostgreSQL test DB must already have been deliberately
-initialized with the guarded runner. This new script never resets databases.
+initialized with the guarded runner. No reset is implicit; an explicit `--reset`
+passes through to the existing guarded DB runner and remains destructive.
 
     python3 script/qa/run_pda_regression.py --tier focused
 
 This is the default tier. It runs source-specific tests for ResourceList
 discovery, Dates DSL, historical exclusion, backlog, webpage acquisition and
 saved Dates. It is scoped contract coverage, not a claim that the full Rails
-suite is subsumed. It does not conceal the existing HealthController failure.
+suite is subsumed. The previously failing HealthController duplicate-navigation test was corrected
+in commit `1b046ad` and passed in the 19-test HealthController run.
 
 The --db NAME and --pgport PORT flags pass through to the guarded runner, which
 refuses missing or mismatched databases.
@@ -57,12 +59,55 @@ review the inventory/dependency model on the combined source, include every
 new or changed test ID, and validate controlled-fault detection. Do not merely
 waive the static hash mismatch or mark unknown subsumption as proven.
 
-## Existing unrelated Health test failure
+## Green full-suite baseline and evidence reconciliation
 
-    bash script/run_local_tests.sh -- test/controllers/health_controller_test.rb:47
+At commit `1b046ad`, an explicit full run passed **3,440 tests /
+21,905 assertions / 0 failures / 0 errors / 1 skip**. The isolated
+HealthController run passed 19 tests / 131 assertions. These figures apply
+to that commit and its test/runtime configuration, not the historical PR #49
+model. The previous 3,452-case model differs by **21 new and 33 absent IDs**;
+32 absent Health cases belong to a separate PR #41 feature branch. They are
+not certified redundant.
 
-PR #53 did not modify Health views. This failure remains open, not waived
-or claimed fixed by the QA runner integration.
+The earlier `tmp/qa/pda-current-test-inventory.json` was collected *before*
+the HealthController test edit. Do not reuse it as a source fingerprint for the
+green commit. Generate a **new** immutable discovery record (0 tests execute):
+
+    PYTHONPATH=script/qa python3 - <<'PY'
+    import os
+    import pathlib
+    import subprocess
+    from run_subsumption_retained_suite import PATHS
+
+    output = pathlib.Path("tmp/qa/pda-inventory-post-health.json").resolve()
+    if output.exists():
+        raise SystemExit(f"Refusing to overwrite {output}")
+    env = {**os.environ, "CONDENSER_TEST_INVENTORY": str(output)}
+    cmd = ["bash", "script/run_local_tests.sh", "--", *PATHS,
+           "test/contracts/subsumption_inventory.rb",
+           "-n", r"/\A__PDA_INVENTORY_NEVER_MATCH__\z/"]
+    raise SystemExit(subprocess.run(cmd, env=env).returncode)
+    PY
+
+Reconcile it against the immutable old model and the *saved* green full-run
+receipt; the script does not modify the selector, database or Rails sources:
+
+    python3 script/qa/reconcile_pda_hierarchical_inventory.py \
+      --inventory tmp/qa/pda-inventory-post-health.json \
+      --baseline-commit tmp/qa/pda-full-green-commit.txt \
+      --baseline-exit tmp/qa/pda-full-green-exit.txt \
+      --baseline-log tmp/qa/pda-full-green.log \
+      --output tmp/qa/pda-hierarchical-reconciliation-$(date +%s)
+
+It refuses a changed test source, failing full-run receipt, unrelated
+application/test commit, or previously existing output directory. The output
+`inventory-reconciliation.json` includes pinned hashes, missing/new IDs,
+candidate cluster suggestions for review, and unresolved qualification gates.
+It is evidence for reconstruction, **not** a validated replacement model.
+Recollect observed dependencies and fault detection before enabling hierarchical
+execution. Offline checks:
+
+    python3 test/scripts/reconcile_pda_hierarchical_inventory_test.py
 
 ## Scope and provenance
 
