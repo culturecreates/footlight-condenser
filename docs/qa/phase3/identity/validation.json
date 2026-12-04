@@ -1,0 +1,68 @@
+{
+  "tested_source_commit": "66fb48d222fd4bef4884beb5e59ea2b9e0cbecd6",
+  "base_commit": "9ba9bd300b7427030a7ca2a58811d9a104347c68",
+  "full": {
+    "commit": "66fb48d222fd4bef4884beb5e59ea2b9e0cbecd6",
+    "app_test_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exit": 0,
+    "tests": 3451,
+    "assertions": 21880,
+    "failures": [],
+    "skips": [
+      "DslContractTest#test_real_world_ticket_extraction_pipeline_preserves_semantics"
+    ],
+    "wall_seconds": 245.138609,
+    "test_run_seconds": 237.544232,
+    "bootstrap_guard_report_seconds": 7.594377,
+    "setup_seconds": null,
+    "setup_timing_samples": 0,
+    "definition_context": "complete normal suite; only execution is filtered"
+  },
+  "cluster": {
+    "commit": "66fb48d222fd4bef4884beb5e59ea2b9e0cbecd6",
+    "app_test_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exit": 0,
+    "tests": 163,
+    "assertions": 1006,
+    "failures": [],
+    "skips": [],
+    "wall_seconds": 29.459463,
+    "test_run_seconds": 22.725253,
+    "bootstrap_guard_report_seconds": 6.734211,
+    "setup_seconds": null,
+    "setup_timing_samples": 0,
+    "definition_context": "complete normal suite; only execution is filtered"
+  },
+  "removed_test_ids": [
+    "ResourceLists::PairedEventLinkAuditTest#test_challenge_response_cannot_verify_the_pairing"
+  ],
+  "added_test_ids": [],
+  "remaining_cases_checked": 3451,
+  "per_case_assertion_losses": [],
+  "faults": [
+    {
+      "id": "F15",
+      "verdict": "detected",
+      "detected_by": [
+        "ResourceLists::PairedEventLinkAuditTest#test_challenge_without_HTML_language_remains_unverified_instead_of_crashing"
+      ]
+    }
+  ],
+  "all_sources_restored": true,
+  "source_application_diff_from_base": "",
+  "publication_cleanup": "Held; neither original EventSeries test nor its fixture changed.",
+  "paired_detection_comparison": [
+    {
+      "id": "F15",
+      "original_detected_by": [
+        "ResourceLists::PairedEventLinkAuditTest#test_challenge_without_HTML_language_remains_unverified_instead_of_crashing",
+        "ResourceLists::PairedEventLinkAuditTest#test_challenge_response_cannot_verify_the_pairing"
+      ],
+      "cleanup_detected_by": [
+        "ResourceLists::PairedEventLinkAuditTest#test_challenge_without_HTML_language_remains_unverified_instead_of_crashing"
+      ],
+      "batch_detector_differences_requiring_isolation": [],
+      "fault_detection_lost": false
+    }
+  ]
+}

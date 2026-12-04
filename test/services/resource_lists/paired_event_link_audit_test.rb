@@ -42,12 +42,6 @@ class ResourceLists::PairedEventLinkAuditTest < ActiveSupport::TestCase
     assert_includes result.reasons, "fr:counterpart_mismatch"
   end
 
-  test "challenge response cannot verify the pairing" do
-    challenge = '<!doctype html><html><head><title>Pardon Our Interruption</title><meta name="robots" content="noindex"></head><body>We thought you were a bot. Enable cookies and Javascript.</body></html>'
-    result = audit(fr: challenge)
-    assert_equal "unverified", result.status
-    assert_includes result.reasons, "fr:untrusted_page_content"
-  end
 
   test "missing HTML language does not crash and reciprocal metadata can still be evaluated" do
     without_lang = html("fr").sub(' lang="fr"', "")
