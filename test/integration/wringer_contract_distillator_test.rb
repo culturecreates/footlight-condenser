@@ -188,12 +188,6 @@ class WringerContractDistillatorTest < ActionDispatch::IntegrationTest
     )
   end
 
-  test "wringer url-key contract exact cases match legacy outputs" do
-    assert_equal "http%3A%2F%2Fculturecreates.com%2F", Distillator::WringerUrlKey.call("http://culturecreates.com/").uri_key
-    assert_equal "https%3A%2F%2Fculturecreates.com%2Fpeople", Distillator::WringerUrlKey.call("https://culturecreates.com/people#gregory").uri_key
-    assert_equal "https%3A%2F%2Fculturecreates.com%2Fpeople%23gregory", Distillator::WringerUrlKey.call("https://culturecreates.com/people#gregory", include_fragment: true).uri_key
-    assert_equal "http%3A%2F%2Fculturecreates.com%2Fpeople%2F", Distillator::WringerUrlKey.call("culturecreates.com/people/").uri_key
-  end
 
   test "wring route stores cache using the exact wringer-compatible key" do
     Distillator::NativeFetch.expects(:call).once.returns(native_fetch_result(body: "<html>contract key</html>"))

@@ -1,0 +1,212 @@
+{
+  "tested_source_commit": "f0b90ce944fb2ebfbb803415a3354c9d3de1a8ca",
+  "base_commit": "9ba9bd300b7427030a7ca2a58811d9a104347c68",
+  "full": {
+    "commit": "f0b90ce944fb2ebfbb803415a3354c9d3de1a8ca",
+    "app_test_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exit": 0,
+    "tests": 3449,
+    "assertions": 21874,
+    "failures": [],
+    "skips": [
+      "DslContractTest#test_real_world_ticket_extraction_pipeline_preserves_semantics"
+    ],
+    "wall_seconds": 242.910787,
+    "test_run_seconds": 235.49837,
+    "bootstrap_guard_report_seconds": 7.412417,
+    "setup_seconds": null,
+    "setup_timing_samples": 0,
+    "definition_context": "complete normal suite; only execution is filtered"
+  },
+  "cluster": {
+    "commit": "f0b90ce944fb2ebfbb803415a3354c9d3de1a8ca",
+    "app_test_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exit": 0,
+    "tests": 1088,
+    "assertions": 8972,
+    "failures": [],
+    "skips": [],
+    "wall_seconds": 89.325169,
+    "test_run_seconds": 81.81086,
+    "bootstrap_guard_report_seconds": 7.514308,
+    "setup_seconds": null,
+    "setup_timing_samples": 0,
+    "definition_context": "complete normal suite; only execution is filtered"
+  },
+  "removed_test_ids": [
+    "Distillator::CacheIndexQueryTest#test_applies_ruby-derived_hint_filtering_before_pagination",
+    "Distillator::WringerUrlKeyTest#test_uri_key_exact_outputs_match_rollout_contract_cases",
+    "WringerContractDistillatorTest#test_wringer_url-key_contract_exact_cases_match_legacy_outputs"
+  ],
+  "added_test_ids": [],
+  "remaining_cases_checked": 3449,
+  "per_case_assertion_losses": [],
+  "faults": [
+    {
+      "id": "F01",
+      "verdict": "detected",
+      "detected_by": [
+        "WringerContractDistillatorTest#test_include_fragment_true_keeps_the_fragment_in_the_cache_key",
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity",
+        "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_include_fragment_is_string_true",
+        "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_requested_like_legacy_make_uri_key"
+      ]
+    },
+    {
+      "id": "F02",
+      "verdict": "detected",
+      "detected_by": [
+        "WringerContractDistillatorTest#test_wring_route_stores_cache_using_the_exact_wringer-compatible_key",
+        "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_preserves_trailing_path_slash_like_legacy_make_uri_key",
+        "Distillator::WringerUrlKeyTest#test_uri_key_preserves_legacy_case-sensitive_scheme_quirk_for_uppercase_scheme_input",
+        "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_injects_http_like_legacy_make_uri_key"
+      ]
+    },
+    {
+      "id": "F03",
+      "verdict": "detected",
+      "detected_by": [
+        "Distillator::WringerUrlKeyTest#test_legacy_Culture3R_input_matches_the_recorded_remote_Wringer_key_after_one_decode",
+        "Distillator::WringerUrlKeyTest#test_uri_key_preserves_query_like_legacy_make_uri_key",
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity"
+      ]
+    },
+    {
+      "id": "F04",
+      "verdict": "detected",
+      "detected_by": [
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity"
+      ]
+    },
+    {
+      "id": "F07",
+      "verdict": "detected",
+      "detected_by": [
+        "Distillator::FetchCacheWriteRaceTest#test_a_validation-time_uniqueness_collision_also_retries_against_the_committed_winner",
+        "Distillator::FetchCacheWriteRaceTest#test_the_model_and_database_both_continue_enforcing_URI-key_uniqueness",
+        "Distillator::FetchCacheWriteRaceTest#test_concurrent_cache_misses_retry_the_unique-index_collision_without_refetching"
+      ]
+    },
+    {
+      "id": "F13",
+      "verdict": "detected",
+      "detected_by": [
+        "Distillator::CacheIndexQueryTest#test_filters_by_hint_through_sql_without_loading_every_record",
+        "Distillator::CacheIndexQueryTest#test_combines_sql_and_ruby_filtering_before_pagination"
+      ]
+    }
+  ],
+  "all_sources_restored": true,
+  "source_application_diff_from_base": "",
+  "publication_cleanup": "Held; neither original EventSeries test nor its fixture changed.",
+  "paired_detection_comparison": [
+    {
+      "id": "F01",
+      "original_detected_by": [
+        "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_requested_like_legacy_make_uri_key",
+        "Distillator::WringerUrlKeyTest#test_uri_key_exact_outputs_match_rollout_contract_cases",
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity",
+        "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_include_fragment_is_string_true",
+        "WringerContractDistillatorTest#test_wringer_url-key_contract_exact_cases_match_legacy_outputs",
+        "WringerContractDistillatorTest#test_include_fragment_true_keeps_the_fragment_in_the_cache_key"
+      ],
+      "cleanup_detected_by": [
+        "WringerContractDistillatorTest#test_include_fragment_true_keeps_the_fragment_in_the_cache_key",
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity",
+        "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_include_fragment_is_string_true",
+        "Distillator::WringerUrlKeyTest#test_uri_key_includes_fragment_when_requested_like_legacy_make_uri_key"
+      ],
+      "batch_detector_differences_requiring_isolation": [],
+      "fault_detection_lost": false
+    },
+    {
+      "id": "F02",
+      "original_detected_by": [
+        "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_injects_http_like_legacy_make_uri_key",
+        "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_preserves_trailing_path_slash_like_legacy_make_uri_key",
+        "Distillator::WringerUrlKeyTest#test_uri_key_preserves_legacy_case-sensitive_scheme_quirk_for_uppercase_scheme_input",
+        "Distillator::WringerUrlKeyTest#test_uri_key_exact_outputs_match_rollout_contract_cases",
+        "WringerContractDistillatorTest#test_wringer_url-key_contract_exact_cases_match_legacy_outputs",
+        "WringerContractDistillatorTest#test_wring_route_stores_cache_using_the_exact_wringer-compatible_key"
+      ],
+      "cleanup_detected_by": [
+        "WringerContractDistillatorTest#test_wring_route_stores_cache_using_the_exact_wringer-compatible_key",
+        "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_preserves_trailing_path_slash_like_legacy_make_uri_key",
+        "Distillator::WringerUrlKeyTest#test_uri_key_preserves_legacy_case-sensitive_scheme_quirk_for_uppercase_scheme_input",
+        "Distillator::WringerUrlKeyTest#test_uri_key_with_no_scheme_injects_http_like_legacy_make_uri_key"
+      ],
+      "batch_detector_differences_requiring_isolation": [],
+      "fault_detection_lost": false
+    },
+    {
+      "id": "F03",
+      "original_detected_by": [
+        "Distillator::WringerUrlKeyTest#test_uri_key_preserves_query_like_legacy_make_uri_key",
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity",
+        "Distillator::WringerUrlKeyTest#test_legacy_Culture3R_input_matches_the_recorded_remote_Wringer_key_after_one_decode"
+      ],
+      "cleanup_detected_by": [
+        "Distillator::WringerUrlKeyTest#test_legacy_Culture3R_input_matches_the_recorded_remote_Wringer_key_after_one_decode",
+        "Distillator::WringerUrlKeyTest#test_uri_key_preserves_query_like_legacy_make_uri_key",
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity"
+      ],
+      "batch_detector_differences_requiring_isolation": [],
+      "fault_detection_lost": false
+    },
+    {
+      "id": "F04",
+      "original_detected_by": [
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity"
+      ],
+      "cleanup_detected_by": [
+        "Distillator::WringerUrlKeyTest#test_legacy_decoding_is_exactly_once_and_native_keys_preserve_escaped_URL_identity"
+      ],
+      "batch_detector_differences_requiring_isolation": [],
+      "fault_detection_lost": false
+    },
+    {
+      "id": "F07",
+      "original_detected_by": [
+        "Distillator::FetchCacheWriteRaceTest#test_concurrent_cache_misses_retry_the_unique-index_collision_without_refetching",
+        "Distillator::FetchCacheWriteRaceTest#test_a_validation-time_uniqueness_collision_also_retries_against_the_committed_winner",
+        "Distillator::FetchCacheWriteRaceTest#test_a_nested_successful_write_is_retained_when_the_outer_attempt_fails"
+      ],
+      "cleanup_detected_by": [
+        "Distillator::FetchCacheWriteRaceTest#test_a_validation-time_uniqueness_collision_also_retries_against_the_committed_winner",
+        "Distillator::FetchCacheWriteRaceTest#test_the_model_and_database_both_continue_enforcing_URI-key_uniqueness",
+        "Distillator::FetchCacheWriteRaceTest#test_concurrent_cache_misses_retry_the_unique-index_collision_without_refetching"
+      ],
+      "batch_detector_differences_requiring_isolation": [
+        "Distillator::FetchCacheWriteRaceTest#test_a_nested_successful_write_is_retained_when_the_outer_attempt_fails"
+      ],
+      "fault_detection_lost": false
+    },
+    {
+      "id": "F13",
+      "original_detected_by": [
+        "Distillator::CacheIndexQueryTest#test_filters_by_hint_through_sql_without_loading_every_record",
+        "Distillator::CacheIndexQueryTest#test_applies_ruby-derived_hint_filtering_before_pagination",
+        "Distillator::CacheIndexQueryTest#test_combines_sql_and_ruby_filtering_before_pagination"
+      ],
+      "cleanup_detected_by": [
+        "Distillator::CacheIndexQueryTest#test_filters_by_hint_through_sql_without_loading_every_record",
+        "Distillator::CacheIndexQueryTest#test_combines_sql_and_ruby_filtering_before_pagination"
+      ],
+      "batch_detector_differences_requiring_isolation": [],
+      "fault_detection_lost": false
+    }
+  ],
+  "F07_isolation_investigation": {
+    "original": {
+      "Distillator::FetchCacheWriteRaceTest#test_a_nested_successful_write_is_retained_when_the_outer_attempt_fails": "pass",
+      "Distillator::FetchCacheWriteRaceTest#test_a_validation-time_uniqueness_collision_also_retries_against_the_committed_winner": "error",
+      "Distillator::FetchCacheWriteRaceTest#test_concurrent_cache_misses_retry_the_unique-index_collision_without_refetching": "error"
+    },
+    "cleanup": {
+      "Distillator::FetchCacheWriteRaceTest#test_a_nested_successful_write_is_retained_when_the_outer_attempt_fails": "pass",
+      "Distillator::FetchCacheWriteRaceTest#test_a_validation-time_uniqueness_collision_also_retries_against_the_committed_winner": "error",
+      "Distillator::FetchCacheWriteRaceTest#test_concurrent_cache_misses_retry_the_unique-index_collision_without_refetching": "error"
+    },
+    "finding": "Mutated validation-race callback can leak after an expected worker error and cause order-dependent KeyError failures. Extra batch errors are not independent detections; fresh-process outcomes agree. No existing test altered."
+  }
+}

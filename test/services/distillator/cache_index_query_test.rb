@@ -110,20 +110,6 @@ class Distillator::CacheIndexQueryTest < ActiveSupport::TestCase
     assert_kind_of ActiveRecord::Relation, result.summary_scope
   end
 
-  test "applies ruby-derived hint filtering before pagination" do
-    matching = create_cache(uri: "http://example.org/empty", hints: ["empty_body"])
-    create_cache(uri: "http://example.org/other", hints: ["json_detected"])
-
-    result = Distillator::CacheIndexQuery.call(
-      filters: { hint: "empty_body" },
-      sort: "updated_at",
-      direction: "desc",
-      page: 1,
-      per_page: 10
-    )
-
-    assert_equal [matching.id], result.records.map(&:id)
-  end
 
   test "supports computed byte sorting before pagination" do
     small = create_cache(uri: "http://example.org/small", html: "<p>x</p>", body: "<p>x</p>")
