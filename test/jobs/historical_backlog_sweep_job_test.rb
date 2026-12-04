@@ -57,6 +57,13 @@ class HistoricalBacklogSweepJobTest < ActiveSupport::TestCase
     # A different completed capture may resume; this run must not regress its batch number.
   end
 
+  test "no measurable progress stops continuation and marks the receipt for inspection" do
+    ResourceLists::HistoricalBacklogSweep.expects(:call).once.returns(
+      batch_result(remaining: 30, examined: 0, archived: 0))
+    assert_no_enqueued_jobs { HistoricalBacklogSweepJob.perform_now(@site.id, @run.id) }
+    assert_equal "no_progress", @run.reload.details.dig("historical_backlog_progress", "status")
+  end
+
   test "a superseded capture cannot schedule more historical requests" do
     @site.resource_list_refresh_runs.create!(status: "running")
     ResourceLists::HistoricalBacklogSweep.expects(:call).returns(nil)

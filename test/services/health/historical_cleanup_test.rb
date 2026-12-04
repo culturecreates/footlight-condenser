@@ -32,6 +32,17 @@ class Health::HistoricalCleanupTest < ActiveSupport::TestCase
     assert_match(/No action required/, state[:headline])
   end
 
+  test "overdue automatic continuation asks for worker inspection rather than another refresh" do
+    run = health_inventory([])
+    run.update!(details: run.details.merge("historical_backlog_progress" => {
+      "status" => "scheduled", "batch" => 1, "archived" => 8,
+      "remaining_eligible" => 120, "next_batch_at" => 3.hours.ago.iso8601(6) }))
+    result = Health::HistoricalCleanup.call(website: @site)
+    assert_equal "caution", result[:state]
+    assert_match(/worker/, result[:headline])
+    assert_match(/another XML refresh will not resolve/, result[:detail])
+  end
+
   test "a failed latest refresh is actionable but never erases previous evidence" do
     run = health_inventory([])
     @site.resource_list_refresh_runs.create!(status: "failed", completed_at: Time.current)

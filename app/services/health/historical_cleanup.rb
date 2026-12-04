@@ -36,7 +36,12 @@ module Health
       elsif details.dig("snapshot", "configuration_digest") != ResourceLists::DiscoveryConfiguration.digest(website)
         ["caution", "Discovery settings changed", "Wait for the next scheduled discovery, or run one verified refresh if it is needed now."]
       elsif progress["status"] == "scheduled"
-        ["good", "No action required", "Backlog checks continue automatically at a limited pace, without another XML refresh."]
+        next_at = Time.iso8601(progress["next_batch_at"]) if progress["next_batch_at"]
+        if next_at && next_at < Time.current - QUEUE_REVIEW_AFTER
+          ["caution", "Check historical sweep worker", "The scheduled follow-up is overdue. Inspect the queue; another XML refresh will not resolve this."]
+        else
+          ["good", "No action required", "Backlog checks continue automatically at a limited pace, without another XML refresh."]
+        end
       elsif progress["status"] == "no_eligible"
         ["good", "No action required", "No additional eligible pages remain in this capture. Unverified pages are retained."]
       elsif progress["status"] == "batch_limit"
