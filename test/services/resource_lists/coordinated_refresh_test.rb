@@ -111,6 +111,45 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     calls.clear
   end
 
+  test "late established owner conflict rolls back publication while preserving reviewed values and acquired work" do
+    fr, en = %w[fr en].map do |language|
+      @website.webpages.create!(url: event_url(language, "a"), language: language,
+        rdf_uri: "urn:existing:stable", rdfs_class: @event_class)
+    end
+    title = Property.create!(rdfs_class: @event_class, label: "Title", uri: "urn:late-owner:title")
+    source = @website.sources.create!(property: title, language: "fr", selected: true, algorithm_value: "manual=Source title")
+    reviewed = fr.statements.create!(source: source, manual: true, selected_individual: true,
+      status: "ok", cache: "Operator-reviewed title", cache_refreshed: 2.days.ago)
+    original_review = reviewed.reload.attributes
+    lists = Statement.where(webpage_id: [@fr.id, @en.id]).order(:id)
+    original_lists = lists.pluck(:id, :cache, :status, :manual, :selected_individual, :cache_refreshed)
+    capture
+    probe(good_dates)
+    worker = ResourceLists::CoordinatedRefresh.new(website: @website, probe: @probe, scheduled_at: nil)
+    late_id = en.id
+    worker.singleton_class.prepend(Module.new do
+      define_method(:import_group) do |group|
+        if group.any? { |candidate| candidate.discovered_url.end_with?("/a") }
+          # Deterministic interleaving after vetting, before locked revalidation.
+          Webpage.find(late_id).update_columns(rdf_uri: "urn:existing:late-change")
+        end
+        super(group)
+      end
+    end)
+    error = assert_raises(ResourceLists::CoordinatedRefresh::Invalid) { worker.call }
+    assert_includes error.message, "Existing EN/FR RDF identities conflict"
+    assert_equal ["urn:existing:stable", "urn:existing:stable"], [fr.reload.rdf_uri, en.reload.rdf_uri]
+    assert_equal original_review, reviewed.reload.attributes
+    assert_equal original_lists, lists.pluck(:id, :cache, :status, :manual, :selected_individual, :cache_refreshed)
+    assert_equal "failed", @website.resource_list_refresh_runs.order(:id).last.status
+    assert_equal 4, @website.webpages.event_pages.count
+    %w[fr en].each do |language|
+      acquired = @website.webpages.find_by!(url: event_url(language, "b"))
+      assert acquired.resource_list_identity_pending?, "Unrelated acquisition survives the atomic publication rollback"
+      assert_enqueued_with job: RefreshWebpageJob, args: [acquired.id]
+    end
+  end
+
   test "bilingual ResourceLists can exclude past events without enabling pairing" do
     @website.update!(auto_pair_events: false, resource_list_language_mode: "bilingual")
     assert @website.valid?
