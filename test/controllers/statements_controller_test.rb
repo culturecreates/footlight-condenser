@@ -1296,18 +1296,6 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     assert_not_nil session[:dsl_trace]
   end
 
-  test "show retrieves trace after redirect and keeps session trace" do
-    @statement.source.update!(algorithm_value: "manual=Traceable value")
-
-    patch refresh_statement_path(@statement), headers: { "Cookie" => "dsl_trace=true; trace_visibility=always" }
-    assert_redirected_to statement_url(@statement)
-    assert_session_trace_present_and_structured
-
-    follow_redirect_with_trace_visibility
-    assert_response :success
-    assert_match(/Algorithm Trace/, response.body)
-    assert_not_nil session[:dsl_trace]
-  end
 
   test "helper contract returns structured result" do
     helpers = Class.new do

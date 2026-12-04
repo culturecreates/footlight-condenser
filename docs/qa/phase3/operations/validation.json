@@ -1,0 +1,95 @@
+{
+  "tested_source_commit": "5dce4a7c29ac374d325c23f255eceaff14e3c3d9",
+  "base_commit": "9ba9bd300b7427030a7ca2a58811d9a104347c68",
+  "full": {
+    "commit": "5dce4a7c29ac374d325c23f255eceaff14e3c3d9",
+    "app_test_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exit": 0,
+    "tests": 3451,
+    "assertions": 21868,
+    "failures": [],
+    "skips": [
+      "DslContractTest#test_real_world_ticket_extraction_pipeline_preserves_semantics"
+    ],
+    "wall_seconds": 246.190567,
+    "test_run_seconds": 238.790097,
+    "bootstrap_guard_report_seconds": 7.40047,
+    "setup_seconds": null,
+    "setup_timing_samples": 0,
+    "definition_context": "complete normal suite; only execution is filtered"
+  },
+  "cluster": {
+    "commit": "5dce4a7c29ac374d325c23f255eceaff14e3c3d9",
+    "app_test_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exit": 0,
+    "tests": 848,
+    "assertions": 5823,
+    "failures": [],
+    "skips": [],
+    "wall_seconds": 51.052613,
+    "test_run_seconds": 44.79684,
+    "bootstrap_guard_report_seconds": 6.255773,
+    "setup_seconds": null,
+    "setup_timing_samples": 0,
+    "definition_context": "complete normal suite; only execution is filtered"
+  },
+  "removed_test_ids": [
+    "StatementsControllerTest#test_show_retrieves_trace_after_redirect_and_keeps_session_trace"
+  ],
+  "added_test_ids": [],
+  "remaining_cases_checked": 3451,
+  "per_case_assertion_losses": [],
+  "faults": [
+    {
+      "id": "F16",
+      "verdict": "detected",
+      "detected_by": [
+        "StatementsControllerTest#test_always_trace_visibility_always_shows_trace",
+        "StatementsControllerTest#test_success_with_trace_shows_notice_and_trace_on_redirected_show_page",
+        "StatementsControllerTest#test_refresh_+_show_uses_real_DSL_pipeline",
+        "StatementsControllerTest#test_trace_displays_state_transitions_instead_of_table",
+        "StatementsControllerTest#test_error_with_trace_shows_alert_and_keeps_trace_rendering",
+        "StatementsControllerTest#test_error_+_auto_trace_visibility_shows_trace",
+        "StatementsControllerTest#test_defaults_trace_view_mode_to_trace_rendering_when_cookie_is_missing",
+        "StatementsControllerTest#test_error_is_not_swallowed_when_trace_is_present",
+        "StatementsControllerTest#test_error_and_trace_both_visible",
+        "StatementsControllerTest#test_error_step_is_always_visible_even_with_large_trace"
+      ]
+    }
+  ],
+  "all_sources_restored": true,
+  "source_application_diff_from_base": "",
+  "publication_cleanup": "Held; neither original EventSeries test nor its fixture changed.",
+  "paired_detection_comparison": [
+    {
+      "id": "F16",
+      "original_detected_by": [
+        "StatementsControllerTest#test_error_with_trace_shows_alert_and_keeps_trace_rendering",
+        "StatementsControllerTest#test_trace_displays_state_transitions_instead_of_table",
+        "StatementsControllerTest#test_defaults_trace_view_mode_to_trace_rendering_when_cookie_is_missing",
+        "StatementsControllerTest#test_success_with_trace_shows_notice_and_trace_on_redirected_show_page",
+        "StatementsControllerTest#test_refresh_+_show_uses_real_DSL_pipeline",
+        "StatementsControllerTest#test_error_step_is_always_visible_even_with_large_trace",
+        "StatementsControllerTest#test_error_and_trace_both_visible",
+        "StatementsControllerTest#test_always_trace_visibility_always_shows_trace",
+        "StatementsControllerTest#test_error_+_auto_trace_visibility_shows_trace",
+        "StatementsControllerTest#test_error_is_not_swallowed_when_trace_is_present",
+        "StatementsControllerTest#test_show_retrieves_trace_after_redirect_and_keeps_session_trace"
+      ],
+      "cleanup_detected_by": [
+        "StatementsControllerTest#test_always_trace_visibility_always_shows_trace",
+        "StatementsControllerTest#test_success_with_trace_shows_notice_and_trace_on_redirected_show_page",
+        "StatementsControllerTest#test_refresh_+_show_uses_real_DSL_pipeline",
+        "StatementsControllerTest#test_trace_displays_state_transitions_instead_of_table",
+        "StatementsControllerTest#test_error_with_trace_shows_alert_and_keeps_trace_rendering",
+        "StatementsControllerTest#test_error_+_auto_trace_visibility_shows_trace",
+        "StatementsControllerTest#test_defaults_trace_view_mode_to_trace_rendering_when_cookie_is_missing",
+        "StatementsControllerTest#test_error_is_not_swallowed_when_trace_is_present",
+        "StatementsControllerTest#test_error_and_trace_both_visible",
+        "StatementsControllerTest#test_error_step_is_always_visible_even_with_large_trace"
+      ],
+      "batch_detector_differences_requiring_isolation": [],
+      "fault_detection_lost": false
+    }
+  ]
+}
