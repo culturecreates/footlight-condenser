@@ -13,6 +13,61 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
   teardown { ActiveJob::Base.queue_adapter = @adapter }
 
+  test "PdA Health shows the next historical action without requiring repeated ResourceList refreshes" do
+    @site.update_columns(seedurl: "placedesarts-com", exclude_past_events: true)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#historical-cleanup-status.health-traffic--neutral", text: /Awaiting initial verified discovery/
+    assert_select "#historical-cleanup-status a", count: 0
+
+    # A missing schedule is actionable; an enabled schedule should not ask
+    # operators to repeatedly trigger discovery just to start cleanup.
+    @site.update_columns(schedule_every_days: nil, schedule_time: nil, last_refresh: nil)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#historical-cleanup-status.health-traffic--caution", text: /A verified discovery is needed/
+    assert_select "#historical-cleanup-status a", text: /Inspect Event discovery/
+
+    @site.update_columns(schedule_every_days: 1, schedule_time: Time.current, last_refresh: Time.current)
+    run = health_inventory([@page.url])
+    run.update!(details: run.details.merge("excluded_urls" => [@page.url],
+      "historical_backlog_progress" => { "status" => "scheduled", "batch" => 1,
+        "archived" => 32, "remaining_eligible" => 250 }))
+    get website_path(@site)
+    assert_response :success
+    assert_select "#historical-cleanup-status.health-traffic--good", text: /No action required/
+    assert_select "#historical-cleanup-status", text: /32/
+    assert_select "#historical-cleanup-status a", count: 0
+
+    get webpage_path(@page)
+    assert_response :success
+    assert_select "#historical-cleanup-status", count: 0
+  end
+
+  test "detail Health page has no self-navigation or duplicated Statement drill-down" do
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    statements = statements_path(seedurl: @site.seedurl)
+
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "a[href='#{website_health_path(@site)}']", count: 0
+    assert_select "#website-health a[href='#{statements}']", count: 0
+    assert_select "#health-findings a[href='#{statements}']", count: 1
+    assert_select "#website-health .health-hazard", count: 0
+    assert_select "#health-findings details.health-hazard", minimum: 1
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health a[href='#{website_health_path(@site)}']", count: 1
+
+    get webpage_health_path(@page)
+    assert_response :success
+    assert_select "a[href='#{webpage_health_path(@page)}']", count: 0
+    get webpage_path(@page)
+    assert_response :success
+    assert_select "#event-health a[href='#{webpage_health_path(@page)}']", count: 1
+  end
+
   test "site and Event entry points expose the same five definitions with explicit scopes" do
     get website_path(@site)
     assert_response :success
