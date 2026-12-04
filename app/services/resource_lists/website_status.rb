@@ -46,13 +46,26 @@ module ResourceLists
 
     def attempt_label
       return "Not run" unless latest_attempt
+      return "Discovery needed" if superseded_failed_attempt?
       return "Running — not recently updated" if running_unconfirmed?
       { "running" => "Running", "awaiting_dates" => "Waiting for Event evidence",
         "imported" => "Completed", "imported_with_issues" => "Completed with holds",
         "failed" => "Failed" }.fetch(latest_attempt.status, "Unknown")
     end
 
+    def attempt_history_label
+      superseded_failed_attempt? ? "Failed (earlier configuration)" : attempt_label
+    end
+
+    def superseded_failed_attempt?
+      return false unless latest_attempt&.status == "failed"
+      return @superseded_failed_attempt if defined?(@superseded_failed_attempt)
+      @superseded_failed_attempt = DiscoveryConfiguration.obsolete_failed_attempt?(
+        website: @website, attempt: latest_attempt)
+    end
+
     def attempt_tone
+      return "review" if superseded_failed_attempt?
       return "review" unless latest_attempt
       return "review" if running_unconfirmed?
       { "running" => "running", "awaiting_dates" => "running",

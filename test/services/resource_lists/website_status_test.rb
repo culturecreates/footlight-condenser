@@ -41,6 +41,27 @@ class ResourceLists::WebsiteStatusTest < ActiveSupport::TestCase
     assert_equal 1, status.held_count
   end
 
+  test "failed discovery from an earlier configuration is history, not current danger" do
+    failed = @website.resource_list_refresh_runs.create!(status: "failed", error_message: "FR Source missing",
+      details: { "snapshot" => { "configuration_digest" => "old" } })
+    ResourceLists::DiscoveryConfiguration.stubs(:digest).with(@website).returns("new")
+
+    status = ResourceLists::WebsiteStatus.new(@website)
+    assert status.superseded_failed_attempt?
+    assert_equal "Discovery needed", status.attempt_label
+    assert_equal "Failed (earlier configuration)", status.attempt_history_label
+    assert_equal "review", status.attempt_tone
+    assert_equal failed.id, status.latest_attempt.id
+  end
+
+  test "failed discovery with unknown fingerprint still requires attention" do
+    @website.resource_list_refresh_runs.create!(status: "failed", error_message: "Source unavailable")
+    status = ResourceLists::WebsiteStatus.new(@website)
+    refute status.superseded_failed_attempt?
+    assert_equal "Failed", status.attempt_label
+    assert_equal "failed", status.attempt_tone
+  end
+
   test "unresolved pages remain visible and a recent running attempt is not called successful" do
     page = @website.webpages.create!(url: "https://example.org/en/two", rdf_uri: "urn:private:two",
       language: "en", rdfs_class: @event_class, resource_list_identity_pending: true,

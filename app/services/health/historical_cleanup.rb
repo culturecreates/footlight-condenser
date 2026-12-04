@@ -12,6 +12,10 @@ module Health
 
       runs = website.resource_list_refresh_runs
       latest = runs.order(id: :desc).first
+      # Retain the receipt, but an earlier configuration's failure does not
+      # block cleanup status for the currently selected ResourceLists.
+      latest = nil if ResourceLists::DiscoveryConfiguration.obsolete_failed_attempt?(
+        website: website, attempt: latest)
       completed = runs.where(status: SUCCEEDED).order(id: :desc).first
       details = completed&.details || {}
       progress = details["historical_backlog_progress"] || {}

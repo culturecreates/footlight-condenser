@@ -9,7 +9,7 @@
           <% if website.exclude_past_events? %> · Historical exclusion enabled<% end %>
         </p>
       </div>
-      <span class="operator-status operator-status--<%= workflow_status.attempt_tone %>" data-workflow-state="<%= workflow_status.latest_attempt&.status || 'not_run' %>"><%= workflow_status.attempt_label %></span>
+      <span class="operator-status operator-status--<%= workflow_status.attempt_tone %>" data-workflow-state="<%= workflow_status.superseded_failed_attempt? ? 'superseded' : (workflow_status.latest_attempt&.status || 'not_run') %>"><%= workflow_status.attempt_label %></span>
     </header>
 
     <% if workflow_status.latest_attempt.nil? %>
@@ -18,7 +18,7 @@
       <dl class="website-workflow__facts">
         <div>
           <dt>Last attempt</dt>
-          <dd><strong><%= workflow_status.attempt_label %></strong> · <time datetime="<%= workflow_status.latest_attempt.created_at.iso8601 %>"><%= l(workflow_status.latest_attempt.created_at.in_time_zone, format: :short) %></time></dd>
+          <dd><strong><%= workflow_status.attempt_history_label %></strong> · <time datetime="<%= workflow_status.latest_attempt.created_at.iso8601 %>"><%= l(workflow_status.latest_attempt.created_at.in_time_zone, format: :short) %></time></dd>
         </div>
         <div>
           <dt>Last completed import</dt>
@@ -44,7 +44,15 @@
           </dd>
         </div>
       </dl>
-      <% if workflow_status.latest_attempt.error_message.present? %>
+      <% if workflow_status.superseded_failed_attempt? %>
+        <p class="website-workflow__muted">The last failure occurred under an earlier configuration. Current Event discovery is not yet verified.</p>
+        <% if workflow_status.latest_attempt.error_message.present? %>
+          <details class="website-workflow__details">
+            <summary>Earlier configuration failure</summary>
+            <p><%= workflow_status.latest_attempt.error_message %></p>
+          </details>
+        <% end %>
+      <% elsif workflow_status.latest_attempt.error_message.present? %>
         <p role="alert" class="website-workflow__error"><%= workflow_status.latest_attempt.error_message %></p>
       <% end %>
       <% if workflow_status.running_unconfirmed? %>

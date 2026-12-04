@@ -52,6 +52,18 @@ class Health::HistoricalCleanupTest < ActiveSupport::TestCase
     assert_equal run.id, @site.resource_list_refresh_runs.where(status: "imported").last.id
   end
 
+  test "a failed attempt under old settings does not mask the need for first discovery" do
+    @site.update_columns(schedule_every_days: nil, schedule_time: nil, last_refresh: nil)
+    @site.resource_list_refresh_runs.create!(status: "failed", completed_at: Time.current,
+      details: { "snapshot" => { "configuration_digest" => "old" } })
+    ResourceLists::DiscoveryConfiguration.stubs(:digest).with(@site).returns("new")
+
+    result = Health::HistoricalCleanup.call(website: @site)
+    assert_equal "caution", result[:state]
+    assert_equal "A verified discovery is needed", result[:headline]
+    assert_equal 0, result[:confirmed_receipts]
+  end
+
   test "a queued sweep becomes actionable only if the recorded queue exceeds the review threshold" do
     run = health_inventory([])
     run.update!(details: run.details.merge("historical_backlog_queued_at" => Time.current.iso8601(6)))

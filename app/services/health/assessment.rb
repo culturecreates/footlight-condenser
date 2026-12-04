@@ -279,7 +279,9 @@ module Health
 
     def reliability
       attempt, success = @evidence.latest_attempt, @evidence.last_success
-      if attempt&.status == "failed"
+      obsolete_failure = ResourceLists::DiscoveryConfiguration.obsolete_failed_attempt?(
+        website: site, attempt: attempt, current_digest: @evidence.configuration_digest)
+      if attempt&.status == "failed" && !obsolete_failure
         add("latest_collection_failed", "reliability", "Latest collection/reconciliation attempt failed; last successful evidence is retained.",
           impact: 4, affected: 1, denominator: 1, observed_at: attempt.completed_at, unit: "attempts", exposure_kind: "recorded_attempt_outcome",
           links: [{ label: "Inspect discovery status", path: routes.website_path(site, anchor: "resource-list-refresh") }])
@@ -301,6 +303,7 @@ module Health
       end
       dimension("reliability", label,
         { latest_attempt_id: attempt&.id, latest_attempt_status: attempt&.status, latest_attempt_at: attempt&.completed_at || attempt&.created_at,
+          latest_attempt_obsolete: obsolete_failure,
           last_success_id: success&.id, last_success_at: success&.completed_at,
           latest_source_diagnostic_id: source_test&.id, latest_source_diagnostic_status: source_test&.status,
           latest_source_diagnostic_at: source_test&.completed_at || source_test&.created_at,

@@ -4,6 +4,16 @@ module ResourceLists
   # One currency check for live discovery and its consumers. Include linked
   # ResourceList owners, library revisions and protected selected overrides.
   module DiscoveryConfiguration
+    # A failed capture concerns an earlier configuration only when its saved
+    # fingerprint positively differs from the current one. Missing evidence
+    # must not silently downgrade an actual failure.
+    def self.obsolete_failed_attempt?(website:, attempt:, current_digest: nil)
+      return false unless attempt&.status == "failed"
+      snapshot = attempt.details.to_h["snapshot"]
+      recorded = snapshot.is_a?(Hash) ? snapshot["configuration_digest"] : nil
+      recorded.present? && recorded != (current_digest || digest(website))
+    end
+
     def self.event_extraction_digest(page)
       copy = page.dup
       copy.resource_list_identity_pending = true
