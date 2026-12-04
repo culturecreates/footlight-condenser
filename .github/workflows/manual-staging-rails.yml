@@ -1,0 +1,111 @@
+# Manual-only CI trial. No workflow_dispatch or schedule: the default branch is
+# production 'main' and must remain untouched.
+# Trigger by pushing a unique tag pointing to a commit containing this workflow:
+#   git tag ci/manual-rails/first-trial <staging-derived-sha>
+#   git push origin refs/tags/ci/manual-rails/first-trial
+name: Manual staging Rails regression
+
+on:
+  push:
+    tags:
+      - 'ci/manual-rails/*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-staging-rails-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  full-rails:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      RAILS_ENV: test
+      DISABLE_SPRING: '1'
+      PGHOST: /var/run/postgresql
+      PGPORT: '55433'
+
+    steps:
+      - name: Check out exact tagged revision
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Guarded runner refuses a detached HEAD even for disposable CI databases.
+      - name: Select isolated local test branch
+        run: git switch --create manual-staging-rails-ci
+
+      - name: Record tested revision
+        run: |
+          mkdir -p tmp/ci
+          git rev-parse HEAD | tee tmp/ci/source-commit.txt
+          printf '%s\n' "$GITHUB_REF" > tmp/ci/manual-trigger-ref.txt
+
+      - name: Install PostgreSQL client headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libpq-dev postgresql-client
+
+      - name: Install Ruby gems
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      # Reuses the existing pacing-regression PostgreSQL 17 isolation pattern.
+      # No services or credentials are pointed at staging or production.
+      - name: Start disposable PostgreSQL 17 on a local socket
+        run: |
+          socket_dir="/tmp/footlight-manual-rails-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sudo install -d -m 755 "$socket_dir"
+          docker run --detach --name footlight-manual-rails-postgres \
+            --env POSTGRES_HOST_AUTH_METHOD=trust --env PGPORT=55433 \
+            --mount "type=bind,source=$socket_dir,target=/var/run/postgresql" \
+            postgres:17 -p 55433 -c "listen_addresses=" -c shared_preload_libraries=pg_stat_statements
+          for attempt in $(seq 1 30); do
+            if docker exec footlight-manual-rails-postgres pg_isready -U postgres -p 55433; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec footlight-manual-rails-postgres pg_isready -U postgres -p 55433
+          sudo install -d -m 755 /var/run/postgresql
+          sudo ln -s "$socket_dir/.s.PGSQL.55433" /var/run/postgresql/.s.PGSQL.55433
+          if ! id postgres >/dev/null 2>&1; then
+            sudo useradd --system --no-create-home postgres
+          fi
+          owner="$(id -un)"
+          [[ "$owner" =~ ^[a-z_][a-z0-9_]*$ ]]
+          printf 'CREATE ROLE "%s" WITH LOGIN SUPERUSER;\n' "$owner" |
+            docker exec -i footlight-manual-rails-postgres psql -X -v ON_ERROR_STOP=1 -U postgres -p 55433 -d postgres
+
+      - name: Run complete Rails suite with guarded runner
+        shell: bash
+        run: |
+          set +e
+          bash script/run_local_tests.sh \
+            --db footlight_condenser_manual_staging_ci_test --pgport 55433 --reset -- \
+            test/controllers test/docs test/helpers test/integration test/jobs \
+            test/mailers test/models test/presenters test/queries test/scripts \
+            test/serializers test/services test/shared test/tasks test/test_hygiene \
+            test/foreign_key_ordered_fixtures_test.rb \
+            2>&1 | tee tmp/ci/full-rails.log
+          result=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$result" > tmp/ci/exit-code.txt
+          grep -E '^Finished in |[0-9]+ runs, [0-9]+ assertions,|Line Coverage:|Branch Coverage:' tmp/ci/full-rails.log > tmp/ci/summary.txt || true
+          exit "$result"
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-staging-rails-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tmp/ci/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: docker rm --force footlight-manual-rails-postgres || true
