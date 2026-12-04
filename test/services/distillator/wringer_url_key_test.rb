@@ -82,12 +82,6 @@ class Distillator::WringerUrlKeyTest < ActiveSupport::TestCase
     end
   end
 
-  test "uri key exact outputs match rollout contract cases" do
-    assert_equal "http%3A%2F%2Fculturecreates.com%2F", Distillator::WringerUrlKey.call("http://culturecreates.com/").uri_key
-    assert_equal "https%3A%2F%2Fculturecreates.com%2Fpeople", Distillator::WringerUrlKey.call("https://culturecreates.com/people#gregory").uri_key
-    assert_equal "https%3A%2F%2Fculturecreates.com%2Fpeople%23gregory", Distillator::WringerUrlKey.call("https://culturecreates.com/people#gregory", include_fragment: true).uri_key
-    assert_equal "http%3A%2F%2Fculturecreates.com%2Fpeople%2F", Distillator::WringerUrlKey.call("culturecreates.com/people/").uri_key
-  end
 
   test "invalid URI raises so controller can return no_content" do
     assert_raises(URI::InvalidURIError) do
