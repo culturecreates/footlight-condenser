@@ -27,7 +27,7 @@
   <td class="statement-list-secondary"><%= statement.updated_at %></td>
   <td class="statement-list-actions">
     <div class="statement-list-links">
-      <%= render "shared/source_page_view_link", webpage: statement.webpage, label: "Preview", preview_on_click: false %>
+      <%= render "shared/source_page_view_link", webpage: statement.webpage, label: "Preview", direct_link: true %>
       <% if (resource_url = public_resource_url(statement.webpage.rdf_uri)) %>
         <%= link_to "Resource", resource_url, target: "_blank", rel: "noopener noreferrer" %>
       <% end %>
