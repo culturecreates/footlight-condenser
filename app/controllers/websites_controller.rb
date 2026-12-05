@@ -7,7 +7,7 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:retry_resource_list_dates, :refresh_resource_lists, :retry_resource_list_exclusion, :run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :delete_archived_event_webpages, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:retry_resource_list_dates, :refresh_resource_lists, :retry_resource_list_exclusion, :run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
 
   # POST /websites/:id/copy_for_qa — creates a disabled, unpublished website.
   def refresh_resource_lists
@@ -617,15 +617,6 @@ class WebsitesController < ApplicationController
       format.html { redirect_to websites_url, notice: 'ALL webpages were successfully destroyed.' }
       format.json { head :no_content }
     end
-  end
-
-  # Operator-confirmed cleanup; recompute eligibility at deletion time.
-  def delete_archived_event_webpages
-    return head :bad_request unless params[:confirm_cleanup] == "yes"
-
-    counts = Webpages::ArchivedEventCleanup.call(website: @website)
-    redirect_to webpages_path(seedurl: @website.seedurl, scope: "all", archive_state: "archived"),
-      notice: "Deleted #{counts[:webpages]} old Event webpages across #{counts[:resources]} RDF resources.", status: :see_other
   end
 
   def delete_all_event_webpages
