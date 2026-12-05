@@ -85,43 +85,46 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     [website, active_publishable, archived_publishable, active_unpublishable, place_page]
   end
 
-  test "webpages index offers a counted old-Event cleanup for a selected website only" do
-    website = Website.create!(name: "Cleanup UI site", seedurl: "cleanup-ui-site",
-      graph_name: "https://example.org/cleanup-ui-site", default_language: "en")
-    old_page = Webpage.create!(website: website, url: "https://example.org/cleanup-ui/old",
-      rdf_uri: "footlight:cleanup-ui-old", language: "en", rdfs_class: rdfs_classes(:one),
+  test "archive-only Webpages shortcut retains records instead of deleting them" do
+    website = Website.create!(name: "Archived UI site", seedurl: "archived-ui-site",
+      graph_name: "https://example.org/archived-ui-site", default_language: "en")
+    archived = Webpage.create!(website: website, url: "https://example.org/archived-ui/old",
+      rdf_uri: "footlight:archived-ui-old", language: "en", rdfs_class: rdfs_classes(:one),
+      archive_date: 3.days.ago)
+    other = Webpage.create!(website: website, url: "https://example.org/archived-ui/place",
+      rdf_uri: "footlight:archived-ui-place", language: "en", rdfs_class: rdfs_classes(:place),
       archive_date: 3.days.ago)
 
     get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
     assert_response :success
-    assert_select "form[action=?]", delete_archived_event_webpages_websites_path(id: website.id), count: 1 do
-      assert_select "button[type=submit], input[type=submit]", count: 1 do |controls|
-        assert_equal "Destroy old EVENT webpages (1)", controls.first["value"] || controls.first.text.strip
-      end
-    end
-    # The cleanup action remains available even when the old page is hidden.
-    assert_select ".webpages-table a[href='#{old_page.url}']", count: 0
+    assert_select ".webpages-table a[href=?]", archived.url, count: 0
+    assert_select ".webpages-table a[href=?]", other.url, minimum: 1
+    assert_select "a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", event_state: "archived"),
+      text: "View archived Event Webpages", count: 1
+    assert_select "form[action*='delete_archived_event_webpages']", count: 0
 
     get webpages_url, params: { seedurl: website.seedurl, scope: "all", event_state: "archived" }
     assert_response :success
-    assert_select "a[href='#{old_page.url}']", text: "Preview", count: 1
-    assert_select "a[href='http://kg.footlight.io/resource/cleanup-ui-old']", text: "Resource", count: 1
-
-    delete delete_archived_event_webpages_websites_path(id: website.id)
-    assert_response :bad_request
-    assert Webpage.exists?(old_page.id)
-
-    delete delete_archived_event_webpages_websites_path(id: website.id), params: { confirm_cleanup: "yes" }
-    assert_response :see_other
-    assert_redirected_to webpages_path(seedurl: website.seedurl, scope: "all", archive_state: "archived")
-    assert_not Webpage.exists?(old_page.id)
-    assert_match(/Deleted 1 old Event webpages/, flash[:notice].to_s)
+    assert_select "a[href=?]", archived.url, text: "Preview", count: 1
+    assert_select "a[href='http://kg.footlight.io/resource/archived-ui-old']", text: "Resource", count: 1
+    assert_select ".webpages-table a[href=?]", other.url, count: 0
+    assert_select "a", text: "Back to current Webpages", count: 1
+    assert Webpage.exists?(archived.id)
+    assert Webpage.exists?(other.id)
   end
 
-  test "cleanup is not offered without a selected website" do
-    get webpages_url, params: { seedurl: "all", scope: "all" }
+  test "archived Webpages are reachable by the explicit site-wide shortcut" do
+    website = Website.create!(name: "Archived website", seedurl: "archived-website",
+      graph_name: "https://example.org/archived-website", default_language: "en")
+    old_page = Webpage.create!(website: website, url: "https://example.org/archived-site/old",
+      rdf_uri: "footlight:archived-site-old", language: "en", rdfs_class: rdfs_classes(:one),
+      archive_date: 2.days.ago)
+
+    get webpages_url, params: { seedurl: website.seedurl, event_state: "archived" }
+    follow_redirect! if response.redirect?
     assert_response :success
-    assert_select "form[action*='delete_archived_event_webpages']", count: 0
+    assert_select ".webpages-table a[href=?]", old_page.url, minimum: 1
+    assert Webpage.exists?(old_page.id)
   end
 
   test "Webpages Preview never links directly to RDF endpoints" do
@@ -238,7 +241,7 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, active_unpublishable.url
     assert_includes @response.body, place_page.url
     assert_includes @response.body, "Showing 3 matching webpages (old Events hidden by default)."
-    assert_select "select[name=event_state] option[value=active][selected]", 1
+    assert_select "input[name=event_state][value=active]", 1
     assert_select "input[name='scope'][value='all']", 1
     assert_match(%r{href="/webpages\?seedurl=#{website.seedurl}">Show publishable event pages}, @response.body)
   end
@@ -249,16 +252,17 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     get webpages_url, params: { seedurl: website.seedurl, scope: "all", event_state: "all" }
     assert_response :success
     [active, old, unpublishable, place].each { |page| assert_select ".webpages-table a[href=?]", page.url, minimum: 1 }
-    assert_select "select[name=event_state] option[value=all][selected]", 1
+    assert_select "input[name=event_state][value=all]", 1
 
     get webpages_url, params: { seedurl: website.seedurl, scope: "all", event_state: "archived" }
     assert_response :success
     assert_select ".webpages-table a[href=?]", old.url, minimum: 1
     [active, unpublishable, place].each { |page| assert_select ".webpages-table a[href=?]", page.url, count: 0 }
-    assert_select "select[name=event_state] option[value=archived][selected]", 1
+    assert_select "input[name=event_state][value=archived]", 1
 
     # Existing archive-date drilldowns remain independent of the default history filter.
     get webpages_url, params: { seedurl: website.seedurl, scope: "all", archive_state: "archived" }
+    follow_redirect! if response.redirect?
     assert_response :success
     assert_select ".webpages-table a[href=?]", old.url, minimum: 1
   end
