@@ -45,7 +45,8 @@ jobs:
           bundler-cache: true
       - name: Share the installed bundle with the baseline worktree
         run: |
-          bundle_path="$(bundle exec ruby -rbundler -e 'puts Bundler.bundle_path.expand_path')"
+          bundle_path="$(ruby script/ci/bundle_root.rb)"
+          printf 'Shared bundle installation root: %s\n' "$bundle_path"
           printf 'BUNDLE_PATH=%s\n' "$bundle_path" >> "$GITHUB_ENV"
           (cd ../advisory-baseline && BUNDLE_PATH="$bundle_path" bundle check)
       - uses: actions/setup-node@v4
