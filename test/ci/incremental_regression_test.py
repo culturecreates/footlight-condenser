@@ -16,11 +16,11 @@ class SelectionTest(unittest.TestCase):
         self.head=copy.deepcopy(self.base);self.head['Changed#test_new']=item('Changed#test_new','test/changed_test.rb')
         self.changed={'app/owned.rb':'M','test/changed_test.rb':'M'}
     def plan(self,head=None,changes=None):return planner.construct(POLICY,self.base,head or self.head,self.changed if changes is None else changes,{'app/owned.rb'})
-    def validate(self,plan=None,selected=None,full=None,selected_exit=0,full_exit=0,fault=False):
+    def validate(self,plan=None,selected=None,full=None,selected_exit=0,full_exit=0,fault=False,allowed_skip_ids=None):
         plan=plan or self.plan();expected,unsafe,*_=oracle.independently_expected(POLICY,self.base,self.head,self.changed,{'app/owned.rb'})
         selected=selected if selected is not None else {i:result(i) for i in plan['test_ids']}
         full=full if full is not None else {i:result(i) for i in self.head}
-        return oracle.validate(plan,expected,unsafe,self.base,self.head,selected,full,selected_exit,full_exit,fault)
+        return oracle.validate(plan,expected,unsafe,self.base,self.head,selected,full,selected_exit,full_exit,fault,allowed_skip_ids)
     def test_new_method_and_every_old_method_in_modified_file(self):
         p=self.plan();self.assertEqual({'Core#test_one','Changed#test_old','Changed#test_new'},set(p['test_ids']))
     def test_core_is_never_dropped_for_unrelated_test_change(self):self.assertIn('Core#test_one',self.plan()['test_ids'])
@@ -56,6 +56,13 @@ class SelectionTest(unittest.TestCase):
     def test_skip_classification_rejected(self):
         selected={i:result(i) for i in self.plan()['test_ids']};selected['Core#test_one']['outcome']='skip';selected['Core#test_one']['skip_classes']=['Skip']
         self.assertTrue(self.validate(selected=selected)['common_differences'])
+    def test_matching_unreviewed_skip_never_leaves_qualification_true(self):
+        selected={i:result(i) for i in self.plan()['test_ids']};full={i:result(i) for i in self.head}
+        selected['Core#test_one']=full['Core#test_one']=result('Core#test_one','skip',0)
+        denied=self.validate(selected=selected,full=full,allowed_skip_ids=[])
+        self.assertEqual('FAIL_INDEPENDENT_VERIFICATION',denied['status']);self.assertFalse(denied['incremental_qualified'])
+        allowed=self.validate(selected=selected,full=full,allowed_skip_ids=['Core#test_one'])
+        self.assertEqual('PASS_ADVISORY_COMPARISON',allowed['status']);self.assertTrue(allowed['incremental_qualified'])
     def test_nonzero_exit_without_failure_rejected(self):self.assertIn('selected exit/outcome inconsistency',self.validate(selected_exit=1)['problems'])
     def test_matching_failures_do_not_accept_control_source(self):
         selected={i:result(i) for i in self.plan()['test_ids']};full={i:result(i) for i in self.head};selected['Core#test_one']=full['Core#test_one']=result('Core#test_one','failure')
@@ -77,6 +84,16 @@ class SelectionTest(unittest.TestCase):
         with self.assertRaises(ValueError):evidence.rows({'tests':[result('A#a'),result('A#a')]})
     def test_empty_results_rejected(self):
         with self.assertRaises(ValueError):evidence.rows({'tests':[]})
+
+class LocalTransportTest(unittest.TestCase):
+    def test_socket_and_explicit_loopback_use_existing_guarded_transports(self):
+        self.assertEqual('/var/run/postgresql',evidence.local_host({'PGHOST':'/var/run/postgresql'}))
+        self.assertEqual('127.0.0.1',evidence.local_host({}))
+        self.assertEqual('127.0.0.1',evidence.local_host({'PGHOST':'127.0.0.1'}))
+    def test_remote_routing_is_rejected_before_environment_queries(self):
+        for env in ({'PGHOST':'db.example.invalid'},{'PGHOST':'localhost'},{'PGHOSTADDR':'192.0.2.5'},
+                    {'DATABASE_URL':'postgres://example.invalid/db'},{'TEST_DATABASE_URL':'postgres://example.invalid/db'}):
+            with self.subTest(env=env),self.assertRaises(ValueError):evidence.local_host(env)
 
 class RuntimeContractTest(unittest.TestCase):
     def setUp(self):
