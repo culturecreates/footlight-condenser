@@ -446,5 +446,20 @@
       "status": "UNVERIFIED_NOT_IN_STAGING",
       "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
     }
-  ]
+  ],
+  "reviewed_selection_artifacts": [
+    {
+      "path": "docs/qa/phase3/shadow-recovery/run/cache-selected/selection.json.gz",
+      "sha256": "614030b98b0b7e5450405f66a462d637b023064e63c647ccc7e62bf5566b49cc",
+      "ids": 621
+    },
+    {
+      "path": "docs/qa/phase3/shadow-recovery/run/health-selected/selection.json.gz",
+      "sha256": "4f6e0c8c68ef0d8d9fd139a67532a6bb1684b804e3328cb774dcc8cfe6551bd7",
+      "ids": 633
+    }
+  ],
+  "shared_test_file_bytes_identical_to_recorded_reference": 786,
+  "shared_ids_in_changed_test_files": 40,
+  "semantic_scope": "Shared runtime IDs are retained in current staging; identical file bytes are distinguished from changed files. Runtime-ID continuity alone is not claimed to prove cross-branch assertion equivalence. This PR preserves staging tests; absent later-branch obligations remain explicit."
 }
