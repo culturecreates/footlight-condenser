@@ -228,6 +228,7 @@ class ResourcesController < ApplicationController
             .where(sources: {selected: true})
             .where(status: "updated")
         )
+        .where.not(webpage_id: Webpage.old_event_pages.select(:id))
         .order(:created_at)
         .pluck(:rdf_uri)
         .uniq
