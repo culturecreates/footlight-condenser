@@ -22,7 +22,7 @@
     <% end %>
   </td>
   <td>
-    <%= render "shared/source_page_view_link", webpage: webpage, label: "Preview", preview_on_click: false %>
+    <%= render "shared/source_page_view_link", webpage: webpage, label: "Preview", direct_link: true %>
     <% if (resource_url = public_resource_url(webpage.rdf_uri)) %>
       <%= link_to "Resource", resource_url, target: "_blank", rel: "noopener noreferrer" %>
     <% end %>
