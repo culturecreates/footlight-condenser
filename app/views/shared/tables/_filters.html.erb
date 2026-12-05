@@ -43,14 +43,8 @@ source_id = local_assigns[:source_id]
           <%= label_tag :archive_state, "Archive state" %>
           <%= select_tag :archive_state, options_for_select([["Any", ""], ["Active", "active"], ["Archived", "archived"]], filters[:archive_state]) %>
         </div>
-        <div>
-          <%= label_tag :event_state, "Event history" %>
-          <%= select_tag :event_state, options_for_select([
-            ["Active/recent Events + other Webpages", "active"],
-            ["All Webpages (including old Events)", "all"],
-            ["Old Event Webpages only", "archived"]
-          ], filters[:event_state] || "active") %>
-        </div>
+        <%# History is opened through the dedicated shortcut, not a routine multi-mode control. %>
+        <%= hidden_field_tag :event_state, filters[:event_state] if filters[:event_state].present? %>
       </div>
       <p class="cache-filter-actions">
         <%= submit_tag "Apply filters" %>
