@@ -1,0 +1,53 @@
+{
+  "base_sha": "2f75a253af361fc0727033308b7598873087be54",
+  "changed_file_test_count": 11,
+  "common_differences": [],
+  "expected_selected_count": 2398,
+  "full_count": 3382,
+  "full_failures": [],
+  "full_passed": true,
+  "full_receipt_sha256": "dd0b30867c66f811fec782cf908566aa3a238df65b982721ca89651b23ca023c",
+  "incremental_qualified": true,
+  "missed_failures": [],
+  "missing_reviewed_ids": [],
+  "new_test_count": 1,
+  "policy_sha256": "336216a8e5087d4c6e0de1485a29a965f68babb2a8a60405da2c6a6e32c4cbec",
+  "problems": [],
+  "removed_runtime_ids": [],
+  "retained_reviewed_count": 2397,
+  "retirement_review_required": false,
+  "reviewed_reference_count": 2397,
+  "scope": "Only the exact source/configuration tested; full CI stays authoritative",
+  "selected_count": 2398,
+  "selected_failures": [],
+  "selected_receipt_sha256": "f1d92d3b0b03a4d195dc56f64a7ce2f0bdaf9db291d9ca7419c851acda5dbeab",
+  "source_digest": "638b668e64d46d3de71a458520b4bba141382d5ecf6a0bc418d6be64ff55a386",
+  "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+  "status": "PASS_ADVISORY_COMPARISON",
+  "evidence_archive": "control-94e9b4b-evidence.tar.gz",
+  "evidence_archive_sha256": "7184a8f695f5bc815d808cd407e39e6563ec7e4149b8c2840076d733fa8aadf6",
+  "selected_summary": {
+    "tests": 2398,
+    "assertions": 16247,
+    "exit": 0,
+    "wall_seconds": 158.473828111,
+    "outcomes": {
+      "pass": 2398,
+      "failure": 0,
+      "error": 0,
+      "skip": 0
+    }
+  },
+  "full_summary": {
+    "tests": 3382,
+    "assertions": 21507,
+    "exit": 0,
+    "wall_seconds": 221.66724022100004,
+    "outcomes": {
+      "pass": 3381,
+      "failure": 0,
+      "error": 0,
+      "skip": 1
+    }
+  }
+}
