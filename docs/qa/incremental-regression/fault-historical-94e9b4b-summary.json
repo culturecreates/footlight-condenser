@@ -1,0 +1,114 @@
+{
+  "command": [
+    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/script/ci/run_incremental.py",
+    "compare",
+    "--source-sha",
+    "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+    "--base-sha",
+    "2f75a253af361fc0727033308b7598873087be54",
+    "--baseline",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/base-inventory",
+    "--candidate",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/head-inventory",
+    "--db",
+    "footlight_condenser_advisory_historical_reviewed_selected_test",
+    "--full-db",
+    "footlight_condenser_advisory_historical_reviewed_full_test",
+    "--pgport",
+    "55447",
+    "--fault-overlay",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/fault-historical/overlay.json",
+    "--require-reduced",
+    "--output",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/fault-historical/comparison"
+  ],
+  "comparison_receipt": "c5bdfa7aabbb887132e8a674a0d45d1698b82b2010a5061a1848505cc0ccd5a3",
+  "fault": "historical",
+  "restored_exit": 0,
+  "source_restored": true,
+  "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+  "spec": {
+    "after": "if @website.exclude_past_events? && true && (evidence.dates.empty? ||",
+    "before": "if @website.exclude_past_events? && past.present? && (evidence.dates.empty? ||",
+    "expected_failure_pattern": "CoordinatedRefreshTest#test_.*(undated|past|histor|language)",
+    "file": "app/services/resource_lists/coordinated_refresh.rb",
+    "restore_test_patterns": [
+      "test/services/resource_lists/coordinated_refresh_test.rb"
+    ]
+  },
+  "status": "PASS_FAULT_DETECTION",
+  "comparison": {
+    "base_sha": "2f75a253af361fc0727033308b7598873087be54",
+    "changed_file_test_count": 11,
+    "common_differences": [],
+    "expected_selected_count": 2398,
+    "full_count": 3382,
+    "full_failures": [
+      "ResourceLists::CoordinatedRefreshTest#test_cold_historical_exclusion,_warm_reuse,_deleted_URL_reappearance,_and_future_recovery",
+      "ResourceLists::CoordinatedRefreshTest#test_missing_Dates_and_identical_past_archive_dates_never_exclude_or_archive_pages",
+      "ResourceLists::CoordinatedRefreshTest#test_single_language_Date_holds_remain_visible_and_retryable_in_the_same_reconciliation_table"
+    ],
+    "full_passed": false,
+    "full_receipt_sha256": "91739049ff9c7f105d48a5536e7eb27cb27549f93ec273b43c6f2386fd48a2e1",
+    "incremental_qualified": true,
+    "missed_failures": [],
+    "missing_reviewed_ids": [],
+    "new_test_count": 1,
+    "policy_sha256": "336216a8e5087d4c6e0de1485a29a965f68babb2a8a60405da2c6a6e32c4cbec",
+    "problems": [],
+    "removed_runtime_ids": [],
+    "retained_reviewed_count": 2397,
+    "retirement_review_required": false,
+    "reviewed_reference_count": 2397,
+    "scope": "Only the exact source/configuration tested; full CI stays authoritative",
+    "selected_count": 2398,
+    "selected_failures": [
+      "ResourceLists::CoordinatedRefreshTest#test_cold_historical_exclusion,_warm_reuse,_deleted_URL_reappearance,_and_future_recovery",
+      "ResourceLists::CoordinatedRefreshTest#test_missing_Dates_and_identical_past_archive_dates_never_exclude_or_archive_pages",
+      "ResourceLists::CoordinatedRefreshTest#test_single_language_Date_holds_remain_visible_and_retryable_in_the_same_reconciliation_table"
+    ],
+    "selected_receipt_sha256": "9d0b783092ee1559466645592da869e6c73362e5a0fd9b5c9304b5fdee559172",
+    "source_digest": "efeef8b6b0beade20db9072e877409d684de0f43d4e00667230e38301e371db8",
+    "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+    "status": "PASS_FAULT_DETECTION"
+  },
+  "selected_summary": {
+    "tests": 2398,
+    "assertions": 16196,
+    "exit": 1,
+    "wall_seconds": 149.02863344100024,
+    "outcomes": {
+      "pass": 2395,
+      "failure": 3,
+      "error": 0,
+      "skip": 0
+    }
+  },
+  "full_summary": {
+    "tests": 3382,
+    "assertions": 21456,
+    "exit": 1,
+    "wall_seconds": 218.96573843399983,
+    "outcomes": {
+      "pass": 3378,
+      "failure": 3,
+      "error": 0,
+      "skip": 1
+    }
+  },
+  "restored_summary": {
+    "tests": 43,
+    "assertions": 545,
+    "exit": 0,
+    "wall_seconds": 24.404600556999867,
+    "outcomes": {
+      "pass": 43,
+      "failure": 0,
+      "error": 0,
+      "skip": 0
+    }
+  },
+  "evidence_archive": "fault-historical-94e9b4b-evidence.tar.gz",
+  "evidence_archive_sha256": "d8122fc363eab36f9c45880b248a340bbc94f05911d00e5fb2a2ea6b805ff670"
+}

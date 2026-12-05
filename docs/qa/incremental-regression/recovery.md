@@ -46,3 +46,5 @@ Completed current-source fault health: PASS_FAULT_DETECTION, same 4 failing IDs 
 Completed current-source fault cache: PASS_FAULT_DETECTION, same 3 failing IDs in selected/full, no missed failures or common differences; source restored and focused control passes. Evidence: fault-cache-94e9b4b-evidence.tar.gz.
 
 Completed current-source fault acquisition: PASS_FAULT_DETECTION, same 28 failing IDs in selected/full, no missed failures or common differences; source restored and focused control passes. Evidence: fault-acquisition-94e9b4b-evidence.tar.gz.
+
+Completed current-source fault historical: PASS_FAULT_DETECTION, same 3 failing IDs in selected/full, no missed failures or common differences; source restored and focused control passes. Evidence: fault-historical-94e9b4b-evidence.tar.gz.
