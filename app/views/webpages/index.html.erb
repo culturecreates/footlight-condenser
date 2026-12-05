@@ -28,6 +28,18 @@
   </p>
 </div>
 
+<% if @current_website && @old_event_cleanup_candidates.present? %>
+  <section class="webpage-archive-cleanup">
+    <% count = @old_event_cleanup_candidates.size %>
+    <% resources = @old_event_cleanup_candidates.map(&:rdf_uri).uniq.size %>
+    <p><%= count %> Event HTML webpages across <%= resources %> RDF resources are archived more than one day ago.
+       Only complete RDF identity groups are eligible; this action applies to the whole website, not the table filters.</p>
+    <%= button_to "Destroy old EVENT webpages (#{count})", delete_archived_event_webpages_websites_path(id: @current_website.id),
+      method: :delete, params: { confirm_cleanup: "yes" },
+      data: { confirm: "Delete #{count} archived Event webpages and their Statements for #{@current_website.seedurl}? This cannot be undone." } %>
+  </section>
+<% end %>
+
 <%= render "shared/tables/table_shell",
            table_key: :webpages,
            records: @webpages,
