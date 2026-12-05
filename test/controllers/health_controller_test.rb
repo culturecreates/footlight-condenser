@@ -75,6 +75,17 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#health-findings a[href='#{statements_path(seedurl: @site.seedurl)}']", count: 1
   end
 
+  test "detail Health retains the next diagnostic when no finding already links to it" do
+    report = operational_report
+    report[:findings] = []
+    Health::Assessment.stubs(:call).returns(report)
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-findings a[href='#{statements_path(seedurl: @site.seedurl)}']", count: 1
+    assert_select "#website-health .health-operational-issues a[href='#{statements_path(seedurl: @site.seedurl)}']", count: 0
+    assert_select "#website-health [data-health-issue='review_sources'] a[href='#{sources_path(seedurl: @site.seedurl)}']", count: 1
+  end
+
   test "site and Event entry points expose the same five definitions with explicit scopes" do
     get website_path(@site)
     assert_response :success
