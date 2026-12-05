@@ -1,19 +1,5 @@
 <h1>Resources for <%= params[:seedurl] %></h1>
 
-<p>Old Event resources are hidden from this operational view by default. Other resource classes remain visible.</p>
-<%= form_with url: website_all_resources_path(seedurl: params[:seedurl]), method: :get, local: true, class: "resources-history-filter" do %>
-  <%= label_tag :event_state, "Event history" %>
-  <%= select_tag :event_state, options_for_select([
-    ["Active/recent Events + other resources", "active"],
-    ["All resources (including historical Events)", "all"],
-    ["Old Event resources only", "archived"]
-  ], @filters[:event_state]) %>
-  <%= hidden_field_tag :term, @filters[:term] if @filters[:term].present? %>
-  <%= hidden_field_tag :sort, @sort if @sort.present? %>
-  <%= hidden_field_tag :direction, @direction if @direction.present? %>
-  <%= submit_tag "Apply" %>
-<% end %>
-
 <%= render "shared/tables/table_shell",
            table_key: :resources,
            records: @resource_rows,
