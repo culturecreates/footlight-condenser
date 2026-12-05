@@ -158,22 +158,40 @@ jobs:
           test -s app/assets/builds/color_theme.js
           test -s app/assets/builds/application.js
 
-      - name: Discover baseline and candidate test methods without running tests
+      - name: Discover and verify baseline and candidate runtime IDs (no tests executed)
         shell: bash
         run: |
           set -euo pipefail
           OUT="$GITHUB_WORKSPACE/tmp/ci"
           TESTS="test/controllers test/docs test/helpers test/integration test/jobs test/mailers test/models test/presenters test/queries test/scripts test/serializers test/services test/shared test/tasks test/test_hygiene test/foreign_key_ordered_fixtures_test.rb"
-          cd baseline
-          CONDENSER_TEST_INVENTORY="$OUT/baseline-inventory.json" \
-            bash script/run_local_tests.sh --db footlight_condenser_pr53_base_ci_test --pgport 55433 --reset -- \
-            $TESTS test/contracts/subsumption_inventory.rb -n '/\A\z/' > "$OUT/baseline-discovery.log" 2>&1
-          cd ../candidate
-          CONDENSER_TEST_INVENTORY="$OUT/head-inventory.json" \
-            bash script/run_local_tests.sh --db footlight_condenser_pr53_head_ci_test --pgport 55433 --reset -- \
-            $TESTS test/contracts/subsumption_inventory.rb -n '/\A\z/' > "$OUT/head-discovery.log" 2>&1
-          test -s "$OUT/baseline-inventory.json"
-          test -s "$OUT/head-inventory.json"
+          for name in baseline head; do
+            if [ "$name" = baseline ]; then
+              root="$GITHUB_WORKSPACE/baseline"
+              db=footlight_condenser_pr53_base_ci_test
+            else
+              root="$GITHUB_WORKSPACE/candidate"
+              db=footlight_condenser_pr53_head_ci_test
+            fi
+            cd "$root"
+            # An impossible Minitest -n deliberately executes zero tests.
+            # This version of Minitest returns 1 even though the after_run
+            # discovery callback successfully writes the full inventory.
+            # Capture the exact exit and *independently validate* both
+            # the clean zero-test log and every inventoried source hash.
+            set +e
+            CONDENSER_TEST_INVENTORY="$OUT/$name-inventory.json" \
+              bash script/run_local_tests.sh --db "$db" --pgport 55433 --reset -- \
+              $TESTS test/contracts/subsumption_inventory.rb -n '/\A\z/' \
+              > "$OUT/$name-discovery.log" 2>&1
+            rc=$?
+            set -e
+            printf '%s\n' "$rc" > "$OUT/$name-discovery-exit.txt"
+            python3 "$GITHUB_WORKSPACE/script/ci/verify_zero_test_inventory.py" \
+              --root "$root" --inventory "$OUT/$name-inventory.json" \
+              --log "$OUT/$name-discovery.log" --exit-code "$rc" \
+              --receipt "$OUT/$name-discovery-receipt.json"
+          done
+          echo "Both runtime inventories independently verified."
 
       - name: Rebase the PR49 reference onto actual PR53 runtime IDs
         run: |

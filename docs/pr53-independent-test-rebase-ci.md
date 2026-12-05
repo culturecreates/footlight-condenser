@@ -31,3 +31,22 @@ No production or staging application/database code is changed. PR53 is not cherr
     git push origin refs/tags/ci/rebase-pr53/trial-1
 
 Inspect the Actions workflow named PR53 independent core-rebase proof and its separate stage artifacts. If it fails, preserve the failure and investigate. Use a fresh tag for a corrected revision, never force-push an evidence tag.
+
+
+## Trial 1 — discovery gate failure (not a selected/full comparison)
+
+[CI run #47456848184](https://github.com/culturecreates/footlight-condenser/actions/runs/47456848184)
+at source 44003e5 failed at baseline runtime discovery. The preserved artifact
+contains a clean Minitest zero-test log and a complete 3,433-ID baseline
+inventory. Minitest returned exit code 1 because the selector intentionally
+matched no runnable tests; the workflow had incorrectly used set -e and stopped.
+PR53 head discovery and both execution comparisons were not reached. No parity
+or regression-detection conclusion is possible from this run.
+
+The correction captures the intentional zero-test exit, then independently
+checks the log for exactly zero tests / failures / errors, validates the
+inventory schema and unique IDs, and verifies every inventoried file hash
+against the isolated source checkout. Missing or anomalous evidence still
+fails CI, and the exit code is preserved as an artifact. Ten focused Python
+tests cover successful discovery and failure/receipt corruption cases.
+Use a new manual tag ci/rebase-pr53/trial-2 to run the corrected workflow.
