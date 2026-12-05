@@ -19,10 +19,10 @@ class Webpage < ApplicationRecord
   scope :not_publishable, -> { where.not(id: publishable.select(:id)) }
   scope :transition_candidates, -> { order(:archive_date, :id) }
   scope :event_pages, -> { joins(:rdfs_class).where(rdfs_classes: { name: "Event" }) }
-  # Operator visibility only: hide genuinely archived Event pages after the same
-  # one-day grace period as Statements; never infer history from missing Dates.
-  scope :old_event_pages, ->(cutoff = 1.day.ago) { event_pages.where("webpages.archive_date < ?", cutoff) }
-  scope :without_old_event_pages, ->(cutoff = 1.day.ago) { where.not(id: old_event_pages(cutoff).select(:id)) }
+  # Archive-date horizon for operator views and routine jobs. Missing Dates
+  # alone never establish historical status; no rows are deleted by this scope.
+  scope :old_event_pages, ->(at = Time.current) { event_pages.where("webpages.archive_date <= ?", at) }
+  scope :without_old_event_pages, ->(at = Time.current) { where.not(id: old_event_pages(at).select(:id)) }
   scope :public_publishable_events, -> { event_pages.public_source_urls.publishable }
   scope :pages_of_publishable_events, -> { Events::ResourcePublishability.new(event_pages).publishable_pages }
   scope :without_reviewed_transition_exclusions, -> {
