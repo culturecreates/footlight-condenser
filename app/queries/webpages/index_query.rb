@@ -7,6 +7,7 @@ module Webpages
       rdfs_class_id
       rdfs_class
       archive_state
+      event_state
       url_kind
       publishable
       scope
@@ -102,7 +103,8 @@ module Webpages
       scope = filter_rdfs_class(scope)
       scope = filter_url_kind(scope)
       scope = filter_publishable(scope)
-      filter_archive_state(scope)
+      scope = filter_archive_state(scope)
+      filter_event_state(scope)
     end
 
     def filter_term(scope)
@@ -153,6 +155,9 @@ module Webpages
       raw = (filters || params || {}).to_h.symbolize_keys
       raw[:website_id] ||= website&.id
       raw[:scope] = "all" if raw[:include_all].to_s == "true"
+      # Explicit historical exploration must not remain trapped in the default
+      # publishable/upcoming-only scope.
+      raw[:scope] = "all" if raw[:event_state].to_s.in?(%w[all archived])
       raw[:scope] = nil unless raw[:scope].to_s == "all"
       raw[:publishable] = nil if raw[:scope].blank?
       raw.except(:include_all).compact_blank
@@ -176,6 +181,17 @@ module Webpages
 
     def include_all_scope?
       filters[:scope].to_s == "all"
+    end
+
+    def filter_event_state(scope)
+      case filters[:event_state].to_s
+      when "active"
+        scope.without_old_event_pages
+      when "archived"
+        scope.where(id: Webpage.old_event_pages.select(:id))
+      else
+        scope
+      end
     end
 
     def filter_archive_state(scope)
