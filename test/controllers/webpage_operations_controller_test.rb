@@ -55,6 +55,28 @@ class WebpageOperationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal proof, url_statement.reload.fetch_provenance.fetch("saved")
   end
 
+  test "archived Event details remain accessible but cannot refetch or refresh" do
+    old = Webpage.create!(website: @website, rdfs_class: rdfs_classes(:one),
+      url: "https://example.org/archived-webpage-operations",
+      rdf_uri: "footlight:archived-webpage-operations", language: "en", archive_date: 12.hours.ago)
+    Distillator::FetchService.expects(:fetch_result).never
+    Statements::RefreshWebpageStatementsService.any_instance.expects(:call).never
+
+    get webpage_path(old)
+    assert_response :success
+    assert_select "form[action=?]", refetch_source_webpage_path(old), count: 0
+    assert_select "form[action=?]", refresh_statements_webpage_path(old), count: 0
+
+    post refetch_source_webpage_path(old)
+    assert_response :see_other
+    assert_match(/Archived Event Webpage retained/, flash[:alert].to_s)
+
+    post refresh_statements_webpage_path(old)
+    assert_response :see_other
+    assert_match(/refresh is disabled/, flash[:alert].to_s)
+    assert Webpage.exists?(old.id)
+  end
+
   test "a current statement refresh from old cached HTML leaves source freshness stale" do
     html = list_html(@event_url)
     Distillator::FetchService.expects(:fetch_result).once.returns(fetch_result(html))
