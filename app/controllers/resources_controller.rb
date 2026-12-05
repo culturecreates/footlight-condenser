@@ -104,7 +104,9 @@ class ResourcesController < ApplicationController
     @filters = index_params[:filters]
     # HTML operators see actionable resources by default; JSON retains the
     # complete legacy resource grouping used by external consumers.
-    @filters[:event_state] ||= "active" if request.format.html?
+    if request.format.html?
+      @filters[:event_state] = "active" unless @filters[:event_state].to_s.in?(%w[active all archived])
+    end
     @sort = index_params[:sort]
     @direction = index_params[:direction]
     @pagination = { page: index_params[:page], per_page: index_params[:per_page] }
