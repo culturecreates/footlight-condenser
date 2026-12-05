@@ -80,7 +80,7 @@ module Statements
     def filter_event_state(scope)
       return scope if filters[:event_state].to_s == "all" || filters[:event_state].blank?
 
-      old_event_ids = Webpage.event_pages.where("archive_date < ?", 1.day.ago).select(:id)
+      old_event_ids = Webpage.old_event_pages.select(:id)
       case filters[:event_state].to_s
       when "active"
         scope.where.not(webpage_id: old_event_ids)
