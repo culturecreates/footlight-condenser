@@ -80,6 +80,38 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href='http://kg.footlight.io/resource/operator-preview']", text: "Resource", count: 1
   end
 
+  test "RDF-backed Statement resolves publisher Preview from same website and language" do
+    site = websites(:one)
+    identity = "footlight:operator-source-counterpart"
+    source = Webpage.create!(url: "https://placedesarts.com/en/operator-source-counterpart",
+      language: "en", rdf_uri: identity, rdfs_class: rdfs_classes(:one), website: site)
+    internal = Webpage.create!(url: "http://kg.footlight.io/resource/operator-source-counterpart",
+      language: "en", rdf_uri: identity, rdfs_class: rdfs_classes(:one), website: site)
+    Statement.create!(webpage: internal, source: sources(:one), cache: "Extracted", status: "ok")
+
+    get statements_url, params: { rdf_uri: identity }
+    assert_response :success
+    assert_select ".statements-table a[href=?][target='_blank']", source.url, text: "Preview", count: 1
+    assert_select ".statements-table a[href=?]", internal.url, text: "Preview", count: 0
+    assert_select ".statements-table a[data-source-page-view]", count: 0
+    assert_select ".statements-table a[href=?][target='_blank']",
+      "http://kg.footlight.io/resource/operator-source-counterpart", text: "Resource", count: 1
+    assert_select "#source-page-preview", count: 0
+  end
+
+  test "RDF-only Statement offers Resource but no misleading Preview" do
+    internal = Webpage.create!(url: "http://kg.footlight.io/resource/operator-only-rdf",
+      language: "fr", rdf_uri: "footlight:operator-only-rdf",
+      rdfs_class: rdfs_classes(:one), website: websites(:one))
+    Statement.create!(webpage: internal, source: sources(:one), cache: "RDF only", status: "ok")
+
+    get statements_url, params: { rdf_uri: internal.rdf_uri }
+    assert_response :success
+    assert_select ".statements-table a", text: "Preview", count: 0
+    assert_select ".statements-table a[href=?]",
+      "http://kg.footlight.io/resource/operator-only-rdf", text: "Resource", count: 1
+  end
+
   test "statements index renders batch actions above harmonized table" do
     get statements_url
 
@@ -564,17 +596,21 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "webpage preview uses one unloaded frame and direct source links on list, detail, and edit" do
+  test "Statements Preview is a direct publisher link without an iframe overlay" do
     statement = statements(:six)
     url = statement.webpage.url
 
-    # The Statements list now opens the publisher directly. Detail/edit retain the
-    # opt-in iframe preview, which starts unloaded and can open the source externally.
-    [[statements_path, "hover"], [statement_path(statement), "preview"],
-      [edit_statement_path(statement), "preview"]].each do |path, mode|
+    get statements_path
+    assert_response :success
+    assert_select ".statements-table a[href=?][target='_blank']", url, text: "Preview", count: 1
+    assert_select ".statements-table a[data-source-page-view]", count: 0
+    assert_select "#source-page-preview", count: 0
+
+    # Detail and edit retain their existing explicitly requested preview behavior.
+    [statement_path(statement), edit_statement_path(statement)].each do |path|
       get path
       assert_response :success
-      assert_select "a[data-source-page-view=#{mode}][href=?][target='_blank']", url, count: 1
+      assert_select "a[data-source-page-view=preview][href=?][target='_blank']", url, count: 1
       assert_select "#source-page-preview[hidden][popover=manual]", count: 1 do
         assert_select "iframe[sandbox='allow-scripts'][referrerpolicy='no-referrer']:not([src])", count: 1
         assert_select "a[data-preview-external][target='_blank']"
