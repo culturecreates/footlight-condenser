@@ -33,6 +33,10 @@ class Webpage < ApplicationRecord
   validates :url, uniqueness: { scope: :website_id }
   validates :rdf_uri, presence: true
 
+  def archived_event?
+    rdfs_class&.name == "Event" && archive_date.present? && archive_date <= Time.current
+  end
+
   # for pagination
   self.per_page = 18
 
