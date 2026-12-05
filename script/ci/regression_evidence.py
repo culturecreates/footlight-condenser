@@ -88,6 +88,14 @@ def verify_source(root,receipt):
         expected[path]=value
     if receipt['source_files']!=expected or receipt['source_digest']!=sha(packed(expected)):raise ValueError('Source fingerprint does not describe pinned implementation/overlay')
 
+def legacy_fixture(root):
+    for candidate in (root/'master/footlight-condenser',root.parent/'master/footlight-condenser'):
+        if candidate.is_dir():
+            if git(candidate,'status','--porcelain','--untracked-files=no').strip():raise ValueError('Read-only legacy fixture has changed')
+            return {'source_sha':git(candidate,'rev-parse','HEAD').decode().strip(),
+                    'source_tree':git(candidate,'rev-parse','HEAD^{tree}').decode().strip()}
+    return None
+
 def environment(root,port,db):
     version=lambda args:subprocess.check_output(args,cwd=root,text=True).strip()
     info=version(['psql','-X','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p',str(port),'-U',os.environ.get('USER','agent'),'-d',db,'-At','-c',
@@ -95,7 +103,7 @@ def environment(root,port,db):
     return {'ruby':version(['ruby','-v']),'bundler':version(['bundle','-v']),'node':version(['node','--version']),
       'postgres_version':info.split('|')[2],'schema':sha((root/'db/schema.rb').read_bytes()),
       'gem_lock':sha((root/'Gemfile.lock').read_bytes()),'runtime_options':{k:os.environ.get(k) for k in ('TZ','LANG','LC_ALL','RAILS_MAX_THREADS')},
-      'database_identity':info,'database':db,'port':port}
+      'database_identity':info,'database':db,'port':port,'legacy_fixture':legacy_fixture(root)}
 
 def execute(root,source,contracts,db,port,out,kind,selection=None,overlay=None):
     root=root.resolve();out=out.resolve();contracts=contracts.resolve();overlay=overlay or {}
@@ -107,6 +115,8 @@ def execute(root,source,contracts,db,port,out,kind,selection=None,overlay=None):
     for path,expected in overlay.items():
         if sha((root/path).read_bytes())!=expected:raise ValueError('Fault-overlay source mismatch')
     untracked=[p for p in git(root,'ls-files','--others','--exclude-standard').decode().splitlines() if not documented(p) and '__pycache__' not in pathlib.PurePosixPath(p).parts]
+    if legacy_fixture(root) is not None:
+        untracked=[p for p in untracked if p!='master/footlight-condenser/']
     if untracked:raise ValueError('Untracked source is not qualified: '+str(untracked))
     before=fingerprint(root);envinfo=environment(root,port,db)
     contract=contracts/'script/ci/regression_contract.rb'
@@ -127,6 +137,7 @@ def execute(root,source,contracts,db,port,out,kind,selection=None,overlay=None):
     try:
         with (out/'run.log').open('w') as log:ret=subprocess.run(cmd,cwd=root,env=env,stdout=log,stderr=subprocess.STDOUT)
         if fingerprint(root)!=before:raise ValueError('Source changed during execution')
+        if legacy_fixture(root)!=envinfo['legacy_fixture']:raise ValueError('Legacy fixture changed during execution')
         data=read(out/'results.json');count=len(data.get('tests',[]))
         if kind=='discovery':
             if count or ret.returncode not in (0,1):raise ValueError('Discovery executed tests or failed before discovery')
