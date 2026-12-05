@@ -13,6 +13,54 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
   teardown { ActiveJob::Base.queue_adapter = @adapter }
 
+  # View-only fixture: staging does not yet emit the later dashboard's optional
+  # operational_issues field. Do not import that assessment refactor to test links.
+  def operational_report
+    statements = statements_path(seedurl: @site.seedurl)
+    other = sources_path(seedurl: @site.seedurl)
+    report = Health::Assessment.call(website: @site)
+    report[:next_diagnostic] = { label: "Inspect selected Event Statements", path: statements, reason: "Review extracted values." }
+    report[:operational_issues] = [
+      { code: "all_current_events_missing_location", state: "danger", summary: "Location values need review", path: statements },
+      { code: "review_sources", state: "caution", summary: "Inspect Source configuration", path: other }
+    ]
+    report[:findings] = [{ sign: "danger", dimension: "correctness", reason: "Location values need review", affected: 1,
+      denominator: 1, unit: "events", impact: 4, links: [{ label: "Affected Statements", path: statements }] }]
+    report
+  end
+
+  test "detail Health page has no self navigation or duplicated Statement drill down" do
+    Health::Assessment.stubs(:call).returns(operational_report)
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "a[href='#{website_health_path(@site)}']", count: 0
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
+    assert_select "#website-health a[href='#{statements_path(seedurl: @site.seedurl)}']", count: 0
+    assert_select "#health-findings a[href='#{statements_path(seedurl: @site.seedurl)}']", count: 1
+    assert_select "#website-health .health-hazard", count: 0
+  end
+
+  test "operational Statement drill down remains on the website overview only" do
+    Health::Assessment.stubs(:call).returns(operational_report)
+    statements = statements_path(seedurl: @site.seedurl)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 1
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
+    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 0
+    assert_select "#health-findings a[href='#{statements}']", count: 1
+  end
+
+  test "detail Health preserves meaningful nonduplicate operational links" do
+    Health::Assessment.stubs(:call).returns(operational_report)
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-issue='review_sources'] a[href='#{sources_path(seedurl: @site.seedurl)}']", count: 1
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location']", text: /Location values need review/
+  end
+
   test "site and Event entry points expose the same five definitions with explicit scopes" do
     get website_path(@site)
     assert_response :success

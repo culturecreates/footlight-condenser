@@ -1,11 +1,27 @@
 <% latest = HealthDiagnosticRun.for_scope(website, webpage).order(id: :desc).first %>
 <% completed = HealthDiagnosticRun.for_scope(website, webpage).where(status: "completed").order(id: :desc).first %>
+<% detail_view = local_assigns.fetch(:detail_view, false) %>
 <section class="website-show-section health-summary" id="<%= webpage ? 'event-health' : 'website-health' %>" aria-label="<%= webpage ? 'Event health' : 'Website health' %>">
   <h2><%= webpage ? "Event health" : "Website Health" %></h2>
   <p><%= webpage ? "This Event and its known language representations; not a site-wide verdict." : "Site-wide collection-to-delivery evidence; Event and Statement findings contribute to this assessment." %></p>
-  <% if (hazard = assessment[:findings].first) %>
+  <% if !detail_view && (hazard = assessment[:findings].first) %>
     <p class="health-hazard health-hazard--<%= hazard[:sign] %>"><strong><%= health_state_label(hazard[:sign]) %>:</strong> <%= hazard[:reason] %>
       <% if hazard[:denominator] %><span>(<%= hazard[:affected] %>/<%= hazard[:denominator] %> <%= hazard[:unit] %>)</span><% end %></p>
+  <% end %>
+  <% if Array(assessment[:operational_issues]).any? %>
+    <section class="health-operational-issues" aria-label="Operational issues">
+      <ol>
+        <% assessment[:operational_issues].each do |issue| %>
+          <li data-health-issue="<%= issue[:code] %>">
+            <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong> <%= issue[:summary] %>
+            <%# Preserve unrelated diagnostics; suppress only the duplicated next check. %>
+            <% unless detail_view && issue[:path] == assessment.dig(:next_diagnostic, :path) %>
+              <%= link_to "Inspect", issue[:path] %>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+    </section>
   <% end %>
   <table class="health-dimensions">
     <thead><tr><th>Dimension</th><th>Evidence state</th><th>Finding</th></tr></thead>
@@ -25,8 +41,10 @@
     Assessment calculated <time datetime="<%= assessment[:as_of] %>"><%= assessment[:as_of] %></time> ·
     Confidence: <%= assessment[:confidence][:inspected_webpages] || "Unknown" %>/<%= assessment[:confidence][:scope_webpages] || "Unknown" %> scope webpages inspected.
     Unverified does not mean incorrect or healthy. Live accuracy and Artsdata delivery are not proved by this audit.</p>
-  <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %> ·
-    <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %></p>
+  <% unless detail_view %>
+    <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %> ·
+      <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %></p>
+  <% end %>
   <% action_label = latest&.status == "running" ? "Check worker and retry if interrupted" : latest&.status == "queued" ? "Retry queued diagnostic" : "Run saved-evidence diagnostic" %>
   <%= button_to action_label, health_path_for(website, webpage), method: :post %>
   <p>No network requests, Statement refresh, identity changes, repair or publication.</p>

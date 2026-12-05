@@ -10,3 +10,5 @@ Milestone A: reusable runtime contract, source-bound evidence, generic increment
 Independent validation: 47 Python/tooling tests passed, including real Minitest class-reopening/setup/new-method/skip tests. No Rails campaign has run yet on this new implementation. Source must be published before expensive experiments.
 
 Next: adapt narrow Health links to older staging UI, retain PR58 assertions plus nonduplicate operational links; publish candidate; discover baseline/candidate on isolated PG17 databases; run selected and independent full comparison; controlled acquisition/history/cache/Health/bilingual faults with source/overlay fingerprints and restored controls. No deployment, merge, live writes or private datasets.
+
+Milestone A published: `eda0fced47db01693b8c3ec09d1a34706862cf3e`. Candidate B adapts only Health link rendering to older staging, not the later assessment/scoring/dashboard refactor. Optional operational issue data is exercised with a view-only fixture; the existing service is untouched. It retains the PR58 overview/detail assertions and adds a nonduplicate-link case. Candidate B is syntax checked, not yet Rails-validated.
