@@ -23,7 +23,7 @@ def independently_expected(policy,baseline,candidate,changes,base_files):
         else:unsafe |= change!='M' or path not in base_files or not any(fnmatch.fnmatchcase(path,p) for p in policy['owned_source_patterns'])
     return (reviewed.intersection(candidate)|introduced|impacted),unsafe,reviewed,introduced,impacted
 
-def validate(plan,expected,unsafe,baseline,candidate,selected,full,selected_exit,full_exit,fault=False):
+def validate(plan,expected,unsafe,baseline,candidate,selected,full,selected_exit,full_exit,fault=False,allowed_skip_ids=None):
     problems=[]
     if plan.get('mode') not in ('full','incremental'):problems.append('Invalid execution mode')
     if len(plan.get('test_ids',[]))!=len(set(plan.get('test_ids',[]))):problems.append('Duplicate planned IDs')
@@ -44,6 +44,9 @@ def validate(plan,expected,unsafe,baseline,candidate,selected,full,selected_exit
         if any(r.get('outcome') not in ('pass','skip','failure','error') or not isinstance(r.get('assertions'),int) or r['assertions']<0 for r in data.values()):problems.append(name+' invalid result row')
     if not fault and (selected_exit or full_exit or failed(full) or failed(selected)):problems.append('Both control suites must pass; baseline failures are not forgiven')
     if fault and not failed(full):problems.append('Fault survived authoritative full execution')
+    if allowed_skip_ids is not None:
+        unreviewed_skips=sorted(i for i,r in full.items() if r['outcome']=='skip' and i not in allowed_skip_ids)
+        if unreviewed_skips:problems.append('Unreviewed full-suite skips: '+str(unreviewed_skips))
     reduced=plan['mode']=='incremental' and len(actual_expected)<len(candidate)
     success='PASS_FAULT_DETECTION' if fault else 'PASS_ADVISORY_COMPARISON' if reduced else 'PASS_FULL_FALLBACK_ONLY'
     return {'status':success if not problems else 'FAIL_INDEPENDENT_VERIFICATION',
@@ -83,10 +86,7 @@ def check(repo,base_sha,head_sha,base_dir,head_dir,policy,plan,selected_dir,full
     expected,unsafe,core,new,affected=independently_expected(policy,base,head,changes,base_files)
     if plan.get('changes')!=changes or set(plan['retained_core_ids'])!=core or set(plan['new_test_ids'])!=new or set(plan['changed_file_test_ids'])!=affected:raise ValueError('Planner metadata differs from independently reconstructed inputs')
     if plan['mode']=='full' and not plan.get('full_fallback_authorized'):raise ValueError('Full fallback was not explicitly authorized')
-    result=validate(plan,expected,unsafe,base,head,rows(read(selected_dir/'results.json')),rows(read(full_dir/'results.json')),sr['exit'],fr['exit'],fault)
-    unreviewed_skips=[i for i,r in rows(read(full_dir/'results.json')).items() if r['outcome']=='skip' and i not in policy.get('allowed_skip_ids',[])]
-    if unreviewed_skips:
-        result['problems'].append('Unreviewed full-suite skips: '+str(sorted(unreviewed_skips)));result['status']='FAIL_INDEPENDENT_VERIFICATION'
+    result=validate(plan,expected,unsafe,base,head,rows(read(selected_dir/'results.json')),rows(read(full_dir/'results.json')),sr['exit'],fr['exit'],fault,policy.get('allowed_skip_ids',[]))
     result.update(base_sha=base_sha,source_sha=head_sha,source_digest=sr['source_digest'],policy_sha256=sha(packed(policy)),
       selected_receipt_sha256=sha((selected_dir/'receipt.json').read_bytes()),full_receipt_sha256=sha((full_dir/'receipt.json').read_bytes()),
       reviewed_reference_count=len(core),retained_reviewed_count=len(core&set(head)),missing_reviewed_ids=sorted(core-set(head)),new_test_count=len(new),changed_file_test_count=len(affected))

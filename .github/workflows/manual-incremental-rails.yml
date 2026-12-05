@@ -67,9 +67,8 @@ jobs:
           sudo install -d -m 755 "$socket_dir"
           docker run --detach --name footlight-advisory-postgres \
             --env POSTGRES_HOST_AUTH_METHOD=trust --env PGPORT=55433 \
-            --publish 127.0.0.1:55433:55433 \
             --mount "type=bind,source=$socket_dir,target=/var/run/postgresql" \
-            postgres:17 -p 55433 -c 'listen_addresses=*' -c shared_preload_libraries=pg_stat_statements
+            postgres:17 -p 55433 -c 'listen_addresses=' -c shared_preload_libraries=pg_stat_statements
           for attempt in $(seq 1 30); do
             if docker exec footlight-advisory-postgres pg_isready -U postgres -p 55433; then break; fi
             sleep 1
@@ -97,9 +96,6 @@ jobs:
               exit 1
             fi
           done
-          # Resets remain socket-only. Guarded discovery/execution uses the
-          # container's independently published loopback endpoint, never a host DB.
-          printf 'PGHOST=127.0.0.1\n' >> "$GITHUB_ENV"
       - name: Runtime discovery on both exact sources
         run: |
           python3 script/ci/run_incremental.py discover --root ../advisory-baseline \

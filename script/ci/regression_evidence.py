@@ -96,19 +96,27 @@ def legacy_fixture(root):
                     'source_tree':git(candidate,'rev-parse','HEAD^{tree}').decode().strip()}
     return None
 
-def environment(root,port,db):
+def local_host(environ):
+    host=environ.get('PGHOST') or '127.0.0.1'
+    if host not in ('127.0.0.1','/var/run/postgresql'):raise ValueError('Only guarded local PostgreSQL transports are permitted')
+    if any(environ.get(k) for k in ('PGHOSTADDR','DATABASE_URL','TEST_DATABASE_URL')):raise ValueError('Unset inherited database routing overrides')
+    return host
+
+def environment(root,port,db,host='127.0.0.1'):
     version=lambda args:subprocess.check_output(args,cwd=root,text=True).strip()
-    info=version(['psql','-X','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p',str(port),'-U',os.environ.get('USER','agent'),'-d',db,'-At','-c',
-     "SELECT current_database(),current_user,current_setting('server_version'),(SELECT system_identifier FROM pg_control_system()),(SELECT oid FROM pg_database WHERE datname=current_database());"])
+    pg_env={k:v for k,v in os.environ.items() if k not in ('PGHOSTADDR','PGDATABASE','PGOPTIONS','PGSERVICE','PGSERVICEFILE')}
+    info=subprocess.check_output(['psql','-X','-v','ON_ERROR_STOP=1','-h',host,'-p',str(port),'-U',os.environ.get('USER','agent'),'-d',db,'-At','-c',
+     "SELECT current_database(),current_user,current_setting('server_version'),(SELECT system_identifier FROM pg_control_system()),(SELECT oid FROM pg_database WHERE datname=current_database());"],cwd=root,env=pg_env,text=True).strip()
     return {'ruby':version(['ruby','-v']),'bundler':version(['bundle','-v']),'node':version(['node','--version']),
       'postgres_version':info.split('|')[2],'schema':sha((root/'db/schema.rb').read_bytes()),
       'gem_lock':sha((root/'Gemfile.lock').read_bytes()),'runtime_options':{k:os.environ.get(k) for k in ('TZ','LANG','LC_ALL','RAILS_MAX_THREADS')},
-      'database_identity':info,'database':db,'port':port,'legacy_fixture':legacy_fixture(root),
+      'database_identity':info,'database':db,'port':port,'host':host,'legacy_fixture':legacy_fixture(root),
       'built_assets':{str(p.relative_to(root)):sha(p.read_bytes()) for p in sorted((root/'app/assets/builds').glob('*')) if p.is_file()},
       'resolved_gems':version(['bundle','exec','ruby','-e','require "bundler"; puts Bundler.load.specs.map { |s| "#{s.name}=#{s.version}" }.sort'])}
 
 def execute(root,source,contracts,db,port,out,kind,selection=None,overlay=None):
     root=root.resolve();out=out.resolve();contracts=contracts.resolve();overlay=overlay or {}
+    host=local_host(os.environ)
     if out.exists():raise ValueError('Evidence exists; verify it or use a new attempt')
     if git(root,'rev-parse','HEAD').decode().strip()!=source:raise ValueError('Checkout SHA mismatch')
     # All tracked source changes must be the explicitly approved controlled overlay.
@@ -120,7 +128,7 @@ def execute(root,source,contracts,db,port,out,kind,selection=None,overlay=None):
     if legacy_fixture(root) is not None:
         untracked=[p for p in untracked if p!='master/footlight-condenser/']
     if untracked:raise ValueError('Untracked source is not qualified: '+str(untracked))
-    before=fingerprint(root);envinfo=environment(root,port,db)
+    before=fingerprint(root);envinfo=environment(root,port,db,host)
     contract=contracts/'script/ci/regression_contract.rb'
     provenance={'source_sha':source,'source_tree':git(root,'rev-parse',source+'^{tree}').decode().strip(),
       'source_digest':before['digest'],'source_files':before['files'],'overlay':overlay,
@@ -134,7 +142,7 @@ def execute(root,source,contracts,db,port,out,kind,selection=None,overlay=None):
     if kind=='discovery':env['REGRESSION_INVENTORY']=str(out/'inventory.json')
     if selection is not None:
         atomic(out/'selection.json',{'test_ids':sorted(selection)});env['REGRESSION_SELECTION']=str(out/'selection.json')
-    cmd=['bash','script/run_local_tests.sh','--pghost','127.0.0.1','--pgport',str(port),'--db',db,'--',*PATHS,'--seed','20261205']
+    cmd=['bash','script/run_local_tests.sh','--pghost',host,'--pgport',str(port),'--db',db,'--',*PATHS,'--seed','20261205']
     if kind=='discovery':cmd+=['-n','/\\A__inventory_only_no_test__\\z/']
     started=time.monotonic()
     try:
