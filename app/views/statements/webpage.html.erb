@@ -27,7 +27,9 @@
       | <span><%= cache_links[:warning] %></span>
     <% end %>
   <% end %>
-  <%= link_to "Diagnose refresh", distillator_refresh_preview_url_for(statement.webpage.url) %>
+  <% unless statement.webpage.archived_event? %>
+    <%= link_to "Diagnose refresh", distillator_refresh_preview_url_for(statement.webpage.url) %>
+  <% end %>
  <%= statement.source.selected ? "" : "</ul>".html_safe %>
 <% end %>
 </ul>
