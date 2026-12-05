@@ -1,0 +1,250 @@
+# Manual-only CI trial. No workflow_dispatch or schedule: the default branch is
+# production 'main' and must remain untouched.
+# Trigger by pushing a unique tag pointing to a commit containing this workflow:
+#   git tag ci/manual-rails/first-trial <staging-derived-sha>
+#   git push origin refs/tags/ci/manual-rails/first-trial
+name: PR53 independent core-rebase proof
+
+on:
+  push:
+    tags:
+      - 'ci/rebase-pr53/*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-staging-rails-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pr53-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RAILS_ENV: test
+      DISABLE_SPRING: '1'
+      PGHOST: /var/run/postgresql
+      PGPORT: '55433'
+
+    steps:
+      - name: Check out exact tagged revision
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Guarded runner refuses a detached HEAD even for disposable CI databases.
+      - name: Select isolated local test branch
+        run: git switch --create manual-staging-rails-ci
+
+      - name: Record tested revision
+        run: |
+          mkdir -p tmp/ci
+          git rev-parse HEAD | tee tmp/ci/source-commit.txt
+          printf '%s\n' "$GITHUB_REF" > tmp/ci/manual-trigger-ref.txt
+
+
+      - name: Check out pinned PR49 audited selector and Minitest hooks
+        uses: actions/checkout@v7
+        with:
+          ref: b27b2c5d983b52c6c132547dbda27aae7d07bcdd
+          path: audit
+          persist-credentials: false
+
+      - name: Check out PR53 exact baseline
+        uses: actions/checkout@v7
+        with:
+          ref: 6c1968a45e78d5b2de7aebe404eb5d980629fdf3
+          path: baseline
+          persist-credentials: false
+
+      - name: Check out PR53 exact head
+        uses: actions/checkout@v7
+        with:
+          ref: 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8
+          fetch-depth: 0
+          path: candidate
+          persist-credentials: false
+
+      - name: Prepare pinned candidate and audit hooks
+        run: |
+          test "$(git -C baseline rev-parse HEAD)" = "6c1968a45e78d5b2de7aebe404eb5d980629fdf3"
+          test "$(git -C candidate rev-parse HEAD)" = "4b0c4eca5f0be4e052ada1c7f715a731c2e93af8"
+          git -C candidate merge-base --is-ancestor 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8
+          git -C baseline switch -c pr53-baseline-ci
+          git -C candidate switch -c pr53-candidate-ci
+          for root in baseline candidate; do
+            mkdir -p "$root/test/contracts"
+            for hook in subsumption_inventory.rb subsumption_results.rb hierarchical_selection.rb; do
+              test ! -e "$root/test/contracts/$hook"
+              cp "audit/test/contracts/$hook" "$root/test/contracts/$hook"
+            done
+          done
+          git -C candidate diff --name-status 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8 -- test > tmp/ci/pr53-test-delta.txt
+
+      # The inventory audit compares the staging source tree with a read-only
+      # snapshot of production 'main'. We do NOT run tests on main.
+      - name: Check out production reference tree (read-only fixture)
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: master/footlight-condenser
+          persist-credentials: false
+
+      - name: Expose expected legacy reference path
+        run: |
+          test -f master/footlight-condenser/test/controllers/webpages_controller_test.rb
+          ln -s "$PWD/master" ../master
+          test -f ../master/footlight-condenser/test/controllers/webpages_controller_test.rb
+
+      - name: Install PostgreSQL client headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libpq-dev postgresql-client
+
+      # Reuses the existing pacing-regression PostgreSQL 17 isolation pattern.
+      # No services or credentials are pointed at staging or production.
+      - name: Start disposable PostgreSQL 17 on a local socket
+        run: |
+          socket_dir="/tmp/footlight-manual-rails-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sudo install -d -m 755 "$socket_dir"
+          docker run --detach --name footlight-manual-rails-postgres \
+            --env POSTGRES_HOST_AUTH_METHOD=trust --env PGPORT=55433 \
+            --mount "type=bind,source=$socket_dir,target=/var/run/postgresql" \
+            postgres:17 -p 55433 -c "listen_addresses=" -c shared_preload_libraries=pg_stat_statements
+          for attempt in $(seq 1 30); do
+            if docker exec footlight-manual-rails-postgres pg_isready -U postgres -p 55433; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec footlight-manual-rails-postgres pg_isready -U postgres -p 55433
+          sudo install -d -m 755 /var/run/postgresql
+          sudo ln -s "$socket_dir/.s.PGSQL.55433" /var/run/postgresql/.s.PGSQL.55433
+          if ! id postgres >/dev/null 2>&1; then
+            sudo useradd --system --no-create-home postgres
+          fi
+          owner="$(id -un)"
+          [[ "$owner" =~ ^[a-z_][a-z0-9_]*$ ]]
+          printf 'CREATE ROLE "%s" WITH LOGIN SUPERUSER;\n' "$owner" |
+            docker exec -i footlight-manual-rails-postgres psql -X -v ON_ERROR_STOP=1 -U postgres -p 55433 -d postgres
+
+      - name: Validate the CI report generator
+        run: python3 -m unittest discover -s test/ci -p '*_test.py' -v
+
+      - name: Install PR53 candidate Ruby dependencies
+        uses: ruby/setup-ruby@v1
+        with:
+          working-directory: candidate
+          bundler-cache: true
+
+      - name: Install PR53 baseline Ruby dependencies
+        uses: ruby/setup-ruby@v1
+        with:
+          working-directory: baseline
+          bundler-cache: true
+
+      - name: Install Node 26 for candidate assets
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Build candidate assets
+        working-directory: candidate
+        run: |
+          npm install --global yarn@1.22.22
+          yarn install --frozen-lockfile --non-interactive
+          yarn build
+          test -s app/assets/builds/color_theme.js
+          test -s app/assets/builds/application.js
+
+      - name: Discover baseline and candidate test methods without running tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$GITHUB_WORKSPACE/tmp/ci"
+          TESTS="test/controllers test/docs test/helpers test/integration test/jobs test/mailers test/models test/presenters test/queries test/scripts test/serializers test/services test/shared test/tasks test/test_hygiene test/foreign_key_ordered_fixtures_test.rb"
+          cd baseline
+          CONDENSER_TEST_INVENTORY="$OUT/baseline-inventory.json" \
+            bash script/run_local_tests.sh --db footlight_condenser_pr53_base_ci_test --pgport 55433 --reset -- \
+            $TESTS test/contracts/subsumption_inventory.rb -n '/\A\z/' > "$OUT/baseline-discovery.log" 2>&1
+          cd ../candidate
+          CONDENSER_TEST_INVENTORY="$OUT/head-inventory.json" \
+            bash script/run_local_tests.sh --db footlight_condenser_pr53_head_ci_test --pgport 55433 --reset -- \
+            $TESTS test/contracts/subsumption_inventory.rb -n '/\A\z/' > "$OUT/head-discovery.log" 2>&1
+          test -s "$OUT/baseline-inventory.json"
+          test -s "$OUT/head-inventory.json"
+
+      - name: Rebase the PR49 reference onto actual PR53 runtime IDs
+        run: |
+          python3 script/ci/rebase_pr53.py \
+            --audit audit --candidate candidate \
+            --base-sha 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 \
+            --head-sha 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8 \
+            --base-inventory tmp/ci/baseline-inventory.json --head-inventory tmp/ci/head-inventory.json \
+            --out tmp/ci/selection.json
+
+      - name: Execute rebased PR53 selection in isolated test database
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT="$GITHUB_WORKSPACE/tmp/ci"
+          cd candidate
+          TESTS="test/controllers test/docs test/helpers test/integration test/jobs test/mailers test/models test/presenters test/queries test/scripts test/serializers test/services test/shared test/tasks test/test_hygiene test/foreign_key_ordered_fixtures_test.rb"
+          ( while sleep 30; do echo "[CI heartbeat] PR53 selected run active"; done ) &
+          beat=$!
+          trap 'kill "$beat" 2>/dev/null || true' EXIT
+          CONDENSER_CLUSTER_SELECTION="$OUT/selection.json" CONDENSER_AUDIT_RESULTS="$OUT/selected-results.json" \
+            bash script/run_local_tests.sh --db footlight_condenser_pr53_selected_ci_test --pgport 55433 --reset -- \
+            $TESTS test/contracts/hierarchical_selection.rb test/contracts/subsumption_results.rb --seed 20261204 \
+            > "$OUT/selected.log" 2>&1
+          result=$?
+          echo "$result" > "$OUT/selected-exit.txt"
+          tail -n 12 "$OUT/selected.log" || true
+          kill "$beat" 2>/dev/null || true
+          trap - EXIT
+          test -s "$OUT/selected-results.json"
+
+      - name: Execute independent full PR53 Rails control
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT="$GITHUB_WORKSPACE/tmp/ci"
+          cd candidate
+          TESTS="test/controllers test/docs test/helpers test/integration test/jobs test/mailers test/models test/presenters test/queries test/scripts test/serializers test/services test/shared test/tasks test/test_hygiene test/foreign_key_ordered_fixtures_test.rb"
+          ( while sleep 30; do echo "[CI heartbeat] PR53 full run active"; done ) &
+          beat=$!
+          trap 'kill "$beat" 2>/dev/null || true' EXIT
+          CONDENSER_AUDIT_RESULTS="$OUT/full-results.json" \
+            bash script/run_local_tests.sh --db footlight_condenser_pr53_full_ci_test --pgport 55433 --reset -- \
+            $TESTS test/contracts/subsumption_results.rb --seed 20261204 > "$OUT/full.log" 2>&1
+          result=$?
+          echo "$result" > "$OUT/full-exit.txt"
+          tail -n 12 "$OUT/full.log" || true
+          kill "$beat" 2>/dev/null || true
+          trap - EXIT
+          test -s "$OUT/full-results.json"
+
+      - name: Verify selected outcome independently against Git delta and complete PR53 suite
+        run: |
+          python3 script/ci/verify_rebase_pr53.py \
+            --audit audit --candidate candidate \
+            --base-sha 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 \
+            --head-sha 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8 \
+            --plan tmp/ci/selection.json --baseline-inventory tmp/ci/baseline-inventory.json \
+            --head-inventory tmp/ci/head-inventory.json --selected-results tmp/ci/selected-results.json \
+            --full-results tmp/ci/full-results.json --output tmp/ci/independent-verification.json
+          cat tmp/ci/verification.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr53-rebase-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tmp/ci/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: docker rm --force footlight-manual-rails-postgres || true
