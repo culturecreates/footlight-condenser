@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "tests": 47,
+  "command": "python3 -m unittest discover -s test/ci -p '*_test.py'",
+  "scope": "includes real standalone Minitest; no Rails/DB experiment yet",
+  "files": {
+    "script/ci/regression_contract.rb": "d8c06f79118cb7f2ad4f3212d77578cb6f0613c557c0b633535b440ca88ccbef",
+    "script/ci/regression_evidence.py": "225436dfa422682676959d163e7d3d75d2c9409a6aed80c55df5b82c5df0bc25",
+    "script/ci/incremental_select.py": "08b4405b2bd4a8a1e10f2707b5da158e35abb514b3e831295a2c69e3ea091a16",
+    "script/ci/verify_incremental.py": "9e3fdda16c1e1de4360eb605a3b4c44e1b7749344dbbf0250abde3b0cdd44d63",
+    "script/ci/run_incremental.py": "d031df01bb99402c191af02970f30b85d9468f1f1a3dcb8173cd80db3aac5b28",
+    "config/ci/incremental_regression.json": "f9b02961e6bf5bd3586f889d64607839311c27c90ba1eab44409081eca3f2f11"
+  }
+}

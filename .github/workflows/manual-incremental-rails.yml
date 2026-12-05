@@ -1,0 +1,120 @@
+# Advisory experiment only. The existing full Rails gate is unchanged.
+name: Manual advisory incremental Rails
+on:
+  push:
+    tags: ['ci/advisory-rails/*']
+permissions:
+  contents: read
+concurrency:
+  group: advisory-incremental-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  comparison:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      RAILS_ENV: test
+      DISABLE_SPRING: '1'
+      PGHOST: /var/run/postgresql
+      PGPORT: '55433'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pin candidate and actual staging merge-base
+        run: |
+          git switch --create advisory-candidate-ci
+          git fetch origin harden-dsl-reliability
+          base_sha="$(git merge-base HEAD origin/harden-dsl-reliability)"
+          printf '%s\n' "$base_sha" > "$RUNNER_TEMP/advisory-base-sha"
+          git worktree add -b advisory-baseline-ci ../advisory-baseline "$base_sha"
+          test "$(cat .ruby-version)" = "$(cat ../advisory-baseline/.ruby-version)"
+          cmp Gemfile.lock ../advisory-baseline/Gemfile.lock
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: master/footlight-condenser
+          persist-credentials: false
+      - name: Expose read-only production fixture
+        run: ln -s "$PWD/master" ../master
+      - run: sudo apt-get update && sudo apt-get install --yes libpq-dev postgresql-client
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Build candidate and baseline assets
+        run: |
+          npm install --global yarn@1.22.22
+          yarn install --frozen-lockfile --non-interactive
+          yarn build
+          mkdir -p ../advisory-baseline/app/assets/builds
+          cp -a app/assets/builds/. ../advisory-baseline/app/assets/builds/
+      - name: Independent tooling tests
+        run: python3 -m unittest discover -s test/ci -p '*_test.py' -v
+      - name: Create disposable PostgreSQL 17
+        run: |
+          socket_dir="/tmp/footlight-advisory-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sudo install -d -m 755 "$socket_dir"
+          docker run --detach --name footlight-advisory-postgres \
+            --env POSTGRES_HOST_AUTH_METHOD=trust --env PGPORT=55433 \
+            --mount "type=bind,source=$socket_dir,target=/var/run/postgresql" \
+            postgres:17 -p 55433 -c 'listen_addresses=' -c shared_preload_libraries=pg_stat_statements
+          for attempt in $(seq 1 30); do
+            if docker exec footlight-advisory-postgres pg_isready -U postgres -p 55433; then break; fi
+            sleep 1
+          done
+          docker exec footlight-advisory-postgres pg_isready -U postgres -p 55433
+          sudo install -d -m 755 /var/run/postgresql
+          sudo ln -s "$socket_dir/.s.PGSQL.55433" /var/run/postgresql/.s.PGSQL.55433
+          if ! id postgres >/dev/null 2>&1; then sudo useradd --system --no-create-home postgres; fi
+          owner="$(id -un)"
+          [[ "$owner" =~ ^[a-z_][a-z0-9_]*$ ]]
+          printf 'CREATE ROLE "%s" WITH LOGIN SUPERUSER;\n' "$owner" | docker exec -i footlight-advisory-postgres psql -X -v ON_ERROR_STOP=1 -U postgres -p 55433 -d postgres
+      - name: Initialize only new disposable CI databases
+        shell: bash
+        run: |
+          mkdir -p tmp/incremental
+          for role in base_inventory head_inventory selected full; do
+            if [[ "$role" == base_inventory ]]; then tree=../advisory-baseline; else tree=.; fi
+            set +e
+            (cd "$tree" && bash script/run_local_tests.sh --reset --pgport 55433 \
+              --db "footlight_condenser_advisory_${role}_ci_test" -- test/test_helper.rb -n '/\A__initialize_only__\z/') > "tmp/incremental/initialize-$role.log" 2>&1
+            result=$?
+            set -e
+            [[ "$result" == 0 || "$result" == 1 ]]
+            grep -Eq '^0 runs, 0 assertions, 0 failures, 0 errors, 0 skips' "tmp/incremental/initialize-$role.log"
+          done
+      - name: Runtime discovery on both exact sources
+        run: |
+          python3 script/ci/run_incremental.py discover --root ../advisory-baseline \
+            --source-sha "$(cat "$RUNNER_TEMP/advisory-base-sha")" --db footlight_condenser_advisory_base_inventory_ci_test \
+            --pgport 55433 --output tmp/incremental/base-inventory
+          python3 script/ci/run_incremental.py discover --source-sha "$(git rev-parse HEAD)" \
+            --db footlight_condenser_advisory_head_inventory_ci_test --pgport 55433 --output tmp/incremental/head-inventory
+      - name: Selected then independent full; verify even on failure
+        run: |
+          python3 script/ci/run_incremental.py compare --source-sha "$(git rev-parse HEAD)" \
+            --base-sha "$(cat "$RUNNER_TEMP/advisory-base-sha")" \
+            --baseline tmp/incremental/base-inventory --candidate tmp/incremental/head-inventory \
+            --db footlight_condenser_advisory_selected_ci_test --full-db footlight_condenser_advisory_full_ci_test \
+            --pgport 55433 --full-fallback --output tmp/incremental/comparison
+      - name: Append independent assessment
+        if: always()
+        run: |
+          if test -f tmp/incremental/comparison/verification.json; then
+            printf '## Advisory incremental Rails\n\n```json\n' >> "$GITHUB_STEP_SUMMARY"
+            cat tmp/incremental/comparison/verification.json >> "$GITHUB_STEP_SUMMARY"
+            printf '\n```\n\nFull Rails CI remains authoritative.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: advisory-incremental-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tmp/incremental/
+          retention-days: 30
+      - name: Stop disposable PostgreSQL
+        if: always()
+        run: docker rm --force footlight-advisory-postgres || true

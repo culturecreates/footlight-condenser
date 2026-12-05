@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "mode": "advisory",
+  "reviewed_test_patterns": [
+    "test/integration/*",
+    "test/services/resource_lists/*",
+    "test/services/distillator/*",
+    "test/services/health/*",
+    "test/jobs/*",
+    "test/shared/*",
+    "test/helpers/statements_helper*",
+    "test/helpers/linked_data_helper*",
+    "test/controllers/health_controller_test.rb",
+    "test/controllers/distillator/cache_controller_test.rb",
+    "test/controllers/websites_controller_test.rb",
+    "test/controllers/webpages_controller_test.rb"
+  ],
+  "owned_source_patterns": [
+    "app/services/distillator/cache_index_query.rb",
+    "app/services/resource_lists/*.rb",
+    "app/jobs/coordinated_resource_list_refresh_job.rb",
+    "app/jobs/refresh_webpage_job.rb",
+    "app/services/health/assessment.rb",
+    "app/services/health/configuration_readiness.rb",
+    "app/helpers/health_helper.rb",
+    "app/views/health/*.erb"
+  ],
+  "documentation_patterns": [
+    "docs/*",
+    "README.md",
+    "AGENTS.md"
+  ],
+  "scope": "Retain every baseline runtime test matching reviewed files/definition contexts, plus every new ID and every method affected by changed test files. Unknown/shared dependencies or removed definitions require explicit full fallback. No fixed test-count target.",
+  "allowed_skip_ids": [
+    "DslContractTest#test_real_world_ticket_extraction_pipeline_preserves_semantics"
+  ]
+}
