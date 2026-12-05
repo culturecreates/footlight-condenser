@@ -24,6 +24,15 @@ class Webpages::PublisherUrlTest < ActiveSupport::TestCase
     assert_not Webpages::PublisherUrl.publisher_url?("https://kg.artsdata.ca/resource/K11-1")
   end
 
+  test "canonical Footlight RDF identities link to publisher pages using the prefixed alias" do
+    website = site("publisher-urls-alias")
+    source = page(website: website, url: "https://placedesarts.com/en/alias",
+      rdf_uri: "footlight:alias", language: "en")
+    rdf = page(website: website, url: "http://kg.footlight.io/resource/alias",
+      rdf_uri: "http://kg.footlight.io/resource/alias", language: "en")
+    assert_equal source.url, Webpages::PublisherUrl.for_pages([rdf])[rdf.id]
+  end
+
   test "RDF-only, unknown and ambiguous publisher identities never invent Preview URLs" do
     website = site("publisher-urls-ambiguous")
     rdf_only = page(website: website, url: "http://kg.footlight.io/resource/rdf-only", rdf_uri: "footlight:rdf-only")
