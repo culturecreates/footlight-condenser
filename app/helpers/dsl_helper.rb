@@ -27,11 +27,20 @@ module DslHelper
           dsl_highlight_kinds.fetch(instruction[2], "other")
         end
         content_tag(:span, safe_join([
-          instruction[1], content_tag(:strong, "#{instruction[2]}=", class: "dsl-instruction-prefix"), step[instruction.end(0)..]
+          instruction[1], content_tag(:strong, "#{instruction[2]}=", class: "dsl-instruction-prefix"),
+          highlighted_dsl_body(step[instruction.end(0)..], instruction[2])
         ]), class: "dsl-instruction dsl-instruction--#{kind}")
       else
         step
       end
     end
+  end
+
+  private
+
+  def highlighted_dsl_body(text, instruction)
+    safe_join(Dsl::ReadOnlySyntax.tokens(text, instruction: instruction).map do |kind, fragment|
+      kind ? content_tag(:span, fragment, class: "dsl-token dsl-token--#{kind}") : fragment
+    end)
   end
 end
