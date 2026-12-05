@@ -7,7 +7,11 @@ module Webpages
       scope = Webpage.event_pages.where(website_id: website.id).order(:id)
       scope = scope.lock if lock
       scope.to_a.group_by(&:rdf_uri).values
-        .select { |pages| pages.all? { |page| page.archive_date.present? && page.archive_date < cutoff } }
+        .select do |pages|
+          pages.first.rdf_uri.present? && pages.all? do |page|
+            !page.resource_list_identity_pending? && page.archive_date.present? && page.archive_date < cutoff
+          end
+        end
         .flatten
     end
 
