@@ -41,4 +41,16 @@ class FaultRestorationTest(unittest.TestCase):
     def test_fault_cannot_escape_application_source(self):
         with self.assertRaises(ValueError):
             with mutate(self.root,{'file':'../external','before':'true','after':'false'}):pass
+
+class BundleRootTest(unittest.TestCase):
+    def test_configured_root_is_shared_without_appending_ruby_abi(self):
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            root=pathlib.Path(directory);(root/'Gemfile').write_text("source 'https://rubygems.org'\n")
+            script=pathlib.Path(__file__).resolve().parents[2]/'script/ci/bundle_root.rb'
+            env={k:v for k,v in os.environ.items() if not k.startswith(('BUNDLE_','REGRESSION_')) and k!='RUBYOPT'}
+            env.update(BUNDLE_GEMFILE=str(root/'Gemfile'),BUNDLE_PATH=str(root/'vendor/bundle'))
+            result=subprocess.run(['ruby',str(script)],cwd=root,env=env,text=True,capture_output=True)
+            self.assertEqual(0,result.returncode,result.stderr)
+            self.assertEqual(str(root/'vendor/bundle'),result.stdout.strip())
 if __name__=='__main__':unittest.main()
