@@ -61,3 +61,6 @@ Load these only when running or debugging a matching replay, data-parity or fixt
 4. Preserve existing contract checks and report which tests actually ran.
 
 Use [../README.md](../README.md) for repository setup and test commands.
+
+For opt-in source-bound regression selection and independent full controls, read
+[Advisory incremental Rails](advisory-incremental-rails.md). The full Rails suite remains authoritative.

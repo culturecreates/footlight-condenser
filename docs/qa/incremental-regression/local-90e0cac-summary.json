@@ -1,0 +1,53 @@
+{
+  "base_sha": "0d4b7de58cb750a277d95e5a554177bdf78812bc",
+  "changed_file_test_count": 11,
+  "common_differences": [],
+  "expected_selected_count": 2014,
+  "full_count": 3382,
+  "full_failures": [],
+  "full_passed": true,
+  "full_receipt_sha256": "95fe7dd8e44072cfdbf0d12d5d8e0f857cda22a129d41a55842a010852ecee74",
+  "incremental_qualified": true,
+  "missed_failures": [],
+  "missing_reviewed_ids": [],
+  "new_test_count": 1,
+  "policy_sha256": "4451572dd58d42c27740d00e21332f87b7e14eef2259111fa7a2cb9ef25b3472",
+  "problems": [],
+  "removed_runtime_ids": [],
+  "retained_reviewed_count": 2013,
+  "retirement_review_required": false,
+  "reviewed_reference_count": 2013,
+  "scope": "Only the exact source/configuration tested; full CI stays authoritative",
+  "selected_count": 2014,
+  "selected_failures": [],
+  "selected_receipt_sha256": "daa429113c8ea10478bf31a0cc995101c53a906678063ad622bbc47638e616ce",
+  "source_digest": "1213540b9cdadc51150988bfed8e4186c7bf79a77efe1311c1276e69c60ba2e3",
+  "source_sha": "90e0cacffdd5335cc909dcac6c4fa1a26b0a051c",
+  "status": "PASS_ADVISORY_COMPARISON",
+  "evidence_archive": "local-90e0cac-evidence.tar.gz",
+  "evidence_archive_sha256": "ca63b63a8f0b359dd60bc61d11ee7bd88cb6e9a32e941f807c241333707c23d6",
+  "selected_summary": {
+    "tests": 2014,
+    "assertions": 13468,
+    "outcomes": {
+      "pass": 2014,
+      "failure": 0,
+      "error": 0,
+      "skip": 0
+    },
+    "wall_seconds": 117.60666184599995,
+    "exit": 0
+  },
+  "full_summary": {
+    "tests": 3382,
+    "assertions": 21507,
+    "outcomes": {
+      "pass": 3381,
+      "failure": 0,
+      "error": 0,
+      "skip": 1
+    },
+    "wall_seconds": 216.42224148100013,
+    "exit": 0
+  }
+}

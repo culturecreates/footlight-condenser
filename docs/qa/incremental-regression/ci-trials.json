@@ -1,0 +1,33 @@
+{
+  "status": "CI_QUALIFICATION_PENDING",
+  "current_candidate": "e92becacd745f4992722861b46f6efdf0d60e9cf",
+  "current_reference": "55d1867b3f48b0aee9695c4463f905f003a1dc1f",
+  "runs": [
+    {
+      "run_id": 47473518765,
+      "source_sha": "90e0cacffdd5335cc909dcac6c4fa1a26b0a051c",
+      "url": "https://github.com/culturecreates/footlight-condenser/actions/runs/47473518765",
+      "status": "FAIL_INITIALIZATION",
+      "runtime_discovery": false,
+      "selected_executed": false,
+      "full_executed": false,
+      "qualified": false,
+      "artifact_id": 15913380258,
+      "artifact_sha256": "cd7daaa84d9d5ee97d054578981975770b92684dea5f0430148d34e04c38ed58",
+      "reason": "Baseline checkout had no shared bundle root."
+    },
+    {
+      "run_id": 47474125972,
+      "source_sha": "ac95118ff9e783ef13cae3bb2fa23c1e22e3a6a9",
+      "url": "https://github.com/culturecreates/footlight-condenser/actions/runs/47474125972",
+      "status": "FAIL_BUNDLE_ROOT_CHECK",
+      "runtime_discovery": false,
+      "selected_executed": false,
+      "full_executed": false,
+      "qualified": false,
+      "artifact_id": 15912893786,
+      "artifact_sha256": "db97d23d9a53a0efe50219d5864d7d842bf6b6a1f5c4849769395684e9e98788",
+      "reason": "Resolved gem path included ruby ABI suffix instead of configured installation root."
+    }
+  ]
+}
