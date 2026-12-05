@@ -74,6 +74,7 @@ class WebpagesController < ApplicationController
       @webpage_summary = Distillator::WebsiteWebpageSummary.for_websites([website.id])[website.id]
     end
 
+    @publisher_source_urls = Webpages::PublisherUrl.for_pages(@webpages) if request.format.html?
     @webpage_cache_link_rows = @webpages.each_with_object({}) do |webpage, rows|
       rows[webpage.id] = helpers.webpage_cache_links(webpage)
     end
@@ -83,6 +84,7 @@ class WebpagesController < ApplicationController
       show_distillator_cache_column: @show_distillator_cache_column
     )
 
+    @old_event_cleanup_candidates = Webpages::ArchivedEventCleanup.candidates(website: website) if website.present? && request.format.html?
     @operation_evidence = Distillator::WebpageOperationEvidence.for_pages(@webpages) if request.format.html?
 
     publishable_ids = Webpage.publishable.where(id: @webpages.map(&:id)).pluck(:id).to_set

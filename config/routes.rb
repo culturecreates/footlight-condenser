@@ -43,6 +43,7 @@ Rails.application.routes.draw do
       delete 'delete_all_statements'     # Internal Webpages Only
       delete 'delete_all_webpages'       # Internal Webpages Only
       delete 'delete_all_event_webpages' # Internal Webpages Only
+      delete 'delete_archived_event_webpages' # Internal Webpages Only
     end
   end
 

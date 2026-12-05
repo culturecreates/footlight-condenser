@@ -85,6 +85,59 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     [website, active_publishable, archived_publishable, active_unpublishable, place_page]
   end
 
+  test "webpages index offers a counted old-Event cleanup for a selected website only" do
+    website = Website.create!(name: "Cleanup UI site", seedurl: "cleanup-ui-site",
+      graph_name: "https://example.org/cleanup-ui-site", default_language: "en")
+    old_page = Webpage.create!(website: website, url: "https://example.org/cleanup-ui/old",
+      rdf_uri: "footlight:cleanup-ui-old", language: "en", rdfs_class: rdfs_classes(:one),
+      archive_date: 3.days.ago)
+
+    get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
+    assert_response :success
+    assert_select "form[action=?]", delete_archived_event_webpages_websites_path(id: website.id), count: 1 do
+      assert_select "button[type=submit], input[type=submit]", count: 1 do |controls|
+        assert_equal "Destroy old EVENT webpages (1)", controls.first["value"] || controls.first.text.strip
+      end
+    end
+    assert_select "a[href='#{old_page.url}']", text: "Preview", count: 1
+    assert_select "a[href='http://kg.footlight.io/resource/cleanup-ui-old']", text: "Resource", count: 1
+
+    delete delete_archived_event_webpages_websites_path(id: website.id)
+    assert_response :bad_request
+    assert Webpage.exists?(old_page.id)
+
+    delete delete_archived_event_webpages_websites_path(id: website.id), params: { confirm_cleanup: "yes" }
+    assert_response :see_other
+    assert_redirected_to webpages_path(seedurl: website.seedurl, scope: "all", archive_state: "archived")
+    assert_not Webpage.exists?(old_page.id)
+    assert_match(/Deleted 1 old Event webpages/, flash[:notice].to_s)
+  end
+
+  test "cleanup is not offered without a selected website" do
+    get webpages_url, params: { seedurl: "all", scope: "all" }
+    assert_response :success
+    assert_select "form[action*='delete_archived_event_webpages']", count: 0
+  end
+
+  test "Webpages Preview never links directly to RDF endpoints" do
+    website = Website.create!(name: "Preview RDF handling", seedurl: "preview-rdf-handling",
+      graph_name: "https://example.org/preview-rdf-handling", default_language: "en")
+    rdf = Webpage.create!(website: website, url: "http://kg.footlight.io/resource/preview-rdf",
+      rdf_uri: "footlight:preview-rdf", language: "en", rdfs_class: rdfs_classes(:one))
+
+    get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
+    assert_response :success
+    assert_select ".webpages-table a[href=?]", rdf.url, text: "Preview", count: 0
+    assert_select ".webpages-table a[href=?]", rdf.url, text: "Resource", count: 1
+
+    publisher = Webpage.create!(website: website, url: "https://placedesarts.com/en/preview-rdf",
+      rdf_uri: rdf.rdf_uri, language: "en", rdfs_class: rdfs_classes(:one))
+    get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
+    assert_response :success
+    assert_select ".webpages-table a[href=?][target='_blank']", publisher.url, text: "Preview", count: 2
+    assert_select ".webpages-table a[data-source-page-view]", count: 0
+  end
+
   test "webpages json index preserves existing contract" do
     website, publishable_page, = build_transition_inspection_website
 
