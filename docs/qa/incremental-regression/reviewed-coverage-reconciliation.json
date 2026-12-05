@@ -1,5 +1,5 @@
 {
-  "source_context": "Policy amendment after interrupted 392f257 control; validate on new published source before qualification.",
+  "source_context": "Published implementation 94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5; inventories and independent control in progress.",
   "reviewed_reference_commit": "b27b2c5d983b52c6c132547dbda27aae7d07bcdd",
   "reviewed_recorded_union_count": 875,
   "shared_reviewed_count": 826,
@@ -98,5 +98,353 @@
     "test/services/websites/create_test_copy_test.rb",
     "test/tasks/distillator_cache_task_test.rb"
   ],
-  "scope": "Unavailable later-branch tests remain explicit unverified obligations, not silently retired or accepted."
+  "scope": "Unavailable later-branch tests remain explicit unverified obligations, not silently retired or accepted.",
+  "candidate_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+  "reference_sha": "2f75a253af361fc0727033308b7598873087be54",
+  "supersedes_earlier_retention_claims": "The 90e0cac configuration comparison passed, but its policy omitted 384 shared reviewed IDs. It does not satisfy the amended coverage-retention requirement.",
+  "unavailable_obligations": [
+    {
+      "id": "CoordinatedResourceListRefreshControllerTest#test_explicit_retry_marks_an_unlisted_policy-archived_page_for_backlog_rechecking",
+      "reviewed_file": "test/controllers/coordinated_resource_list_refresh_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::AssessmentTest#test_a_required_field_missing_on_all_current_Events_outranks_an_individual_Statement_error",
+      "reviewed_file": "test/services/health/assessment_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::AssessmentTest#test_configured_bilingual_mode_reports_only_the_missing_language_as_orange",
+      "reviewed_file": "test/services/health/assessment_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::AssessmentTest#test_missing_source_language_stays_orange_with_no_Event_pages_and_an_unscheduled_Website",
+      "reviewed_file": "test/services/health/assessment_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::AssessmentTest#test_website_triage_puts_confirmed_export_failure_ahead_of_missing_ResourceList_and_blocked_refresh",
+      "reviewed_file": "test/services/health/assessment_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::AssessmentTest#test_zero_or_missing_schedule_does_not_create_refresh_failure_and_absent_ResourceList_remains_orange",
+      "reviewed_file": "test/services/health/assessment_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_French-only_configuration_with_pairing_off_does_not_require_English",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_a_missing_required_Source_is_visible_for_an_ordinary_French-only_site",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_a_non-Event_list_does_not_satisfy_Event_discovery_prerequisites",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_a_usable_virtual_location_satisfies_the_alternative_requirement",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_ambiguous_selected_templates_stay_ambiguous_and_do_not_choose_a_winner",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_an_invalid_fixed_discovery_class_is_visible_before_fetching",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_automatic_pairing_independently_requires_EN_ResourceList_in_all_mode",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_automatic_pairing_independently_requires_EN_ResourceList_in_single_mode",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_empty_or_invalid_library_DSL_is_configuration_evidence_rather_than_an_extraction_failure",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_exact_language_templates_take_precedence_over_neutral_fallback_without_changing_selections",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_externally_owned_list_templates_are_checked_in_their_owner_context",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_missing_English_Title_Source_is_identified_without_demanding_duplicate_neutral_Dates_or_Location",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_neutral_requirements_and_both_lists_are_configured_but_never_verified_by_configuration_alone",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_readiness_and_Event_Health_never_fetch_or_create_operational_evidence",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::ConfigurationReadinessTest#test_single-language_restriction_is_separately_visible_even_when_both_language_prerequisites_exist",
+      "reviewed_file": "test/services/health/configuration_readiness_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::PdaSavedEvidenceSafetyTest#test_an_archive_timestamp_alone_does_not_establish_historical_evidence",
+      "reviewed_file": "test/services/health/pda_saved_evidence_safety_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::PdaSavedEvidenceSafetyTest#test_expired_historical_evidence_is_not_current_exclusion_authority",
+      "reviewed_file": "test/services/health/pda_saved_evidence_safety_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::PdaSavedEvidenceSafetyTest#test_future_manually_selected_Dates_remain_authoritative_when_the_template_default_is_off",
+      "reviewed_file": "test/services/health/pda_saved_evidence_safety_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::PdaSavedEvidenceSafetyTest#test_invalid_reviewed_Dates_prevent_an_old_marker_from_silently_excluding_a_page",
+      "reviewed_file": "test/services/health/pda_saved_evidence_safety_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::PdaSavedEvidenceSafetyTest#test_past-only_Dates_alone_do_not_establish_historical_evidence",
+      "reviewed_file": "test/services/health/pda_saved_evidence_safety_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::PdaSavedEvidenceSafetyTest#test_pending_identities_are_visible_without_granting_combined_publication_authority",
+      "reviewed_file": "test/services/health/pda_saved_evidence_safety_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::PdaSavedEvidenceSafetyTest#test_repeated_Website_and_Event_assessment_does_not_fetch_enqueue_or_mutate_saved_data",
+      "reviewed_file": "test/services/health/pda_saved_evidence_safety_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::PdaSavedEvidenceSafetyTest#test_unknown_Dates_and_absent_inventory_remain_unknown_rather_than_zero_missing_Events",
+      "reviewed_file": "test/services/health/pda_saved_evidence_safety_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::SavedInventoryTest#test_an_invalid_list_leaves_a_measurable_subset_but_never_a_complete_denominator",
+      "reviewed_file": "test/services/health/saved_inventory_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::SavedInventoryTest#test_compact_and_full_RDF_identifiers_represent_one_logical_Event",
+      "reviewed_file": "test/services/health/saved_inventory_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::SavedInventoryTest#test_current_historical_evidence_is_shared_with_coverage_and_future_Dates_override_it",
+      "reviewed_file": "test/services/health/saved_inventory_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::SavedInventoryTest#test_duplicate_sightings_count_once_and_additional_acquired_URLs_stay_separate",
+      "reviewed_file": "test/services/health/saved_inventory_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::SavedInventoryTest#test_external_ownership_is_explicit_and_acquisition_remains_target-scoped",
+      "reviewed_file": "test/services/health/saved_inventory_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::SavedInventoryTest#test_language_restrictions_preserve_counterpart_pages_without_flagging_them_as_unexpected_URLs",
+      "reviewed_file": "test/services/health/saved_inventory_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::SavedInventoryTest#test_missing_and_empty_arrays_are_different_evidence",
+      "reviewed_file": "test/services/health/saved_inventory_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::SavedInventoryTest#test_old_usable_retained_lists_are_measurable_after_a_failed_attempt",
+      "reviewed_file": "test/services/health/saved_inventory_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "Health::SavedInventoryTest#test_saved_set_comparison_works_without_an_independent_discovery_receipt",
+      "reviewed_file": "test/services/health/saved_inventory_test.rb",
+      "file_present_on_staging_candidate": false,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_a_missing_ResourceList_is_orange_even_when_scheduling_is_disabled_or_absent",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_an_existing_ResourceList_in_the_default_language_resolves_the_missing-list_warning",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_confirmed_RDF_identity_collision_outranks_missing_ResourceList_caution",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_fresh_configured_inventory_establishes_existence_without_independently_certifying_validity_or_age",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_freshness_age_warning_does_not_change_valid_data_or_source_existence_verdict",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_missing_required_Location_directs_the_next_diagnostic_to_affected_Statements",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_paired_RDF_identity_does_not_mask_duplicate_language-neutral_selected_fields",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_traffic_light_displays_saved_EN_FR_identities_without_claiming_independent_Date_parity",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_traffic_light_shows_missing_required_location_while_retaining_separately_unknown_existence",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_traffic_lights_distinguish_existence_validity_and_freshness_without_implying_a_failed_site",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    },
+    {
+      "id": "HealthControllerTest#test_unverified_inventory_is_grey_while_a_known_overdue_schedule_remains_orange",
+      "reviewed_file": "test/controllers/health_controller_test.rb",
+      "file_present_on_staging_candidate": true,
+      "status": "UNVERIFIED_NOT_IN_STAGING",
+      "disposition": "Retained on PR49 branch; separate backport/equivalence review required. Not imported, silently retired or accepted by this advisory mechanism."
+    }
+  ]
 }

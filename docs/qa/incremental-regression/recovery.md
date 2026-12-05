@@ -2,7 +2,7 @@
 
 Branch: `feat/incremental-regression-staging-20261205`; draft PR https://github.com/culturecreates/footlight-condenser/pull/59; staging base `552e7902406af5c871c4572a56ec3f6daecee729`.
 
-Current implementation: `392f257d8c24dc45e745dd261e24d83d86bd7a34`, tree `46bc31728973240a0c1baf9ac75f69cbe10e4636`. Inventory reference: `54b89be1bf582ee3ed53cb3b6b3c571cbfaba7e1`. Both contain the same tooling/CI corrections; the candidate adds the Health runtime method and documentation. This is an explicit bootstrap inventory reference, not presumed passing full-suite evidence. Ordinary merges preserve shared history. Existing guarded runner and authoritative full workflow/report generator are unchanged. Implementation was published before expensive experiments.
+Current implementation: `94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5`, tree `22771cff035c3b5e69b2b3f628ee91e3b8f2147b`. Inventory reference: `2f75a253af361fc0727033308b7598873087be54`. Both contain the same tooling/CI corrections; the candidate adds the Health runtime method and documentation. This is an explicit bootstrap inventory reference, not presumed passing full-suite evidence. Ordinary merges preserve shared history. Existing guarded runner and authoritative full workflow/report generator are unchanged. Implementation was published before expensive experiments.
 
 ## Completed evidence
 
@@ -30,3 +30,9 @@ Remaining: current-source selected/full equivalence, five current-source faults,
 The executor disconnected during the current-source control. On reconnection, tracked source was clean at `392f257`; no regression/fault processes were running. The old `tmp/incremental-current/control/selected/receipt.json` still said running, without final results; no complete verifier report or current-source fault receipts were found. Treat that attempt as INCONCLUSIVE, never passed. The queued five-fault command was not assumed to have completed.
 
 A separate new PostgreSQL cluster `runtime/pgincremental-recovery20261205`, loopback port 55447, was started in persistent session 67396; the earlier cluster/databases were preserved. New empty recovery databases and attempts use `*_recovery_test` and `tmp/incremental-recovery`. Runtime discovery is revalidated in the recovered environment before repeating only the incomplete control and current-source fault work. Earlier completed `90e0cac` control and `e92beca` Health campaign remain preserved and are not rerun as those campaigns.
+
+## Reviewed-coverage correction checkpoint
+
+Before restarting expensive execution, comparison with both PR49 recorded selections found 875 reviewed IDs in their union: 826 present here, of which the initial policy omitted 384; 49 absent from this staging snapshot. The published policy now retains all 826 shared IDs, without importing later Health/backlog application code. Every absent ID and original file is listed in reviewed-coverage-reconciliation.json as an unverified obligation, not an accepted deletion. The earlier 2014-test comparison does not satisfy this amended preservation requirement.
+
+Canonical execution head/reference advanced to 94e9b4b/2f75a25. New runtime discoveries completed (exit zero) under tmp/incremental-reviewed; actual plan is incremental, 2398 selected of 3382 full, no fallback reasons, 2397 baseline core plus one new Health ID, all 11 methods in the changed Health test file included. 62 tooling tests passed again on this exact source. Selected/full control is running on separate empty recovery databases, port 55447/session 67396. A five-fault loop is queued but runs only after verified PASS_ADVISORY_COMPARISON; each fault uses new databases and a separate output. Inspect receipts before assuming completion. No completed earlier campaign was repeated.

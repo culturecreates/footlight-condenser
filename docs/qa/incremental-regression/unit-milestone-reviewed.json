@@ -1,0 +1,11 @@
+{
+  "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+  "command": "PATH=<Ruby 3.4.12>/bin:$PATH python3 -m unittest discover -s test/ci -p '*_test.py'",
+  "tests": 62,
+  "failures": 0,
+  "errors": 0,
+  "exit": 0,
+  "log_sha256": "5ecfcc102262ae2d2ce9103638a5abe46d0ad9d5dffdea52d1630ebee4b37da5",
+  "policy_sha256": "e2a2e23ac5e4df2098e559bfaf25f87e59e508ebdebdae0b8a4651ade9d12f8c",
+  "scope": "Tooling only; does not establish Rails/Actions qualification."
+}
