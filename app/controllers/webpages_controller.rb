@@ -74,6 +74,7 @@ class WebpagesController < ApplicationController
       @webpage_summary = Distillator::WebsiteWebpageSummary.for_websites([website.id])[website.id]
     end
 
+    @publisher_source_urls = Webpages::PublisherUrl.for_pages(@webpages) if request.format.html?
     @webpage_cache_link_rows = @webpages.each_with_object({}) do |webpage, rows|
       rows[webpage.id] = helpers.webpage_cache_links(webpage)
     end
