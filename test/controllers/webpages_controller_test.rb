@@ -99,6 +99,11 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
         assert_equal "Destroy old EVENT webpages (1)", controls.first["value"] || controls.first.text.strip
       end
     end
+    # The cleanup action remains available even when the old page is hidden.
+    assert_select ".webpages-table a[href='#{old_page.url}']", count: 0
+
+    get webpages_url, params: { seedurl: website.seedurl, scope: "all", event_state: "archived" }
+    assert_response :success
     assert_select "a[href='#{old_page.url}']", text: "Preview", count: 1
     assert_select "a[href='http://kg.footlight.io/resource/cleanup-ui-old']", text: "Resource", count: 1
 
@@ -222,22 +227,50 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href='#{webpage_path(active_publishable, return_to: webpages_path(seedurl: website.seedurl))}']", text: "Show"
   end
 
-  test "webpages index scope all shows all webpages for selected website" do
+  test "webpages all-classes view hides historical Events unless explicitly requested" do
     website, active_publishable, archived_publishable, active_unpublishable, place_page = build_transition_inspection_website(seedurl: "all-scope-site")
 
     get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
 
     assert_response :success
     assert_includes @response.body, active_publishable.url
-    assert_includes @response.body, archived_publishable.url
+    assert_not_includes @response.body, archived_publishable.url
     assert_includes @response.body, active_unpublishable.url
     assert_includes @response.body, place_page.url
-    assert_includes @response.body, "Showing 4 matching webpages."
+    assert_includes @response.body, "Showing 3 matching webpages (old Events hidden by default)."
+    assert_select "select[name=event_state] option[value=active][selected]", 1
     assert_select "input[name='scope'][value='all']", 1
     assert_match(%r{href="/webpages\?seedurl=#{website.seedurl}">Show publishable event pages}, @response.body)
   end
 
-  test "webpages index ignores page and per page for rendering and pagination controls" do
+  test "all/history and old-only filters preserve archived Events for investigation" do
+    website, active, old, unpublishable, place = build_transition_inspection_website(seedurl: "webpage-history-site")
+
+    get webpages_url, params: { seedurl: website.seedurl, scope: "all", event_state: "all" }
+    assert_response :success
+    [active, old, unpublishable, place].each { |page| assert_select ".webpages-table a[href=?]", page.url, minimum: 1 }
+    assert_select "select[name=event_state] option[value=all][selected]", 1
+
+    get webpages_url, params: { seedurl: website.seedurl, scope: "all", event_state: "archived" }
+    assert_response :success
+    assert_select ".webpages-table a[href=?]", old.url, minimum: 1
+    [active, unpublishable, place].each { |page| assert_select ".webpages-table a[href=?]", page.url, count: 0 }
+    assert_select "select[name=event_state] option[value=archived][selected]", 1
+
+    # Existing archive-date drilldowns remain independent of the default history filter.
+    get webpages_url, params: { seedurl: website.seedurl, scope: "all", archive_state: "archived" }
+    assert_response :success
+    assert_select ".webpages-table a[href=?]", old.url, minimum: 1
+  end
+
+  test "webpages all-scope JSON inventory remains complete for API consumers" do
+    website, _, old, = build_transition_inspection_website(seedurl: "webpage-json-history")
+    get webpages_url(format: :json), params: { seedurl: website.seedurl, scope: "all" }
+    assert_response :success
+    assert_includes JSON.parse(response.body).map { |row| row["url"] }, old.url
+  end
+
+    test "webpages index ignores page and per page for rendering and pagination controls" do
     website, active_publishable, = build_transition_inspection_website(seedurl: "no-pagination-site")
     extra_pages = 30.times.map do |index|
       webpage = Webpage.create!(
@@ -290,7 +323,7 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
 
     assert_response :success
-    assert_includes @response.body, "Showing 2 matching webpages."
+    assert_includes @response.body, "Showing 2 matching webpages (old Events hidden by default)."
     assert_match(%r{href="/webpages\?(?:scope=all&amp;seedurl=#{website.seedurl}|seedurl=#{website.seedurl}&amp;scope=all)"}, @response.body)
     assert_match(%r{href="/webpages\?seedurl=#{website.seedurl}">Show publishable event pages}, @response.body)
     assert_select 'nav[aria-label="Current website"]' do
