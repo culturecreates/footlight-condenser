@@ -44,6 +44,11 @@ class WebpagesController < ApplicationController
     return redirect_to(webpages_path(canonical)) if canonical != raw
 
     @filters = index_params[:filters]
+    # Default only the HTML operator view. JSON clients and explicit archive
+    # drilldowns retain their existing complete-inventory semantics.
+    if request.format.html?
+      @filters[:event_state] ||= @filters[:archive_state].present? ? "all" : "active"
+    end
 
     @sort = index_params[:sort]
     @direction = index_params[:direction]
