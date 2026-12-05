@@ -378,11 +378,15 @@ class WebsitesController < ApplicationController
     end
     @rollout_counts = Website.group(:distillator_mode).count
 
-    @total_statements = Statement.all.count
+    # Dashboard attention and activity summarize operational Statements, not
+    # archived Event history; JSON totals retain their prior inventory meaning.
+    dashboard_statements = Statement.joins(webpage: :website)
+    dashboard_statements = dashboard_statements.where.not(webpage_id: Webpage.old_event_pages.select(:id)) if html_dashboard
+    @total_statements = html_dashboard ? dashboard_statements.count : Statement.count
 
-    @statements_grouped = Statement.joins(webpage: :website).group(:seedurl).count
-    @statements_refreshed_24hr = Statement.joins(webpage: :website).where(cache_refreshed: [(Time.zone.now - 24.hours)..(Time.zone.now)]).group(:seedurl).count
-    @statements_updated_24hr = Statement.joins(webpage: :website).where(cache_changed: [(Time.zone.now - 24.hours)..(Time.zone.now)]).group(:seedurl).count
+    @statements_grouped = dashboard_statements.group(:seedurl).count
+    @statements_refreshed_24hr = dashboard_statements.where(cache_refreshed: [(Time.zone.now - 24.hours)..(Time.zone.now)]).group(:seedurl).count
+    @statements_updated_24hr = dashboard_statements.where(cache_changed: [(Time.zone.now - 24.hours)..(Time.zone.now)]).group(:seedurl).count
     website_ids = Array(@websites).map(&:id)
     if html_dashboard
       @recent_error_cache_count = Statement.where("cache LIKE ?", "%error%")
@@ -391,8 +395,8 @@ class WebsitesController < ApplicationController
         seedurl: Website.where(id: website_ids).select(:seedurl)).group(:seedurl).count
     end
     @webpage_summaries = Distillator::WebsiteWebpageSummary.for_websites(website_ids)
-    @flags = Statement.joins(webpage: :website).where(status: ["problem"], selected_individual: true, webpages: { rdfs_class_id: 1}).group(:seedurl).count
-    @updated = Statement.joins(webpage: :website).where(status: "updated", selected_individual: true, webpages: { rdfs_class_id: 1}).group(:seedurl).count
+    @flags = dashboard_statements.where(status: ["problem"], selected_individual: true, webpages: { rdfs_class_id: 1 }).group(:seedurl).count
+    @updated = dashboard_statements.where(status: "updated", selected_individual: true, webpages: { rdfs_class_id: 1 }).group(:seedurl).count
 
     if computed_sort?
       @websites = sort_in_memory(@websites)
