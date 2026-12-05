@@ -71,6 +71,21 @@ class RebaseProofTest(unittest.TestCase):
         checked = oracle.validate(plan, self.model, self.base, self.head, self.changed, selected, full, 0, 0)
         self.assertEqual("PASS_PR53_ADVISORY_REBASE", checked["status"])
 
+    def test_independent_verifier_catches_failure_in_unchanged_unselected_test(self):
+        untouched_id = "OtherTest#test_full_only_fails"
+        untouched = {"id": untouched_id, "file": "test/controllers/unrelated_test.rb"}
+        baseline = {**self.base, untouched_id: untouched}
+        head = {**self.head, untouched_id: untouched}
+        plan = planner.construct(self.core, baseline, head, self.changed)
+        selected = self.result_rows(plan["test_ids"])
+        full = self.result_rows(head)
+        full[untouched_id]["outcome"] = "failure"
+        checked = oracle.validate(plan, self.model, baseline, head, self.changed,
+                                  selected, full, 0, 1)
+        self.assertEqual("FAIL_REBASE_PROOF", checked["status"])
+        self.assertEqual([untouched_id], checked["missed_failures"])
+        self.assertIn("Full-suite failures missed by the reduced run", checked["problems"])
+
     def test_independent_verifier_detects_assertion_difference(self):
         plan = planner.construct(self.core, self.base, self.head, self.changed)
         selected = self.result_rows(plan["test_ids"])

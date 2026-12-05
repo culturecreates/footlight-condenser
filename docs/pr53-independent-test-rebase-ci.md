@@ -50,3 +50,50 @@ against the isolated source checkout. Missing or anomalous evidence still
 fails CI, and the exit code is preserved as an artifact. Ten focused Python
 tests cover successful discovery and failure/receipt corruption cases.
 Use a new manual tag ci/rebase-pr53/trial-2 to run the corrected workflow.
+
+
+## Trial 2 — actual selected/full comparison exposed a full-only failure
+
+[Manual CI run #47460750437](https://github.com/culturecreates/footlight-condenser/actions/runs/47460750437),
+tag ci/rebase-pr53/trial-2, executed PR57 source dbe45ea.
+Its artifact pr53-rebase-proof-47460750437-1 is preserved, with pinned
+baseline/head runtime inventories, selected/full results and logs.
+
+- Baseline runtime inventory: **3,433 IDs**; PR53 head: **3,440 IDs**.
+- Rebase found **8 new IDs**, including a renamed/expanded historical
+  continuation test; it added every runtime method from **2 changed test
+  files** (63 method IDs).
+- PR49 cache reference: **621/621** IDs survived; selected union **684**.
+- Selected run **PASS**: 684 tests, 5,777 assertions, 0 failures/errors.
+- Independent full run **FAIL**: 3,440 tests, 21,894 assertions,
+  **1 failure**, 0 errors and 1 existing skip.
+- The full-only failure was
+  HealthControllerTest#test_detail_Health_page_has_no_self-navigation_or_duplicated_Statement_drill-down:
+  expected no Statement drill-down links inside #website-health; observed one.
+- All **684 common tests** had matching outcome and assertion count. The
+  single full-run failure was **not selected**. Therefore this trial
+  **does not establish equivalent regression detection**.
+
+The failing Health test and its detail-page ERB were byte-identical
+between PR53's pinned baseline and head. That does not prove the failure
+is pre-existing: other PR53 code, global execution order or environment
+may have an indirect effect.
+
+There is an additional CI reporting bug: bash -e propagated Rails'
+nonzero full-suite exit before the workflow wrote full-exit.txt. The full
+runtime results and log were uploaded, but the independent oracle step
+was skipped. This incomplete final verification is **not a passing result**.
+
+The next revision captures the actual full-suite status even when red,
+runs the independent verification anyway, and separately executes this
+one failing Health test on the untouched PR53 baseline and head in their
+own isolated test databases. A source-input-checked copy of built assets
+ensures the baseline Health test has its required JavaScript assets.
+The diagnostic never overrides the full-suite verdict.
+
+Trial 2 artifacts (SHA-256):
+- selection.json: 1eb9f09534577f6fb6a9a5ff814884b540cf733ec5b8474c01177d5938de1f86
+- selected-results.json: fef642a586e10ed41a77b81321d5c8b0f2d40d4ec2b997273a969f1883a49736
+- full-results.json: aa988b7c7b91634b12dd06202f299f647968a504531d8a63b284931567cc7bf7
+
+The next run needs a fresh ci/rebase-pr53/trial-3 tag.

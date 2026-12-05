@@ -158,6 +158,16 @@ jobs:
           test -s app/assets/builds/color_theme.js
           test -s app/assets/builds/application.js
 
+      - name: Prepare identical asset builds for baseline Health diagnostics
+        run: |
+          # PR53 does not change asset inputs. Share generated assets only after
+          # verifying the input trees are identical, not merely by assumption.
+          git -C candidate diff --quiet 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8 -- app/assets package.json yarn.lock config/initializers/assets.rb
+          mkdir -p baseline/app/assets/builds
+          cp -a candidate/app/assets/builds/. baseline/app/assets/builds/
+          test -s baseline/app/assets/builds/color_theme.js
+          test -s baseline/app/assets/builds/application.js
+
       - name: Discover and verify baseline and candidate runtime IDs (no tests executed)
         shell: bash
         run: |
@@ -233,17 +243,57 @@ jobs:
           ( while sleep 30; do echo "[CI heartbeat] PR53 full run active"; done ) &
           beat=$!
           trap 'kill "$beat" 2>/dev/null || true' EXIT
+          set +e
           CONDENSER_AUDIT_RESULTS="$OUT/full-results.json" \
             bash script/run_local_tests.sh --db footlight_condenser_pr53_full_ci_test --pgport 55433 --reset -- \
             $TESTS test/contracts/subsumption_results.rb --seed 20261204 > "$OUT/full.log" 2>&1
           result=$?
+          set -e
           echo "$result" > "$OUT/full-exit.txt"
           tail -n 12 "$OUT/full.log" || true
           kill "$beat" 2>/dev/null || true
           trap - EXIT
           test -s "$OUT/full-results.json"
 
+      - name: Diagnose the full-only Health assertion on unchanged PR53 base and head
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$GITHUB_WORKSPACE/tmp/ci"
+          FILTER='/test_detail_Health_page_has_no_self-navigation_or_duplicated_Statement_drill-down/'
+          for variant in baseline head; do
+            if [ "$variant" = baseline ]; then
+              root="$GITHUB_WORKSPACE/baseline"
+              db=footlight_condenser_pr53_baseline_health_ci_test
+            else
+              root="$GITHUB_WORKSPACE/candidate"
+              db=footlight_condenser_pr53_head_health_ci_test
+            fi
+            cd "$root"
+            set +e
+            CONDENSER_AUDIT_RESULTS="$OUT/health-$variant-results.json" \
+              bash script/run_local_tests.sh --db "$db" --pgport 55433 --reset -- \
+              test/controllers/health_controller_test.rb test/contracts/subsumption_results.rb \
+              -n "$FILTER" --seed 20261204 > "$OUT/health-$variant.log" 2>&1
+            rc=$?
+            set -e
+            printf '%s\n' "$rc" > "$OUT/health-$variant-exit.txt"
+            tail -n 16 "$OUT/health-$variant.log" || true
+            test -s "$OUT/health-$variant-results.json"
+          done
+          cd "$GITHUB_WORKSPACE"
+          python3 script/ci/compare_pr53_health_diagnostic.py \
+            --baseline tmp/ci/health-baseline-results.json \
+            --head tmp/ci/health-head-results.json \
+            --baseline-exit tmp/ci/health-baseline-exit.txt \
+            --head-exit tmp/ci/health-head-exit.txt \
+            --output tmp/ci/health-comparison.json \
+            --summary tmp/ci/health-comparison.md
+          cat tmp/ci/health-comparison.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify selected outcome independently against Git delta and complete PR53 suite
+        if: always()
         run: |
           python3 script/ci/verify_rebase_pr53.py \
             --audit audit --candidate candidate \
