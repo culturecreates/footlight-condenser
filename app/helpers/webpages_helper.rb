@@ -80,7 +80,12 @@ module WebpagesHelper
 
   def webpages_index_summary_heading(website:, visible_count:, filtered_count:, total_count:, filters:)
     page_label = "publishable event #{'page'.pluralize(visible_count)}"
-    return "Showing #{visible_count} matching webpages." if webpages_all_scope?(filters)
+    if webpages_all_scope?(filters)
+      mode = filters[:event_state].to_s
+      return "Showing #{visible_count} old Event webpages." if mode == "archived"
+      return "Showing #{visible_count} matching webpages (including historical Events)." if mode == "all"
+      return "Showing #{visible_count} matching webpages (old Events hidden by default)."
+    end
     return "Showing #{visible_count} #{page_label}." unless website.present?
 
     "Showing #{visible_count} #{page_label} for this website."
@@ -91,7 +96,7 @@ module WebpagesHelper
 
     lines = []
     if webpages_all_scope?(filters) || webpages_filter_active?(filters)
-      lines << "Total website webpages: #{total_count}."
+      lines << "Total website webpages (including historical records): #{total_count}."
     end
 
     lines << "#{summary[:public_urls]} public source URLs · #{summary[:internal_uris]} internal entity URIs"
@@ -113,6 +118,9 @@ module WebpagesHelper
 
   def webpages_scope_toggle_path(filters:, seedurl:, target_scope:)
     scope_filters = filters.to_h.symbolize_keys.except(:scope, :publishable, :website_id)
+    # Switching to the publishable-only view must discard history filters
+    # that would otherwise force normalization back to the broader scope.
+    scope_filters.except!(:event_state, :archive_state) unless target_scope.to_s == "all"
     scope_filters[:scope] = "all" if target_scope.to_s == "all"
     scope_filters[:seedurl] = seedurl if seedurl.present?
 
