@@ -47,7 +47,7 @@ class WebpagesController < ApplicationController
     # Default only the HTML operator view. JSON clients and explicit archive
     # drilldowns retain their existing complete-inventory semantics.
     if request.format.html?
-      @filters[:event_state] ||= @filters[:archive_state].present? ? "all" : "active"
+      @filters[:event_state] ||= @filters[:archive_state].to_s == "archived" ? "all" : "active"
     end
 
     @sort = index_params[:sort]
