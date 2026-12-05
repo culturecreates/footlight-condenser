@@ -30,7 +30,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "detail Health page has no self navigation or duplicated Statement drill down" do
-    Health::Assessment.stubs(:call).returns(operational_report)
+    report = operational_report
+    Health::Assessment.stubs(:call).returns(report)
     get website_health_path(@site)
     assert_response :success
     assert_select "a[href='#{website_health_path(@site)}']", count: 0
@@ -41,7 +42,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "operational Statement drill down remains on the website overview only" do
-    Health::Assessment.stubs(:call).returns(operational_report)
+    report = operational_report
+    Health::Assessment.stubs(:call).returns(report)
     statements = statements_path(seedurl: @site.seedurl)
     get website_path(@site)
     assert_response :success
@@ -54,7 +56,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "detail Health preserves meaningful nonduplicate operational links" do
-    Health::Assessment.stubs(:call).returns(operational_report)
+    report = operational_report
+    Health::Assessment.stubs(:call).returns(report)
     get website_health_path(@site)
     assert_response :success
     assert_select "#website-health [data-health-issue='review_sources'] a[href='#{sources_path(seedurl: @site.seedurl)}']", count: 1
