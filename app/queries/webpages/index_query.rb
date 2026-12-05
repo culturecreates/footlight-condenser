@@ -154,6 +154,7 @@ module Webpages
     def normalize_filters(filters:, params:)
       raw = (filters || params || {}).to_h.symbolize_keys
       raw[:website_id] ||= website&.id
+      raw[:event_state] = nil unless raw[:event_state].to_s.in?(%w[active all archived])
       raw[:scope] = "all" if raw[:include_all].to_s == "true"
       # Explicit historical exploration must not remain trapped in the default
       # publishable/upcoming-only scope.
