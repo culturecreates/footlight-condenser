@@ -1,8 +1,8 @@
-# Manual-only CI trial. No workflow_dispatch or schedule: the default branch is
+# Manual-only CI proof of PR53 plus an isolated Health UI baseline repair. No workflow_dispatch or schedule: the default branch is
 # production 'main' and must remain untouched.
 # Trigger by pushing a unique tag pointing to a commit containing this workflow:
-#   git tag ci/manual-rails/first-trial <staging-derived-sha>
-#   git push origin refs/tags/ci/manual-rails/first-trial
+#   git tag ci/rebase-pr53/trial-4 <proof-script-branch-sha>
+#   git push origin refs/tags/ci/rebase-pr53/trial-4
 name: PR53 independent core-rebase proof
 
 on:
@@ -58,10 +58,10 @@ jobs:
           path: baseline
           persist-credentials: false
 
-      - name: Check out PR53 exact head
+      - name: Check out PR53 head with independently reviewed Health UI fix
         uses: actions/checkout@v7
         with:
-          ref: 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8
+          ref: f396de2361f05378bd8bb3a8d032c17f5752fbc7
           fetch-depth: 0
           path: candidate
           persist-credentials: false
@@ -69,8 +69,13 @@ jobs:
       - name: Prepare pinned candidate and audit hooks
         run: |
           test "$(git -C baseline rev-parse HEAD)" = "6c1968a45e78d5b2de7aebe404eb5d980629fdf3"
-          test "$(git -C candidate rev-parse HEAD)" = "4b0c4eca5f0be4e052ada1c7f715a731c2e93af8"
-          git -C candidate merge-base --is-ancestor 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8
+          test "$(git -C candidate rev-parse HEAD)" = "f396de2361f05378bd8bb3a8d032c17f5752fbc7"
+          git -C candidate merge-base --is-ancestor 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 f396de2361f05378bd8bb3a8d032c17f5752fbc7
+          # Verify the corrected candidate is exactly one separate Health UI fix on PR53.
+          git -C candidate merge-base --is-ancestor 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8 f396de2361f05378bd8bb3a8d032c17f5752fbc7
+          git -C candidate diff --name-status 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8 f396de2361f05378bd8bb3a8d032c17f5752fbc7 > tmp/ci/health-fix-delta.txt
+          cat tmp/ci/health-fix-delta.txt
+          test "$(wc -l < tmp/ci/health-fix-delta.txt)" -eq 2
           git -C baseline switch -c pr53-baseline-ci
           git -C candidate switch -c pr53-candidate-ci
           for root in baseline candidate; do
@@ -80,7 +85,7 @@ jobs:
               cp "audit/test/contracts/$hook" "$root/test/contracts/$hook"
             done
           done
-          git -C candidate diff --name-status 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8 -- test > tmp/ci/pr53-test-delta.txt
+          git -C candidate diff --name-status 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 f396de2361f05378bd8bb3a8d032c17f5752fbc7 -- test > tmp/ci/pr53-test-delta.txt
 
       # The inventory audit compares the staging source tree with a read-only
       # snapshot of production 'main'. We do NOT run tests on main.
@@ -162,7 +167,7 @@ jobs:
         run: |
           # PR53 does not change asset inputs. Share generated assets only after
           # verifying the input trees are identical, not merely by assumption.
-          git -C candidate diff --quiet 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8 -- app/assets package.json yarn.lock config/initializers/assets.rb
+          git -C candidate diff --quiet 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 f396de2361f05378bd8bb3a8d032c17f5752fbc7 -- app/assets package.json yarn.lock config/initializers/assets.rb
           mkdir -p baseline/app/assets/builds
           cp -a candidate/app/assets/builds/. baseline/app/assets/builds/
           test -s baseline/app/assets/builds/color_theme.js
@@ -208,7 +213,7 @@ jobs:
           python3 script/ci/rebase_pr53.py \
             --audit audit --candidate candidate \
             --base-sha 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 \
-            --head-sha 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8 \
+            --head-sha f396de2361f05378bd8bb3a8d032c17f5752fbc7 \
             --base-inventory tmp/ci/baseline-inventory.json --head-inventory tmp/ci/head-inventory.json \
             --out tmp/ci/selection.json
 
@@ -300,7 +305,7 @@ jobs:
           python3 script/ci/verify_rebase_pr53.py \
             --audit audit --candidate candidate \
             --base-sha 6c1968a45e78d5b2de7aebe404eb5d980629fdf3 \
-            --head-sha 4b0c4eca5f0be4e052ada1c7f715a731c2e93af8 \
+            --head-sha f396de2361f05378bd8bb3a8d032c17f5752fbc7 \
             --plan tmp/ci/selection.json --baseline-inventory tmp/ci/baseline-inventory.json \
             --head-inventory tmp/ci/head-inventory.json --selected-results tmp/ci/selected-results.json \
             --full-results tmp/ci/full-results.json --output tmp/ci/independent-verification.json

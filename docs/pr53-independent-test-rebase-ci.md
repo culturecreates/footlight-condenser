@@ -97,3 +97,38 @@ Trial 2 artifacts (SHA-256):
 - full-results.json: aa988b7c7b91634b12dd06202f299f647968a504531d8a63b284931567cc7bf7
 
 The next run needs a fresh ci/rebase-pr53/trial-3 tag.
+
+## Trial 4 — independently verified corrected candidate (pending)
+
+Trial 3 is preserved as a **failed** proof. The Health test failed with 3 assertions
+on both the unchanged PR53 baseline and the PR53 head in independently initialized
+databases, confirming a reproducible defect present before PR53. Its cause is
+an operational `Inspect` link rendered in `#website-health` even on the
+Health detail screen, where `#health-findings` already links to Statements.
+
+A separate **draft PR #58** addresses this in one commit:
+- Original PR53 head: `4b0c4eca5f0be4e052ada1c7f715a731c2e93af8`
+- Candidate with Health UI fix: `f396de2361f05378bd8bb3a8d032c17f5752fbc7`
+- Only two files changed: `app/views/health/_summary.html.erb` and
+  `test/controllers/health_controller_test.rb` (one new regression test).
+- Existing failing test is not weakened or deleted. On detailed Health screens,
+  operational-issue severity and text stay visible; redundant `Inspect` links
+  are omitted. Overview action links and the findings drill-down remain.
+
+The proof CI workflow is source-pinned to this corrected candidate, with its
+original PR53 baseline unchanged. The rebase must automatically include the
+new/modified `HealthControllerTest` methods as well as PR53's own 2 modified
+ResourceList test files. The independently reconstructed expected selection,
+actual selected method IDs, full runtime inventory, outcomes and **individual
+assertion counts** must all agree. The unchanged baseline focused Health test
+should fail; the corrected candidate's focused Health test must pass.
+
+**Trial 4 has not run.** The prior failure remains authoritative for the
+original PR53 source. Only a new full and selected run on the corrected source
+can qualify this new case. No merge or automatic CI trigger is authorized.
+
+Manual tag:
+
+    git fetch origin ci/pr53-independent-rebase-20261204
+    git tag ci/rebase-pr53/trial-4 FETCH_HEAD
+    git push origin refs/tags/ci/rebase-pr53/trial-4

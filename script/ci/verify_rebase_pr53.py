@@ -96,15 +96,15 @@ def validate(plan, model, baseline, head, changed, selected, full, selected_exit
         "missed_failures": sorted(missed),
         "selected_failures": sorted(failed(selected)),
         "full_failures": sorted(failed(full)),
-        "result_scope": "PR53 synthetic fixture run only; not general reduced-suite equivalence or approval of PR53 features",
+        "result_scope": "Pinned PR53 head plus one separately reviewed Health UI fix; not general reduced-suite equivalence or approval of PR53 features",
     }
 
 
 def markdown(result):
-    lines = ["## PR #53 — independent regression-core rebase proof", "",
+    lines = ["## PR #53 + isolated Health repair — independent regression-core rebase proof", "",
              "**Status: " + result["status"] + "**",
              "",
-             f"Runtime IDs: baseline {result['base_runtime_count']}, PR53 {result['head_runtime_count']}; "
+             f"Runtime IDs: baseline {result['base_runtime_count']}, corrected candidate {result['head_runtime_count']}; "
              f"new IDs: {result['new_runtime_count']}",
              f"Changed test files: {len(result['changed_test_files'])}; selected test count: "
              f"{result['actual_selected_count']}; independent expected count: "
