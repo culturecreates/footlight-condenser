@@ -119,6 +119,25 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action*='delete_archived_event_webpages']", count: 0
   end
 
+  test "Webpages Preview never links directly to RDF endpoints" do
+    website = Website.create!(name: "Preview RDF handling", seedurl: "preview-rdf-handling",
+      graph_name: "https://example.org/preview-rdf-handling", default_language: "en")
+    rdf = Webpage.create!(website: website, url: "http://kg.footlight.io/resource/preview-rdf",
+      rdf_uri: "footlight:preview-rdf", language: "en", rdfs_class: rdfs_classes(:one))
+
+    get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
+    assert_response :success
+    assert_select ".webpages-table a[href=?]", rdf.url, text: "Preview", count: 0
+    assert_select ".webpages-table a[href=?]", rdf.url, text: "Resource", count: 1
+
+    publisher = Webpage.create!(website: website, url: "https://placedesarts.com/en/preview-rdf",
+      rdf_uri: rdf.rdf_uri, language: "en", rdfs_class: rdfs_classes(:one))
+    get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
+    assert_response :success
+    assert_select ".webpages-table a[href=?][target='_blank']", publisher.url, text: "Preview", count: 2
+    assert_select ".webpages-table a[data-source-page-view]", count: 0
+  end
+
   test "webpages json index preserves existing contract" do
     website, publishable_page, = build_transition_inspection_website
 
