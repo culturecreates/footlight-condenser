@@ -121,6 +121,11 @@ source_id = local_assigns[:source_id]
           <%= select_tag :status, options_for_select([["Any", ""], ["initial", "initial"], ["missing", "missing"], ["ok", "ok"], ["problem", "problem"], ["updated", "updated"]], filters[:status]) %>
         </div>
         <div>
+          <%= label_tag :event_state, "Event history" %>
+          <%= select_tag :event_state, options_for_select([["Active/recent Events + other Statements", "active"],
+            ["All Statements", "all"], ["Old Event Statements only", "archived"]], filters[:event_state]) %>
+        </div>
+        <div>
           <%= label_tag :manual, "Manual" %>
           <%= select_tag :manual, options_for_select([["Any", ""], ["true", "true"], ["false", "false"]], filters[:manual]) %>
         </div>
