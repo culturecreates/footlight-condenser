@@ -189,6 +189,7 @@ class StatementsController < ApplicationController
       page: @pagination[:page],
       per_page: @pagination[:per_page]
     )
+    @publisher_source_urls = Webpages::PublisherUrl.for_pages(@statements.map(&:webpage)) if request.format.html?
   end
 
   # GET /statements/1
