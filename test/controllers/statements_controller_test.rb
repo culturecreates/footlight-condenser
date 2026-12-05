@@ -99,6 +99,26 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Statements JSON retains archived Event evidence for existing API clients" do
+    old = statements(:startDate)
+    get statements_url(format: :json), params: { source: old.source_id.to_s }
+    assert_response :success
+    assert_includes JSON.parse(response.body).map { |row| row.fetch("id") }, old.id
+  end
+
+  test "RDF refresh refuses an identity containing only archived Event Webpages" do
+    website = Website.create!(name: "Archived RDF refresh site", seedurl: "archived-rdf-refresh",
+      graph_name: "https://example.org/archived-rdf-refresh", default_language: "en")
+    old = Webpage.create!(website: website, url: "https://example.org/archived-rdf-refresh/old",
+      rdf_uri: "footlight:archived-rdf-refresh", language: "en", rdfs_class: rdfs_classes(:one),
+      archive_date: 2.days.ago)
+    StatementsController.any_instance.expects(:refresh_webpage_statements).never
+
+    patch refresh_rdf_uri_statements_path(format: :json), params: { rdf_uri: old.rdf_uri }
+    assert_response :conflict
+    assert Webpage.exists?(old.id)
+  end
+
   test "statements show publisher Preview and public RDF Resource separately" do
     webpage = Webpage.create!(url: "https://example.org/operator-preview", language: "en",
       rdf_uri: "footlight:operator-preview", rdfs_class: rdfs_classes(:one), website: websites(:one),
