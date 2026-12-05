@@ -43,6 +43,35 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     ENV["HEROKU_APP_NAME"] = @old_heroku_app_name
   end
 
+  test "Website shows one retained archived Event Webpage count and inspection link" do
+    website = Website.create!(name: "Website archive inventory", seedurl: "website-archive-inventory",
+      graph_name: "https://example.org/website-archive-inventory", default_language: "en")
+    old = Webpage.create!(website: website, url: "https://example.org/archive/old",
+      rdf_uri: "footlight:website-archive-old", language: "en",
+      rdfs_class: rdfs_classes(:one), archive_date: 2.days.ago)
+    recent = Webpage.create!(website: website, url: "https://example.org/archive/recent",
+      rdf_uri: "footlight:website-archive-recent", language: "fr",
+      rdfs_class: rdfs_classes(:one), archive_date: 12.hours.ago)
+    Webpage.create!(website: website, url: "https://example.org/archive/place",
+      rdf_uri: "footlight:website-archive-place", language: "en",
+      rdfs_class: rdfs_classes(:place), archive_date: 3.days.ago)
+    Webpage.create!(website: website, url: "https://example.org/archive/current",
+      rdf_uri: "footlight:website-archive-current", language: "en",
+      rdfs_class: rdfs_classes(:one), archive_date: 4.days.from_now)
+
+    get website_path(website)
+    assert_response :success
+    assert_select "#website-archived-event-inventory", count: 1 do
+      assert_select "strong", text: "Archived Event webpages:"
+      assert_select "a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", event_state: "archived"),
+        text: "Inspect archived pages", count: 1
+    end
+    assert_match(/2 retained, outside the normal operating horizon/, response.body)
+    assert Webpage.exists?(old.id)
+    assert Webpage.exists?(recent.id)
+    assert_select "form[action*='delete_archived_event_webpages']", count: 0
+  end
+
   test "Website page exposes QA copy on original sites and hides it on QA copies" do
     get website_path(@website)
     assert_response :success
