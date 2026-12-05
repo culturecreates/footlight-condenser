@@ -65,7 +65,7 @@ def compare(previous, current):
 def report_markdown(report):
     counts, coverage, delta = report["counts"], report["coverage"], report.get("test_file_delta")
     result = ["## Rails regression · " + report["status"].upper(), "",
-              f"Source: \`{report['source_sha'][:12]}\` · Trigger: \`{report['trigger_ref']}\` · Runner exit: \`{report['runner_exit_code']}\`"]
+              f"Source: `{report['source_sha'][:12]}` · Trigger: `{report['trigger_ref']}` · Runner exit: `{report['runner_exit_code']}`"]
     if counts:
         result += [f"Tests: **{counts['runs']}** · Assertions: {counts['assertions']} · "
                    f"Failures: **{counts['failures']}** · Errors: **{counts['errors']}** · Skips: {counts['skips']}"]
@@ -84,7 +84,7 @@ def report_markdown(report):
                    f"~{len(delta['modified'])} modified / -{len(delta['removed'])} removed"]
         for label in ("added", "modified", "removed"):
             if delta[label]:
-                paths = ", ".join(f"\`{p}\`" for p in delta[label][:5])
+                paths = ", ".join(f"`{p}`" for p in delta[label][:5])
                 result += [f"{label.title()}: {paths}" + (f" (+{len(delta[label]) - 5} more)" if len(delta[label]) > 5 else "")]
     if report["problems"]:
         result += ["Warnings: " + "; ".join(report["problems"])]

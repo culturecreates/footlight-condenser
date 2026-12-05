@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 
 SCRIPT = Path(__file__).resolve().parents[2] / "script/ci/rails_run_report.py"
 sys.path.insert(0, str(SCRIPT.parent))
@@ -36,6 +37,11 @@ class RailsReportTest(unittest.TestCase):
         (self.ci / 'exit-code.txt').write_text('0\n')
         (self.ci / 'source-commit.txt').write_text(report.git(self.repo, 'rev-parse', 'HEAD') + '\n')
         (self.ci / 'manual-trigger-ref.txt').write_text('refs/tags/ci/manual-rails/trial-2\n')
+
+    def test_script_compiles_without_syntax_warnings(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SyntaxWarning)
+            compile(SCRIPT.read_text(), str(SCRIPT), "exec")
 
     def test_green_report_and_inventory(self):
         data = report.generate(self.repo, self.ci)
