@@ -41,18 +41,18 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "select[name=event_state] option[value=active][selected]", 1
-    assert_select "a[href='#{statement_path(old)}']", 0
+    assert_select ".statements-table tbody tr td:first-child a[href=?]", statement_path(old), count: 0
     assert_select "details.statements-batch-actions input[name=event_state][value=active]", 1
 
     get statements_url, params: { source: old.source_id.to_s, event_state: "archived" }
     assert_response :success
-    assert_select "a[href='#{statement_path(old)}']", 1
+    assert_select ".statements-table tbody tr td:first-child a[href=?]", statement_path(old), count: 1
     assert_select "details.statements-batch-actions input[name=event_state][value=archived]", 1
 
     get statements_url, params: { rdf_uri: old.webpage.rdf_uri, source: old.source_id.to_s }
     assert_response :success
     assert_select "select[name=event_state] option[value=all][selected]", 1
-    assert_select "a[href='#{statement_path(old)}']", 1
+    assert_select ".statements-table tbody tr td:first-child a[href=?]", statement_path(old), count: 1
   end
 
   test "batch refresh uses the same old Event exclusion as the visible table" do
@@ -568,10 +568,13 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     statement = statements(:six)
     url = statement.webpage.url
 
-    [statements_path, statement_path(statement), edit_statement_path(statement)].each do |path|
+    # The Statements list now opens the publisher directly. Detail/edit retain the
+    # opt-in iframe preview, which starts unloaded and can open the source externally.
+    [[statements_path, "hover"], [statement_path(statement), "preview"],
+      [edit_statement_path(statement), "preview"]].each do |path, mode|
       get path
       assert_response :success
-      assert_select "a[data-source-page-view=preview][href=?][target='_blank']", url, count: 1
+      assert_select "a[data-source-page-view=#{mode}][href=?][target='_blank']", url, count: 1
       assert_select "#source-page-preview[hidden][popover=manual]", count: 1 do
         assert_select "iframe[sandbox='allow-scripts'][referrerpolicy='no-referrer']:not([src])", count: 1
         assert_select "a[data-preview-external][target='_blank']"
