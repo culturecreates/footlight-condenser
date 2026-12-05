@@ -14,14 +14,12 @@ class BatchJobsControllerTest < ActionDispatch::IntegrationTest
       rdf_uri: "footlight:batch-archive-place", language: "en", rdfs_class: rdfs_classes(:place),
       archive_date: 2.days.ago)
 
-    jobs = []
-    RefreshWebpageJob.stubs(:perform_later).with { |id| jobs << id; true }
+    RefreshWebpageJob.expects(:perform_later).with(current.id).once
+    RefreshWebpageJob.expects(:perform_later).with(place.id).once
 
     get refresh_webpages_batch_jobs_path(seedurl: website.seedurl)
 
     assert_redirected_to website_path(website)
-    assert_equal [current.id, place.id].sort, jobs.sort
-    assert_not_includes jobs, old.id
     assert Webpage.exists?(old.id)
     assert_match(/Created batch jobs for 2 webpages/, flash[:notice].to_s)
   end
