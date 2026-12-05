@@ -102,6 +102,9 @@ class ResourcesController < ApplicationController
     @resources["event_type"]    = helpers.get_uris(params[:seedurl], "EventType")
     @resources["resource_list"] = helpers.get_uris(params[:seedurl], "ResourceList")
     @filters = index_params[:filters]
+    # HTML operators see actionable resources by default; JSON retains the
+    # complete legacy resource grouping used by external consumers.
+    @filters[:event_state] ||= "active" if request.format.html?
     @sort = index_params[:sort]
     @direction = index_params[:direction]
     @pagination = { page: index_params[:page], per_page: index_params[:per_page] }
