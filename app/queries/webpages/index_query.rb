@@ -157,7 +157,10 @@ module Webpages
       raw[:scope] = "all" if raw[:include_all].to_s == "true"
       # Explicit historical exploration must not remain trapped in the default
       # publishable/upcoming-only scope.
-      raw[:scope] = "all" if raw[:event_state].to_s.in?(%w[all archived])
+      # Existing 'Archived' drilldowns are intentional history requests.
+      # Don't combine them with the new routine active-only default.
+      raw[:event_state] = "all" if raw[:archive_state].to_s == "archived" && raw[:event_state].to_s == "active"
+      raw[:scope] = "all" if raw[:event_state].to_s.in?(%w[all archived]) || raw[:archive_state].to_s == "archived"
       raw[:scope] = nil unless raw[:scope].to_s == "all"
       raw[:publishable] = nil if raw[:scope].blank?
       raw.except(:include_all).compact_blank
