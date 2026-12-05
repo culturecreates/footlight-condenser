@@ -40,18 +40,19 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     get statements_url, params: { source: old.source_id.to_s }
 
     assert_response :success
-    assert_select "select[name=event_state] option[value=active][selected]", 1
+    assert_select "select[name=event_state]", 0
     assert_select ".statements-table tbody tr td:first-child a[href=?]", statement_path(old), count: 0
     assert_select "details.statements-batch-actions input[name=event_state][value=active]", 1
 
     get statements_url, params: { source: old.source_id.to_s, event_state: "archived" }
     assert_response :success
     assert_select ".statements-table tbody tr td:first-child a[href=?]", statement_path(old), count: 1
-    assert_select "details.statements-batch-actions input[name=event_state][value=archived]", 1
+    assert_select "details.statements-batch-actions", 0
+    assert_select "p.operator-note", text: /Archived Event Statements are retained/
 
     get statements_url, params: { rdf_uri: old.webpage.rdf_uri, source: old.source_id.to_s }
     assert_response :success
-    assert_select "select[name=event_state] option[value=all][selected]", 1
+    assert_select "select[name=event_state]", 0
     assert_select ".statements-table tbody tr td:first-child a[href=?]", statement_path(old), count: 1
   end
 
@@ -66,6 +67,36 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     }
     assert_response :redirect
     assert_match(/Statements refreshed/, flash[:notice].to_s)
+  end
+
+  test "explicitly opening archived Event Statements cannot refresh them" do
+    old = statements(:startDate)
+    assert old.webpage.archived_event?
+
+    get statement_url(old)
+    assert_response :success
+    assert_select ".statement-show-primary-actions form[action=?]", refresh_statement_path(old), count: 0
+    assert_select ".statement-show-primary-actions", text: /Archived Event — read only/
+
+    patch refresh_statement_path(old)
+    assert_response :conflict
+    patch refresh_webpage_statements_path(url: old.webpage.url, website_id: old.webpage.website_id)
+    assert_response :conflict
+  end
+
+  test "explicit historical batch filters never refresh archived Event Statements" do
+    old = statements(:startDate)
+    helper_proxy = mock("old_statement_refresh_blocker")
+    helper_proxy.expects(:refresh_statement_helper).never
+    StatementsController.any_instance.stubs(:helpers).returns(helper_proxy)
+
+    %w[all archived].each do |mode|
+      post batch_update_statements_path, params: {
+        commit: "Refresh all listed", event_state: mode, source: old.source_id.to_s,
+        seedurl: old.webpage.website.seedurl, rdf_uri: old.webpage.rdf_uri
+      }
+      assert_response :redirect
+    end
   end
 
   test "statements show publisher Preview and public RDF Resource separately" do
