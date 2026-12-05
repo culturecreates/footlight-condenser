@@ -395,6 +395,10 @@ class WebsitesController < ApplicationController
         seedurl: Website.where(id: website_ids).select(:seedurl)).group(:seedurl).count
     end
     @webpage_summaries = Distillator::WebsiteWebpageSummary.for_websites(website_ids)
+    if html_dashboard
+      @active_event_page_counts = Webpage.event_pages.active.where(website_id: website_ids).group(:website_id).count
+      @active_publishable_event_page_counts = Webpage.event_pages.active.publishable.where(website_id: website_ids).group(:website_id).count
+    end
     @flags = dashboard_statements.where(status: ["problem"], selected_individual: true, webpages: { rdfs_class_id: 1 }).group(:seedurl).count
     @updated = dashboard_statements.where(status: "updated", selected_individual: true, webpages: { rdfs_class_id: 1 }).group(:seedurl).count
 
@@ -704,7 +708,7 @@ class WebsitesController < ApplicationController
         when "webpages_count"
           pages[:total]
         when "event_pages_count"
-          pages[:by_class].fetch("Event")
+          @active_event_page_counts&.fetch(website.id, pages[:by_class].fetch("Event")) || pages[:by_class].fetch("Event")
         when "publishable_event_percentage"
           pages[:publishable_event_resource_percentage]
         when "statements_count"
