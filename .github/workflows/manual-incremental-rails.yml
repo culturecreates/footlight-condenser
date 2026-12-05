@@ -43,6 +43,11 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
+      - name: Share the installed bundle with the baseline worktree
+        run: |
+          bundle_path="$(bundle exec ruby -rbundler -e 'puts Bundler.bundle_path.expand_path')"
+          printf 'BUNDLE_PATH=%s\n' "$bundle_path" >> "$GITHUB_ENV"
+          (cd ../advisory-baseline && BUNDLE_PATH="$bundle_path" bundle check)
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
@@ -61,8 +66,9 @@ jobs:
           sudo install -d -m 755 "$socket_dir"
           docker run --detach --name footlight-advisory-postgres \
             --env POSTGRES_HOST_AUTH_METHOD=trust --env PGPORT=55433 \
+            --publish 127.0.0.1:55433:55433 \
             --mount "type=bind,source=$socket_dir,target=/var/run/postgresql" \
-            postgres:17 -p 55433 -c 'listen_addresses=' -c shared_preload_libraries=pg_stat_statements
+            postgres:17 -p 55433 -c 'listen_addresses=*' -c shared_preload_libraries=pg_stat_statements
           for attempt in $(seq 1 30); do
             if docker exec footlight-advisory-postgres pg_isready -U postgres -p 55433; then break; fi
             sleep 1
@@ -85,9 +91,14 @@ jobs:
               --db "footlight_condenser_advisory_${role}_ci_test" -- test/test_helper.rb -n '/\A__initialize_only__\z/') > "tmp/incremental/initialize-$role.log" 2>&1
             result=$?
             set -e
-            [[ "$result" == 0 || "$result" == 1 ]]
-            grep -Eq '^0 runs, 0 assertions, 0 failures, 0 errors, 0 skips' "tmp/incremental/initialize-$role.log"
+            if ! [[ "$result" == 0 || "$result" == 1 ]] || ! grep -Eq '^0 runs, 0 assertions, 0 failures, 0 errors, 0 skips' "tmp/incremental/initialize-$role.log"; then
+              cat "tmp/incremental/initialize-$role.log"
+              exit 1
+            fi
           done
+          # Resets remain socket-only. Guarded discovery/execution uses the
+          # container's independently published loopback endpoint, never a host DB.
+          printf 'PGHOST=127.0.0.1\n' >> "$GITHUB_ENV"
       - name: Runtime discovery on both exact sources
         run: |
           python3 script/ci/run_incremental.py discover --root ../advisory-baseline \
