@@ -13,6 +13,16 @@ module Webpages
       false
     end
 
+    def self.canonical_identity(rdf_uri)
+      JsonldGenerator.full_uri(rdf_uri.to_s)
+    end
+
+    def self.identity_variants(rdf_uri)
+      full = canonical_identity(rdf_uri)
+      [rdf_uri.to_s, full, full.sub(%r{\Ahttp://kg\.footlight\.io/resource/}, "footlight:")
+        .sub(%r{\Ahttp://kg\.artsdata\.ca/resource/}, "adr:")].uniq
+    end
+
     def self.for_pages(webpages)
       pages = webpages.to_a.uniq(&:id)
       results = pages.index_with { |page| page.url if publisher_url?(page.url) }
@@ -20,14 +30,15 @@ module Webpages
       return results.transform_keys(&:id) if missing.empty?
 
       counterparts = Webpage.where(website_id: missing.map(&:website_id).uniq,
-        rdf_uri: missing.map(&:rdf_uri).uniq, rdfs_class_id: missing.map(&:rdfs_class_id).uniq,
+        rdf_uri: missing.flat_map { |page| identity_variants(page.rdf_uri) }.uniq,
+        rdfs_class_id: missing.map(&:rdfs_class_id).uniq,
         resource_list_identity_pending: false)
         .pluck(:website_id, :rdf_uri, :rdfs_class_id, :language, :url)
         .select { |_, _, _, _, url| publisher_url?(url) }
-        .group_by { |website_id, rdf_uri, rdfs_class_id, _, _| [website_id, rdf_uri, rdfs_class_id] }
+        .group_by { |website_id, rdf_uri, rdfs_class_id, _, _| [website_id, canonical_identity(rdf_uri), rdfs_class_id] }
 
       missing.each do |page|
-        options = Array(counterparts[[page.website_id, page.rdf_uri, page.rdfs_class_id]])
+        options = Array(counterparts[[page.website_id, canonical_identity(page.rdf_uri), page.rdfs_class_id]])
         same_language = options.select { |entry| entry[3] == page.language }.map(&:last).uniq
         all_urls = options.map(&:last).uniq
         # An ambiguous language/identity association must never guess a publisher URL.
