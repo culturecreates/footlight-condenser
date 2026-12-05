@@ -19,6 +19,8 @@ class Webpages::ArchivedEventCleanupTest < ActiveSupport::TestCase
       rdf_uri: "footlight:mixed", language: "fr", archive_date: 4.days.from_now)
     recent = make_page(website: site, url: "https://example.org/recent", rdf_uri: "footlight:recent",
       archive_date: 12.hours.ago)
+    unresolved = make_page(website: site, url: "https://example.org/pending", rdf_uri: "footlight:pending")
+    unresolved.update_columns(resource_list_identity_pending: true)
     place = make_page(website: site, url: "https://example.org/place", rdf_uri: "footlight:place",
       rdfs_class: rdfs_classes(:place))
     other_site = make_website("archived-operator-other")
@@ -32,6 +34,6 @@ class Webpages::ArchivedEventCleanupTest < ActiveSupport::TestCase
     assert_not Webpage.exists?(old_en.id)
     assert_not Webpage.exists?(old_fr.id)
     assert_not Statement.exists?(statement.id)
-    [mismatched_en, mismatched_fr, recent, place, external].each { |page| assert Webpage.exists?(page.id) }
+    [mismatched_en, mismatched_fr, recent, unresolved, place, external].each { |page| assert Webpage.exists?(page.id) }
   end
 end
