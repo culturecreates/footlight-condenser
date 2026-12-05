@@ -174,7 +174,7 @@ class StatementsController < ApplicationController
     raw = harmonized_index_raw_params(allowed_filters: Statements::IndexQuery::FILTER_KEYS, preserve: %w[sort direction page per_page])
     return redirect_to(statements_path(canonical)) if request.format.html? && canonical != raw
 
-    @filters = index_params[:filters]
+    @filters = statement_index_filters(index_params[:filters])
     @sort = index_params[:sort]
     @direction = index_params[:direction]
     @pagination = { page: index_params[:page], per_page: index_params[:per_page] }
@@ -852,9 +852,19 @@ class StatementsController < ApplicationController
     property_ids
   end
 
+  # Default to actionable Statements, without hiding an explicitly opened RDF
+  # resource. Both the index and batch operations must use the same selection.
+  def statement_index_filters(filters)
+    normalized = filters.to_h.symbolize_keys
+    unless normalized[:event_state].to_s.in?(%w[active archived all])
+      normalized[:event_state] = normalized[:rdf_uri].present? ? "all" : "active"
+    end
+    normalized
+  end
+
   def build_query
     Statements::IndexQuery.call(
-      filters: harmonized_index_filters(allowed: Statements::IndexQuery::FILTER_KEYS),
+      filters: statement_index_filters(harmonized_index_filters(allowed: Statements::IndexQuery::FILTER_KEYS)), 
       sort: params[:sort],
       direction: params[:direction],
       page: params[:page],
