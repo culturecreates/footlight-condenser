@@ -110,9 +110,21 @@ jobs:
           printf 'CREATE ROLE "%s" WITH LOGIN SUPERUSER;\n' "$owner" |
             docker exec -i footlight-manual-rails-postgres psql -X -v ON_ERROR_STOP=1 -U postgres -p 55433 -d postgres
 
+      - name: Validate the CI report generator
+        run: python3 -m unittest discover -s test/ci -p '*_test.py' -v
+
       - name: Run complete Rails suite with guarded runner
         shell: bash
         run: |
+          # Minitest prints dots without newlines. Keep the Actions log alive
+          # without altering Rails, test order or the captured test log.
+          (
+            while sleep 30; do
+              printf '\n[CI heartbeat] %s UTC: Rails step remains active; test progress may be buffered.\n' "$(date -u +%H:%M:%S)"
+            done
+          ) &
+          heartbeat_pid=$!
+          trap 'kill "$heartbeat_pid" 2>/dev/null || true' EXIT
           set +e
           bash script/run_local_tests.sh \
             --db footlight_condenser_manual_staging_ci_test --pgport 55433 --reset -- \
@@ -122,10 +134,17 @@ jobs:
             test/foreign_key_ordered_fixtures_test.rb \
             2>&1 | tee tmp/ci/full-rails.log
           result=${PIPESTATUS[0]}
+          kill "$heartbeat_pid" 2>/dev/null || true
+          wait "$heartbeat_pid" 2>/dev/null || true
+          trap - EXIT
           set -e
           printf '%s\n' "$result" > tmp/ci/exit-code.txt
           grep -E '^Finished in |[0-9]+ runs, [0-9]+ assertions,|Line Coverage:|Branch Coverage:' tmp/ci/full-rails.log > tmp/ci/summary.txt || true
           exit "$result"
+
+      - name: Create source-pinned Rails report
+        if: always()
+        run: python3 script/ci/rails_run_report.py --ci-dir tmp/ci --github-summary "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test evidence
         if: always()
