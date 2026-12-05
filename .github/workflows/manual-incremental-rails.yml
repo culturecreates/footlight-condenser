@@ -26,7 +26,8 @@ jobs:
         run: |
           git switch --create advisory-candidate-ci
           git fetch origin harden-dsl-reliability
-          base_sha="$(git merge-base HEAD origin/harden-dsl-reliability)"
+          mkdir -p tmp/incremental
+          base_sha="$(python3 script/ci/choose_incremental_baseline.py --root . --tag "$GITHUB_REF" --default origin/harden-dsl-reliability --output tmp/incremental/trial-source.json)"
           printf '%s\n' "$base_sha" > "$RUNNER_TEMP/advisory-base-sha"
           git worktree add -b advisory-baseline-ci ../advisory-baseline "$base_sha"
           test "$(cat .ruby-version)" = "$(cat ../advisory-baseline/.ruby-version)"
@@ -100,7 +101,7 @@ jobs:
             --base-sha "$(cat "$RUNNER_TEMP/advisory-base-sha")" \
             --baseline tmp/incremental/base-inventory --candidate tmp/incremental/head-inventory \
             --db footlight_condenser_advisory_selected_ci_test --full-db footlight_condenser_advisory_full_ci_test \
-            --pgport 55433 --full-fallback --output tmp/incremental/comparison
+            --pgport 55433 --full-fallback --require-reduced --output tmp/incremental/comparison
       - name: Append independent assessment
         if: always()
         run: |

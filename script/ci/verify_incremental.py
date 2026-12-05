@@ -44,9 +44,10 @@ def validate(plan,expected,unsafe,baseline,candidate,selected,full,selected_exit
         if any(r.get('outcome') not in ('pass','skip','failure','error') or not isinstance(r.get('assertions'),int) or r['assertions']<0 for r in data.values()):problems.append(name+' invalid result row')
     if not fault and (selected_exit or full_exit or failed(full) or failed(selected)):problems.append('Both control suites must pass; baseline failures are not forgiven')
     if fault and not failed(full):problems.append('Fault survived authoritative full execution')
-    success='PASS_FAULT_DETECTION' if fault else 'PASS_ADVISORY_COMPARISON' if plan['mode']=='incremental' else 'PASS_FULL_FALLBACK_ONLY'
+    reduced=plan['mode']=='incremental' and len(actual_expected)<len(candidate)
+    success='PASS_FAULT_DETECTION' if fault else 'PASS_ADVISORY_COMPARISON' if reduced else 'PASS_FULL_FALLBACK_ONLY'
     return {'status':success if not problems else 'FAIL_INDEPENDENT_VERIFICATION',
-      'incremental_qualified':not problems and plan['mode']=='incremental','removed_runtime_ids':sorted(set(baseline)-set(candidate)),
+      'incremental_qualified':not problems and reduced,'removed_runtime_ids':sorted(set(baseline)-set(candidate)),
       'retirement_review_required':bool(set(baseline)-set(candidate)),
       'problems':problems,'selected_count':len(selected),'full_count':len(full),'expected_selected_count':len(actual_expected),
       'common_differences':sorted(mismatches),'missed_failures':sorted(missed),'selected_failures':sorted(failed(selected)),

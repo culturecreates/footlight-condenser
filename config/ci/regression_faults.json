@@ -1,0 +1,37 @@
+{
+  "acquisition": {
+    "file": "app/services/resource_lists/coordinated_refresh.rb",
+    "before": "    def acquire_webpages\n",
+    "after": "    def acquire_webpages\n      return # controlled missing acquisition\n",
+    "expected_failure_pattern": "CoordinatedRefreshTest#test_",
+    "restore_test_patterns": ["test/services/resource_lists/coordinated_refresh_test.rb"]
+  },
+  "historical": {
+    "file": "app/services/resource_lists/coordinated_refresh.rb",
+    "before": "if @website.exclude_past_events? && past.present? && (evidence.dates.empty? ||",
+    "after": "if @website.exclude_past_events? && true && (evidence.dates.empty? ||",
+    "expected_failure_pattern": "CoordinatedRefreshTest#test_.*(undated|past|histor|language)",
+    "restore_test_patterns": ["test/services/resource_lists/coordinated_refresh_test.rb"]
+  },
+  "cache": {
+    "file": "app/services/distillator/cache_index_query.rb",
+    "before": "if filters[:hint].present?",
+    "after": "if false && filters[:hint].present?",
+    "expected_failure_pattern": "CacheIndexQueryTest#test_",
+    "restore_test_patterns": ["test/services/distillator/cache_index_query_test.rb"]
+  },
+  "health": {
+    "file": "app/views/health/_summary.html.erb",
+    "before": "unless detail_view && issue[:path] == assessment.dig(:next_diagnostic, :path)",
+    "after": "unless false && detail_view && issue[:path] == assessment.dig(:next_diagnostic, :path)",
+    "expected_failure_pattern": "HealthControllerTest#test_.*(detail|drill)",
+    "restore_test_patterns": ["test/controllers/health_controller_test.rb"]
+  },
+  "bilingual": {
+    "file": "app/services/resource_lists/coordinated_refresh.rb",
+    "before": "    def natural_pair_supported?(en, fr)\n",
+    "after": "    def natural_pair_supported?(en, fr)\n      return true # controlled unsupported correspondence\n",
+    "expected_failure_pattern": "CoordinatedRefreshTest#test_.*(natural|pair|language|identit)",
+    "restore_test_patterns": ["test/services/resource_lists/coordinated_refresh_test.rb"]
+  }
+}

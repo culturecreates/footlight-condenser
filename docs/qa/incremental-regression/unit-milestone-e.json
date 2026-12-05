@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "tests": 58,
+  "command": "python3 -m unittest discover -s test/ci -p '*_test.py'",
+  "scope": "Includes tag-bound baseline, actual Minitest child isolation and reversible faults; no Actions qualification claimed yet.",
+  "source_sha256": {
+    "script/ci/choose_incremental_baseline.py": "ce5b69ef6857f50263e0d8e108b202dd3ed8248b7db53c7d7f2c71a431647186",
+    "script/ci/incremental_select.py": "08b4405b2bd4a8a1e10f2707b5da158e35abb514b3e831295a2c69e3ea091a16",
+    "script/ci/verify_incremental.py": "3b57819833c9087a1313b7dafdf9c34709356f25e085a55f2aaf613cf7fe5678",
+    "script/ci/run_incremental.py": "e6451fe0eb9c6f83df11b2623ec993d6d83ad2a2ddb42fbf3dd48e2e122f6add",
+    "script/ci/regression_evidence.py": "a8283cf7033c1aa95bf6cb0950d8ec9ef301967f7dd73c3fc0e1adf1e2f08991",
+    "script/ci/regression_contract.rb": "d53a265fe84d00e5c25a2ce32be7bc0c89ac6c676b941ce5a4143b265e125668",
+    "script/ci/controlled_regression_fault.py": "96c0d9a686734557de1ea634c67f65a00508c6f3c2a18445fdbaf9d0943bd1aa",
+    ".github/workflows/manual-incremental-rails.yml": "b74536e4f2ed5b2a86af4f1b162aef41351c52601a0ad6f0a831691d3e228d22"
+  }
+}
