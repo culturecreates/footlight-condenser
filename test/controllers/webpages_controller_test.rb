@@ -85,6 +85,37 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     [website, active_publishable, archived_publishable, active_unpublishable, place_page]
   end
 
+  test "webpages index offers a counted old-Event cleanup for a selected website only" do
+    website = Website.create!(name: "Cleanup UI site", seedurl: "cleanup-ui-site",
+      graph_name: "https://example.org/cleanup-ui-site", default_language: "en")
+    old_page = Webpage.create!(website: website, url: "https://example.org/cleanup-ui/old",
+      rdf_uri: "footlight:cleanup-ui-old", language: "en", rdfs_class: rdfs_classes(:one),
+      archive_date: 3.days.ago)
+
+    get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
+    assert_response :success
+    assert_select "form[action='#{delete_archived_event_webpages_websites_path(id: website.id)}']", 1
+    assert_select "button", text: /Destroy old EVENT webpages \(1\)/
+    assert_select "a[href='#{old_page.url}']", text: "Preview", count: 1
+    assert_select "a[href='http://kg.footlight.io/resource/cleanup-ui-old']", text: "Resource", count: 1
+
+    delete delete_archived_event_webpages_websites_path(id: website.id)
+    assert_response :bad_request
+    assert Webpage.exists?(old_page.id)
+
+    delete delete_archived_event_webpages_websites_path(id: website.id), params: { confirm_cleanup: "yes" }
+    assert_response :see_other
+    assert_redirected_to webpages_path(seedurl: website.seedurl, scope: "all", archive_state: "archived")
+    assert_not Webpage.exists?(old_page.id)
+    assert_match(/Deleted 1 old Event webpages/, flash[:notice].to_s)
+  end
+
+  test "cleanup is not offered without a selected website" do
+    get webpages_url, params: { seedurl: "all", scope: "all" }
+    assert_response :success
+    assert_select "form[action*='delete_archived_event_webpages']", count: 0
+  end
+
   test "webpages json index preserves existing contract" do
     website, publishable_page, = build_transition_inspection_website
 
