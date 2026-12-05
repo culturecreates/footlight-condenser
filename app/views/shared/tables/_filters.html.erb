@@ -122,11 +122,9 @@ source_id = local_assigns[:source_id]
           <%= label_tag :status, "Status" %>
           <%= select_tag :status, options_for_select([["Any", ""], ["initial", "initial"], ["missing", "missing"], ["ok", "ok"], ["problem", "problem"], ["updated", "updated"]], filters[:status]) %>
         </div>
-        <div>
-          <%= label_tag :event_state, "Event history" %>
-          <%= select_tag :event_state, options_for_select([["Active/recent Events + other Statements", "active"],
-            ["All Statements", "all"], ["Old Event Statements only", "archived"]], filters[:event_state]) %>
-        </div>
+        <%# Historic Event Statements remain accessible through direct RDF URI links,
+            not the routine filter UI; preserve explicit forensic history parameters. %>
+        <%= hidden_field_tag :event_state, filters[:event_state] if filters[:event_state].in?(%w[all archived]) %>
         <div>
           <%= label_tag :manual, "Manual" %>
           <%= select_tag :manual, options_for_select([["Any", ""], ["true", "true"], ["false", "false"]], filters[:manual]) %>
