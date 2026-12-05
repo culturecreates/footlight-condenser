@@ -236,14 +236,14 @@ class Webpages::IndexQueryTest < ActiveSupport::TestCase
 
     active = lookup.call("active")
     assert_includes active, @active_publishable_event.id
-    assert_includes active, recent_archived.id
+    assert_not_includes active, recent_archived.id
     assert_includes active, older_place.id
     assert_includes active, @other_page.id
     assert_not_includes active, @archived_publishable_event.id
     assert_not_includes active, @website_two_publishable_event.id
 
     assert_includes lookup.call("all"), @archived_publishable_event.id
-    assert_equal [@archived_publishable_event.id], lookup.call("archived")
+    assert_equal [@archived_publishable_event.id, recent_archived.id].sort, lookup.call("archived").sort
   end
 
   test "requesting old Events automatically widens a publishable-only scope" do
