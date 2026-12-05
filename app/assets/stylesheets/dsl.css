@@ -50,3 +50,27 @@
   font-size: 0.88rem;
   line-height: 1.5;
 }
+
+
+/* Token-level emphasis inside read-only DSL (Sources list/show, DSL library).
+   The underlying pipeline text remains unchanged, including spacing and quotes. */
+.dsl-highlight .dsl-token--keyword,
+.dsl-highlight .dsl-token--attribute,
+.dsl-highlight .dsl-token--variable,
+.dsl-highlight .dsl-token--library {
+  color: var(--operator-primary);
+  font-weight: 650;
+}
+.dsl-highlight .dsl-token--string,
+.dsl-highlight .dsl-token--number {
+  color: var(--operator-success);
+}
+.dsl-highlight .dsl-token--comment {
+  color: var(--operator-muted);
+  font-style: italic;
+}
+.dsl-highlight .dsl-token--function,
+.dsl-highlight .dsl-token--constant,
+.dsl-highlight .dsl-token--symbol {
+  font-weight: 700;
+}
