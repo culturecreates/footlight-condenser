@@ -44,7 +44,10 @@ def validate(plan,expected,unsafe,baseline,candidate,selected,full,selected_exit
         if any(r.get('outcome') not in ('pass','skip','failure','error') or not isinstance(r.get('assertions'),int) or r['assertions']<0 for r in data.values()):problems.append(name+' invalid result row')
     if not fault and (selected_exit or full_exit or failed(full) or failed(selected)):problems.append('Both control suites must pass; baseline failures are not forgiven')
     if fault and not failed(full):problems.append('Fault survived authoritative full execution')
-    return {'status':('PASS_FAULT_DETECTION' if fault else 'PASS_ADVISORY_COMPARISON') if not problems else 'FAIL_INDEPENDENT_VERIFICATION',
+    success='PASS_FAULT_DETECTION' if fault else 'PASS_ADVISORY_COMPARISON' if plan['mode']=='incremental' else 'PASS_FULL_FALLBACK_ONLY'
+    return {'status':success if not problems else 'FAIL_INDEPENDENT_VERIFICATION',
+      'incremental_qualified':not problems and plan['mode']=='incremental','removed_runtime_ids':sorted(set(baseline)-set(candidate)),
+      'retirement_review_required':bool(set(baseline)-set(candidate)),
       'problems':problems,'selected_count':len(selected),'full_count':len(full),'expected_selected_count':len(actual_expected),
       'common_differences':sorted(mismatches),'missed_failures':sorted(missed),'selected_failures':sorted(failed(selected)),
       'full_failures':sorted(failed(full)),'full_passed':not full_exit and not failed(full),'scope':'Only the exact source/configuration tested; full CI stays authoritative'}
@@ -85,7 +88,7 @@ def check(repo,base_sha,head_sha,base_dir,head_dir,policy,plan,selected_dir,full
         result['problems'].append('Unreviewed full-suite skips: '+str(sorted(unreviewed_skips)));result['status']='FAIL_INDEPENDENT_VERIFICATION'
     result.update(base_sha=base_sha,source_sha=head_sha,source_digest=sr['source_digest'],policy_sha256=sha(packed(policy)),
       selected_receipt_sha256=sha((selected_dir/'receipt.json').read_bytes()),full_receipt_sha256=sha((full_dir/'receipt.json').read_bytes()),
-      retained_reviewed_count=len(core),new_test_count=len(new),changed_file_test_count=len(affected))
+      reviewed_reference_count=len(core),retained_reviewed_count=len(core&set(head)),missing_reviewed_ids=sorted(core-set(head)),new_test_count=len(new),changed_file_test_count=len(affected))
     return result
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)

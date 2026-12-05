@@ -64,6 +64,13 @@ class SelectionTest(unittest.TestCase):
         selected={i:result(i) for i in self.plan()['test_ids']};full={i:result(i) for i in self.head};selected['Core#test_one']=full['Core#test_one']=result('Core#test_one','failure')
         self.assertEqual('PASS_FAULT_DETECTION',self.validate(selected=selected,full=full,selected_exit=1,full_exit=1,fault=True)['status'])
     def test_fault_surviving_full_fails(self):self.assertIn('Fault survived authoritative full execution',self.validate(fault=True)['problems'])
+    def test_full_fallback_does_not_qualify_retirement_or_narrow_selection(self):
+        head={i:r for i,r in self.head.items() if i!='Core#test_one'}
+        p=planner.construct(POLICY,self.base,head,self.changed,{'app/owned.rb'})
+        expected,unsafe,*_=oracle.independently_expected(POLICY,self.base,head,self.changed,{'app/owned.rb'})
+        p.update(mode='full',test_ids=sorted(head),full_fallback_authorized=True)
+        data={i:result(i) for i in head};d=oracle.validate(p,expected,unsafe,self.base,head,data,data,0,0)
+        self.assertEqual('PASS_FULL_FALLBACK_ONLY',d['status']);self.assertTrue(d['retirement_review_required']);self.assertFalse(d['incremental_qualified'])
     def test_duplicate_planned_id_rejected(self):
         p=self.plan();p['test_ids'].append(p['test_ids'][0]);self.assertIn('Duplicate planned IDs',self.validate(p)['problems'])
     def test_invalid_report_identifiers_rejected(self):
@@ -97,6 +104,14 @@ class RuntimeContractTest(unittest.TestCase):
         with (self.root/'test/a_test.rb').open('a') as f:f.write('class ActualRuntimeTest\n def test_new_method; assert_equal 2, 1+1; end\nend\n')
         proc,out=self.run_ruby(discover=True);ids={r['id'] for r in evidence.read(out/'inventory.json')['tests']};self.assertEqual(2,len(ids));self.assertIn('ActualRuntimeTest#test_new_method',ids)
         proc,out=self.run_ruby(sorted(ids));self.assertEqual(0,proc.returncode);self.assertEqual(4,sum(r['assertions'] for r in evidence.read(out/'results.json')['tests']))
+    def test_child_ruby_process_cannot_replace_parent_report(self):
+        contract=pathlib.Path(__file__).resolve().parents[2]/'script/ci/regression_contract.rb'
+        code='require "minitest/autorun"; class ChildOnlyTest < Minitest::Test; def test_child; assert true; end; end'
+        with (self.root/'test/a_test.rb').open('a') as f:
+            f.write('class ActualRuntimeTest\n def test_spawn_child; assert system(RbConfig.ruby, "-r", '+json.dumps(str(contract))+', "-e", '+json.dumps(code)+'); end\nend\n')
+        proc,out=self.run_ruby();self.assertEqual(0,proc.returncode,proc.stdout+proc.stderr)
+        ids={r['id'] for r in evidence.read(out/'results.json')['tests']}
+        self.assertEqual({'ActualRuntimeTest#test_existing','ActualRuntimeTest#test_spawn_child'},ids)
     def test_real_skip_classification_is_recorded(self):
         with (self.root/'test/a_test.rb').open('a') as f:f.write('class ActualRuntimeTest\n def test_skip; skip "review needed"; end\nend\n')
         proc,out=self.run_ruby();row=next(r for r in evidence.read(out/'results.json')['tests'] if r['outcome']=='skip');self.assertEqual(['Minitest::Skip'],row['skip_classes']);self.assertTrue(row['skip_reason_sha256'])

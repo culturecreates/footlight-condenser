@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "tests": 49,
+  "command": "python3 -m unittest discover -s test/ci -p '*_test.py'",
+  "scope": "Real Minitest subprocess guard and full-fallback/retirement safety included; pre-fix child contamination was reproduced independently. No Rails qualification yet.",
+  "files": {
+    "script/ci/regression_contract.rb": "d53a265fe84d00e5c25a2ce32be7bc0c89ac6c676b941ce5a4143b265e125668",
+    "script/ci/regression_evidence.py": "a8283cf7033c1aa95bf6cb0950d8ec9ef301967f7dd73c3fc0e1adf1e2f08991",
+    "script/ci/incremental_select.py": "08b4405b2bd4a8a1e10f2707b5da158e35abb514b3e831295a2c69e3ea091a16",
+    "script/ci/verify_incremental.py": "bb21dfb18c8734fceb4788808229c0b740b11be8801454cb88dfd807ae952e49",
+    "script/ci/run_incremental.py": "d031df01bb99402c191af02970f30b85d9468f1f1a3dcb8173cd80db3aac5b28",
+    "config/ci/incremental_regression.json": "f9b02961e6bf5bd3586f889d64607839311c27c90ba1eab44409081eca3f2f11"
+  }
+}

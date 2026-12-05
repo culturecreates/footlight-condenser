@@ -103,7 +103,9 @@ def environment(root,port,db):
     return {'ruby':version(['ruby','-v']),'bundler':version(['bundle','-v']),'node':version(['node','--version']),
       'postgres_version':info.split('|')[2],'schema':sha((root/'db/schema.rb').read_bytes()),
       'gem_lock':sha((root/'Gemfile.lock').read_bytes()),'runtime_options':{k:os.environ.get(k) for k in ('TZ','LANG','LC_ALL','RAILS_MAX_THREADS')},
-      'database_identity':info,'database':db,'port':port,'legacy_fixture':legacy_fixture(root)}
+      'database_identity':info,'database':db,'port':port,'legacy_fixture':legacy_fixture(root),
+      'built_assets':{str(p.relative_to(root)):sha(p.read_bytes()) for p in sorted((root/'app/assets/builds').glob('*')) if p.is_file()},
+      'resolved_gems':version(['bundle','exec','ruby','-e','require "bundler"; puts Bundler.load.specs.map { |s| "#{s.name}=#{s.version}" }.sort'])}
 
 def execute(root,source,contracts,db,port,out,kind,selection=None,overlay=None):
     root=root.resolve();out=out.resolve();contracts=contracts.resolve();overlay=overlay or {}
@@ -127,6 +129,7 @@ def execute(root,source,contracts,db,port,out,kind,selection=None,overlay=None):
     out.mkdir(parents=True);atomic(out/'receipt.json',provenance)
     env={k:v for k,v in os.environ.items() if not k.startswith(('REGRESSION_','CONDENSER_AUDIT_','CONDENSER_CLUSTER_','CONDENSER_TEST_INVENTORY'))}
     if env.get('RUBYOPT'):raise ValueError('Unset inherited RUBYOPT; contract loading is explicit')
+    env.pop('REGRESSION_OWNER_PID',None)
     env.update(RUBYOPT='-rbundler/setup -r'+str(contract),REGRESSION_ROOT=str(root),REGRESSION_RESULTS=str(out/'results.json'))
     if kind=='discovery':env['REGRESSION_INVENTORY']=str(out/'inventory.json')
     if selection is not None:

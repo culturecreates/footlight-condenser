@@ -1,3 +1,6 @@
+# Ignore subprocess imports: one owner alone may emit this invocation's evidence.
+if !ENV["REGRESSION_OWNER_PID"] || ENV["REGRESSION_OWNER_PID"] == Process.pid.to_s
+  ENV["REGRESSION_OWNER_PID"] = Process.pid.to_s
 # Opt-in, preloaded before definitions; never changes the ordinary Rails gate.
 require "json"
 require "digest"
@@ -71,4 +74,6 @@ Minitest.after_run do
     RegressionContract.write(ENV.fetch("REGRESSION_INVENTORY"), schema_version: 1,
       collection: "runtime_discovery_without_execution", tests: RegressionContract.inventory)
   end
+end
+
 end
