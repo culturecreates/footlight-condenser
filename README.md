@@ -1,9 +1,66 @@
 # README
 
+**New to Condenser or reviewing the changes since the production baseline?** Start with the [developer handoff and change map](docs/DEVELOPER_HANDOFF.md), which links the current migration, DSL, scheduling, monitoring, deployment and test documentation. Git branch state does not itself establish the deployed production SHA.
+
 Footlight Condenser Server used with Footlight **Wringer Server**, Footlight **Code Snippet Server**, and Footlight **Console Servers** (multiple skins)
+
+Distillator migration fetch modes, replay behavior, refresh UI guarding, and rollback notes are documented in [docs/distillator_migration.md](docs/distillator_migration.md).
+
+For coding agents: start with [AGENTS.md](AGENTS.md); select only relevant background material through the [documentation map](docs/README.md).
 
 
 # Local Development
+
+## Consistent local PostgreSQL database selection
+
+Use `bin/condenser` instead of repeating database connection flags for every
+Rails command. The launcher does **not** create, clone, reset, or restore databases.
+It always selects an explicitly named database and ignores inherited
+`DATABASE_URL` / `TEST_DATABASE_URL` values that could redirect Rails elsewhere.
+
+Optional one-time local config (ignored by Git):
+
+```bash
+cat > .condenser.local <<'EOF'
+CONDENSER_DB=footlight_condenser_dansedanse_qa
+CONDENSER_PGHOST=/var/run/postgresql
+CONDENSER_PGPORT=5433
+EOF
+```
+
+Then all these commands use the same configured database:
+
+```bash
+bin/condenser server -p 3000
+bin/condenser runner 'puts ActiveRecord::Base.connection.current_database'
+bin/condenser console
+bin/condenser db:migrate:status
+bin/condenser list-dbs
+```
+
+Choose **any existing local database** per invocation, without changing the defaults:
+
+```bash
+bin/condenser --db footlight_condenser_staging_work runner 'puts Website.count'
+bin/condenser --db footlight_condenser_staging_work db:migrate:status
+```
+
+A restored staging **dataset** normally runs under `RAILS_ENV=development`
+unless intentionally testing Rails' separate `test` behavior. Do **not**
+run Rails tests on a preserved staging snapshot: tests may clear or load fixtures.
+For a disposable test database, specify both `--rails-env test` and a database
+name ending in `_test`:
+
+```bash
+bin/condenser --db footlight_condenser_keyed_qa_test --rails-env test test test/models/website_test.rb
+```
+
+`script/run_keyed_qa_tests.sh` remains the **separate, deliberately guarded**
+test-bootstrap workflow for PR #14; it delegates its Rails calls to
+`bin/condenser`, and only its explicit `--reset` can drop/recreate the
+dedicated disposable test database. Neither command automatically creates a
+different database for each test.
+
 To setup for local development clone this repo.
 
 > `yarn intalll`
@@ -11,9 +68,51 @@ To setup for local development clone this repo.
 
 # Tests
 
-To run tests use:
+When switching branches with different schemas on local PostgreSQL, use the
+[branch-isolated test runner](docs/local_test_runner.md). It refuses stale
+databases without letting Rails automatically purge them:
 
-> `Rails test`
+```bash
+bash script/run_local_tests.sh --status
+# First initialization of this branch's disposable test DB only:
+bash script/run_local_tests.sh --reset -- test/services/distillator/fresh_wringer_snapshot_test.rb
+# Subsequent runs, without a reset:
+bash script/run_local_tests.sh -- test/services/distillator/fresh_wringer_snapshot_test.rb
+bash script/run_local_tests.sh
+```
+
+Each branch gets a stable, separate database name. `--reset` deletes that database;
+it never means repair an existing staging snapshot. Read the printed database
+name before using it. The traditional commands below retain Rails' automatic
+schema preparation and should not target a database shared across branches.
+
+## Fast Distillator/Wringer unit preflight
+
+Use this while working on the Distillator/Wringer replacement seam:
+
+```bash
+DISABLE_SPRING=1 bin/rails test:distillator_fast
+```
+
+This command runs fast unit tests only. It intentionally excludes VCR-backed scrape integration tests and full export/graph coverage.
+
+For recorded scrape behavior:
+
+```bash
+DISABLE_SPRING=1 bundle exec rails test test/integration/statements_helper_scrape_integration_test.rb
+```
+
+Before merging release-sensitive changes, run:
+
+```bash
+DISABLE_SPRING=1 bin/rails test
+```
+
+Optional slow-test reporting:
+
+```bash
+REPORT_SLOW_TESTS=1 SLOW_TEST_THRESHOLD=1.0 DISABLE_SPRING=1 bin/rails test
+```
 
 Note: The PRODUCTION server initializes with a fresh copy of the artsdata.ca database for performance reasons (code snippet related.) The DEV and TEST servers initialize the artsdata.ca database with a static local dump of the artsdata.ca triple store. To update the static dump of the triple store (beware tests may fail if data changes) uncomment the following line in config/initializers/artsdata_graph.rb: 
 

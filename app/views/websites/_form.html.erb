@@ -27,6 +27,34 @@
   </div>
 
   <div class="field">
+    <%= form.label :province %>
+    <%= form.select :province,
+      [
+        ["Québec", "QC"],
+        ["Ontario", "ON"],
+        ["British Columbia", "BC"],
+        ["Alberta", "AB"],
+        ["Manitoba", "MB"],
+        ["Saskatchewan", "SK"],
+        ["Nova Scotia", "NS"],
+        ["New Brunswick", "NB"],
+        ["Newfoundland and Labrador", "NL"],
+        ["Prince Edward Island", "PE"],
+        ["Northwest Territories", "NT"],
+        ["Yukon", "YT"],
+        ["Nunavut", "NU"]
+      ],
+      { include_blank: true },
+      { id: :website_province }
+    %>
+  </div>
+
+  <div class="field">
+    <%= form.label :city %>
+    <%= form.text_field :city, id: :website_city %>
+  </div>
+
+  <div class="field">
     <%= form.label :schedule_every_days %>
     <%= form.text_field :schedule_every_days, id: :website_schedule_every_days %>
   </div>
@@ -47,7 +75,75 @@
     <%= form.text_field :graph_name, id: :website_graph_name %>
   </div>
 
+  <div class="field" id="website-monitoring">
+    <% if website.monitoring_excluded? %>
+      <p>Website monitoring is disabled for this seed URL.</p>
+    <% else %>
+      <%= form.check_box :monitorable, aria: { describedby: "website-monitoring-help" } %>
+      <%= form.label :monitorable, "Include in website monitoring" %>
+      <p id="website-monitoring-help">Include this site in Console dashboard metrics and report blocked source fetches during ordinary refreshes.</p>
+    <% end %>
+  </div>
+
+  <div class="field">
+    <%= form.label :distillator_mode, "Rollout mode (advanced)" %>
+    <%= form.select :distillator_mode, Distillator::RolloutCopy.website_form_options %>
+    <div class="rollout-note">
+      <p>Use the website Transition card for normal promotion, override, and rollback.</p>
+      <p><strong>Legacy:</strong> <%= Distillator::RolloutCopy.description(:legacy) %></p>
+      <p><strong>Shadow:</strong> <%= Distillator::RolloutCopy.description(:shadow) %></p>
+      <p><strong>Active:</strong> <%= Distillator::RolloutCopy.description(:active) %></p>
+    </div>
+  </div>
+
+  <div class="field" id="website-pairing-verification">
+    <%= form.label :pairing_verification_mode, "Bilingual pairing date verification" %>
+    <%= form.select :pairing_verification_mode, [["Fast — on-demand independent Dates", "fast"],
+      ["Strict — automatic independent EN/FR Dates", "strict"]] %>
+    <p>Strict requires independently matching EN/FR Dates before bilingual import.
+      Enable automatic pairing below to reconcile and import; previews remain read-only.</p>
+  </div>
+
+  <div class="field" id="website-resource-list-refresh">
+    <p>The selected Event URL List DSL defines the links and their order, for HTML, XML, JSON or other supported sources.</p>
+    <%= form.label :resource_list_pairing_mode, "Pairing correspondence" %>
+    <%= form.select :resource_list_pairing_mode, [["Supplied keys, otherwise FR/EN URL List order", "auto"], ["Preserved FR/EN URL List order", "natural"], ["Operator-defined URI List pairing keys", "keyed"]] %>
+    <p>Proposals, independent Dates and reviewed decisions use Check pairing. Existing Event identities and reviewed Statements are preserved.</p>
+    <details>
+      <summary>Additional traversal (optional)</summary>
+      <%= form.label :resource_list_refresh_plan, "Pagination or sitemap-index traversal settings" %>
+      <%= form.text_area :resource_list_refresh_plan, value: website.resource_list_refresh_plan.is_a?(Hash) ?
+        JSON.pretty_generate(website.resource_list_refresh_plan.except("__language_mode", "__pairing_mode")) : website.resource_list_refresh_plan, rows: 6 %>
+      <p>Leave {} when the DSL already extracts the complete list. Configure only extra traversal that the DSL does not perform.</p>
+    </details>
+    <%= form.label :resource_list_language_mode, "Active ResourceList languages" %>
+    <%= form.select :resource_list_language_mode, [
+      ["All configured lists (existing behavior)", "all"],
+      ["One language (website default)", "single"],
+      ["Two languages (English and French)", "bilingual"]
+    ] %>
+    <p>Keep the ResourceList definitions when switching modes. In one-language mode,
+      only the default language is collected and imported. Existing counterparts, their
+      Statements and RDF identities are preserved, not deleted or unpublished.</p>
+    <%= form.check_box :auto_pair_events %>
+    <%= form.label :auto_pair_events, "Automatically pair EN/FR events" %>
+    <p>Ordered or keyed proposals require independently matching Dates. Uncertain rows wait in Check pairing; existing RDF owners remain authoritative.</p>
+    <%= form.check_box :exclude_past_events %>
+    <%= form.label :exclude_past_events, "Keep confirmed past events out of discovery" %>
+    <p>Require an explicit past-event status. Missing Dates and archive dates alone never exclude a page.
+      Recheck past-event receipts after seven days or on request. Date problems remain available for review.</p>
+  </div>
+
   <div class="actions">
+    <fieldset>
+      <legend>Source fetch pacing</legend>
+      <%= form.label :fetch_pacing_mode, "Pacing mode" %>
+      <%= form.select :fetch_pacing_mode, [["Off", "off"], ["Observe", "observe"], ["Enforce", "enforce"]] %>
+      <%= form.label :fetch_pacing_min_delay_ms, "Minimum delay (milliseconds, optional)" %>
+      <%= form.number_field :fetch_pacing_min_delay_ms, min: 1000, max: 60000 %>
+      <p>Start with Observe. Enforcement requires native HTTP fetching. Websites sharing a host share its strictest pacing policy.</p>
+      <%= link_to "Review fetch pacing", distillator_fetch_pacing_index_path %>
+    </fieldset>
     <%= form.submit %>
   </div>
 <% end %>

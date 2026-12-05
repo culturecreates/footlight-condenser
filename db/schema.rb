@@ -10,12 +10,366 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_03_07_214222) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "heroku_ext.pg_stat_statements"
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "distillator_fetch_attempts", force: :cascade do |t|
+    t.bigint "profile_id", null: false
+    t.bigint "website_id"
+    t.string "token", null: false
+    t.string "mode", null: false
+    t.string "status", default: "running", null: false
+    t.string "outcome"
+    t.integer "http_status"
+    t.float "duration_ms"
+    t.datetime "started_at", null: false
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["profile_id"], name: "index_distillator_fetch_attempts_on_profile_id"
+    t.index ["token"], name: "index_distillator_fetch_attempts_on_token", unique: true
+  end
+
+  create_table "distillator_fetch_caches", force: :cascade do |t|
+    t.string "uri_key", null: false
+    t.string "normalized_url"
+    t.text "html"
+    t.text "body"
+    t.string "name"
+    t.jsonb "json_ld"
+    t.datetime "scrape_date"
+    t.datetime "successful_refresh"
+    t.integer "http_response_code"
+    t.jsonb "headers", default: {}, null: false
+    t.jsonb "signals", default: {}, null: false
+    t.jsonb "hints", default: [], null: false
+    t.string "final_url"
+    t.jsonb "redirect_chain", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "health_status"
+    t.string "health_severity"
+    t.jsonb "health_reasons", default: [], null: false
+    t.integer "html_bytes", default: 0, null: false
+    t.integer "body_bytes", default: 0, null: false
+    t.boolean "redirected", default: false, null: false
+    t.string "network_status"
+    t.string "content_type"
+    t.jsonb "hint_keys", default: [], null: false
+    t.string "primary_issue_key"
+    t.string "primary_issue_error_code"
+    t.string "primary_issue_label"
+    t.string "primary_issue_severity"
+    t.string "primary_issue_category"
+    t.jsonb "issue_keys", default: [], null: false
+    t.jsonb "issue_hints", default: [], null: false
+    t.boolean "delete_candidate", default: false, null: false
+    t.index ["content_type"], name: "index_distillator_fetch_caches_on_content_type"
+    t.index ["delete_candidate"], name: "index_distillator_fetch_caches_on_delete_candidate"
+    t.index ["health_severity"], name: "index_distillator_fetch_caches_on_health_severity"
+    t.index ["health_status"], name: "index_distillator_fetch_caches_on_health_status"
+    t.index ["hints"], name: "index_distillator_fetch_caches_on_hints", using: :gin
+    t.index ["http_response_code"], name: "index_distillator_fetch_caches_on_http_response_code"
+    t.index ["issue_hints"], name: "index_distillator_fetch_caches_on_issue_hints", using: :gin
+    t.index ["issue_keys"], name: "index_distillator_fetch_caches_on_issue_keys", using: :gin
+    t.index ["network_status"], name: "index_distillator_fetch_caches_on_network_status"
+    t.index ["normalized_url"], name: "index_distillator_fetch_caches_on_normalized_url"
+    t.index ["primary_issue_category"], name: "index_distillator_fetch_caches_on_primary_issue_category"
+    t.index ["primary_issue_key"], name: "index_distillator_fetch_caches_on_primary_issue_key"
+    t.index ["primary_issue_severity"], name: "index_distillator_fetch_caches_on_primary_issue_severity"
+    t.index ["redirect_chain"], name: "index_distillator_fetch_caches_on_redirect_chain", using: :gin
+    t.index ["redirected"], name: "index_distillator_fetch_caches_on_redirected"
+    t.index ["scrape_date"], name: "index_distillator_fetch_caches_on_scrape_date"
+    t.index ["signals"], name: "index_distillator_fetch_caches_on_signals", using: :gin
+    t.index ["successful_refresh"], name: "index_distillator_fetch_caches_on_successful_refresh"
+    t.index ["updated_at"], name: "index_distillator_fetch_caches_on_updated_at"
+    t.index ["uri_key"], name: "index_distillator_fetch_caches_on_uri_key", unique: true
+  end
+
+  create_table "distillator_fetch_deferred_jobs", force: :cascade do |t|
+    t.bigint "profile_id"
+    t.string "active_job_id", null: false
+    t.string "job_class", null: false
+    t.string "status", null: false
+    t.string "reason", null: false
+    t.jsonb "job_payload", default: {}, null: false
+    t.datetime "retry_at"
+    t.integer "deferrals", default: 0, null: false
+    t.integer "failed_fetches", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active_job_id"], name: "unique_fetch_deferred_job", unique: true
+  end
+
+  create_table "distillator_fetch_host_profiles", force: :cascade do |t|
+    t.string "host", null: false
+    t.string "mode", default: "inherit", null: false
+    t.integer "delay_ms", default: 5000, null: false
+    t.integer "min_delay_ms", default: 1000, null: false
+    t.integer "max_delay_ms", default: 60000, null: false
+    t.float "latency_ema_ms"
+    t.integer "success_streak", default: 0, null: false
+    t.integer "failure_streak", default: 0, null: false
+    t.bigint "requests_count", default: 0, null: false
+    t.datetime "next_request_at"
+    t.datetime "cooldown_until"
+    t.datetime "suspended_at"
+    t.string "suspension_reason"
+    t.datetime "last_increase_at"
+    t.datetime "last_request_at"
+    t.datetime "last_enforced_at"
+    t.datetime "last_throttled_at"
+    t.string "last_outcome"
+    t.integer "last_status"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["host"], name: "index_distillator_fetch_host_profiles_on_host", unique: true
+  end
+
+  create_table "distillator_fetch_host_sites", force: :cascade do |t|
+    t.bigint "profile_id", null: false
+    t.bigint "website_id", null: false
+    t.bigint "requests_count", default: 0, null: false
+    t.string "last_outcome"
+    t.datetime "last_seen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["profile_id", "website_id"], name: "unique_fetch_host_site", unique: true
+    t.index ["profile_id"], name: "index_distillator_fetch_host_sites_on_profile_id"
+    t.index ["website_id"], name: "index_distillator_fetch_host_sites_on_website_id"
+  end
+
+  create_table "distillator_fetch_pacing_receipts", force: :cascade do |t|
+    t.string "active_job_id", null: false
+    t.string "kind", null: false
+    t.integer "position", null: false
+    t.string "request_digest", null: false
+    t.jsonb "payload", null: false
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active_job_id", "kind", "position"], name: "unique_fetch_pacing_receipt", unique: true
+  end
+
+  create_table "distillator_migration_baselines", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.bigint "validation_run_id", null: false
+    t.jsonb "validation_run_ids", null: false
+    t.datetime "validated_at", null: false
+    t.string "configuration_digest", null: false
+    t.string "configuration_fingerprint", null: false
+    t.jsonb "page_fingerprints", null: false
+    t.integer "eligible_pages", null: false
+    t.integer "thorough_passes", null: false
+    t.string "backend", null: false
+    t.datetime "created_at", null: false
+    t.index ["website_id", "validated_at", "validation_run_id"], name: "distillator_migration_baseline_history"
+    t.index ["website_id", "validation_run_id"], name: "unique_distillator_migration_validation", unique: true
+  end
+
+  create_table "distillator_refresh_cycles", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "status", default: "building", null: false
+    t.text "root_url", null: false
+    t.text "error_message"
+    t.datetime "completed_at"
+    t.datetime "queue_completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id"], name: "index_distillator_refresh_cycles_on_website_id"
+    t.index ["website_id"], name: "one_open_refresh_cycle", unique: true, where: "((status)::text = ANY ((ARRAY['building'::character varying, 'running'::character varying, 'blocked'::character varying, 'ready'::character varying, 'exporting'::character varying, 'failed'::character varying])::text[]))"
+  end
+
+  create_table "distillator_refresh_tasks", force: :cascade do |t|
+    t.bigint "cycle_id", null: false
+    t.string "active_job_id", null: false
+    t.string "job_class", null: false
+    t.string "status", default: "queued", null: false
+    t.jsonb "job_payload", default: {}, null: false
+    t.text "error_message"
+    t.datetime "retry_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active_job_id"], name: "unique_distillator_refresh_task", unique: true
+    t.index ["cycle_id"], name: "index_distillator_refresh_tasks_on_cycle_id"
+  end
+
+  create_table "distillator_rollout_events", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "from_mode"
+    t.string "to_mode", null: false
+    t.string "actor"
+    t.string "reason"
+    t.jsonb "readiness_snapshot", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["to_mode"], name: "index_distillator_rollout_events_on_to_mode"
+    t.index ["website_id", "created_at"], name: "index_distillator_rollout_events_on_website_id_and_created_at"
+    t.index ["website_id"], name: "index_distillator_rollout_events_on_website_id"
+  end
+
+  create_table "distillator_site_transitions", force: :cascade do |t|
+    t.bigint "batch_id", null: false
+    t.bigint "website_id"
+    t.bigint "pre_run_id"
+    t.bigint "post_run_id"
+    t.string "website_name", null: false
+    t.string "seedurl"
+    t.integer "position", null: false
+    t.string "status", default: "queued", null: false
+    t.string "phase", default: "queued", null: false
+    t.string "initial_mode", null: false
+    t.string "expected_mode", null: false
+    t.bigint "expected_event_id"
+    t.string "phase_token"
+    t.datetime "started_at"
+    t.datetime "phase_started_at"
+    t.datetime "deadline_at"
+    t.datetime "completed_at"
+    t.string "final_mode"
+    t.string "final_backend"
+    t.text "reason"
+    t.jsonb "phase_results", default: {}, null: false
+    t.integer "estimated_seconds"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "cancel_requested_at"
+    t.index ["batch_id", "position"], name: "index_distillator_site_transitions_on_batch_id_and_position", unique: true
+    t.index ["batch_id"], name: "index_distillator_site_transitions_on_batch_id"
+    t.index ["post_run_id"], name: "index_distillator_site_transitions_on_post_run_id"
+    t.index ["pre_run_id"], name: "index_distillator_site_transitions_on_pre_run_id"
+    t.index ["website_id"], name: "index_distillator_site_transitions_on_website_id"
+    t.index ["website_id"], name: "one_active_site_transition", unique: true, where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))"
+  end
+
+  create_table "distillator_transition_batches", force: :cascade do |t|
+    t.string "request_key", null: false
+    t.string "selection_context"
+    t.datetime "stopped_at"
+    t.jsonb "check_options", default: {"strictness" => "strict", "sample_mode" => "all"}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "last_reconciled_at"
+    t.string "workflow_action", default: "validate", null: false
+    t.index ["request_key"], name: "index_distillator_transition_batches_on_request_key", unique: true
+  end
+
+  create_table "distillator_transition_checkpoints", force: :cascade do |t|
+    t.bigint "transition_run_id", null: false
+    t.integer "offset", null: false
+    t.integer "page_count", null: false
+    t.jsonb "payload", null: false
+    t.index ["transition_run_id", "offset"], name: "index_transition_checkpoints_on_run_and_offset", unique: true
+  end
+
+  create_table "distillator_transition_evidence", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "url", null: false
+    t.string "cohort_key"
+    t.string "check_kind", null: false
+    t.string "status", null: false
+    t.integer "statement_delta"
+    t.boolean "statement_count_delta_acceptable"
+    t.boolean "export_diff_checked"
+    t.string "export_diff_status"
+    t.boolean "export_diff_accepted"
+    t.integer "rdf_added_count"
+    t.integer "rdf_removed_count"
+    t.string "wringer_uri_key"
+    t.string "distillator_uri_key"
+    t.integer "wringer_http_code"
+    t.integer "distillator_http_code"
+    t.string "primary_issue_key"
+    t.jsonb "details", default: {}, null: false
+    t.datetime "checked_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "transition_run_id"
+    t.index ["check_kind"], name: "index_distillator_transition_evidence_on_check_kind"
+    t.index ["checked_at"], name: "index_distillator_transition_evidence_on_checked_at"
+    t.index ["cohort_key"], name: "index_distillator_transition_evidence_on_cohort_key"
+    t.index ["status"], name: "index_distillator_transition_evidence_on_status"
+    t.index ["transition_run_id"], name: "index_distillator_transition_evidence_on_transition_run_id"
+    t.index ["website_id", "check_kind", "checked_at"], name: "index_transition_evidence_on_site_kind_checked_at"
+    t.index ["website_id", "url", "check_kind", "checked_at"], name: "index_transition_evidence_on_site_url_kind_checked_at"
+    t.index ["website_id"], name: "index_distillator_transition_evidence_on_website_id"
+  end
+
+  create_table "distillator_transition_exclusions", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.bigint "source_run_id", null: false
+    t.text "url", null: false
+    t.text "reason", null: false
+    t.jsonb "recorded_evidence", default: {}, null: false
+    t.datetime "revoked_at"
+    t.text "revocation_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_run_id"], name: "index_distillator_transition_exclusions_on_source_run_id"
+    t.index ["website_id", "url"], name: "idx_transition_exclusions_active_url", unique: true, where: "(revoked_at IS NULL)"
+    t.index ["website_id"], name: "index_distillator_transition_exclusions_on_website_id"
+  end
+
+  create_table "distillator_transition_runs", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "status", default: "queued", null: false
+    t.string "configuration_digest", null: false
+    t.datetime "requested_at", null: false
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.jsonb "check_options", default: {}, null: false
+    t.jsonb "progress", default: {}, null: false
+    t.index ["website_id"], name: "index_distillator_transition_runs_on_website_id"
+    t.index ["website_id"], name: "one_active_transition_run_per_website", unique: true, where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))"
+  end
+
+  create_table "dsl_library_entries", force: :cascade do |t|
+    t.string "name", null: false
+    t.text "body", null: false
+    t.text "description"
+    t.integer "revision", default: 1, null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.jsonb "aliases", default: [], null: false
+    t.index ["name"], name: "index_dsl_library_entries_on_name", unique: true
+  end
+
+  create_table "dsl_library_versions", force: :cascade do |t|
+    t.bigint "dsl_library_entry_id", null: false
+    t.integer "revision", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "name"
+    t.index ["dsl_library_entry_id", "revision"], name: "idx_on_dsl_library_entry_id_revision_97b85997d0", unique: true
+    t.index ["dsl_library_entry_id"], name: "index_dsl_library_versions_on_dsl_library_entry_id"
+  end
+
+  create_table "health_diagnostic_runs", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.bigint "webpage_id"
+    t.string "status", default: "queued", null: false
+    t.string "configuration_digest", null: false
+    t.jsonb "options", default: {}, null: false
+    t.jsonb "result", default: {}, null: false
+    t.string "error_code"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "website_id, COALESCE(webpage_id, (0)::bigint)", name: "one_active_health_diagnostic_per_scope", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"
+    t.index ["webpage_id"], name: "index_health_diagnostic_runs_on_webpage_id"
+    t.index ["website_id"], name: "index_health_diagnostic_runs_on_website_id"
+  end
 
   create_table "jsonld_outputs", force: :cascade do |t|
     t.string "name"
@@ -29,6 +383,111 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_07_214222) do
     t.string "artifact"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
+  end
+
+  create_table "monitoring_issues", force: :cascade do |t|
+    t.string "fingerprint", null: false
+    t.string "seedurl", null: false
+    t.string "website_name"
+    t.text "url"
+    t.bigint "source_id"
+    t.bigint "statement_id"
+    t.string "property_name"
+    t.text "message", null: false
+    t.integer "occurrences", default: 1, null: false
+    t.datetime "first_seen_at", null: false
+    t.datetime "last_seen_at", null: false
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "kind", default: "dsl_error", null: false
+    t.bigint "preprocessing_policy_id"
+    t.bigint "webpage_id"
+    t.jsonb "evidence", default: {}, null: false
+    t.index ["fingerprint"], name: "index_monitoring_issues_on_fingerprint", unique: true
+    t.index ["kind", "webpage_id"], name: "index_monitoring_issues_on_kind_and_webpage_id"
+    t.index ["last_seen_at"], name: "index_monitoring_issues_on_last_seen_at"
+    t.index ["preprocessing_policy_id", "kind"], name: "index_monitoring_issues_on_preprocessing_policy_id_and_kind"
+    t.index ["seedurl", "resolved_at"], name: "index_monitoring_issues_on_seedurl_and_resolved_at"
+  end
+
+  create_table "monitoring_settings", force: :cascade do |t|
+    t.string "mailbox"
+    t.date "last_digest_on"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.boolean "weekly_pulse_enabled", default: true, null: false
+    t.date "last_pulse_week_on"
+    t.check_constraint "id = 1", name: "monitoring_settings_singleton"
+  end
+
+  create_table "pairing_review_decisions", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "en_url", limit: 2048, null: false
+    t.string "fr_url", limit: 2048
+    t.string "action", limit: 16, null: false
+    t.string "reviewer", limit: 120, null: false
+    t.text "note"
+    t.string "inventory_digest", limit: 64
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "id"], name: "index_pairing_reviews_on_website_and_id"
+    t.index ["website_id"], name: "index_pairing_review_decisions_on_website_id"
+    t.check_constraint "action::text = 'pair'::text AND fr_url IS NOT NULL OR action::text <> 'pair'::text AND fr_url IS NULL", name: "pairing_review_counterpart_required_for_pair"
+    t.check_constraint "action::text = ANY (ARRAY['pair'::character varying::text, 'unpair'::character varying::text, 'automatic'::character varying::text])", name: "pairing_review_action_allowed"
+  end
+
+  create_table "pairing_verification_runs", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "snapshot_digest", limit: 64, null: false
+    t.string "status", limit: 24, null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "id"], name: "index_pairing_verification_runs_latest"
+    t.index ["website_id"], name: "index_pairing_verification_runs_on_website_id"
+    t.check_constraint "status::text = ANY (ARRAY['verified'::character varying::text, 'blocked'::character varying::text, 'inconclusive'::character varying::text])", name: "pairing_verification_run_status_allowed"
+  end
+
+  create_table "preprocessing_policies", force: :cascade do |t|
+    t.bigint "statement_id", null: false
+    t.bigint "website_id", null: false
+    t.bigint "webpage_id", null: false
+    t.bigint "source_id", null: false
+    t.string "seedurl", null: false
+    t.boolean "enabled", default: false, null: false
+    t.boolean "inputs_verified", default: false, null: false
+    t.boolean "monitoring_enabled", default: true, null: false
+    t.integer "interval_hours", default: 12, null: false
+    t.integer "stale_after_hours", default: 48, null: false
+    t.jsonb "input_statement_ids", default: [], null: false
+    t.datetime "next_due_at"
+    t.bigint "active_run_id"
+    t.datetime "lease_expires_at"
+    t.datetime "last_enqueued_at"
+    t.datetime "last_attempt_at"
+    t.datetime "last_success_at"
+    t.datetime "last_checked_at"
+    t.string "last_result"
+    t.text "last_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["enabled", "next_due_at"], name: "index_preprocessing_policies_on_enabled_and_next_due_at"
+    t.index ["statement_id"], name: "index_preprocessing_policies_on_statement_id", unique: true
+  end
+
+  create_table "preprocessing_runs", force: :cascade do |t|
+    t.bigint "preprocessing_policy_id", null: false
+    t.string "status", null: false
+    t.string "configuration_digest", null: false
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.datetime "output_refreshed_at"
+    t.jsonb "input_observations", default: [], null: false
+    t.text "error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["preprocessing_policy_id"], name: "index_preprocessing_runs_on_preprocessing_policy_id"
   end
 
   create_table "properties", force: :cascade do |t|
@@ -46,6 +505,78 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_07_214222) do
     t.string "name"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
+  end
+
+  create_table "resource_list_date_evidences", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.text "url", null: false
+    t.string "language", null: false
+    t.string "configuration_digest", null: false
+    t.string "status", null: false
+    t.jsonb "dates", default: [], null: false
+    t.jsonb "evidence", default: {}, null: false
+    t.datetime "checked_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "url", "language"], name: "unique_resource_list_date_evidence", unique: true
+    t.index ["website_id"], name: "index_resource_list_date_evidences_on_website_id"
+  end
+
+  create_table "resource_list_exclusions", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.text "url", null: false
+    t.string "language", null: false
+    t.string "reason", default: "past_event", null: false
+    t.string "configuration_digest", null: false
+    t.jsonb "evidence", default: {}, null: false
+    t.datetime "checked_at", null: false
+    t.datetime "retry_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "url"], name: "index_resource_list_exclusions_on_website_id_and_url", unique: true
+    t.index ["website_id"], name: "index_resource_list_exclusions_on_website_id"
+  end
+
+  create_table "resource_list_monitoring_states", force: :cascade do |t|
+    t.bigint "webpage_id", null: false
+    t.bigint "website_id", null: false
+    t.datetime "scheduled_at"
+    t.datetime "verified_at"
+    t.datetime "probed_at"
+    t.datetime "completed_at"
+    t.string "contents_digest"
+    t.jsonb "listed_urls", default: [], null: false
+    t.jsonb "absent_archived_urls", default: [], null: false
+    t.jsonb "pending_probe_urls", default: [], null: false
+    t.integer "reappearances", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["webpage_id"], name: "index_resource_list_monitoring_states_on_webpage_id", unique: true
+    t.index ["website_id"], name: "index_resource_list_monitoring_states_on_website_id"
+  end
+
+  create_table "resource_list_refresh_runs", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "status", default: "running", null: false
+    t.jsonb "details", default: {}, null: false
+    t.text "error_message"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id"], name: "index_resource_list_refresh_runs_on_website_id"
+  end
+
+  create_table "resource_list_test_runs", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "status", default: "queued", null: false
+    t.jsonb "details", default: {}, null: false
+    t.text "error_message"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "id"], name: "index_resource_list_test_runs_latest"
+    t.index ["website_id"], name: "index_resource_list_test_runs_on_website_id"
   end
 
   create_table "search_exceptions", force: :cascade do |t|
@@ -85,6 +616,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_07_214222) do
     t.datetime "updated_at", precision: nil, null: false
     t.boolean "selected_individual", default: false
     t.boolean "manual", default: false
+    t.jsonb "fetch_provenance", default: {}, null: false
     t.index ["source_id", "webpage_id"], name: "index_statements_on_source_id_and_webpage_id", unique: true
     t.index ["source_id"], name: "index_statements_on_source_id"
     t.index ["webpage_id"], name: "index_statements_on_webpage_id"
@@ -100,6 +632,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_07_214222) do
     t.datetime "updated_at", precision: nil, null: false
     t.datetime "archive_date", precision: nil
     t.bigint "jsonld_output_id"
+    t.bigint "discovery_target_website_id"
+    t.boolean "resource_list_identity_pending", default: false, null: false
+    t.datetime "resource_list_refresh_requested_at"
+    t.datetime "resource_list_refreshed_at"
+    t.string "resource_list_extraction_digest"
+    t.jsonb "resource_list_fetch_evidence", default: {}, null: false
+    t.index ["discovery_target_website_id"], name: "index_webpages_on_discovery_target_website_id"
     t.index ["jsonld_output_id"], name: "index_webpages_on_jsonld_output_id"
     t.index ["rdfs_class_id"], name: "index_webpages_on_rdfs_class_id"
     t.index ["url", "website_id"], name: "index_webpages_on_url_and_website_id", unique: true
@@ -117,10 +656,56 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_07_214222) do
     t.integer "schedule_every_days"
     t.datetime "last_refresh", precision: nil
     t.time "schedule_time"
+    t.string "province"
+    t.string "city"
     t.boolean "monitorable"
+    t.string "distillator_mode", default: "legacy", null: false
+    t.string "pairing_verification_mode", default: "fast", null: false
+    t.datetime "transition_check_requested_at"
+    t.boolean "preferred", default: false, null: false
+    t.bigint "test_copy_of_website_id"
+    t.jsonb "resource_list_refresh_plan", default: {}, null: false
+    t.boolean "auto_pair_events", default: false, null: false
+    t.boolean "exclude_past_events", default: false, null: false
+    t.index "lower((seedurl)::text)", name: "index_websites_on_lower_seedurl_unique", unique: true
+    t.string "fetch_pacing_mode", default: "off", null: false
+    t.integer "fetch_pacing_min_delay_ms"
+    t.index ["distillator_mode"], name: "index_websites_on_distillator_mode"
+    t.index ["test_copy_of_website_id"], name: "index_websites_on_test_copy_of_website_id"
+    t.index ["transition_check_requested_at"], name: "index_websites_on_transition_check_requested_at"
+    t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying::text, 'strict'::character varying::text])", name: "website_pairing_verification_mode_allowed"
   end
 
+  add_foreign_key "distillator_fetch_attempts", "distillator_fetch_host_profiles", column: "profile_id"
+  add_foreign_key "distillator_fetch_host_sites", "distillator_fetch_host_profiles", column: "profile_id"
+  add_foreign_key "distillator_fetch_host_sites", "websites"
+  add_foreign_key "distillator_migration_baselines", "websites", on_delete: :cascade
+  add_foreign_key "distillator_refresh_cycles", "websites"
+  add_foreign_key "distillator_refresh_tasks", "distillator_refresh_cycles", column: "cycle_id"
+  add_foreign_key "distillator_rollout_events", "websites"
+  add_foreign_key "distillator_site_transitions", "distillator_transition_batches", column: "batch_id"
+  add_foreign_key "distillator_site_transitions", "distillator_transition_runs", column: "post_run_id", on_delete: :nullify
+  add_foreign_key "distillator_site_transitions", "distillator_transition_runs", column: "pre_run_id", on_delete: :nullify
+  add_foreign_key "distillator_site_transitions", "websites", on_delete: :nullify
+  add_foreign_key "distillator_transition_checkpoints", "distillator_transition_runs", column: "transition_run_id", on_delete: :cascade
+  add_foreign_key "distillator_transition_evidence", "distillator_transition_runs", column: "transition_run_id"
+  add_foreign_key "distillator_transition_evidence", "websites"
+  add_foreign_key "distillator_transition_exclusions", "distillator_transition_runs", column: "source_run_id"
+  add_foreign_key "distillator_transition_exclusions", "websites"
+  add_foreign_key "distillator_transition_runs", "websites"
+  add_foreign_key "dsl_library_versions", "dsl_library_entries"
+  add_foreign_key "health_diagnostic_runs", "webpages", on_delete: :cascade
+  add_foreign_key "health_diagnostic_runs", "websites", on_delete: :cascade
+  add_foreign_key "pairing_review_decisions", "websites"
+  add_foreign_key "pairing_verification_runs", "websites"
+  add_foreign_key "preprocessing_runs", "preprocessing_policies"
   add_foreign_key "properties", "rdfs_classes"
+  add_foreign_key "resource_list_date_evidences", "websites"
+  add_foreign_key "resource_list_exclusions", "websites"
+  add_foreign_key "resource_list_monitoring_states", "webpages", on_delete: :cascade
+  add_foreign_key "resource_list_monitoring_states", "websites", on_delete: :cascade
+  add_foreign_key "resource_list_refresh_runs", "websites"
+  add_foreign_key "resource_list_test_runs", "websites"
   add_foreign_key "search_exceptions", "rdfs_classes"
   add_foreign_key "sources", "properties"
   add_foreign_key "sources", "websites"
@@ -129,4 +714,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_07_214222) do
   add_foreign_key "webpages", "jsonld_outputs"
   add_foreign_key "webpages", "rdfs_classes"
   add_foreign_key "webpages", "websites"
+  add_foreign_key "webpages", "websites", column: "discovery_target_website_id"
+  add_foreign_key "websites", "websites", column: "test_copy_of_website_id"
 end

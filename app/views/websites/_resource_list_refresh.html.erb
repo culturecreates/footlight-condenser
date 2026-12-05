@@ -1,0 +1,92 @@
+<% if website.coordinated_resource_list_refresh? %>
+  <section class="website-show-section website-workflow" id="resource-list-refresh" aria-labelledby="website-workflow-heading">
+    <header class="website-workflow__heading">
+      <div>
+        <h2 id="website-workflow-heading">Event discovery &amp; pairing</h2>
+        <p class="website-workflow__muted">
+          <%= website.resource_list_language_mode == "bilingual" ? "English + French" : "Configured ResourceLists" %>
+          · <%= website.auto_pair_events? ? "Automatic pairing enabled" : "Automatic pairing off" %>
+        </p>
+      </div>
+      <span class="operator-status operator-status--<%= workflow_status.attempt_tone %>" data-workflow-state="<%= workflow_status.latest_attempt&.status || 'not_run' %>"><%= workflow_status.attempt_label %></span>
+    </header>
+
+    <% if workflow_status.latest_attempt.nil? %>
+      <p>No coordinated discovery has run yet. The Website settings are saved; existing Event pages may have been collected by other workflows.</p>
+    <% else %>
+      <dl class="website-workflow__facts">
+        <div>
+          <dt>Last attempt</dt>
+          <dd><strong><%= workflow_status.attempt_label %></strong> · <time datetime="<%= workflow_status.latest_attempt.created_at.iso8601 %>"><%= l(workflow_status.latest_attempt.created_at.in_time_zone, format: :short) %></time></dd>
+        </div>
+        <div>
+          <dt>Last completed import</dt>
+          <dd>
+            <% if workflow_status.last_success %>
+              <%= workflow_status.last_success.status == "imported_with_issues" ? "Completed with holds" : "Completed" %>
+              · <time datetime="<%= workflow_status.last_success.completed_at&.iso8601 || workflow_status.last_success.created_at.iso8601 %>"><%= l((workflow_status.last_success.completed_at || workflow_status.last_success.created_at).in_time_zone, format: :short) %></time>
+              <% if workflow_status.previous_success_retained? %> · retained after a newer incomplete/failed attempt<% end %>
+            <% else %>
+              None yet
+            <% end %>
+          </dd>
+        </div>
+        <div>
+          <dt>Inventory evidence</dt>
+          <dd>
+            <% case workflow_status.configuration_state
+               when :same %>Same Website/DSL configuration as last completed import; live site may have changed
+            <% when :changed %>Settings or DSL changed since last completed import — recheck required
+            <% when :unknown %>Configuration currency cannot be confirmed
+            <% else %>No completed import to compare
+            <% end %>
+          </dd>
+        </div>
+      </dl>
+      <% if workflow_status.latest_attempt.error_message.present? %>
+        <p role="alert" class="website-workflow__error"><%= workflow_status.latest_attempt.error_message %></p>
+      <% end %>
+      <% if workflow_status.running_unconfirmed? %>
+        <p class="website-workflow__muted">This run has no recent update. Check the job queue before starting another refresh.</p>
+      <% end %>
+    <% end %>
+
+    <div class="website-workflow__metrics" aria-label="Acquisition and pairing counts">
+      <div><span>Discovered URLs</span><strong><%= workflow_status.discovered_count.nil? ? "—" : workflow_status.discovered_count %></strong></div>
+      <div><span>Acquired pages</span><strong><%= workflow_status.acquired_count.nil? ? "—" : workflow_status.acquired_count %></strong></div>
+      <div><span>Refresh confirmed</span><strong><%= workflow_status.refreshed_count.nil? ? "—" : "#{workflow_status.refreshed_count} / #{workflow_status.acquired_count}" %></strong></div>
+      <div><span>Resolved EN/FR identities</span><strong><%= workflow_status.resolved_pairs.nil? ? "—" : workflow_status.resolved_pairs %></strong></div>
+      <div><span>Pending identities (site)</span><strong><%= workflow_status.pending_count %></strong></div>
+      <div><span>Held URLs (last run)</span><strong><%= workflow_status.held_count.nil? ? "—" : workflow_status.held_count %></strong></div>
+    </div>
+    <% if workflow_status.progress_run %>
+      <p class="website-workflow__muted">Counts refer to captured URLs in the <%= workflow_status.progress_run == workflow_status.latest_attempt ? "latest attempt" : "last completed import" %>, checked against saved Webpages now. A completed refresh does not guarantee valid extracted values. Reload to see updated progress; no background polling occurs here.</p>
+    <% end %>
+
+    <div class="website-workflow__actions">
+      <%= button_to "Run Event discovery and pairing", refresh_resource_lists_website_path(website), method: :post %>
+      <%= link_to "Pairing progress and review", check_pairing_website_path(website) %>
+      <%= link_to "Edit discovery settings", edit_website_path(website, anchor: "website-resource-list-refresh") %>
+    </div>
+    <p class="website-workflow__muted">Discovery fetches eligible Event webpages even when correspondence is uncertain. Pairing holds protect RDF identity changes and publication, not webpage acquisition. This action queues work; saving Website settings does not.</p>
+
+    <% if (exclusions = website.resource_list_exclusions.order(checked_at: :desc).limit(20)).any? %>
+      <details class="website-workflow__details">
+        <summary>Confirmed past-event exclusions (<%= website.resource_list_exclusions.count %>)</summary>
+        <table>
+          <thead><tr><th>Page</th><th>Language</th><th>Next check</th><th></th></tr></thead>
+          <tbody>
+            <% exclusions.each do |exclusion| %>
+              <tr>
+                <td><%= exclusion.url %></td><td><%= exclusion.language.upcase %></td>
+                <td><%= l(exclusion.retry_at.in_time_zone, format: :short) %></td>
+                <td><%= button_to "Check again", retry_resource_list_exclusion_website_path(website),
+                  params: { exclusion_id: exclusion.id }, method: :post %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </details>
+    <% end %>
+  </section>
+<% end %>

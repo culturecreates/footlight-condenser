@@ -1,5 +1,8 @@
 class ExportGraphToDatabus
   def self.export_events(seedurl, root_url)
+    site = Website.find_by(seedurl: seedurl)
+    raise ArgumentError, "Artsdata publishing is disabled for QA website copies" if site&.test_copy_of_website_id.present?
+
     # Create Graph
     event_controller = EventsController.new
     publishable = event_controller.publishable_events(seedurl)
@@ -24,7 +27,7 @@ class ExportGraphToDatabus
     result = save_on_s3(jsonld: dump, artifact: artifact, version: version, file: file)
     Rails.logger.debug "Result of save_on_s3: #{result.inspect}"
 
-    if result # TODO: check for S3 errors
+    if result && !result.is_a?(Exception)
       # Add to Artsdata Databus
       result = add_to_databus(group: group, artifact: artifact, download_url: download_url, download_file: file, version: version, report_callback_url: report_callback_url)
       Rails.logger.debug "Result of add_to_databus: #{result.inspect}"
@@ -44,14 +47,13 @@ class ExportGraphToDatabus
   #    website.schedule_time = time of day to refresh
   #    website.schedule_every_days = days to wait before refresh
   def self.check_schedule(root_url)
+    Distillator::Pacing::Maintenance.call
+    Distillator::RefreshCycle.where(status: %w[running blocked ready]).find_each(&:reconcile!)
     websites = Website.all
     websites.each do |website|
-      # ensure there is a schedule
-      next unless schedule_every_days = website.schedule_every_days 
-      next unless schedule_every_days.to_i > 0
-
-      # ensure that website has been crawled atleast once
-      next unless last_refresh = website.last_refresh
+      next unless website.refresh_scheduled?
+      schedule_every_days = website.schedule_every_days
+      last_refresh = website.last_refresh
 
       # ensure that the number of days has passed
       days_past = Time.zone.now.at_beginning_of_day - last_refresh.at_beginning_of_day
@@ -61,11 +63,7 @@ class ExportGraphToDatabus
       next unless Time.now.utc.strftime( "%H%M" ) >= website.schedule_time.utc.strftime( "%H%M" )
             
       # refresh webpages
-      BatchJobsController.new.refresh_upcoming_events_jobs(website.seedurl)
-      BatchJobsController.new.check_for_new_webpages_jobs(website.seedurl)
-      ExportToArtsdataJob.set(wait: 45.minutes).perform_later(website.seedurl, root_url)
-      website.last_refresh = Time.zone.now
-      website.save
+      Distillator::RefreshCycle.schedule!(website: website, root_url: root_url)
     end
   end
 

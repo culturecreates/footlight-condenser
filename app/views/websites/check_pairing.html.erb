@@ -1,0 +1,345 @@
+<% content_for :compact_operator_context, "true" %>
+<% pairing_density = params[:density] == "tight" ? "tight" : "comfortable" %>
+<% visual_order = params[:visual_order] == "date" && @pairing_audit.observed_date ? "date" : "website" %>
+<section class="website-index operator-workspace pairing-review-page <%= "pairing-review-page--tight" if pairing_density == "tight" %>" id="website-check-pairing" data-pairing-website-id="<%= @website.id %>">
+  <h1>Check pairing — <%= @website.name %></h1>
+  <p><%= link_to "Back to website", website_path(@website) %> ·
+    <%= link_to "Test ResourceLists", resource_list_test_website_path(@website) if Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging? %></p>
+  <section class="pairing-workflow-report" data-workflow-follow
+    data-status-url="<%= check_pairing_website_path(@website, format: :json, follow_after: @pairing_follow_after) %>">
+    <div data-workflow-status><%= render "pairing_progress", progress: @pairing_progress, website: @website, awaiting_run: @pairing_awaiting_run %></div>
+    <p data-workflow-poll-note aria-live="polite"></p>
+    <% if @website.coordinated_resource_list_refresh? %>
+      <%= button_to "Run Event discovery and pairing", refresh_resource_lists_website_path(@website), method: :post %>
+    <% end %>
+    <noscript><p><%= link_to "Refresh pairing progress", check_pairing_website_path(@website, follow_after: @pairing_follow_after) %></p></noscript>
+  </section>
+  <section id="pairing-verification-mode">
+    <h2>Date verification · <%= @website.pairing_verification_mode.to_s.capitalize %></h2>
+    <p><%= @website.strict_pairing_verification? ?
+      "Strict independently extracts EN/FR Dates. Exact datetimes or unambiguous matching calendar-day sets corroborate pairs; time differences remain visible. This diagnostic does not authorize import; configured coordinated refresh handles event imports separately." :
+      "Fast uses saved pairing evidence, with independent date checks on demand." %>
+      <%= link_to "Change mode", edit_website_path(@website) %></p>
+    <% if @website.strict_pairing_verification? %>
+      <%= button_to "Run strict verification now", run_strict_pairing_website_path(@website),
+        method: :post %>
+    <% end %>
+    <% if @latest_pairing_verification %>
+      <p><strong>Last strict result:</strong>
+        <%= @pairing_verification_current ? @latest_pairing_verification.status.humanize : "Stale — evidence expired or extraction configuration changed" %>
+        · <%= @latest_pairing_verification.created_at %></p>
+      <% if @pairing_verification_current && @latest_pairing_verification.status != "verified" %>
+        <p><strong>Reason:</strong> <%= @latest_pairing_verification.details["reason"] %></p>
+      <% end %>
+      <details id="strict-pairing-results">
+        <summary>Independent pairing evidence (<%= Array(@latest_pairing_verification.details["rows"]).size %> pairs; <%= Array(@latest_pairing_verification.details["rows"]).count { |row| row["status"] == "calendar_agree" } %> with time differences)</summary>
+        <table>
+          <thead><tr><th>Candidate key</th><th>Pairing evidence</th><th>Date quality</th><th>English extracted Dates</th><th>French extracted Dates</th></tr></thead>
+          <tbody>
+            <% Array(@latest_pairing_verification.details["rows"]).each do |item| %>
+              <tr>
+                <td><%= item["key"] %></td>
+                <td><%= item["status"].to_s.humanize %><% if item["pairing_basis"].present? %> · <%= item["pairing_basis"].humanize %><% end %></td>
+                <td><%= item["data_consistency"].to_s.humanize %></td>
+                <td><%= Array(item.dig("en", "dates")).join(", ") %></td>
+                <td><%= Array(item.dig("fr", "dates")).join(", ") %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </details>
+    <% end %>
+  </section>
+
+  <% if @pairing_date_check %>
+    <section id="pairing-independent-date-result" class="cache-detail-card" aria-live="polite">
+      <h2>Independent <%= @pairing_date_check.language.upcase %> date extraction — <%= @pairing_date_check.status.humanize %></h2>
+      <p><%= @pairing_date_check.message %>.</p>
+      <p><strong>Target Event Webpage:</strong>
+        <%= link_to @pairing_date_check.event_url, @pairing_date_check.event_url, target: "_blank", rel: "noopener noreferrer" %>
+        · Source #<%= @pairing_date_check.source_id %></p>
+      <p><strong>Newly extracted:</strong> <%= @pairing_date_check.date_display || "Unavailable" %>
+        <% if @pairing_date_check.date_count %>(<%= @pairing_date_check.date_count %> date values)<% end %></p>
+      <p><strong>Counterpart saved evidence:</strong>
+        <%= @pairing_date_check.reference_date_display %>
+        · <%= link_to "Statement ##{@pairing_date_check.reference_statement_id}",
+          statement_path(@pairing_date_check.reference_statement_id) %>
+        · <%= link_to @pairing_date_check.reference_url, @pairing_date_check.reference_url,
+          target: "_blank", rel: "noopener noreferrer" %></p>
+      <p><strong>Ephemeral QA check only.</strong> No Dates Statement or RDF identity is changed.
+        A date disagreement calls for reviewing the source, schedule and time zone; it does not prove a false pairing by itself.</p>
+      <p><%= link_to "Back to saved audit", check_pairing_website_path(@website) %></p>
+    </section>
+  <% end %>
+  <% if @live_pairing_preview %>
+    <section id="live-diagnostic-pairing" class="cache-detail-card">
+      <h2>Latest live test · Candidate pairing</h2>
+      <p><strong>ResourceList test #<%= @live_pairing_preview.run_id %> passed at
+        <%= @live_pairing_preview.completed_at %>.</strong>
+        <%= @live_pairing_table.total_rows %> key groups ·
+        <%= @live_pairing_table.issue_counts.fetch("needs_review") %> flagged.
+        <%= link_to "View extraction evidence", resource_list_test_website_path(@website) %></p>
+      <p>The pairing candidates below come from the recent diagnostic's extracted URL and URI lists,
+        <strong>not the saved Statement caches</strong>. They are a read-only preview:
+        independent EN/FR Dates correspondence, full calendar traversal, and import eligibility
+        have not been established. Review decisions still use saved ResourceList evidence.</p>
+      <details open id="live-diagnostic-pairing-rows">
+        <summary>Inspect <%= @live_pairing_table.filtered_count %> of <%= @live_pairing_table.total_rows %> candidates</summary>
+        <div class="pairing-live-scroll" role="region" aria-label="Live pairing candidates" tabindex="0">
+          <table class="cache-table website-index-table pairing-review-table pairing-live-table">
+            <thead><tr><th>Event</th><th>English</th><th>French</th>
+              <th><div class="pairing-density-heading"><span>Evidence</span>
+                <%= render "pairing_density_toggle", pairing_density: pairing_density, table: @live_pairing_table,
+                  anchor: "live-diagnostic-pairing", visual_order: visual_order %>
+              </div></th></tr></thead>
+          <tbody>
+            <% @live_pairing_table.rows.each do |row| %>
+              <% en_url = row[:en].first&.dig(:url) %>
+              <% fr_url = row[:fr].first&.dig(:url) %>
+              <% title = @live_pairing_titles[en_url] || @live_pairing_titles[fr_url] ||
+                 en_url.to_s.split("/").last.to_s.tr("-", " ").humanize.presence || "Unidentified event" %>
+              <tr>
+                <td><strong><%= title %></strong></td>
+                <td><%= en_url ? link_to("English page", en_url, target: "_blank", rel: "noopener noreferrer") : "Missing" %></td>
+                <td><%= fr_url ? link_to("French page", fr_url, target: "_blank", rel: "noopener noreferrer") : "Missing" %></td>
+                <td>
+                  <%= row[:status].humanize %>
+                  <details>
+                    <summary>Technical evidence</summary>
+                    <p>RDF candidate key: <code><%= row[:key].presence || "Unavailable" %></code></p>
+                    <% row[:en].each do |item| %><p>EN: <code><%= item[:url] %></code></p><% end %>
+                    <% row[:fr].each do |item| %><p>FR: <code><%= item[:url] %></code></p><% end %>
+                  </details>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+          </table>
+        </div>
+        <% if @live_pairing_table.total_pages > 1 %>
+          <p>Page <%= @live_pairing_table.page %> of <%= @live_pairing_table.total_pages %>.
+            <%= link_to "Previous", check_pairing_website_path(@website, page: @live_pairing_table.page - 1, density: (pairing_density == "tight" ? "tight" : nil), anchor: "live-diagnostic-pairing") if @live_pairing_table.page > 1 %>
+            <%= link_to "Next", check_pairing_website_path(@website, page: @live_pairing_table.page + 1, density: (pairing_density == "tight" ? "tight" : nil), anchor: "live-diagnostic-pairing") if @live_pairing_table.page < @live_pairing_table.total_pages %></p>
+        <% end %>
+      </details>
+    </section>
+  <% end %>
+  <h2 id="pairing-audit-results">ResourceList reconciliation</h2>
+  <p>Correspondence from the selected DSL, current review decisions and the latest completed collection. Checking this page performs no fetch or import.</p>
+  <% primary_mode = ResourceLists::PairingComparison.for_audit(website: @website, audit: @pairing_audit)&.mode || "natural" %>
+  <% primary_table = @pairing_tables[primary_mode] %>
+  <p><strong><% if primary_table %>
+      <%= primary_table.total_rows %> <%= primary_mode == "natural" ? "ordered pairing proposals" : "keyed pairing rows" %> ·
+      <%= primary_table.issue_counts.fetch("needs_review") %> pairing issues flagged
+    <% else %>
+      <%= @pairing_audit.status.humanize %>
+    <% end %></strong> · Proposals only. <strong>Refresh verifies Dates and RDF ownership before import.</strong></p>
+  <% if @pairing_audit.warnings.any? %>
+    <details id="pairing-warnings" <%= "open" unless @pairing_audit.status == "ready_for_visual_check" %>>
+      <summary>Input warnings (<%= @pairing_audit.warnings.size %>)</summary>
+      <ul><% @pairing_audit.warnings.each do |warning| %><li><%= warning %></li><% end %></ul>
+    </details>
+  <% end %>
+
+  <% if @pairing_audit.sources.any? %>
+    <details id="pairing-source-details"><summary>Source pages and refresh evidence (<%= @pairing_audit.sources.size %>)</summary>
+    <table>
+      <thead><tr><th>Language</th><th>Source URL</th><th>Page ID</th><th>Count</th><th>Cache refreshed</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <% @pairing_audit.sources.each do |source| %>
+          <tr>
+            <td><%= source[:language].upcase %></td>
+            <td><%= source[:page_url] %></td>
+            <td><%= source[:id] %></td>
+            <td><%= source[:cards].size %></td>
+            <td><%= source[:refreshed_at] || "Unknown" %></td>
+            <td><%= source[:valid] ? "Saved list available" : source[:errors].join("; ") %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </details>
+  <% end %>
+
+  <form action="<%= check_pairing_website_path(@website) %>" method="get" class="pairing-audit-filters" role="search">
+    <% if pairing_density == "tight" %><input type="hidden" name="density" value="tight"><% end %>
+    <% if visual_order == "date" %><input type="hidden" name="visual_order" value="date"><% end %>
+    <label for="pairing-q">Search URL, title, key or RDF URI</label>
+    <input id="pairing-q" name="q" type="search" maxlength="160" value="<%= params[:q].to_s %>">
+    <label for="pairing-status-filter">Show</label>
+    <select id="pairing-status-filter" name="status_filter">
+      <% [["All", "all"], ["Needs review", "needs_review"], ["Missing counterpart", "missing"], ["Ambiguous / unkeyed", "ambiguous"], ["Identity concerns", "identity_conflicts"]].each do |label, value| %>
+        <option value="<%= value %>" <%= "selected" if (params[:status_filter].presence || "all") == value %>><%= label %></option>
+      <% end %>
+    </select>
+    <button type="submit">Apply</button>
+    <%= link_to "Reset", check_pairing_website_path(@website, density: (pairing_density == "tight" ? "tight" : nil)) %>
+  </form>
+  <details id="pairing-explanation">
+    <summary>How to read these results</summary>
+    <p>Results and exports use saved selected lists. Filters do not change data.
+      Natural row order is not evidence of translation; matching URI keys are candidates, not confirmed identity.
+      No discovery completeness, import, or archival action is authorized here.</p>
+  </details>
+
+  <% visual_mode = visual_order == "date" ? "observed_date" : "observed" %>
+  <% visual_label = visual_order == "date" ? "Observed events ordered by saved date" : "Observed website order (pre-DSL)" %>
+  <% [["keyed", "Pairing by URI key"], [visual_mode, visual_label], ["natural", "Pairing by preserved URL List order"]].each do |mode, label| %>
+    <% comparison = @pairing_audit.public_send(mode) %>
+    <% next unless comparison %>
+    <% table = @pairing_tables.fetch(mode) %>
+    <details <%= "open" if mode == primary_mode && !@live_pairing_preview %> id="check-pairing-<%= mode %>" data-pairing-section="<%= mode == "observed_date" ? "observed" : mode %>">
+      <summary><strong><%= label %></strong> · EN <%= comparison.counts.fetch("en", 0) %> /
+        FR <%= comparison.counts.fetch("fr", 0) %> · <%= comparison.rows.size %> rows ·
+        <%= comparison.status.humanize %></summary>
+      <% if comparison.errors.any? %>
+        <p><strong>Input conflicts:</strong> <%= comparison.errors.join("; ") %></p>
+      <% end %>
+      <p><%= mode == "keyed" ? "Matching cached URI keys are proposed pairs, not verified translations." :
+        (mode == "observed" ? "Original href XPath order captured before DSL transformations, independently for each language; positions are not pairings." :
+          (mode == "observed_date" ? "Languages are independently sorted by saved Event Dates; missing dates appear last. Equal dates do not establish identity." :
+          "The preserved URL List DSL order proposes natural counterparts. Missing pages, Date disagreements and RDF conflicts require reconciliation before import.")) %></p>
+      <% if mode == visual_mode && @pairing_audit.observed %>
+        <p><strong>Order:</strong>
+          <% if visual_order == "date" %>
+            <%= link_to "Website order", check_pairing_website_path(@website, density: (pairing_density == "tight" ? "tight" : nil), q: params[:q], status_filter: params[:status_filter], anchor: "check-pairing-observed") %> · <strong>By date</strong>
+          <% else %>
+            <strong>Website order</strong>
+            <% if @pairing_audit.observed_date %>
+              · <%= link_to "By date", check_pairing_website_path(@website, visual_order: "date", density: (pairing_density == "tight" ? "tight" : nil), q: params[:q], status_filter: params[:status_filter], anchor: "check-pairing-observed_date") %>
+            <% else %>
+              · <span class="pairing-review-muted">By date unavailable (no saved Date Statements)</span>
+            <% end %>
+          <% end %>
+        </p>
+      <% end %>
+      <p><%= table.filtered_count %> of <%= table.total_rows %> rows ·
+        <% if mode != "keyed" %>
+          <%= table.issue_counts.fetch("position_differences") %> of <%= table.issue_counts.fetch("positions_compared") %> comparable positions have different stored RDF URIs (informational) ·
+        <% else %>
+          <%= table.issue_counts.fetch("needs_review") %> flagged for review ·
+        <% end %>
+        <%= link_to "Export CSV", check_pairing_website_path(@website, format: :csv, mode: mode, q: table.query, status_filter: table.filter) %>
+
+      </p>
+      <p>Page <%= table.page %> of <%= table.total_pages %> (<%= ResourceLists::PairingAuditTable::PAGE_SIZE %> rows per page).
+        <% if table.page > 1 %>
+          <%= link_to "Previous", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page - 1, density: (pairing_density == "tight" ? "tight" : nil), visual_order: visual_order, anchor: "check-pairing-#{mode}") %>
+        <% end %>
+        <% if table.page < table.total_pages %>
+          <%= link_to "Next", check_pairing_website_path(@website, q: table.query, status_filter: table.filter, page: table.page + 1, density: (pairing_density == "tight" ? "tight" : nil), visual_order: visual_order, anchor: "check-pairing-#{mode}") %>
+        <% end %>
+      </p>
+      <div class="website-index-table-scroll operator-table-scroll" tabindex="0" role="region" aria-label="<%= label %> table">
+        <table class="cache-table website-index-table pairing-review-table">
+          <thead><tr>
+            <th scope="col" class="website-index-number">#</th>
+            <th scope="col">English</th>
+            <th scope="col">French</th>
+            <th scope="col"><%= mode == "keyed" ? "Pairing" : "Position" %></th>
+            <th scope="col">Review</th>
+            <th scope="col"><div class="pairing-density-heading"><span>Details</span>
+              <%= render "pairing_density_toggle", pairing_density: pairing_density, table: table,
+                anchor: "check-pairing-#{mode}", visual_order: visual_order %>
+            </div></th>
+          </tr></thead>
+          <tbody><%= render "pairing_audit_rows", table: table, mode: mode %></tbody>
+        </table>
+      </div>
+    </details>
+  <% end %>
+
+  <% unless @pairing_audit.observed %>
+    <p><strong>Original website order not recorded for both languages.</strong>
+      The post-DSL list order remains available for diagnostics. The original ordered XPath output will
+      be retained during the next normal URL List extraction; no separate cache lookup is needed.</p>
+  <% end %>
+
+  <section id="pairing-reviewed-decisions">
+    <details <%= "open" if @pairing_review_statuses.values.any? { |status| status.status == "needs_revalidation" } %>>
+      <summary><strong>Saved review decisions (<%= @pairing_decisions.values.count { |decision| decision.action != "automatic" } %> active)</strong></summary>
+    <p>These website-scoped notes <strong>survive ResourceList refreshes</strong>, but become <strong>Needs revalidation</strong> if the saved inventory changes; they do not change or approve
+      imported RDF URI identities. The review form refuses a stale selected-list snapshot, duplicate counterpart
+      assignments, and existing EN/FR RDF identity conflicts. Restore automatic to discard a manual decision.</p>
+    <p>The reviewer field is supplied by the operator; the record is not a cryptographically authenticated signature.</p>
+    <% if @pairing_decisions.any? %>
+      <table>
+        <thead><tr><th>EN URL</th><th>Decision</th><th>FR URL</th><th>Current status</th><th>Reviewer / time</th><th>Action</th></tr></thead>
+        <tbody>
+          <% @pairing_decisions.each_value do |decision| %>
+            <% next if decision.action == "automatic" %>
+            <tr>
+              <td><%= decision.en_url %></td>
+              <td><%= decision.action.humanize %></td>
+              <td><%= decision.fr_url || "Unpaired by reviewer" %></td>
+              <% current = @pairing_review_statuses.fetch(decision.en_url) %>
+              <td><strong><%= current.status.humanize %></strong>
+                <% current.issues.each do |issue| %><div><small><%= issue %></small></div><% end %>
+              </td>
+              <td><%= decision.reviewer %> · <%= decision.created_at %></td>
+              <td>
+                <%= form_with url: review_pairing_website_path(@website), method: :post do |form| %>
+                  <%= form.hidden_field :en_url, value: decision.en_url %>
+                  <%= form.hidden_field :inventory_digest, value: @pairing_digest %>
+                  <%= form.hidden_field :review_action, value: "automatic" %>
+                  <%= form.hidden_field :reviewer, value: @pairing_reviewer || decision.reviewer %>
+                  <%= form.submit "Restore automatic" %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+    </details>
+    <datalist id="pairing-fr-candidates">
+      <% @pairing_audit.sources.select { |source| source[:valid] && source[:language] == "fr" }.flat_map { |source| source[:cards] }.map { |card| card[:url] }.uniq.each do |url| %>
+        <option value="<%= url %>"></option>
+      <% end %>
+    </datalist>
+  </section>
+
+  <section id="pairing-import-manifest">
+    <details>
+      <summary><strong>Pre-import technical preview</strong> · <%= @pairing_import_manifest.entries.size %> reviewed decisions · <%= pluralize(@pairing_import_manifest.blockers.size, "blocker") %></summary>
+    <p><strong>Import authorized: No.</strong> This is an identity and impact preview only. This GET never creates or changes Webpages. Refresh collects the DSL inventory, applies current reviewed correspondence, and rechecks Dates and RDF owners before writing.</p>
+    <p><strong>Manifest:</strong> <%= @pairing_import_manifest.status.humanize %> ·
+      <%= @pairing_import_manifest.entries.size %> reviewed decisions ·
+      <%= @pairing_import_manifest.unreviewed_en_count %> EN and
+      <%= @pairing_import_manifest.unreviewed_fr_count %> FR URLs not in reviewed pairs.
+      <small>Digest: <%= @pairing_import_manifest.digest %></small></p>
+    <% if @pairing_import_manifest.blockers.any? %>
+      <p><strong>Import blockers:</strong> <%= @pairing_import_manifest.blockers.join("; ") %></p>
+    <% end %>
+    <% if @pairing_import_manifest.entries.any? %>
+      <table>
+        <thead><tr><th>EN URL</th><th>FR URL</th><th>Proposed disposition</th><th>Preserved RDF URI</th><th>Issues / review</th></tr></thead>
+        <tbody>
+          <% @pairing_import_manifest.entries.each do |entry| %>
+            <tr>
+              <td><%= entry.en_url %></td>
+              <td><%= entry.fr_url || "Explicitly unpaired" %></td>
+              <td><strong><%= entry.state.humanize %></strong></td>
+              <td><%= entry.rdf_uri || "Unresolved" %></td>
+              <td>
+                <% entry.blockers.each do |issue| %><div><small><%= issue %></small></div><% end %>
+                <small>Decision #<%= entry.decision_id %> · <%= entry.reviewer %></small>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+    </details>
+  </section>
+
+  <% unless @pairing_audit.keyed %>
+    <p><strong>Saved URI-key comparison unavailable.</strong>
+      <% if @pairing_audit.warnings.any? %><a href="#pairing-warnings">See the saved-list warnings</a> for the causes.<% end %>
+      <% unless @live_pairing_preview %>Run Test ResourceLists to see fresh, read-only key candidates.<% end %>
+      Natural correspondence remains available from preserved URL List order; explicit keys replace positional correspondence when selected.</p>
+  <% end %>
+
+  <p>GET Check pairing does not modify data. POST Save pairing decision changes only the append-only pairing review journal; no data is refreshed, imported, archived or published, and no RDF identity is changed.
+    The next ordinary refresh applies current reviewed correspondence and independently verifies Dates and identity compatibility.</p>
+</section>
