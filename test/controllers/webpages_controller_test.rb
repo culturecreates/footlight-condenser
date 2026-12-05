@@ -94,7 +94,7 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
 
     get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
     assert_response :success
-    assert_select "form[action='#{delete_archived_event_webpages_websites_path(id: website.id)}']", 1
+    assert_select "form[action=?]", delete_archived_event_webpages_websites_path(id: website.id), count: 1
     assert_select "button", text: /Destroy old EVENT webpages \(1\)/
     assert_select "a[href='#{old_page.url}']", text: "Preview", count: 1
     assert_select "a[href='http://kg.footlight.io/resource/cleanup-ui-old']", text: "Resource", count: 1
