@@ -1,0 +1,124 @@
+{
+  "command": [
+    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/script/ci/run_incremental.py",
+    "compare",
+    "--source-sha",
+    "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+    "--base-sha",
+    "2f75a253af361fc0727033308b7598873087be54",
+    "--baseline",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/base-inventory",
+    "--candidate",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/head-inventory",
+    "--db",
+    "footlight_condenser_advisory_bilingual_reviewed_selected_test",
+    "--full-db",
+    "footlight_condenser_advisory_bilingual_reviewed_full_test",
+    "--pgport",
+    "55447",
+    "--fault-overlay",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/fault-bilingual/overlay.json",
+    "--require-reduced",
+    "--output",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/fault-bilingual/comparison"
+  ],
+  "comparison_receipt": "5ba7c3d2ec88190fc8c18baa95b962957a9e8f53c1f8aa8888f77ae07cb9fa96",
+  "fault": "bilingual",
+  "restored_exit": 0,
+  "source_restored": true,
+  "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+  "spec": {
+    "after": "    def natural_pair_supported?(en, fr)\n      return true # controlled unsupported correspondence\n",
+    "before": "    def natural_pair_supported?(en, fr)\n",
+    "expected_failure_pattern": "CoordinatedRefreshTest#test_.*(natural|pair|language|identit)",
+    "file": "app/services/resource_lists/coordinated_refresh.rb",
+    "restore_test_patterns": [
+      "test/services/resource_lists/coordinated_refresh_test.rb"
+    ]
+  },
+  "status": "PASS_FAULT_DETECTION",
+  "comparison": {
+    "base_sha": "2f75a253af361fc0727033308b7598873087be54",
+    "changed_file_test_count": 11,
+    "common_differences": [],
+    "expected_selected_count": 2398,
+    "full_count": 3382,
+    "full_failures": [
+      "ResourceLists::CoordinatedRefreshTest#test_a_changed_ordered_inventory_requires_revalidation_rather_than_silently_restoring_automatic_pairing",
+      "ResourceLists::CoordinatedRefreshTest#test_default_unplanned_correspondence_displays_natural_order_but_holds_uncertain_identities",
+      "ResourceLists::CoordinatedRefreshTest#test_natural_position_and_identical_Dates_never_establish_correspondence_without_a_key",
+      "ResourceLists::CoordinatedRefreshTest#test_reviewed_correspondence_corrects_ordering_and_survives_an_unchanged_fresh_collection",
+      "ResourceLists::WebpageAcquisitionTest#test_a_reviewed_existing_owner_and_its_manual_Statements_survive_an_interrupted_unrelated_fetch",
+      "ResourceLists::WebpageAcquisitionTest#test_completed_partial_import_exports_only_resolved_owners_and_proposed_list_keys_cannot_promote_held_acquisitions",
+      "ResourceLists::WebpageAcquisitionTest#test_partial_extraction_progresses_independently_and_reconciliation_reuses_normal_saved_evidence",
+      "ResourceLists::WebpageAcquisitionTest#test_wrong_initial_order_and_equal_Date_collisions_retain_every_page_and_its_extracted_statements"
+    ],
+    "full_passed": false,
+    "full_receipt_sha256": "41669b114b3f79bf9e1d8dc9d150131bc2296771051c03d32eca9e4e828cdb90",
+    "incremental_qualified": true,
+    "missed_failures": [],
+    "missing_reviewed_ids": [],
+    "new_test_count": 1,
+    "policy_sha256": "336216a8e5087d4c6e0de1485a29a965f68babb2a8a60405da2c6a6e32c4cbec",
+    "problems": [],
+    "removed_runtime_ids": [],
+    "retained_reviewed_count": 2397,
+    "retirement_review_required": false,
+    "reviewed_reference_count": 2397,
+    "scope": "Only the exact source/configuration tested; full CI stays authoritative",
+    "selected_count": 2398,
+    "selected_failures": [
+      "ResourceLists::CoordinatedRefreshTest#test_a_changed_ordered_inventory_requires_revalidation_rather_than_silently_restoring_automatic_pairing",
+      "ResourceLists::CoordinatedRefreshTest#test_default_unplanned_correspondence_displays_natural_order_but_holds_uncertain_identities",
+      "ResourceLists::CoordinatedRefreshTest#test_natural_position_and_identical_Dates_never_establish_correspondence_without_a_key",
+      "ResourceLists::CoordinatedRefreshTest#test_reviewed_correspondence_corrects_ordering_and_survives_an_unchanged_fresh_collection",
+      "ResourceLists::WebpageAcquisitionTest#test_a_reviewed_existing_owner_and_its_manual_Statements_survive_an_interrupted_unrelated_fetch",
+      "ResourceLists::WebpageAcquisitionTest#test_completed_partial_import_exports_only_resolved_owners_and_proposed_list_keys_cannot_promote_held_acquisitions",
+      "ResourceLists::WebpageAcquisitionTest#test_partial_extraction_progresses_independently_and_reconciliation_reuses_normal_saved_evidence",
+      "ResourceLists::WebpageAcquisitionTest#test_wrong_initial_order_and_equal_Date_collisions_retain_every_page_and_its_extracted_statements"
+    ],
+    "selected_receipt_sha256": "f5e0215af4110c44c08bfebc34b2bad440989713e01d550879df8659427dd569",
+    "source_digest": "47eae126e18e706d07dccc794c05cf186db4c26981033c43bbdcf1ca34a197e0",
+    "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+    "status": "PASS_FAULT_DETECTION"
+  },
+  "selected_summary": {
+    "tests": 2398,
+    "assertions": 16101,
+    "exit": 1,
+    "wall_seconds": 138.06274450499996,
+    "outcomes": {
+      "pass": 2390,
+      "failure": 7,
+      "error": 1,
+      "skip": 0
+    }
+  },
+  "full_summary": {
+    "tests": 3382,
+    "assertions": 21361,
+    "exit": 1,
+    "wall_seconds": 220.99105008199967,
+    "outcomes": {
+      "pass": 3373,
+      "failure": 7,
+      "error": 1,
+      "skip": 1
+    }
+  },
+  "restored_summary": {
+    "tests": 43,
+    "assertions": 545,
+    "exit": 0,
+    "wall_seconds": 24.27506755200011,
+    "outcomes": {
+      "pass": 43,
+      "failure": 0,
+      "error": 0,
+      "skip": 0
+    }
+  },
+  "evidence_archive": "fault-bilingual-94e9b4b-evidence.tar.gz",
+  "evidence_archive_sha256": "a7c20bd10f046c4d732feb3a66df5b798446cc48cb183e6dcb2783d22022ea3c"
+}

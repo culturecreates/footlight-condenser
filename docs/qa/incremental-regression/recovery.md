@@ -48,3 +48,11 @@ Completed current-source fault cache: PASS_FAULT_DETECTION, same 3 failing IDs i
 Completed current-source fault acquisition: PASS_FAULT_DETECTION, same 28 failing IDs in selected/full, no missed failures or common differences; source restored and focused control passes. Evidence: fault-acquisition-94e9b4b-evidence.tar.gz.
 
 Completed current-source fault historical: PASS_FAULT_DETECTION, same 3 failing IDs in selected/full, no missed failures or common differences; source restored and focused control passes. Evidence: fault-historical-94e9b4b-evidence.tar.gz.
+
+Completed current-source fault bilingual: PASS_FAULT_DETECTION, same 8 failing IDs in selected/full, no missed failures or common differences; source restored and focused control passes. Evidence: fault-bilingual-94e9b4b-evidence.tar.gz.
+
+## Local validation complete — Actions remains blocked
+
+All five current-source faults completed with matching selected/full failures, no missed failures or common differences, exact source restoration and passing focused controls. Native stdout versus reporter counters agree in all 19 stages (including both zero-execution discoveries); six current-source archives were decompressed and all 19 complete receipt checksums verified. No tests remain running. Session 67396 is an idle shell; its isolated PG17 cluster remains available on port 55447. Current-source app worktree is clean. See assessment.json / assessment.md; CI qualification is still BLOCKED, not complete.
+
+Staging was checked read-only and remains 552e790. Next permitted Actions trial requires administrator-approved actions and a NEW tag at 94e9b4b with reference 2f75a25. Do not rerun the completed local control/faults unless relevant runtime source/configuration changes invalidate their recorded evidence. No merge/deploy is authorized.

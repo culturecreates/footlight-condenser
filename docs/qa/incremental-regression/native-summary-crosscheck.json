@@ -1,0 +1,274 @@
+{
+  "status": "PASS_NATIVE_REPORTER_CROSSCHECK",
+  "stages": [
+    {
+      "stage": "base-inventory",
+      "source_sha": "2f75a253af361fc0727033308b7598873087be54",
+      "counts": {
+        "runs": 0,
+        "assertions": 0,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 1,
+      "log_sha256": "a80ce68cecc56a4a427aa369e90f74670485126b315d32f3ef7ed8d99e4f6dcd",
+      "results_sha256": "7246a46ff9ccf76099211132d929db0aa4911c088ca34f60588fedbd6dbe753c"
+    },
+    {
+      "stage": "head-inventory",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 0,
+        "assertions": 0,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 1,
+      "log_sha256": "48586ee03b666b36e4558cfda44110257e93d72b6a2c82e905634371239fee8f",
+      "results_sha256": "7246a46ff9ccf76099211132d929db0aa4911c088ca34f60588fedbd6dbe753c"
+    },
+    {
+      "stage": "control/selected",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 2398,
+        "assertions": 16247,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 0,
+      "log_sha256": "2f41503cbb5415dc717f77b5a111a603e2b19e8f3c6812d84d189b5a588b6df2",
+      "results_sha256": "8b93ae4a56e6add51803360fba71283b52c244fe20735d0f5f537197eb88870d"
+    },
+    {
+      "stage": "control/full",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 3382,
+        "assertions": 21507,
+        "failures": 0,
+        "errors": 0,
+        "skips": 1
+      },
+      "exit": 0,
+      "log_sha256": "959de9a2d66dd633071858f7911ee8c8a53ab4f93c93ba25267359907280a813",
+      "results_sha256": "57adee5c874c9219c96940049e51b4dc7fd32b1c8ed2053c70b6cee6254e8453"
+    },
+    {
+      "stage": "fault-health/comparison/selected",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 2398,
+        "assertions": 16242,
+        "failures": 4,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 1,
+      "log_sha256": "8388ad7ab2b795bc194bb48d71b20c307c58f0647c7f889a39762d256defa458",
+      "results_sha256": "815a893d54551030e916123b238ab1bf81dbf28c73a2ab9a4c73c6e9aecec18e"
+    },
+    {
+      "stage": "fault-health/comparison/full",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 3382,
+        "assertions": 21502,
+        "failures": 4,
+        "errors": 0,
+        "skips": 1
+      },
+      "exit": 1,
+      "log_sha256": "fa21ff72bc19cdc8cd1dda99ba9d55497360b04788716874839afdab9cd416bc",
+      "results_sha256": "5454052814953071b8682278b967962f5ffeb0816c95f9d65aa1b6969b971761"
+    },
+    {
+      "stage": "fault-health/restored",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 11,
+        "assertions": 77,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 0,
+      "log_sha256": "54d30a8e9a80d4a6f97494dd29072534b4c2f134b904a001e60e72cc268fe98d",
+      "results_sha256": "0488d8b57474bf31b0d724730043c59c2d48be98ef90a05ce39831ddb9347056"
+    },
+    {
+      "stage": "fault-cache/comparison/selected",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 2398,
+        "assertions": 16247,
+        "failures": 3,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 1,
+      "log_sha256": "4cea3ea43beef3a502ca245d76a657784dd4d76113b27b93767c3311bf917557",
+      "results_sha256": "ece20e3be72731a600c541cdad6b616d5ddb5dcdb0480f9fca1d9f3ffa3d065e"
+    },
+    {
+      "stage": "fault-cache/comparison/full",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 3382,
+        "assertions": 21507,
+        "failures": 3,
+        "errors": 0,
+        "skips": 1
+      },
+      "exit": 1,
+      "log_sha256": "54d3e7e131bb9f2eb827c7daec50143aa19aae628325d865d19a03ae213f9fe2",
+      "results_sha256": "5aab352f18e30b550b17b6cf0b9e451ead3e684bb3463a9d064e9b10a4f10aa3"
+    },
+    {
+      "stage": "fault-cache/restored",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 13,
+        "assertions": 25,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 0,
+      "log_sha256": "a5f3557392bef44b481b15089f7abe678b2071a2a8a5c533bc31563eb309ea10",
+      "results_sha256": "fda184192d727435e11d3d0c4e1e3a77a2df1af682fec5012720b12c526a84fb"
+    },
+    {
+      "stage": "fault-acquisition/comparison/selected",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 2398,
+        "assertions": 15849,
+        "failures": 21,
+        "errors": 7,
+        "skips": 0
+      },
+      "exit": 1,
+      "log_sha256": "ffad35272a0a5214f3bb6708531c547d6ef2cc4c6463895b7672618fdd054f60",
+      "results_sha256": "6f257e646dcb8751d4d7e56c9170ded72329841719ad259f9bbfaaf40e23cc42"
+    },
+    {
+      "stage": "fault-acquisition/comparison/full",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 3382,
+        "assertions": 21109,
+        "failures": 21,
+        "errors": 7,
+        "skips": 1
+      },
+      "exit": 1,
+      "log_sha256": "ab7cb9052f299594a267d527a5b73182cafebf07b87461566d6a9b5cb80dedaf",
+      "results_sha256": "bb308f3e8a575967810ddd4ee2355567d21d95b33341e1e6123c438fc9234a66"
+    },
+    {
+      "stage": "fault-acquisition/restored",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 43,
+        "assertions": 545,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 0,
+      "log_sha256": "d076a81a95d7a0eeef6bad5a1f88f2ceb65e942c665ee05c519cbb530560cad0",
+      "results_sha256": "4527885dcc9e2ad429f344fb1ad20dbc1001531ab729b8562f74153a78a4166f"
+    },
+    {
+      "stage": "fault-historical/comparison/selected",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 2398,
+        "assertions": 16196,
+        "failures": 3,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 1,
+      "log_sha256": "867889c22c768dfd66e4c5e8314b688f9bde5db64cf42d8cb6ceac258dab8f84",
+      "results_sha256": "935896fb41cf0bfc9112ea7dbc790156565b0ed58120e4ee5846f01222c3a600"
+    },
+    {
+      "stage": "fault-historical/comparison/full",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 3382,
+        "assertions": 21456,
+        "failures": 3,
+        "errors": 0,
+        "skips": 1
+      },
+      "exit": 1,
+      "log_sha256": "d7f0dc50d1bff9801035283452d0e48de588bfeb01c3f0532044e56d09107eb0",
+      "results_sha256": "b3d97f1f52338e2755199d889df956846eb471c3c3fdd7b442d2fba8748dd532"
+    },
+    {
+      "stage": "fault-historical/restored",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 43,
+        "assertions": 545,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 0,
+      "log_sha256": "d8ec2fb3ea31053c625984b72a60b09f2551d8a011a51ff47336f106a37a2f69",
+      "results_sha256": "55e59d03be2b211d62dd355d162937c66d43ef3f6a08c46a60ea5cd75338ee1e"
+    },
+    {
+      "stage": "fault-bilingual/comparison/selected",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 2398,
+        "assertions": 16101,
+        "failures": 7,
+        "errors": 1,
+        "skips": 0
+      },
+      "exit": 1,
+      "log_sha256": "b5d18d5fe306f10b83f32a260caa9c26222579105d8601f6999ea956692c82fd",
+      "results_sha256": "4ef78b1d963250b6fcde4904606e1b79e52a91b797426884a2e7b3a9f53f0c3e"
+    },
+    {
+      "stage": "fault-bilingual/comparison/full",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 3382,
+        "assertions": 21361,
+        "failures": 7,
+        "errors": 1,
+        "skips": 1
+      },
+      "exit": 1,
+      "log_sha256": "8252d0f23c14c0479c715c776c1194c35c0ef79e7a51bf344549f3f4dfed6aa9",
+      "results_sha256": "dc306575d6eda13877d017eaa3ec333f5942b64e4956011e9781b0fbd88c5d90"
+    },
+    {
+      "stage": "fault-bilingual/restored",
+      "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+      "counts": {
+        "runs": 43,
+        "assertions": 545,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "exit": 0,
+      "log_sha256": "d14cbd2f996c6383fe648e7aaf4b0c221e7bab8237f4b7259035e76b51b44562",
+      "results_sha256": "47cfde4fb2299cdd2e6061ac15c91442a0da05f16fe2575268fc1c17901a216f"
+    }
+  ],
+  "existing_native_parser_sha256": "2d58f663a6031e5011e7e2503f1295cfdb605fccbe63930774ac4880533cd6ad",
+  "command": "python3 audit-incremental-native-results.py EVIDENCE_ROOT REPOSITORY_ROOT",
+  "reproduction_script": "import sys,pathlib,json,hashlib\nevidence=pathlib.Path(sys.argv[1]).resolve()\nrepository=pathlib.Path(sys.argv[2]).resolve()\nsys.path.insert(0,str(repository/'script/ci'))\nfrom rails_run_report import parse_log,COUNTS\nfrom regression_evidence import verify_artifacts\nfolders=['base-inventory','head-inventory','control/selected','control/full']\nfolders += ['fault-'+name+'/'+part for name in ('health','cache','acquisition','historical','bilingual')\n            for part in ('comparison/selected','comparison/full','restored')]\nchecks=[]\nfor name in folders:\n    folder=evidence/name\n    receipt=verify_artifacts(folder)\n    log=(folder/'run.log').read_text()\n    counts,seconds,_=parse_log(log)\n    rows=json.loads((folder/'results.json').read_text())['tests']\n    observed={'runs':len(rows),'assertions':sum(r['assertions'] for r in rows),\n              'failures':sum(r['outcome']=='failure' for r in rows),\n              'errors':sum(r['outcome']=='error' for r in rows),'skips':sum(r['outcome']=='skip' for r in rows)}\n    assert len(COUNTS.findall(log))==1 and counts==observed and seconds is not None,(name,counts,observed)\n    if receipt['kind']=='discovery':assert receipt['exit'] in (0,1) and not counts['runs']\n    else:assert receipt['exit'] in (0,1) and bool(receipt['exit'])==bool(counts['failures']+counts['errors'])\n    checks.append({'stage':name,'source_sha':receipt['source_sha'],'counts':counts,'exit':receipt['exit'],\n                   'log_sha256':hashlib.sha256((folder/'run.log').read_bytes()).hexdigest(),\n                   'results_sha256':hashlib.sha256((folder/'results.json').read_bytes()).hexdigest()})\nprint(json.dumps({'status':'PASS_NATIVE_REPORTER_CROSSCHECK','stages':checks,\n                  'existing_native_parser_sha256':hashlib.sha256((repository/'script/ci/rails_run_report.py').read_bytes()).hexdigest()},indent=2))\n"
+}

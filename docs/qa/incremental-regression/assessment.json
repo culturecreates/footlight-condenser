@@ -1,0 +1,462 @@
+{
+  "overall_status": "BLOCKED_ACTIONS_QUALIFICATION",
+  "advisory_staging_qualified": false,
+  "implementation_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+  "implementation_tree": "22771cff035c3b5e69b2b3f628ee91e3b8f2147b",
+  "reference_sha": "2f75a253af361fc0727033308b7598873087be54",
+  "staging_base": "552e7902406af5c871c4572a56ec3f6daecee729",
+  "pr_url": "https://github.com/culturecreates/footlight-condenser/pull/59",
+  "full_suite_authoritative": true,
+  "tooling": {
+    "status": "PASS",
+    "tests": 62,
+    "report": "unit-milestone-reviewed.json"
+  },
+  "incremental_inclusion": {
+    "status": "PASS_TESTED_CASES",
+    "new_runtime_ids": 1,
+    "changed_file_methods": 11,
+    "retained_core": 2397,
+    "missing_core": [],
+    "scope": "Runtime discovery plus unit/real-Minitest negative cases; not universal future regression equivalence."
+  },
+  "local_equivalence": {
+    "base_sha": "2f75a253af361fc0727033308b7598873087be54",
+    "changed_file_test_count": 11,
+    "common_differences": [],
+    "expected_selected_count": 2398,
+    "full_count": 3382,
+    "full_failures": [],
+    "full_passed": true,
+    "full_receipt_sha256": "dd0b30867c66f811fec782cf908566aa3a238df65b982721ca89651b23ca023c",
+    "incremental_qualified": true,
+    "missed_failures": [],
+    "missing_reviewed_ids": [],
+    "new_test_count": 1,
+    "policy_sha256": "336216a8e5087d4c6e0de1485a29a965f68babb2a8a60405da2c6a6e32c4cbec",
+    "problems": [],
+    "removed_runtime_ids": [],
+    "retained_reviewed_count": 2397,
+    "retirement_review_required": false,
+    "reviewed_reference_count": 2397,
+    "scope": "Only the exact source/configuration tested; full CI stays authoritative",
+    "selected_count": 2398,
+    "selected_failures": [],
+    "selected_receipt_sha256": "f1d92d3b0b03a4d195dc56f64a7ce2f0bdaf9db291d9ca7419c851acda5dbeab",
+    "source_digest": "638b668e64d46d3de71a458520b4bba141382d5ecf6a0bc418d6be64ff55a386",
+    "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+    "status": "PASS_ADVISORY_COMPARISON",
+    "evidence_archive": "control-94e9b4b-evidence.tar.gz",
+    "evidence_archive_sha256": "7184a8f695f5bc815d808cd407e39e6563ec7e4149b8c2840076d733fa8aadf6",
+    "selected_summary": {
+      "tests": 2398,
+      "assertions": 16247,
+      "exit": 0,
+      "wall_seconds": 158.473828111,
+      "outcomes": {
+        "pass": 2398,
+        "failure": 0,
+        "error": 0,
+        "skip": 0
+      }
+    },
+    "full_summary": {
+      "tests": 3382,
+      "assertions": 21507,
+      "exit": 0,
+      "wall_seconds": 221.66724022100004,
+      "outcomes": {
+        "pass": 3381,
+        "failure": 0,
+        "error": 0,
+        "skip": 1
+      }
+    }
+  },
+  "controlled_faults": [
+    {
+      "name": "health",
+      "status": "PASS_FAULT_DETECTION",
+      "target": "app/views/health/_summary.html.erb",
+      "source_restored": true,
+      "selected": {
+        "tests": 2398,
+        "assertions": 16242,
+        "exit": 1,
+        "wall_seconds": 146.7533826010001,
+        "outcomes": {
+          "pass": 2394,
+          "failure": 4,
+          "error": 0,
+          "skip": 0
+        }
+      },
+      "full": {
+        "tests": 3382,
+        "assertions": 21502,
+        "exit": 1,
+        "wall_seconds": 225.49961802100006,
+        "outcomes": {
+          "pass": 3377,
+          "failure": 4,
+          "error": 0,
+          "skip": 1
+        }
+      },
+      "restored": {
+        "tests": 11,
+        "assertions": 77,
+        "exit": 0,
+        "wall_seconds": 8.362493058999917,
+        "outcomes": {
+          "pass": 11,
+          "failure": 0,
+          "error": 0,
+          "skip": 0
+        }
+      },
+      "missed_failures": [],
+      "common_differences": [],
+      "report": "fault-health-94e9b4b-summary.json",
+      "report_sha256": "174932b466a4094d20fef6d2e9d57d359d9519d61b1d23392bb914cce331c6b6"
+    },
+    {
+      "name": "cache",
+      "status": "PASS_FAULT_DETECTION",
+      "target": "app/services/distillator/cache_index_query.rb",
+      "source_restored": true,
+      "selected": {
+        "tests": 2398,
+        "assertions": 16247,
+        "exit": 1,
+        "wall_seconds": 157.6741831060001,
+        "outcomes": {
+          "pass": 2395,
+          "failure": 3,
+          "error": 0,
+          "skip": 0
+        }
+      },
+      "full": {
+        "tests": 3382,
+        "assertions": 21507,
+        "exit": 1,
+        "wall_seconds": 234.48654750800006,
+        "outcomes": {
+          "pass": 3378,
+          "failure": 3,
+          "error": 0,
+          "skip": 1
+        }
+      },
+      "restored": {
+        "tests": 13,
+        "assertions": 25,
+        "exit": 0,
+        "wall_seconds": 6.527309076999927,
+        "outcomes": {
+          "pass": 13,
+          "failure": 0,
+          "error": 0,
+          "skip": 0
+        }
+      },
+      "missed_failures": [],
+      "common_differences": [],
+      "report": "fault-cache-94e9b4b-summary.json",
+      "report_sha256": "4c8e1c91c67b7ed463f09a28e45b7e9f1e5d9a0da1c3dde94f3e13377963e981"
+    },
+    {
+      "name": "acquisition",
+      "status": "PASS_FAULT_DETECTION",
+      "target": "app/services/resource_lists/coordinated_refresh.rb",
+      "source_restored": true,
+      "selected": {
+        "tests": 2398,
+        "assertions": 15849,
+        "exit": 1,
+        "wall_seconds": 133.01733594100006,
+        "outcomes": {
+          "pass": 2370,
+          "failure": 21,
+          "error": 7,
+          "skip": 0
+        }
+      },
+      "full": {
+        "tests": 3382,
+        "assertions": 21109,
+        "exit": 1,
+        "wall_seconds": 207.6580864959999,
+        "outcomes": {
+          "pass": 3353,
+          "failure": 21,
+          "error": 7,
+          "skip": 1
+        }
+      },
+      "restored": {
+        "tests": 43,
+        "assertions": 545,
+        "exit": 0,
+        "wall_seconds": 23.94524680199993,
+        "outcomes": {
+          "pass": 43,
+          "failure": 0,
+          "error": 0,
+          "skip": 0
+        }
+      },
+      "missed_failures": [],
+      "common_differences": [],
+      "report": "fault-acquisition-94e9b4b-summary.json",
+      "report_sha256": "626adb8e32a0d1546e8415e625cf60aaba83606d3295d4c4136c70e76c2ec93e"
+    },
+    {
+      "name": "historical",
+      "status": "PASS_FAULT_DETECTION",
+      "target": "app/services/resource_lists/coordinated_refresh.rb",
+      "source_restored": true,
+      "selected": {
+        "tests": 2398,
+        "assertions": 16196,
+        "exit": 1,
+        "wall_seconds": 149.02863344100024,
+        "outcomes": {
+          "pass": 2395,
+          "failure": 3,
+          "error": 0,
+          "skip": 0
+        }
+      },
+      "full": {
+        "tests": 3382,
+        "assertions": 21456,
+        "exit": 1,
+        "wall_seconds": 218.96573843399983,
+        "outcomes": {
+          "pass": 3378,
+          "failure": 3,
+          "error": 0,
+          "skip": 1
+        }
+      },
+      "restored": {
+        "tests": 43,
+        "assertions": 545,
+        "exit": 0,
+        "wall_seconds": 24.404600556999867,
+        "outcomes": {
+          "pass": 43,
+          "failure": 0,
+          "error": 0,
+          "skip": 0
+        }
+      },
+      "missed_failures": [],
+      "common_differences": [],
+      "report": "fault-historical-94e9b4b-summary.json",
+      "report_sha256": "71b3e1ff5b6de4ec412a5e6af3b980647cb0385f450c6088e17fda31fb5f611b"
+    },
+    {
+      "name": "bilingual",
+      "status": "PASS_FAULT_DETECTION",
+      "target": "app/services/resource_lists/coordinated_refresh.rb",
+      "source_restored": true,
+      "selected": {
+        "tests": 2398,
+        "assertions": 16101,
+        "exit": 1,
+        "wall_seconds": 138.06274450499996,
+        "outcomes": {
+          "pass": 2390,
+          "failure": 7,
+          "error": 1,
+          "skip": 0
+        }
+      },
+      "full": {
+        "tests": 3382,
+        "assertions": 21361,
+        "exit": 1,
+        "wall_seconds": 220.99105008199967,
+        "outcomes": {
+          "pass": 3373,
+          "failure": 7,
+          "error": 1,
+          "skip": 1
+        }
+      },
+      "restored": {
+        "tests": 43,
+        "assertions": 545,
+        "exit": 0,
+        "wall_seconds": 24.27506755200011,
+        "outcomes": {
+          "pass": 43,
+          "failure": 0,
+          "error": 0,
+          "skip": 0
+        }
+      },
+      "missed_failures": [],
+      "common_differences": [],
+      "report": "fault-bilingual-94e9b4b-summary.json",
+      "report_sha256": "b6d06c32881aa160ed2b67d82a7a6a6e701077749e0457ca82bd9d5caf2aec32"
+    }
+  ],
+  "native_counter_crosscheck": {
+    "status": "PASS_NATIVE_REPORTER_CROSSCHECK",
+    "stages": 19,
+    "report": "native-summary-crosscheck.json"
+  },
+  "archive_integrity": {
+    "status": "PASS_ARCHIVE_INTEGRITY",
+    "checks": [
+      {
+        "archive": "control-94e9b4b-evidence.tar.gz",
+        "sha256": "7184a8f695f5bc815d808cd407e39e6563ec7e4149b8c2840076d733fa8aadf6",
+        "files": 17,
+        "verified_receipts": 4,
+        "status": "PASS"
+      },
+      {
+        "archive": "fault-acquisition-94e9b4b-evidence.tar.gz",
+        "sha256": "fab1a4700811786606dc932fd040cbf7d4c4df8be49a0f3c3bb51dd9f01abc0b",
+        "files": 15,
+        "verified_receipts": 3,
+        "status": "PASS"
+      },
+      {
+        "archive": "fault-bilingual-94e9b4b-evidence.tar.gz",
+        "sha256": "a7c20bd10f046c4d732feb3a66df5b798446cc48cb183e6dcb2783d22022ea3c",
+        "files": 15,
+        "verified_receipts": 3,
+        "status": "PASS"
+      },
+      {
+        "archive": "fault-cache-94e9b4b-evidence.tar.gz",
+        "sha256": "d3b2a9f3403d471e0ee49a4c903a2021b97e55303534c0930d60bcb71ca0021e",
+        "files": 15,
+        "verified_receipts": 3,
+        "status": "PASS"
+      },
+      {
+        "archive": "fault-health-94e9b4b-evidence.tar.gz",
+        "sha256": "079f33a792d21f61ffa246fce2416472078b1bb2da26cd07db04c9a35e2c7ce0",
+        "files": 15,
+        "verified_receipts": 3,
+        "status": "PASS"
+      },
+      {
+        "archive": "fault-historical-94e9b4b-evidence.tar.gz",
+        "sha256": "d8122fc363eab36f9c45880b248a340bbc94f05911d00e5fb2a2ea6b805ff670",
+        "files": 15,
+        "verified_receipts": 3,
+        "status": "PASS"
+      }
+    ]
+  },
+  "reviewed_coverage": {
+    "recorded_selection_union": 875,
+    "shared_present_and_retained": 826,
+    "missing_shared_ids": [],
+    "unavailable_in_staging": 49,
+    "identical_test_file_bytes": 786,
+    "shared_ids_in_changed_files": 40,
+    "report": "reviewed-coverage-reconciliation.json",
+    "unavailable_status": "UNVERIFIED; no automatic retirement or acceptance"
+  },
+  "reduction": {
+    "tests": 984,
+    "percent": 29.1,
+    "tests_deleted": 0,
+    "scope": "Subset execution only. Advisory workflow also runs the authoritative full control, so this does not reduce total advisory CI work."
+  },
+  "actions": {
+    "status": "BLOCKED_ORGANIZATION_ACTIONS_POLICY",
+    "current_candidate": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+    "current_reference": "2f75a253af361fc0727033308b7598873087be54",
+    "runs": [
+      {
+        "run_id": 47473518765,
+        "source_sha": "90e0cacffdd5335cc909dcac6c4fa1a26b0a051c",
+        "url": "https://github.com/culturecreates/footlight-condenser/actions/runs/47473518765",
+        "status": "FAIL_INITIALIZATION",
+        "runtime_discovery": false,
+        "selected_executed": false,
+        "full_executed": false,
+        "qualified": false,
+        "artifact_id": 15913380258,
+        "artifact_sha256": "cd7daaa84d9d5ee97d054578981975770b92684dea5f0430148d34e04c38ed58",
+        "reason": "Baseline checkout had no shared bundle root."
+      },
+      {
+        "run_id": 47474125972,
+        "source_sha": "ac95118ff9e783ef13cae3bb2fa23c1e22e3a6a9",
+        "url": "https://github.com/culturecreates/footlight-condenser/actions/runs/47474125972",
+        "status": "FAIL_BUNDLE_ROOT_CHECK",
+        "runtime_discovery": false,
+        "selected_executed": false,
+        "full_executed": false,
+        "qualified": false,
+        "artifact_id": 15912893786,
+        "artifact_sha256": "db97d23d9a53a0efe50219d5864d7d842bf6b6a1f5c4849769395684e9e98788",
+        "reason": "Resolved gem path included ruby ABI suffix instead of configured installation root."
+      },
+      {
+        "run_id": 47474587209,
+        "source_sha": "e92becacd745f4992722861b46f6efdf0d60e9cf",
+        "url": "https://github.com/culturecreates/footlight-condenser/actions/runs/47474587209",
+        "status": "FAIL_GUARDED_DISCOVERY",
+        "runtime_discovery": false,
+        "selected_executed": false,
+        "full_executed": false,
+        "qualified": false,
+        "artifact_id": 15913411643,
+        "artifact_sha256": "990c781cde265c26c486ba9168de04363f9a1699a54bcfcecf7c1a52cdd77e7e",
+        "reason": "Guard rejected Docker-forwarded TCP server address. Guard preserved; harness now honors existing local socket transport."
+      },
+      {
+        "run_id": 47475217704,
+        "source_sha": "392f257d8c24dc45e745dd261e24d83d86bd7a34",
+        "url": "https://github.com/culturecreates/footlight-condenser/actions/runs/47475217704",
+        "status": "STARTUP_FAILURE_ORGANIZATION_POLICY",
+        "runtime_discovery": false,
+        "selected_executed": false,
+        "full_executed": false,
+        "qualified": false,
+        "jobs": 0,
+        "artifacts": 0,
+        "reason": "GitHub UI annotation: actions/checkout@v7, ruby/setup-ruby@v1, actions/setup-node@v4, actions/upload-artifact@v4 are not allowed because all actions must be owned by culturecreates. Admin action requested; no policy bypass."
+      }
+    ],
+    "next_trial": "New annotated tag at current candidate after organization policy allows the existing workflow actions. No successful run yet on current source."
+  },
+  "next_ci_trial": {
+    "tag": "ci/advisory-rails/trial-5",
+    "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+    "annotation": {
+      "baseline_sha": "2f75a253af361fc0727033308b7598873087be54",
+      "purpose": "advisory qualification after organization action approval"
+    },
+    "tag_existence_checked": "Absent at report preparation; use another unique name if later taken.",
+    "requires": "Administrator-approved actions or approved organization-owned equivalents, then authenticated Git tag push."
+  },
+  "limitations": [
+    "Successful Actions discovery/reduced/full/verification still unavailable; prior trial failed organization policy before any job.",
+    "Local Node 24.22.3; workflow requests Node 26 and still requires its own qualification.",
+    "49 later-branch reviewed IDs are absent from staging and remain separate unverified integration obligations.",
+    "40 shared IDs occur in changed test files; name continuity alone is not proof of cross-branch semantic equivalence.",
+    "One existing reviewed DslContractTest extraction-drift skip remains.",
+    "No private snapshot, live website or frozen published-RDF acceptance replay was executed.",
+    "Controlled faults establish only their specific detection conditions on the pinned source/configuration."
+  ],
+  "safety": {
+    "main_or_staging_modified": false,
+    "application_databases_modified": false,
+    "live_redis_sidekiq_rdf_modified": false,
+    "guards_and_full_workflow_unchanged": true,
+    "merge_or_deploy": false
+  }
+}

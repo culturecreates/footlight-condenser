@@ -1,0 +1,47 @@
+{
+  "status": "PASS_ARCHIVE_INTEGRITY",
+  "checks": [
+    {
+      "archive": "control-94e9b4b-evidence.tar.gz",
+      "sha256": "7184a8f695f5bc815d808cd407e39e6563ec7e4149b8c2840076d733fa8aadf6",
+      "files": 17,
+      "verified_receipts": 4,
+      "status": "PASS"
+    },
+    {
+      "archive": "fault-acquisition-94e9b4b-evidence.tar.gz",
+      "sha256": "fab1a4700811786606dc932fd040cbf7d4c4df8be49a0f3c3bb51dd9f01abc0b",
+      "files": 15,
+      "verified_receipts": 3,
+      "status": "PASS"
+    },
+    {
+      "archive": "fault-bilingual-94e9b4b-evidence.tar.gz",
+      "sha256": "a7c20bd10f046c4d732feb3a66df5b798446cc48cb183e6dcb2783d22022ea3c",
+      "files": 15,
+      "verified_receipts": 3,
+      "status": "PASS"
+    },
+    {
+      "archive": "fault-cache-94e9b4b-evidence.tar.gz",
+      "sha256": "d3b2a9f3403d471e0ee49a4c903a2021b97e55303534c0930d60bcb71ca0021e",
+      "files": 15,
+      "verified_receipts": 3,
+      "status": "PASS"
+    },
+    {
+      "archive": "fault-health-94e9b4b-evidence.tar.gz",
+      "sha256": "079f33a792d21f61ffa246fce2416472078b1bb2da26cd07db04c9a35e2c7ce0",
+      "files": 15,
+      "verified_receipts": 3,
+      "status": "PASS"
+    },
+    {
+      "archive": "fault-historical-94e9b4b-evidence.tar.gz",
+      "sha256": "d8122fc363eab36f9c45880b248a340bbc94f05911d00e5fb2a2ea6b805ff670",
+      "files": 15,
+      "verified_receipts": 3,
+      "status": "PASS"
+    }
+  ]
+}
