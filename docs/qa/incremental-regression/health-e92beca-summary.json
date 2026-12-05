@@ -1,0 +1,80 @@
+{
+  "command": [
+    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/script/ci/run_incremental.py",
+    "compare",
+    "--source-sha",
+    "e92becacd745f4992722861b46f6efdf0d60e9cf",
+    "--base-sha",
+    "55d1867b3f48b0aee9695c4463f905f003a1dc1f",
+    "--baseline",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-trial3/base-inventory",
+    "--candidate",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-trial3/head-inventory",
+    "--db",
+    "footlight_condenser_advisory_health_selected_test",
+    "--full-db",
+    "footlight_condenser_advisory_health_full_test",
+    "--pgport",
+    "55446",
+    "--fault-overlay",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-trial3/fault-health/overlay.json",
+    "--require-reduced",
+    "--output",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-trial3/fault-health/comparison"
+  ],
+  "comparison_receipt": "1584e93556bacc579dc99ce3458c65cdedf8f6a84ba0d6bcf7f49dc180409738",
+  "fault": "health",
+  "restored_exit": 0,
+  "source_restored": true,
+  "source_sha": "e92becacd745f4992722861b46f6efdf0d60e9cf",
+  "spec": {
+    "after": "unless false && detail_view && issue[:path] == assessment.dig(:next_diagnostic, :path)",
+    "before": "unless detail_view && issue[:path] == assessment.dig(:next_diagnostic, :path)",
+    "expected_failure_pattern": "HealthControllerTest#test_.*(detail|drill)",
+    "file": "app/views/health/_summary.html.erb",
+    "restore_test_patterns": [
+      "test/controllers/health_controller_test.rb"
+    ]
+  },
+  "status": "PASS_FAULT_DETECTION",
+  "comparison": {
+    "base_sha": "55d1867b3f48b0aee9695c4463f905f003a1dc1f",
+    "changed_file_test_count": 11,
+    "common_differences": [],
+    "expected_selected_count": 2014,
+    "full_count": 3382,
+    "full_failures": [
+      "HealthControllerTest#test_Event_detail_retains_unrelated_operational_diagnostics_without_self_navigation",
+      "HealthControllerTest#test_detail_Health_page_has_no_self_navigation_or_duplicated_Statement_drill_down",
+      "HealthControllerTest#test_detail_Health_retains_the_next_diagnostic_when_no_finding_already_links_to_it",
+      "HealthControllerTest#test_operational_Statement_drill_down_remains_on_the_website_overview_only"
+    ],
+    "full_passed": false,
+    "full_receipt_sha256": "717e0df639aaf4d865aff16a549db134bf89433481db3af4a66578d63e3a371e",
+    "incremental_qualified": true,
+    "missed_failures": [],
+    "missing_reviewed_ids": [],
+    "new_test_count": 1,
+    "policy_sha256": "4451572dd58d42c27740d00e21332f87b7e14eef2259111fa7a2cb9ef25b3472",
+    "problems": [],
+    "removed_runtime_ids": [],
+    "retained_reviewed_count": 2013,
+    "retirement_review_required": false,
+    "reviewed_reference_count": 2013,
+    "scope": "Only the exact source/configuration tested; full CI stays authoritative",
+    "selected_count": 2014,
+    "selected_failures": [
+      "HealthControllerTest#test_Event_detail_retains_unrelated_operational_diagnostics_without_self_navigation",
+      "HealthControllerTest#test_detail_Health_page_has_no_self_navigation_or_duplicated_Statement_drill_down",
+      "HealthControllerTest#test_detail_Health_retains_the_next_diagnostic_when_no_finding_already_links_to_it",
+      "HealthControllerTest#test_operational_Statement_drill_down_remains_on_the_website_overview_only"
+    ],
+    "selected_receipt_sha256": "9f14b7863c40e3a8e6c52ee22f9eed5ef07c07741167b10e5081eb0d1076982b",
+    "source_digest": "f4776bc0f1545897f3051ca3a6f057bc50c22562a3da6190deabd43e72f6ea2f",
+    "source_sha": "e92becacd745f4992722861b46f6efdf0d60e9cf",
+    "status": "PASS_FAULT_DETECTION"
+  },
+  "evidence_archive": "health-e92beca-evidence.tar.gz",
+  "evidence_archive_sha256": "513f8aab78d99d7028e22c0631720c6402969341aac6f74f6c327b73a24390b3"
+}

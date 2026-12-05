@@ -1,0 +1,20 @@
+{
+  "source_sha": "392f257d8c24dc45e745dd261e24d83d86bd7a34",
+  "command": "PATH=<Ruby 3.4.12>/bin:$PATH python3 -m unittest discover -s test/ci -p '*_test.py'",
+  "tests": 62,
+  "failures": 0,
+  "errors": 0,
+  "exit": 0,
+  "log_sha256": "1fda12af996044c52eddbff22cdf9c98040544ca5f68d1b9f9e1600011a24ba4",
+  "file_sha256": {
+    "script/ci/regression_evidence.py": "6bfa38a4e85ddab2570ef3855030d3838d6184e4c0dd1f222a3e8d82a18b9178",
+    "script/ci/verify_incremental.py": "1202dd1ed52e103d30ddf345ac8b685b98d0eb8a938dd215ffd3a1b8b9b7a007",
+    "script/ci/regression_contract.rb": "d53a265fe84d00e5c25a2ce32be7bc0c89ac6c676b941ce5a4143b265e125668",
+    "script/ci/bundle_root.rb": "e0fe5f17221803c720d9a674df832651fadc8dda4cd28684c6b2c9f2a4c364f5",
+    "test/ci/incremental_regression_test.py": "97d6fbf2ea8419f80b3e99f0406e4d17c87d65a5e9ce4db037627c23d1b18b3c",
+    "test/ci/incremental_trigger_test.py": "dff5f5a69a29bbf7cf9080d67883c4715e9af57789459baee51dbf96d4fee2ae",
+    ".github/workflows/manual-incremental-rails.yml": "c2f79c9ff4c3cd5aa69f0c2da9c4bad54bf59f06fe096340172203243a34fc4e",
+    "config/ci/incremental_regression.json": "f9b02961e6bf5bd3586f889d64607839311c27c90ba1eab44409081eca3f2f11"
+  },
+  "scope": "Tooling validation only; not Rails/Actions qualification."
+}

@@ -1,7 +1,7 @@
 {
-  "status": "CI_QUALIFICATION_PENDING",
-  "current_candidate": "e92becacd745f4992722861b46f6efdf0d60e9cf",
-  "current_reference": "55d1867b3f48b0aee9695c4463f905f003a1dc1f",
+  "status": "BLOCKED_ORGANIZATION_ACTIONS_POLICY",
+  "current_candidate": "392f257d8c24dc45e745dd261e24d83d86bd7a34",
+  "current_reference": "54b89be1bf582ee3ed53cb3b6b3c571cbfaba7e1",
   "runs": [
     {
       "run_id": 47473518765,
@@ -28,6 +28,32 @@
       "artifact_id": 15912893786,
       "artifact_sha256": "db97d23d9a53a0efe50219d5864d7d842bf6b6a1f5c4849769395684e9e98788",
       "reason": "Resolved gem path included ruby ABI suffix instead of configured installation root."
+    },
+    {
+      "run_id": 47474587209,
+      "source_sha": "e92becacd745f4992722861b46f6efdf0d60e9cf",
+      "url": "https://github.com/culturecreates/footlight-condenser/actions/runs/47474587209",
+      "status": "FAIL_GUARDED_DISCOVERY",
+      "runtime_discovery": false,
+      "selected_executed": false,
+      "full_executed": false,
+      "qualified": false,
+      "artifact_id": 15913411643,
+      "artifact_sha256": "990c781cde265c26c486ba9168de04363f9a1699a54bcfcecf7c1a52cdd77e7e",
+      "reason": "Guard rejected Docker-forwarded TCP server address. Guard preserved; harness now honors existing local socket transport."
+    },
+    {
+      "run_id": 47475217704,
+      "source_sha": "392f257d8c24dc45e745dd261e24d83d86bd7a34",
+      "url": "https://github.com/culturecreates/footlight-condenser/actions/runs/47475217704",
+      "status": "STARTUP_FAILURE_ORGANIZATION_POLICY",
+      "runtime_discovery": false,
+      "selected_executed": false,
+      "full_executed": false,
+      "qualified": false,
+      "jobs": 0,
+      "artifacts": 0,
+      "reason": "GitHub UI annotation: actions/checkout@v7, ruby/setup-ruby@v1, actions/setup-node@v4, actions/upload-artifact@v4 are not allowed because all actions must be owned by culturecreates. Admin action requested; no policy bypass."
     }
   ]
 }

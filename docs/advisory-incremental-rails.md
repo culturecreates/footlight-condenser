@@ -6,7 +6,7 @@ The full Rails suite remains authoritative. This mechanism retains reviewed base
 
 Create a unique annotated `ci/advisory-rails/*` tag at the intended, already-pushed candidate commit. Its JSON message may specify `{"baseline_sha":"<full ancestor SHA>","purpose":"<trial description>"}`. Without an annotation, the workflow uses the actual merge-base with staging. A chosen inventory reference is not presumed passing full-suite evidence. Source changes since that reference are checked against the tracked selection policy.
 
-`manual-incremental-rails.yml` creates disposable PostgreSQL 17 databases, discovers actual baseline/candidate runtime IDs, executes selected tests and an independent full control, and independently verifies the comparison. Both share the resolved gem bundle and built assets; the full control uses a separate database. Socket-only initialization is distinct from loopback execution. No application database is used.
+`manual-incremental-rails.yml` creates disposable PostgreSQL 17 databases, discovers actual baseline/candidate runtime IDs, executes selected tests and an independent full control, and independently verifies the comparison. Both share the resolved gem bundle and built assets; the full control uses a separate database. Initialization and execution use the original guarded Unix socket in CI; no database port is published. No application database is used.
 
 Inspect `trial-source.json`, both inventory receipts, `comparison/plan.json`, selected/full receipts and `comparison/verification.json` in the Actions artifact. A successful reduced qualification requires `PASS_ADVISORY_COMPARISON`, `incremental_qualified: true`, a genuine subset, and no execution-ID, outcome, assertion, skip or exit discrepancies. Both control suites must pass. An unreviewed skip fails verification.
 
@@ -14,7 +14,7 @@ Unknown/shared dependencies, removed runtime IDs/files, unresolved definitions a
 
 ## Local reproduction
 
-Use clean worktrees at exact published commits and explicitly initialized, disposable databases matching each checkout's schema. The harness runs every Rails command through `bash script/run_local_tests.sh`; it never initializes or resets a database itself. Its current execution transport is loopback TCP. Do not supply credentials or remote database URLs.
+Use clean worktrees at exact published commits and explicitly initialized, disposable databases matching each checkout's schema. The harness runs every Rails command through `bash script/run_local_tests.sh`; it never initializes or resets a database itself. Execution accepts only the existing guarded transports: PGHOST=/var/run/postgresql or explicit 127.0.0.1 (the default when unset). Routing overrides are rejected before evidence queries. Do not supply credentials or remote database URLs.
 
 From the candidate checkout:
 
