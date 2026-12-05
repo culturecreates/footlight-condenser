@@ -35,6 +35,51 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'a', text: "Reset filters"
   end
 
+  test "statements default view omits old Event problems from display and batch selection" do
+    old = statements(:startDate)
+    get statements_url, params: { source: old.source_id.to_s }
+
+    assert_response :success
+    assert_select "select[name=event_state] option[value=active][selected]", 1
+    assert_select "a[href='#{statement_path(old)}']", 0
+    assert_select "details.statements-batch-actions input[name=event_state][value=active]", 1
+
+    get statements_url, params: { source: old.source_id.to_s, event_state: "archived" }
+    assert_response :success
+    assert_select "a[href='#{statement_path(old)}']", 1
+    assert_select "details.statements-batch-actions input[name=event_state][value=archived]", 1
+
+    get statements_url, params: { rdf_uri: old.webpage.rdf_uri, source: old.source_id.to_s }
+    assert_response :success
+    assert_select "select[name=event_state] option[value=all][selected]", 1
+    assert_select "a[href='#{statement_path(old)}']", 1
+  end
+
+  test "batch refresh uses the same old Event exclusion as the visible table" do
+    old = statements(:startDate)
+    helper_proxy = mock("archive_filter_refresh_helpers")
+    helper_proxy.expects(:refresh_statement_helper).never
+    StatementsController.any_instance.stubs(:helpers).returns(helper_proxy)
+
+    post batch_update_statements_path, params: {
+      commit: "Refresh all listed", source: old.source_id.to_s, seedurl: old.webpage.website.seedurl
+    }
+    assert_response :redirect
+    assert_match(/Statements refreshed/, flash[:notice].to_s)
+  end
+
+  test "statements show publisher Preview and public RDF Resource separately" do
+    webpage = Webpage.create!(url: "https://example.org/operator-preview", language: "en",
+      rdf_uri: "footlight:operator-preview", rdfs_class: rdfs_classes(:one), website: websites(:one),
+      archive_date: 3.days.from_now)
+    Statement.create!(webpage: webpage, source: sources(:one), cache: "Sample", status: "problem")
+    get statements_url, params: { rdf_uri: webpage.rdf_uri }
+
+    assert_response :success
+    assert_select "a[href='#{webpage.url}']", text: "Preview", count: 1
+    assert_select "a[href='http://kg.footlight.io/resource/operator-preview']", text: "Resource", count: 1
+  end
+
   test "statements index renders batch actions above harmonized table" do
     get statements_url
 
