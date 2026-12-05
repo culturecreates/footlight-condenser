@@ -110,6 +110,9 @@ jobs:
           printf 'CREATE ROLE "%s" WITH LOGIN SUPERUSER;\n' "$owner" |
             docker exec -i footlight-manual-rails-postgres psql -X -v ON_ERROR_STOP=1 -U postgres -p 55433 -d postgres
 
+      - name: Validate the CI report generator
+        run: python3 -m unittest discover -s test/ci -p '*_test.py' -v
+
       - name: Run complete Rails suite with guarded runner
         shell: bash
         run: |
@@ -126,6 +129,10 @@ jobs:
           printf '%s\n' "$result" > tmp/ci/exit-code.txt
           grep -E '^Finished in |[0-9]+ runs, [0-9]+ assertions,|Line Coverage:|Branch Coverage:' tmp/ci/full-rails.log > tmp/ci/summary.txt || true
           exit "$result"
+
+      - name: Create source-pinned Rails report
+        if: always()
+        run: python3 script/ci/rails_run_report.py --ci-dir tmp/ci --github-summary "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test evidence
         if: always()

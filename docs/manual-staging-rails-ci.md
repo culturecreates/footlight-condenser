@@ -41,8 +41,7 @@ separate test obligations. Test output, the exact source SHA and the exit
 code are uploaded as a short-retention GitHub artifact. Expected test counts
 may differ from the 3,440-test PdA QA integration branch.
 
-The manual trial was validated by the successful second Actions run below.
-Merge this change only into `harden-dsl-reliability` after review; no deployment.
+The manual trial was validated and merged into `harden-dsl-reliability` only. Production remains untouched.
 
 ## First trial result and correction
 
@@ -69,3 +68,28 @@ git push origin refs/tags/ci/manual-rails/trial-2
 ## Verified result
 
 [Trial 2 run #47448896037](https://github.com/culturecreates/footlight-condenser/actions/runs/47448896037) executed commit `84ae3c5c21a04750145785a334a9c36be2e1dae7` successfully: **3,377 runs, 21,482 assertions, 0 failures, 0 errors, 1 skip**, with 91.63% line and 74.45% branch coverage. All CI setup and cleanup steps succeeded. The corrected workflow is identical; this documentation update does not change CI execution or Rails code.
+
+## Structured Rails reports (proposed)
+
+A follow-up changeset adds `script/ci/rails_run_report.py`. Each manual Rails
+run writes `tmp/ci/report.json` (machine-readable), `report.md` (human
+summary), and a GitHub job summary. They are included in the existing CI
+artifact. Reports record the exact tested commit, trigger tag, runner exit,
+log SHA-256, test counts, runtime, coverage, and hashes of tracked
+`test/**/*_test.rb` files. This is an inventory of test **files**, not
+test method IDs or proof of subsumption.
+
+A past `report.json` can be downloaded and supplied explicitly for a
+non-blocking inventory comparison:
+
+```bash
+python3 script/ci/rails_run_report.py --ci-dir tmp/ci --previous /path/to/prior/report.json
+```
+
+The output reports added, modified and removed test files without invalidating
+the regression run. It does **not** rebase a baseline, select tests, disable
+checks, or access production/staging databases. By default CI does not
+download previous artifacts and reports no delta if no prior file was given.
+The Rails suite remains authoritative; browser-based and JavaScript tests
+still need separate execution. Unit tests for the report generator run on
+every manually tagged CI job.
