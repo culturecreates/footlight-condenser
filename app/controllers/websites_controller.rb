@@ -708,7 +708,7 @@ class WebsitesController < ApplicationController
         when "webpages_count"
           pages[:total]
         when "event_pages_count"
-          @active_event_page_counts&.fetch(website.id, pages[:by_class].fetch("Event")) || pages[:by_class].fetch("Event")
+          @active_event_page_counts&.fetch(website.id, 0) || pages[:by_class].fetch("Event")
         when "publishable_event_percentage"
           pages[:publishable_event_resource_percentage]
         when "statements_count"
