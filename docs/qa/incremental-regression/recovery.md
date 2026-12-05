@@ -42,3 +42,5 @@ Canonical execution head/reference advanced to 94e9b4b/2f75a25. New runtime disc
 Source 94e9b4b: PASS_ADVISORY_COMPARISON, selected 2398 / 16247 assertions, full 3382 / 21507 assertions, zero failures/errors, one reviewed full skip; no common differences, misses or lost baseline core. See control-94e9b4b-summary.json and archive. Five-fault loop started with Health on separate fresh databases. Local control is not Actions qualification; organization policy remains blocked.
 
 Completed current-source fault health: PASS_FAULT_DETECTION, same 4 failing IDs in selected/full, no missed failures or common differences; source restored and focused control passes. Evidence: fault-health-94e9b4b-evidence.tar.gz.
+
+Completed current-source fault cache: PASS_FAULT_DETECTION, same 3 failing IDs in selected/full, no missed failures or common differences; source restored and focused control passes. Evidence: fault-cache-94e9b4b-evidence.tar.gz.

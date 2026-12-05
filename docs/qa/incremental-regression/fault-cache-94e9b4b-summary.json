@@ -1,0 +1,114 @@
+{
+  "command": [
+    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/script/ci/run_incremental.py",
+    "compare",
+    "--source-sha",
+    "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+    "--base-sha",
+    "2f75a253af361fc0727033308b7598873087be54",
+    "--baseline",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/base-inventory",
+    "--candidate",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/head-inventory",
+    "--db",
+    "footlight_condenser_advisory_cache_reviewed_selected_test",
+    "--full-db",
+    "footlight_condenser_advisory_cache_reviewed_full_test",
+    "--pgport",
+    "55447",
+    "--fault-overlay",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/fault-cache/overlay.json",
+    "--require-reduced",
+    "--output",
+    "/workspace/scratch/bdfe72e18079/condenser-inc-head/tmp/incremental-reviewed/fault-cache/comparison"
+  ],
+  "comparison_receipt": "efce3c10b517e436294752f8cbad767cc6efea29fc77c2855aa2b604b4534d17",
+  "fault": "cache",
+  "restored_exit": 0,
+  "source_restored": true,
+  "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+  "spec": {
+    "after": "if false && filters[:hint].present?",
+    "before": "if filters[:hint].present?",
+    "expected_failure_pattern": "CacheIndexQueryTest#test_",
+    "file": "app/services/distillator/cache_index_query.rb",
+    "restore_test_patterns": [
+      "test/services/distillator/cache_index_query_test.rb"
+    ]
+  },
+  "status": "PASS_FAULT_DETECTION",
+  "comparison": {
+    "base_sha": "2f75a253af361fc0727033308b7598873087be54",
+    "changed_file_test_count": 11,
+    "common_differences": [],
+    "expected_selected_count": 2398,
+    "full_count": 3382,
+    "full_failures": [
+      "Distillator::CacheIndexQueryTest#test_applies_ruby-derived_hint_filtering_before_pagination",
+      "Distillator::CacheIndexQueryTest#test_combines_sql_and_ruby_filtering_before_pagination",
+      "Distillator::CacheIndexQueryTest#test_filters_by_hint_through_sql_without_loading_every_record"
+    ],
+    "full_passed": false,
+    "full_receipt_sha256": "177ddc5e6dc5c5b7ddbbb561f24b6632eb989470bffafaae641f80a65a02eb63",
+    "incremental_qualified": true,
+    "missed_failures": [],
+    "missing_reviewed_ids": [],
+    "new_test_count": 1,
+    "policy_sha256": "336216a8e5087d4c6e0de1485a29a965f68babb2a8a60405da2c6a6e32c4cbec",
+    "problems": [],
+    "removed_runtime_ids": [],
+    "retained_reviewed_count": 2397,
+    "retirement_review_required": false,
+    "reviewed_reference_count": 2397,
+    "scope": "Only the exact source/configuration tested; full CI stays authoritative",
+    "selected_count": 2398,
+    "selected_failures": [
+      "Distillator::CacheIndexQueryTest#test_applies_ruby-derived_hint_filtering_before_pagination",
+      "Distillator::CacheIndexQueryTest#test_combines_sql_and_ruby_filtering_before_pagination",
+      "Distillator::CacheIndexQueryTest#test_filters_by_hint_through_sql_without_loading_every_record"
+    ],
+    "selected_receipt_sha256": "4fdc0aab3573583d68ac19942ce7e5fecba4199318b66bcaadde374d9a2bb7f6",
+    "source_digest": "04a73f84071a3e8c4e857f9b610fa955d450aeb81b066a22f58cba81db61d5ad",
+    "source_sha": "94e9b4b2d4ddfd0d9b5ba02d49ae6a414834a4b5",
+    "status": "PASS_FAULT_DETECTION"
+  },
+  "selected_summary": {
+    "tests": 2398,
+    "assertions": 16247,
+    "exit": 1,
+    "wall_seconds": 157.6741831060001,
+    "outcomes": {
+      "pass": 2395,
+      "failure": 3,
+      "error": 0,
+      "skip": 0
+    }
+  },
+  "full_summary": {
+    "tests": 3382,
+    "assertions": 21507,
+    "exit": 1,
+    "wall_seconds": 234.48654750800006,
+    "outcomes": {
+      "pass": 3378,
+      "failure": 3,
+      "error": 0,
+      "skip": 1
+    }
+  },
+  "restored_summary": {
+    "tests": 13,
+    "assertions": 25,
+    "exit": 0,
+    "wall_seconds": 6.527309076999927,
+    "outcomes": {
+      "pass": 13,
+      "failure": 0,
+      "error": 0,
+      "skip": 0
+    }
+  },
+  "evidence_archive": "fault-cache-94e9b4b-evidence.tar.gz",
+  "evidence_archive_sha256": "d3b2a9f3403d471e0ee49a4c903a2021b97e55303534c0930d60bcb71ca0021e"
+}
