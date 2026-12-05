@@ -222,11 +222,13 @@ jobs:
           ( while sleep 30; do echo "[CI heartbeat] PR53 selected run active"; done ) &
           beat=$!
           trap 'kill "$beat" 2>/dev/null || true' EXIT
+          set +e
           CONDENSER_CLUSTER_SELECTION="$OUT/selection.json" CONDENSER_AUDIT_RESULTS="$OUT/selected-results.json" \
             bash script/run_local_tests.sh --db footlight_condenser_pr53_selected_ci_test --pgport 55433 --reset -- \
             $TESTS test/contracts/hierarchical_selection.rb test/contracts/subsumption_results.rb --seed 20261204 \
             > "$OUT/selected.log" 2>&1
           result=$?
+          set -e
           echo "$result" > "$OUT/selected-exit.txt"
           tail -n 12 "$OUT/selected.log" || true
           kill "$beat" 2>/dev/null || true
