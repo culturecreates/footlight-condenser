@@ -862,7 +862,7 @@ class StatementsController < ApplicationController
   def statement_index_filters(filters)
     normalized = filters.to_h.symbolize_keys
     unless normalized[:event_state].to_s.in?(%w[active archived all])
-      normalized[:event_state] = normalized[:rdf_uri].present? ? "all" : "active"
+      normalized[:event_state] = normalized[:rdf_uri].present? || request.format.json? ? "all" : "active"
     end
     normalized
   end
