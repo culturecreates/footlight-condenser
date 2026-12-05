@@ -49,6 +49,26 @@ class Webpages::PublisherUrlTest < ActiveSupport::TestCase
     assert_not Webpages::PublisherUrl.publisher_url?("http://%")
   end
 
+  test "opaque Webpage URLs never inherit publisher links from a shared RDF identity" do
+    website = site("publisher-urls-opaque")
+    publisher = page(website: website, url: "https://example.org/en/show", rdf_uri: "footlight:shared")
+    opaque = page(website: website, url: "MyString", rdf_uri: publisher.rdf_uri)
+    urn = page(website: website, url: "urn:legacy:page", rdf_uri: publisher.rdf_uri)
+    malformed = page(website: website, url: "http://%", rdf_uri: publisher.rdf_uri)
+
+    urls = Webpages::PublisherUrl.for_pages([opaque, urn, malformed])
+    assert_nil urls[opaque.id]
+    assert_nil urls[urn.id]
+    assert_nil urls[malformed.id]
+
+    assert Webpages::PublisherUrl.rdf_endpoint_url?("http://kg.footlight.io/resource/shared")
+    assert Webpages::PublisherUrl.rdf_endpoint_url?("https://kg.artsdata.ca/resource/K11-11")
+    assert_not Webpages::PublisherUrl.rdf_endpoint_url?("https://kg.footlight.io/sparql")
+    assert_not Webpages::PublisherUrl.rdf_endpoint_url?("https://kg.footlight.io/resource/")
+    assert_not Webpages::PublisherUrl.rdf_endpoint_url?("https://kg.footlight.io.evil.test/resource/shared")
+    assert_not Webpages::PublisherUrl.rdf_endpoint_url?("MyString")
+  end
+
   test "pending ResourceList identities do not authorize inferred counterpart URLs" do
     website = site("publisher-urls-pending")
     page(website: website, url: "https://example.org/en/show", rdf_uri: "footlight:pending")
