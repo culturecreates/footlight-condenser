@@ -93,3 +93,22 @@ download previous artifacts and reports no delta if no prior file was given.
 The Rails suite remains authoritative; browser-based and JavaScript tests
 still need separate execution. Unit tests for the report generator run on
 every manually tagged CI job.
+
+## Reporting trial and log responsiveness
+
+[Manual report trial #47451428130](https://github.com/culturecreates/footlight-condenser/actions/runs/47451428130) passed:
+**3,377 tests, 21,482 assertions, 0 failures, 0 errors, 1 skip** in 254.86 s of Rails runtime.
+The Python report unit tests (10 in the tagged revision), source-pinned report generation
+and artifact upload all passed.
+
+During that run, GitHub Actions displayed an apparent three-minute-plus pause
+following a Sidekiq/Redis INFO line. The preceding successful staging run
+showed the same pattern: Minitest progress dots were displayed together
+at completion, so this is **not proof of a stalled Redis connection**.
+
+Follow-up code removes invalid Python backtick escapes, adds a warning-as-error
+syntax test, and prints a heartbeat every 30 seconds during Rails execution.
+The heartbeat only confirms the job step is active; it is not evidence that a
+particular test is advancing. It does not affect the test runner's captured
+log or result. These follow-up changes require a fresh manual-tagged run
+before merge.
