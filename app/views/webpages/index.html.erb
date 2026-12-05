@@ -36,7 +36,7 @@
        Only complete RDF identity groups are eligible; this action applies to the whole website, not the table filters.</p>
     <%= button_to "Destroy old EVENT webpages (#{count})", delete_archived_event_webpages_websites_path(id: @current_website.id),
       method: :delete, params: { confirm_cleanup: "yes" },
-      data: { confirm: "Delete #{count} archived Event webpages and their Statements for #{@current_website.seedurl}? This cannot be undone." } %>
+      form: { data: { turbo_confirm: "Delete #{count} archived Event webpages and their Statements for #{@current_website.seedurl}? This cannot be undone." } } %>
   </section>
 <% end %>
 
