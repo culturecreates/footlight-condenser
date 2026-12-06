@@ -99,6 +99,25 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "mocked batch selections still skip archived Events without assuming ActiveRecord relations" do
+    old = statements(:startDate)
+    current = statements(:one)
+    assert old.webpage.archived_event?
+    assert_not current.webpage.archived_event?
+
+    StatementsController.any_instance.stubs(:build_query).returns([old, current])
+    helper_proxy = mock("mixed_archive_refresh")
+    helper_proxy.expects(:refresh_statement_helper).with(old).never
+    helper_proxy.expects(:refresh_statement_helper).with(current).once.returns(
+      data: ["ok"], trace: nil, errors: []
+    )
+    StatementsController.any_instance.stubs(:helpers).returns(helper_proxy)
+
+    post batch_update_statements_path, params: { commit: "Refresh all listed", event_state: "all" }
+    assert_redirected_to statements_path
+    assert_match(/Statements refreshed/, flash[:notice].to_s)
+  end
+
   test "Statements JSON retains archived Event evidence for existing API clients" do
     old = statements(:startDate)
     get statements_url(format: :json), params: { source: old.source_id.to_s }
