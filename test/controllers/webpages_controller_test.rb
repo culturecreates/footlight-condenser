@@ -241,6 +241,10 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, active_unpublishable.url
     assert_includes @response.body, place_page.url
     assert_includes @response.body, "Showing 3 matching webpages (old Events hidden by default)."
+    assert_select ".webpage-index-summary p.muted", text: "3 public source URLs · 0 internal entity URIs", count: 1
+    assert_select ".webpage-index-summary p.muted", text: /Events 2 · People 0 · Places 1/, count: 1
+    assert_select ".webpage-index-summary p.muted", text: "Publishable 1 · Not publishable 2", count: 1
+    assert_not_includes response.body, "Total website webpages (including historical records)"
     assert_select "input[name=event_state][value=active]", 1
     assert_select "input[name='scope'][value='all']", 1
     assert_match(%r{href="/webpages\?seedurl=#{website.seedurl}">Show publishable event pages}, @response.body)
@@ -259,6 +263,7 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".webpages-table a[href=?]", old.url, minimum: 1
     [active, unpublishable, place].each { |page| assert_select ".webpages-table a[href=?]", page.url, count: 0 }
     assert_select "input[name=event_state][value=archived]", 1
+    assert_select ".webpage-index-summary p.muted", count: 0
 
     # Existing archive-date drilldowns remain independent of the default history filter.
     get webpages_url, params: { seedurl: website.seedurl, scope: "all", archive_state: "archived" }
