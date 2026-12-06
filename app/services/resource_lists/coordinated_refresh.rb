@@ -208,17 +208,19 @@ module ResourceLists
         row = rows[url]
         # Fail closed, but distinguish a stale row from a persisted probe
         # mismatch. URLs may contain private query parameters: log only a hash.
+        persisted = JSON.parse(JSON.generate(row.result.to_h)) if row
+        observed = JSON.parse(JSON.generate(result.to_h))
         reason = if row.nil?
           "missing"
         elsif row.configuration_digest != @digest
           "configuration_changed"
         elsif !row.current?(@digest)
           "expired_or_invalid_timestamp"
-        elsif row.status != result.status
+        elsif persisted["status"] != observed["status"]
           "status_changed"
-        elsif row.dates != result.dates
+        elsif persisted["dates"] != observed["dates"]
           "dates_changed"
-        elsif JSON.parse(JSON.generate(row.result.to_h)) != JSON.parse(JSON.generate(result.to_h))
+        elsif persisted != observed
           "evidence_changed"
         end
         raise Invalid, "Candidate Date evidence changed or expired (#{reason}; url_sha256=#{Digest::SHA256.hexdigest(url).first(12)})" if reason
