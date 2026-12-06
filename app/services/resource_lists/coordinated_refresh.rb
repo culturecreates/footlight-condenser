@@ -210,12 +210,18 @@ module ResourceLists
         # mismatch. URLs may contain private query parameters: log only a hash.
         persisted = JSON.parse(JSON.generate(row.result.to_h)) if row
         observed = JSON.parse(JSON.generate(result.to_h))
+        checked_at = row&.checked_at
+        now = Time.current
         reason = if row.nil?
           "missing"
         elsif row.configuration_digest != @digest
           "configuration_changed"
-        elsif !row.current?(@digest)
-          "expired_or_invalid_timestamp"
+        elsif checked_at.nil?
+          "missing_timestamp"
+        elsif checked_at > now + 1.second
+          "future_timestamp"
+        elsif checked_at < now - ResourceListDateEvidence::MAX_AGE
+          "expired_timestamp"
         elsif persisted["status"] != observed["status"]
           "status_changed"
         elsif persisted["dates"] != observed["dates"]
