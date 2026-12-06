@@ -94,7 +94,7 @@ class DistillatorRefreshThenExportTest < ActionDispatch::IntegrationTest
     previous_refreshed = title_statement.cache_refreshed
     previous_changed = title_statement.cache_changed
     Statement.create!(
-      cache: "[\"2026-05-10T19:30:00-04:00\"]",
+      cache: [1.month.from_now.iso8601].to_json,
       status: "ok",
       status_origin: "test",
       cache_refreshed: 1.day.ago,
