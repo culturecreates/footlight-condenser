@@ -24,6 +24,13 @@
   <p class="website-debug-id"><%= website_debug_id_label(@website) %></p>
 </section>
 
+<section class="website-show-section" id="website-archived-event-inventory">
+  <p><strong>Archived Event webpages:</strong> <%= number_with_delimiter(@archived_event_webpages_count) %> retained, outside the normal operating horizon.
+  <% if @archived_event_webpages_count.positive? %>
+    <%= link_to "Inspect archived pages", webpages_path(seedurl: @website.seedurl, scope: "all", event_state: "archived") %>
+  <% end %></p>
+</section>
+
 <%= render "health/summary", assessment: @health_assessment, website: @website, webpage: nil %>
 
 <%= render "resource_list_refresh", website: @website, workflow_status: @resource_list_workflow_status %>
@@ -242,7 +249,7 @@
     <% unless @website.coordinated_resource_list_refresh? %>
     <li><%= link_to "Refresh list statements and reconcile discovered URLs", check_for_new_webpages_batch_jobs_path(seedurl: @website.seedurl) %></li>
     <% end %>
-    <li><%= link_to "Refresh all Webpages (all classes, all dates)", refresh_webpages_batch_jobs_path(seedurl: @website.seedurl) %></li>
+    <li><%= link_to "Refresh current Webpages (all classes; archived Events excluded)", refresh_webpages_batch_jobs_path(seedurl: @website.seedurl) %></li>
     <li><%= link_to "Export Events to Artsdata", graphs_website_queue_path(seedurl: @website.seedurl) %></li>
   </ul>
 </details>

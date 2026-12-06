@@ -44,6 +44,11 @@ class WebpagesController < ApplicationController
     return redirect_to(webpages_path(canonical)) if canonical != raw
 
     @filters = index_params[:filters]
+    # Default only the HTML operator view. JSON clients and explicit archive
+    # drilldowns retain their existing complete-inventory semantics.
+    if request.format.html?
+      @filters[:event_state] ||= @filters[:archive_state].to_s == "archived" ? "all" : "active"
+    end
 
     @sort = index_params[:sort]
     @direction = index_params[:direction]
@@ -71,9 +76,12 @@ class WebpagesController < ApplicationController
 
     @webpage_summary = nil
     if website.present?
-      @webpage_summary = Distillator::WebsiteWebpageSummary.for_websites([website.id])[website.id]
+      @webpage_summary = Distillator::WebsiteWebpageSummary.for_websites(
+        [website.id], exclude_old_events: request.format.html?
+      )[website.id]
     end
 
+    @publisher_source_urls = Webpages::PublisherUrl.for_pages(@webpages) if request.format.html?
     @webpage_cache_link_rows = @webpages.each_with_object({}) do |webpage, rows|
       rows[webpage.id] = helpers.webpage_cache_links(webpage)
     end

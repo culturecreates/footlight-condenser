@@ -861,6 +861,11 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     assert_equal [french.rdf_uri], website.webpages.pages_of_publishable_events.distinct.pluck(:rdf_uri)
     assert_empty website.webpages.publishable.where(id: english.id)
 
+    # This test exercises repeated Thorough comparisons, not clock advance.
+    # Pin a time later than all constructed Source/Property timestamps so
+    # mocked refreshes cannot be judged older than their own configuration.
+    travel_to(Time.current + 2.seconds)
+
     [english, french].each do |page|
       list, statements = discovery_list_for(page)
       Distillator::RefreshRunner.expects(:call).with do |args|

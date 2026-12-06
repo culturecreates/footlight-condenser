@@ -47,6 +47,28 @@ class ResourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'th a[href*="sort=rdfs_class_name"]'
   end
 
+  test "Resources HTML omits archived Event identities while JSON preserves the inventory" do
+    website = Website.create!(name: "Resource archive site", seedurl: "resource-archive-site",
+      graph_name: "https://example.org/resource-archive-site", default_language: "en")
+    old = Webpage.create!(website: website, url: "https://example.org/resource-archive/old",
+      rdf_uri: "footlight:resource-archive-old", language: "en", rdfs_class: rdfs_classes(:one),
+      archive_date: 2.days.ago)
+    current = Webpage.create!(website: website, url: "https://example.org/resource-archive/current",
+      rdf_uri: "footlight:resource-archive-current", language: "en", rdfs_class: rdfs_classes(:one),
+      archive_date: 2.days.from_now)
+
+    get website_all_resources_path(seedurl: website.seedurl)
+    assert_response :success
+    assert_select ".resources-table", text: /resource-archive-current/
+    assert_select ".resources-table", text: /resource-archive-old/, count: 0
+
+    get website_all_resources_path(seedurl: website.seedurl, format: :json)
+    assert_response :success
+    assert_includes JSON.parse(response.body).fetch("event").map { |row| row.fetch("uri") }, old.rdf_uri
+    assert Webpage.exists?(old.id)
+    assert Webpage.exists?(current.id)
+  end
+
   test "resources index falls back safely for invalid sort and direction" do
     get website_all_resources_path(seedurl: websites(:one).seedurl, sort: "bogus", direction: "sideways")
 

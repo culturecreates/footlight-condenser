@@ -102,6 +102,11 @@ class ResourcesController < ApplicationController
     @resources["event_type"]    = helpers.get_uris(params[:seedurl], "EventType")
     @resources["resource_list"] = helpers.get_uris(params[:seedurl], "ResourceList")
     @filters = index_params[:filters]
+    # HTML operators see actionable resources by default; JSON retains the
+    # complete legacy resource grouping used by external consumers.
+    if request.format.html?
+      @filters[:event_state] = "active" unless @filters[:event_state].to_s.in?(%w[active all archived])
+    end
     @sort = index_params[:sort]
     @direction = index_params[:direction]
     @pagination = { page: index_params[:page], per_page: index_params[:per_page] }
@@ -225,6 +230,7 @@ class ResourcesController < ApplicationController
             .where(sources: {selected: true})
             .where(status: "updated")
         )
+        .where.not(webpage_id: Webpage.old_event_pages.select(:id))
         .order(:created_at)
         .pluck(:rdf_uri)
         .uniq

@@ -45,6 +45,41 @@ class Distillator::WebsiteWebpageSummaryTest < ActiveSupport::TestCase
     assert_equal 1, summaries.fetch(website_b.id)[:not_publishable]
   end
 
+  test "operational summaries exclude only archived Event pages while full inventories remain unchanged" do
+    website = build_website("summary-archive-horizon")
+    event_class = rdfs_classes(:one)
+    current = create_webpage(website, suffix: "current", url: "https://example.org/current",
+      rdf_uri: "urn:summary:current", rdfs_class: event_class)
+    old_public = create_webpage(website, suffix: "old-public", url: "https://example.org/old",
+      rdf_uri: "urn:summary:old-public", rdfs_class: event_class)
+    old_internal = create_webpage(website, suffix: "old-internal", url: "urn:summary:old",
+      rdf_uri: "urn:summary:old-internal", rdfs_class: event_class)
+    old_place = create_webpage(website, suffix: "old-place", url: "urn:summary:place",
+      rdf_uri: "urn:summary:place", rdfs_class: rdfs_classes(:place))
+    resource_list = RdfsClass.find_or_create_by!(name: "ResourceList")
+    create_webpage(website, suffix: "list", url: "https://example.org/list",
+      rdf_uri: "urn:summary:list", rdfs_class: resource_list)
+
+    create_publishable_statements_for(current)
+    create_publishable_statements_for(old_public)
+    current.update_column(:archive_date, 3.days.from_now)
+    [old_public, old_internal, old_place].each { |page| page.update_column(:archive_date, 3.days.ago) }
+
+    raw = Distillator::WebsiteWebpageSummary.for_websites([website.id]).fetch(website.id)
+    active = Distillator::WebsiteWebpageSummary.for_websites([website.id], exclude_old_events: true).fetch(website.id)
+
+    assert_equal 5, raw[:total]
+    assert_equal 3, active[:total]
+    assert_equal 3, raw[:by_class]["Event"]
+    assert_equal 1, active[:by_class]["Event"]
+    assert_equal 1, active[:by_class]["Place"], "Old non-Event records stay operational"
+    assert_equal 1, active[:by_class]["ResourceList"]
+    assert_equal [3, 2], [raw[:public_urls], active[:public_urls]]
+    assert_equal [2, 1], [raw[:internal_uris], active[:internal_uris]]
+    assert_equal [2, 1], [raw[:publishable], active[:publishable]]
+    assert_equal [3, 2], [raw[:not_publishable], active[:not_publishable]]
+  end
+
   test "language coverage uses each website's event languages and counts each resource once" do
     website = build_website("summary-languages")
     event_class = rdfs_classes(:one)

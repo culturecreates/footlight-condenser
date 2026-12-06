@@ -1,6 +1,6 @@
 module Statements
   class IndexQuery
-    FILTER_KEYS = %i[seedurl rdf_uri prop source cache status manual selected selected_individual].freeze
+    FILTER_KEYS = %i[seedurl rdf_uri prop source cache status manual selected selected_individual event_state].freeze
     DEFAULT_SORT = "id".freeze
     DEFAULT_DIRECTION = "asc".freeze
     DEFAULT_PER_PAGE = 100
@@ -41,6 +41,7 @@ module Statements
       scope = filter_boolean(scope, :manual)
       scope = filter_source_selected(scope)
       scope = filter_boolean(scope, :selected_individual)
+      scope = filter_event_state(scope)
       scope = apply_sort(scope)
       paginate ? scope.paginate(page: page, per_page: per_page) : scope
     end
@@ -72,6 +73,22 @@ module Statements
       return scope unless filters[:selected].present?
 
       scope.joins(:source).where(sources: { selected: ActiveModel::Type::Boolean.new.cast(filters[:selected]) })
+    end
+
+    # One-day grace period; applies only to Event webpages. Other Statement
+    # classes (ResourceLists, Places, etc.) remain visible.
+    def filter_event_state(scope)
+      return scope if filters[:event_state].to_s == "all" || filters[:event_state].blank?
+
+      old_event_ids = Webpage.old_event_pages.select(:id)
+      case filters[:event_state].to_s
+      when "active"
+        scope.where.not(webpage_id: old_event_ids)
+      when "archived"
+        scope.where(webpage_id: old_event_ids)
+      else
+        scope.where.not(webpage_id: old_event_ids)
+      end
     end
 
     def apply_sort(scope)

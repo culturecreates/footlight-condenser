@@ -206,8 +206,37 @@ module ResourceLists
       rows = @website.resource_list_date_evidences.lock.to_a.index_by(&:url)
       @probes.each do |url, result|
         row = rows[url]
-        raise Invalid, "Candidate Date evidence changed or expired" unless row&.current?(@digest) &&
-          JSON.parse(JSON.generate(row.result.to_h)) == JSON.parse(JSON.generate(result.to_h))
+        # Fail closed, but distinguish a stale row from a persisted probe
+        # mismatch. URLs may contain private query parameters: log only a hash.
+        persisted = JSON.parse(JSON.generate(row.result.to_h)) if row
+        observed = JSON.parse(JSON.generate(result.to_h))
+        checked_at = row&.checked_at
+        now = Time.current
+        reason = if row.nil?
+          "missing"
+        elsif row.configuration_digest != @digest
+          "configuration_changed"
+        elsif !row.current?(@digest, at: now)
+          if checked_at.nil?
+            "missing_timestamp"
+          elsif checked_at > now + 1.second
+            "future_timestamp"
+          elsif checked_at < now - ResourceListDateEvidence::MAX_AGE
+            "expired_timestamp"
+          else
+            "expired_or_invalid_timestamp"
+          end
+        elsif persisted["status"] != observed["status"]
+          "status_changed"
+        elsif persisted["dates"] != observed["dates"]
+          "dates_changed"
+        elsif persisted != observed
+          "evidence_changed"
+        end
+        if reason
+          skew = checked_at && (checked_at - now).round(3)
+          raise Invalid, "Candidate Date evidence changed or expired (#{reason}; checked_at_minus_now_s=#{skew}; url_sha256=#{Digest::SHA256.hexdigest(url).first(12)})"
+        end
       end
       @excluded.each do |_url, entry|
         next unless entry[:receipt]

@@ -26,10 +26,11 @@ class BatchJobsController < ApplicationController
   end
 
   # GET /batch_jobs/refresh_webpages?seedurl=
-  # Refresh all webpages of website seedurl past and upcoming
+  # Refresh operational webpages of website seedurl (archive-date Event history excluded)
   def refresh_webpages
     website = Website.where(seedurl: params[:seedurl]).first
-    webpages = website.webpages
+    # 'Refresh all' is an operational action, not a historical audit.
+    webpages = website.webpages.without_old_event_pages
     webpages.each do |wp|
       RefreshWebpageJob.perform_later(wp.id)
     end

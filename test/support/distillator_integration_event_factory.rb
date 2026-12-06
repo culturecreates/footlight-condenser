@@ -12,7 +12,7 @@ module DistillatorIntegrationEventFactory
       url: "https://fixtures.example/#{seedurl}/event",
       rdf_uri: rdf_uri,
       language: "en",
-      archive_date: Time.zone.parse("2026-06-01T00:00:00Z")
+      archive_date: 1.year.from_now
     )
     place_page = Webpage.create!(
       website: website,
@@ -20,7 +20,7 @@ module DistillatorIntegrationEventFactory
       url: "https://fixtures.example/#{seedurl}/place",
       rdf_uri: "#{rdf_uri}-place",
       language: "en",
-      archive_date: Time.zone.parse("2026-06-01T00:00:00Z")
+      archive_date: 1.year.from_now
     )
 
     Source.create!(
@@ -66,7 +66,7 @@ module DistillatorIntegrationEventFactory
       allow_scrape_option_json_post!(title_statement)
     end
 
-    create_support_statement!(website:, webpage: event_page, property: properties(:ten), cache: "[\"2026-05-10T19:30:00-04:00\"]")
+    create_support_statement!(website:, webpage: event_page, property: properties(:ten), cache: [1.month.from_now.iso8601].to_json)
     create_support_statement!(website:, webpage: event_page, property: properties(:location), cache: "[\"Main Hall\",\"Place\",[\"Main Hall\",\"#{rdf_uri}-place\"]]")
 
     [website, event_page, title_statement]

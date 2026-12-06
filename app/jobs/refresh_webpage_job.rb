@@ -53,6 +53,12 @@ class RefreshWebpageJob < ApplicationJob
     end
     scheduled_at = Time.iso8601(schedule_stamp) if schedule_stamp
     webpages.each do |webpage|
+      # Historic Event data is retained but no longer part of routine fetches.
+      # A stale queued job must not refresh or remove it after archiving.
+      if webpage.archived_event?
+        Rails.logger.info(event: "webpage.refresh_skipped", reason: "archived_event", webpage_id: webpage.id)
+        next
+      end
       lease = false
       if webpage.resource_list_refresh_requested_at
         connection = Webpage.connection

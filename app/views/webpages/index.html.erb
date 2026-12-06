@@ -14,8 +14,7 @@
   <% webpages_index_summary_secondary_lines(
        website: @current_website,
        summary: @webpage_summary,
-       filters: @filters,
-       total_count: @website_webpages_total_count
+       filters: @filters
      ).each do |line| %>
     <p class="muted"><%= line %></p>
   <% end %>
@@ -27,6 +26,15 @@
     <% end %>
   </p>
 </div>
+
+<p class="webpage-index-history-shortcut">
+  <% if @filters[:event_state] == "archived" %>
+    <%= link_to "Back to current Webpages", webpages_path({ seedurl: @seedurl.presence, scope: "all" }.compact_blank), class: "operator-editor__button" %>
+    <span class="muted">Archived Event Webpages are retained for inspection, not routine refresh.</span>
+  <% else %>
+    <%= link_to "View archived Event Webpages", webpages_path({ seedurl: @seedurl.presence, scope: "all", event_state: "archived" }.compact_blank), class: "operator-editor__button" %>
+  <% end %>
+</p>
 
 <%= render "shared/tables/table_shell",
            table_key: :webpages,
