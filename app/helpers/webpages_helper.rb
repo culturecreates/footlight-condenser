@@ -98,7 +98,7 @@ module WebpagesHelper
     return [] if filters[:event_state].to_s.in?(%w[all archived])
 
     lines = []
-    lines << "#{summary[:public_urls]} public source URLs · #{summary[:internal_uris]} internal entity URIs"
+    lines << "#{summary[:public_urls]} HTTP(S) URLs · #{summary[:internal_uris]} non-HTTP URIs"
     lines << [
       "Events #{summary[:by_class]['Event']}",
       "People #{summary[:by_class]['Person']}",
@@ -169,8 +169,8 @@ module WebpagesHelper
   def webpages_filter_label(filters)
     return "publishable" if filters[:publishable].to_s == "true"
     return "not publishable" if filters[:publishable].to_s == "false"
-    return "public source URL" if filters[:url_kind].to_s == "public"
-    return "internal entity URI" if filters[:url_kind].to_s == "internal"
+    return "HTTP(S) URL" if filters[:url_kind].to_s == "public"
+    return "non-HTTP URI" if filters[:url_kind].to_s == "internal"
 
     if filters[:rdfs_class_id].present?
       label = RdfsClass.find_by(id: filters[:rdfs_class_id])&.name
