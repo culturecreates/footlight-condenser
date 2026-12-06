@@ -12,7 +12,7 @@ module DistillatorIntegrationEventFactory
       url: "https://fixtures.example/#{seedurl}/event",
       rdf_uri: rdf_uri,
       language: "en",
-      archive_date: Time.zone.parse("2026-06-01T00:00:00Z")
+      archive_date: 1.year.from_now
     )
     place_page = Webpage.create!(
       website: website,
@@ -20,7 +20,7 @@ module DistillatorIntegrationEventFactory
       url: "https://fixtures.example/#{seedurl}/place",
       rdf_uri: "#{rdf_uri}-place",
       language: "en",
-      archive_date: Time.zone.parse("2026-06-01T00:00:00Z")
+      archive_date: 1.year.from_now
     )
 
     Source.create!(
