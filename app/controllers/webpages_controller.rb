@@ -76,7 +76,9 @@ class WebpagesController < ApplicationController
 
     @webpage_summary = nil
     if website.present?
-      @webpage_summary = Distillator::WebsiteWebpageSummary.for_websites([website.id])[website.id]
+      @webpage_summary = Distillator::WebsiteWebpageSummary.for_websites(
+        [website.id], exclude_old_events: request.format.html?
+      )[website.id]
     end
 
     @publisher_source_urls = Webpages::PublisherUrl.for_pages(@webpages) if request.format.html?
