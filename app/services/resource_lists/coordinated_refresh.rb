@@ -206,8 +206,22 @@ module ResourceLists
       rows = @website.resource_list_date_evidences.lock.to_a.index_by(&:url)
       @probes.each do |url, result|
         row = rows[url]
-        raise Invalid, "Candidate Date evidence changed or expired" unless row&.current?(@digest) &&
-          JSON.parse(JSON.generate(row.result.to_h)) == JSON.parse(JSON.generate(result.to_h))
+        # Fail closed, but distinguish a stale row from a persisted probe
+        # mismatch. URLs may contain private query parameters: log only a hash.
+        reason = if row.nil?
+          "missing"
+        elsif row.configuration_digest != @digest
+          "configuration_changed"
+        elsif !row.current?(@digest)
+          "expired_or_invalid_timestamp"
+        elsif row.status != result.status
+          "status_changed"
+        elsif row.dates != result.dates
+          "dates_changed"
+        elsif JSON.parse(JSON.generate(row.result.to_h)) != JSON.parse(JSON.generate(result.to_h))
+          "evidence_changed"
+        end
+        raise Invalid, "Candidate Date evidence changed or expired (#{reason}; url_sha256=#{Digest::SHA256.hexdigest(url).first(12)})" if reason
       end
       @excluded.each do |_url, entry|
         next unless entry[:receipt]
