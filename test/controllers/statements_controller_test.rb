@@ -114,7 +114,7 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     StatementsController.any_instance.stubs(:helpers).returns(helper_proxy)
 
     post batch_update_statements_path, params: { commit: "Refresh all listed", event_state: "all" }
-    assert_redirected_to statements_path
+    assert_redirected_to statements_path(event_state: "all")
     assert_match(/Statements refreshed/, flash[:notice].to_s)
   end
 
