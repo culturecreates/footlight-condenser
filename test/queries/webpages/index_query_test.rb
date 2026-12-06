@@ -218,6 +218,40 @@ class Webpages::IndexQueryTest < ActiveSupport::TestCase
     ].sort, records.map(&:id).sort
   end
 
+  test "operator Event-history modes hide only old Events with one-day grace" do
+    recent_archived = Webpage.create!(
+      url: "https://example.org/recently-archived-event",
+      rdf_uri: "footlight:recent-archived-query",
+      rdfs_class: @event_class, website: @website_one, language: "en",
+      archive_date: 12.hours.ago
+    )
+    older_place = Webpage.create!(
+      url: "https://example.org/historical-place",
+      rdf_uri: "footlight:older-place-query",
+      rdfs_class: @place_class, website: @website_one, language: "en",
+      archive_date: 4.days.ago
+    )
+    base = { website_id: @website_one.id, scope: "all" }
+    lookup = ->(state) { Webpages::IndexQuery.scope(filters: base.merge(event_state: state)).pluck(:id) }
+
+    active = lookup.call("active")
+    assert_includes active, @active_publishable_event.id
+    assert_not_includes active, recent_archived.id
+    assert_includes active, older_place.id
+    assert_includes active, @other_page.id
+    assert_not_includes active, @archived_publishable_event.id
+    assert_not_includes active, @website_two_publishable_event.id
+
+    assert_includes lookup.call("all"), @archived_publishable_event.id
+    assert_equal [@archived_publishable_event.id, recent_archived.id].sort, lookup.call("archived").sort
+  end
+
+  test "requesting old Events automatically widens a publishable-only scope" do
+    filters = Webpages::IndexQuery.normalize_filters(filters: { event_state: "archived" }, website: @website_one)
+    assert_equal "all", filters[:scope]
+    assert_equal "archived", filters[:event_state]
+  end
+
   test "paginate false returns all matching rows" do
     30.times do |index|
       webpage = Webpage.create!(

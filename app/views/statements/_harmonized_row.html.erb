@@ -27,14 +27,19 @@
   <td class="statement-list-secondary"><%= statement.updated_at %></td>
   <td class="statement-list-actions">
     <div class="statement-list-links">
-      <%= render "shared/source_page_view_link", webpage: statement.webpage, label: "View" %>
+      <%= render "shared/source_page_view_link", webpage: statement.webpage, label: "Preview", direct_link: true %>
+      <% if (resource_url = public_resource_url(statement.webpage.rdf_uri)) %>
+        <%= link_to "Resource", resource_url, target: "_blank", rel: "noopener noreferrer" %>
+      <% end %>
       <%= link_to "Show", statement %>
       <%= link_to "Edit", edit_statement_path(statement) %>
     </div>
     <details>
       <summary>More actions</summary>
       <%= link_to "Report", source_reports_path(source_id: statement.source) %>
-      <%= link_to "Destroy", statement, method: :delete, data: { confirm: "Are you sure?" } %>
+      <% unless statement.webpage.archived_event? %>
+        <%= link_to "Destroy", statement, method: :delete, data: { confirm: "Are you sure?" } %>
+      <% end %>
     </details>
   </td>
 </tr>

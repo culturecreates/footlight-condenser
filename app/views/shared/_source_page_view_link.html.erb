@@ -1,8 +1,15 @@
-<% if external_http_url?(webpage.url) %>
-  <%= webpage_url_link webpage.url, label: label,
-        class: local_assigns[:css_class],
-        title: webpage.url,
-        data: { source_page_view: local_assigns.fetch(:preview_on_click, true) ? "preview" : "hover" } %>
+<% publisher_url = if defined?(@publisher_source_urls) && @publisher_source_urls
+     @publisher_source_urls[webpage.id]
+   else
+     Webpages::PublisherUrl.for_pages([webpage])[webpage.id]
+   end %>
+<% if publisher_url.present? %>
+  <% if local_assigns[:direct_link] %>
+    <%= webpage_url_link publisher_url, label: label, class: local_assigns[:css_class], title: publisher_url %>
+  <% else %>
+    <%= webpage_url_link publisher_url, label: label, class: local_assigns[:css_class], title: publisher_url,
+          data: { source_page_view: local_assigns.fetch(:preview_on_click, true) ? "preview" : "hover" } %>
+  <% end %>
 <% elsif local_assigns[:show_unlinked] %>
   <%= label %>
 <% end %>

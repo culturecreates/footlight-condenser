@@ -51,6 +51,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_health_path(@site)
     assert_response :success
     assert_select "a[href='#{website_health_path(@site)}']", count: 0
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
     assert_select "#website-health a[href='#{statements}']", count: 0
     assert_select "#health-findings a[href='#{statements}']", count: 1
     assert_select "#website-health .health-hazard", count: 0
@@ -59,6 +60,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_path(@site)
     assert_response :success
     assert_select "#website-health a[href='#{website_health_path(@site)}']", count: 1
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location'] a[href='#{statements}']", count: 1
 
     get webpage_health_path(@page)
     assert_response :success
@@ -66,6 +68,21 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get webpage_path(@page)
     assert_response :success
     assert_select "#event-health a[href='#{webpage_health_path(@page)}']", count: 1
+  end
+
+  test "operational Statement drill-down remains on the website overview only" do
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    statements = statements_path(seedurl: @site.seedurl)
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 1
+
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
+    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 0
+    assert_select "#health-findings a[href='#{statements}']", count: 1
   end
 
   test "site and Event entry points expose the same five definitions with explicit scopes" do

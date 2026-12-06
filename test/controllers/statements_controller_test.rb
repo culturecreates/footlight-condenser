@@ -35,6 +35,153 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'a', text: "Reset filters"
   end
 
+  test "statements default view omits old Event problems from display and batch selection" do
+    old = statements(:startDate)
+    get statements_url, params: { source: old.source_id.to_s }
+
+    assert_response :success
+    assert_select "select[name=event_state]", 0
+    assert_select ".statements-table tbody tr td:first-child a[href=?]", statement_path(old), count: 0
+    assert_select "details.statements-batch-actions input[name=event_state][value=active]", 1
+
+    get statements_url, params: { source: old.source_id.to_s, event_state: "archived" }
+    assert_response :success
+    assert_select ".statements-table tbody tr td:first-child a[href=?]", statement_path(old), count: 1
+    assert_select "details.statements-batch-actions", 0
+    assert_select "p.operator-note", text: /Archived Event Statements are retained/
+
+    get statements_url, params: { rdf_uri: old.webpage.rdf_uri, source: old.source_id.to_s }
+    assert_response :success
+    assert_select "select[name=event_state]", 0
+    assert_select ".statements-table tbody tr td:first-child a[href=?]", statement_path(old), count: 1
+  end
+
+  test "batch refresh uses the same old Event exclusion as the visible table" do
+    old = statements(:startDate)
+    helper_proxy = mock("archive_filter_refresh_helpers")
+    helper_proxy.expects(:refresh_statement_helper).never
+    StatementsController.any_instance.stubs(:helpers).returns(helper_proxy)
+
+    post batch_update_statements_path, params: {
+      commit: "Refresh all listed", source: old.source_id.to_s, seedurl: old.webpage.website.seedurl
+    }
+    assert_response :redirect
+    assert_match(/Statements refreshed/, flash[:notice].to_s)
+  end
+
+  test "explicitly opening archived Event Statements cannot refresh them" do
+    old = statements(:startDate)
+    assert old.webpage.archived_event?
+
+    get statement_url(old)
+    assert_response :success
+    assert_select ".statement-show-primary-actions form[action=?]", refresh_statement_path(old), count: 0
+    assert_select ".statement-show-primary-actions", text: /Archived Event — read only/
+
+    patch refresh_statement_path(old)
+    assert_response :conflict
+    patch refresh_webpage_statements_path(url: old.webpage.url, website_id: old.webpage.website_id)
+    assert_response :conflict
+  end
+
+  test "explicit historical batch filters never refresh archived Event Statements" do
+    old = statements(:startDate)
+    helper_proxy = mock("old_statement_refresh_blocker")
+    helper_proxy.expects(:refresh_statement_helper).never
+    StatementsController.any_instance.stubs(:helpers).returns(helper_proxy)
+
+    %w[all archived].each do |mode|
+      post batch_update_statements_path, params: {
+        commit: "Refresh all listed", event_state: mode, source: old.source_id.to_s,
+        seedurl: old.webpage.website.seedurl, rdf_uri: old.webpage.rdf_uri
+      }
+      assert_response :redirect
+    end
+  end
+
+  test "mocked batch selections still skip archived Events without assuming ActiveRecord relations" do
+    old = statements(:startDate)
+    current = statements(:one)
+    assert old.webpage.archived_event?
+    assert_not current.webpage.archived_event?
+
+    StatementsController.any_instance.stubs(:build_query).returns([old, current])
+    helper_proxy = mock("mixed_archive_refresh")
+    helper_proxy.expects(:refresh_statement_helper).with(old).never
+    helper_proxy.expects(:refresh_statement_helper).with(current).once.returns(
+      data: ["ok"], trace: nil, errors: []
+    )
+    StatementsController.any_instance.stubs(:helpers).returns(helper_proxy)
+
+    post batch_update_statements_path, params: { commit: "Refresh all listed", event_state: "all" }
+    assert_redirected_to statements_path(event_state: "all")
+    assert_match(/Statements refreshed/, flash[:notice].to_s)
+  end
+
+  test "Statements JSON retains archived Event evidence for existing API clients" do
+    old = statements(:startDate)
+    get statements_url(format: :json), params: { source: old.source_id.to_s }
+    assert_response :success
+    assert_includes JSON.parse(response.body).map { |row| row.fetch("id") }, old.id
+  end
+
+  test "RDF refresh refuses an identity containing only archived Event Webpages" do
+    website = Website.create!(name: "Archived RDF refresh site", seedurl: "archived-rdf-refresh",
+      graph_name: "https://example.org/archived-rdf-refresh", default_language: "en")
+    old = Webpage.create!(website: website, url: "https://example.org/archived-rdf-refresh/old",
+      rdf_uri: "footlight:archived-rdf-refresh", language: "en", rdfs_class: rdfs_classes(:one),
+      archive_date: 2.days.ago)
+    StatementsController.any_instance.expects(:refresh_webpage_statements).never
+
+    patch refresh_rdf_uri_statements_path(format: :json), params: { rdf_uri: old.rdf_uri }
+    assert_response :conflict
+    assert Webpage.exists?(old.id)
+  end
+
+  test "statements show publisher Preview and public RDF Resource separately" do
+    webpage = Webpage.create!(url: "https://example.org/operator-preview", language: "en",
+      rdf_uri: "footlight:operator-preview", rdfs_class: rdfs_classes(:one), website: websites(:one),
+      archive_date: 3.days.from_now)
+    Statement.create!(webpage: webpage, source: sources(:one), cache: "Sample", status: "problem")
+    get statements_url, params: { rdf_uri: webpage.rdf_uri }
+
+    assert_response :success
+    assert_select "a[href='#{webpage.url}']", text: "Preview", count: 1
+    assert_select "a[href='http://kg.footlight.io/resource/operator-preview']", text: "Resource", count: 1
+  end
+
+  test "RDF-backed Statement resolves publisher Preview from same website and language" do
+    site = websites(:one)
+    identity = "footlight:operator-source-counterpart"
+    source = Webpage.create!(url: "https://placedesarts.com/en/operator-source-counterpart",
+      language: "en", rdf_uri: identity, rdfs_class: rdfs_classes(:one), website: site)
+    internal = Webpage.create!(url: "http://kg.footlight.io/resource/operator-source-counterpart",
+      language: "en", rdf_uri: identity, rdfs_class: rdfs_classes(:one), website: site)
+    Statement.create!(webpage: internal, source: sources(:one), cache: "Extracted", status: "ok")
+
+    get statements_url, params: { rdf_uri: identity }
+    assert_response :success
+    assert_select ".statements-table a[href=?][target='_blank']", source.url, text: "Preview", count: 1
+    assert_select ".statements-table a[href=?]", internal.url, text: "Preview", count: 0
+    assert_select ".statements-table a[data-source-page-view]", count: 0
+    assert_select ".statements-table a[href=?][target='_blank']",
+      "http://kg.footlight.io/resource/operator-source-counterpart", text: "Resource", count: 1
+    assert_select "#source-page-preview", count: 0
+  end
+
+  test "RDF-only Statement offers Resource but no misleading Preview" do
+    internal = Webpage.create!(url: "http://kg.footlight.io/resource/operator-only-rdf",
+      language: "fr", rdf_uri: "footlight:operator-only-rdf",
+      rdfs_class: rdfs_classes(:one), website: websites(:one))
+    Statement.create!(webpage: internal, source: sources(:one), cache: "RDF only", status: "ok")
+
+    get statements_url, params: { rdf_uri: internal.rdf_uri }
+    assert_response :success
+    assert_select ".statements-table a", text: "Preview", count: 0
+    assert_select ".statements-table a[href=?]",
+      "http://kg.footlight.io/resource/operator-only-rdf", text: "Resource", count: 1
+  end
+
   test "statements index renders batch actions above harmonized table" do
     get statements_url
 
@@ -519,11 +666,18 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "webpage preview uses one unloaded frame and direct source links on list, detail, and edit" do
+  test "Statements Preview is a direct publisher link without an iframe overlay" do
     statement = statements(:six)
     url = statement.webpage.url
 
-    [statements_path, statement_path(statement), edit_statement_path(statement)].each do |path|
+    get statements_path
+    assert_response :success
+    assert_select ".statements-table a[href=?][target='_blank']", url, text: "Preview", count: 1
+    assert_select ".statements-table a[data-source-page-view]", count: 0
+    assert_select "#source-page-preview", count: 0
+
+    # Detail and edit retain their existing explicitly requested preview behavior.
+    [statement_path(statement), edit_statement_path(statement)].each do |path|
       get path
       assert_response :success
       assert_select "a[data-source-page-view=preview][href=?][target='_blank']", url, count: 1

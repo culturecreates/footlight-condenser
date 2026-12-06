@@ -28,7 +28,10 @@
           <li class="health-operational-issue health-traffic--<%= issue[:state] %>" data-health-issue="<%= issue[:code] %>">
             <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
             <%= issue[:summary] %>
-            <%= link_to "Inspect", issue[:path] %>
+            <%# The detail page already links to its next diagnostic below the summary. %>
+            <% unless detail_view && issue[:path] == assessment.dig(:next_diagnostic, :path) %>
+              <%= link_to "Inspect", issue[:path] %>
+            <% end %>
           </li>
         <% end %>
       </ol>

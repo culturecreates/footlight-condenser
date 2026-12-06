@@ -5,6 +5,10 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
   self.fixture_table_names = []
 
   setup do
+    # Keep independent Date-evidence writes and the final in-transaction
+    # admission check on the same clock. Expiry/retry boundaries are exercised
+    # through explicit checked_at/retry_at fixture values, not elapsed wall time.
+    freeze_time
     @original_queue_adapter = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test
     @website = Website.create!(name: "Sitemap calendar", seedurl: "sitemap-calendar", default_language: "fr",

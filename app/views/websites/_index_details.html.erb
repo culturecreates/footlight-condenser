@@ -30,8 +30,9 @@
           <% end %>
         <% end %>
         <dt>Individual event pages</dt>
-        <dd><%= link_to "#{pages[:publishable]}/#{event_count} publishable", website_publishable_event_pages_path(website) %>
-          · <%= number_to_percentage(pages[:publishable_event_page_percentage], precision: 1, strip_insignificant_zeros: true) %></dd>
+        <% active_publishable = @active_publishable_event_page_counts.fetch(website.id, 0) %>
+        <dd><%= link_to "#{active_publishable}/#{event_count} publishable", website_publishable_event_pages_path(website) %>
+          · <%= event_count.positive? ? number_to_percentage(active_publishable * 100.0 / event_count, precision: 1, strip_insignificant_zeros: true) : "—" %></dd>
       </dl>
     <% end %>
     <%= website_webpage_summary_cell(website, pages) %>
