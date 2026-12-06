@@ -91,14 +91,13 @@ module WebpagesHelper
     "Showing #{visible_count} #{page_label} for this website."
   end
 
-  def webpages_index_summary_secondary_lines(website:, summary:, filters:, total_count:)
+  def webpages_index_summary_secondary_lines(website:, summary:, filters:)
     return [] unless website.present? && summary.present?
+    # Historical views are for targeted inspection, not routine inventory
+    # statistics. The Website detail page carries the retained archive count.
+    return [] if filters[:event_state].to_s.in?(%w[all archived])
 
     lines = []
-    if webpages_all_scope?(filters) || webpages_filter_active?(filters)
-      lines << "Total website webpages (including historical records): #{total_count}."
-    end
-
     lines << "#{summary[:public_urls]} public source URLs · #{summary[:internal_uris]} internal entity URIs"
     lines << [
       "Events #{summary[:by_class]['Event']}",
