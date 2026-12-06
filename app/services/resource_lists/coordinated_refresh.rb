@@ -233,7 +233,10 @@ module ResourceLists
         elsif persisted != observed
           "evidence_changed"
         end
-        raise Invalid, "Candidate Date evidence changed or expired (#{reason}; url_sha256=#{Digest::SHA256.hexdigest(url).first(12)})" if reason
+        if reason
+          skew = checked_at && (checked_at - now).round(3)
+          raise Invalid, "Candidate Date evidence changed or expired (#{reason}; checked_at_minus_now_s=#{skew}; url_sha256=#{Digest::SHA256.hexdigest(url).first(12)})"
+        end
       end
       @excluded.each do |_url, entry|
         next unless entry[:receipt]
