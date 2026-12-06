@@ -422,6 +422,9 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
       seedurl: "active-cache-index",
       url: "http://example.com/active-cache-index"
     )
+    # This test checks cache-link rendering on an operational page, not the
+    # archive-only view. Its shared fixture otherwise has a past archive date.
+    webpage.update!(archive_date: 2.days.from_now)
 
     get webpages_url, params: { seedurl: website.seedurl, scope: "all" }
     assert_response :success
