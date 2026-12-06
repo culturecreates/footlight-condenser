@@ -243,7 +243,7 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, "Showing 3 matching webpages (old Events hidden by default)."
     assert_select ".webpage-index-summary p.muted", text: "3 HTTP(S) URLs · 0 non-HTTP URIs", count: 1
     assert_select ".webpage-index-summary p.muted", text: /Events 2 · People 0 · Places 1/, count: 1
-    assert_select ".webpage-index-summary p.muted", text: "Publishable 1 · Not publishable 2", count: 1
+    assert_select ".webpage-index-summary p.muted", text: "Event publishing: 1 publishable · 1 not publishable", count: 1
     assert_not_includes response.body, "Total website webpages (including historical records)"
     assert_select "input[name=event_state][value=active]", 1
     assert_select "input[name='scope'][value='all']", 1
