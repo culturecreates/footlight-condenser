@@ -2,7 +2,7 @@ require "will_paginate/collection"
 
 module Resources
   class IndexQuery
-    FILTER_KEYS = %i[seedurl term].freeze
+    FILTER_KEYS = %i[seedurl term event_state].freeze
     DEFAULT_SORT = "rdf_uri".freeze
     DEFAULT_DIRECTION = "asc".freeze
     DEFAULT_PER_PAGE = 25
@@ -43,6 +43,13 @@ module Resources
 
     def webpage_scope
       scope = Webpage.joins(:website, :rdfs_class).includes(:rdfs_class).where(websites: { seedurl: filters[:seedurl] })
+      # Filter before DISTINCT ON so an RDF identity remains visible when its
+      # current Event page is accompanied by a historical language/page.
+      scope = case filters[:event_state].to_s
+              when "active" then scope.without_old_event_pages
+              when "archived" then scope.where(id: Webpage.old_event_pages.select(:id))
+              else scope
+              end
       scope.select("DISTINCT ON (webpages.rdf_uri) webpages.*").order("webpages.rdf_uri ASC, webpages.archive_date DESC")
     end
 

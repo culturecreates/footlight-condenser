@@ -1,12 +1,70 @@
 <% latest = HealthDiagnosticRun.for_scope(website, webpage).order(id: :desc).first %>
 <% completed = HealthDiagnosticRun.for_scope(website, webpage).where(status: "completed").order(id: :desc).first %>
+<% detail_view = local_assigns.fetch(:detail_view, false) %>
 <section class="website-show-section health-summary" id="<%= webpage ? 'event-health' : 'website-health' %>" aria-label="<%= webpage ? 'Event health' : 'Website health' %>">
   <h2><%= webpage ? "Event health" : "Website Health" %></h2>
-  <p><%= webpage ? "This Event and its known language representations; not a site-wide verdict." : "Site-wide collection-to-delivery evidence; Event and Statement findings contribute to this assessment." %></p>
-  <% if (hazard = assessment[:findings].first) %>
+  <% traffic = health_traffic_state(assessment) %>
+  <p class="health-traffic-headline health-traffic--<%= traffic %>" role="status">
+    <strong><%= {"good" => "No material problem detected in inspected saved data",
+      "neutral" => "Insufficient saved evidence for a health verdict",
+      "caution" => "Refresh or review recommended",
+      "danger" => "Recorded serious problems need attention"}.fetch(traffic) %></strong>
+    <span>Existence, validity and freshness are assessed separately. This does not certify the live publisher or Artsdata delivery.</span>
+  </p>
+  <% if webpage %><p>This Event and its known language representations; not a site-wide verdict.</p><% end %>
+  <div class="health-traffic-items" aria-label="Independent existence, validity and freshness checks">
+    <% health_traffic_items(assessment).each do |item| %>
+      <div class="health-traffic-item health-traffic--<%= item[:state] %>" data-health-signal="<%= item[:title].split.first.downcase %>">
+        <strong><%= item[:title] %></strong>
+        <span><%= item[:detail] %></span>
+      </div>
+    <% end %>
+  </div>
+  <% if Array(assessment[:operational_issues]).any? %>
+    <section class="health-operational-issues" aria-label="Operational issues by impact">
+      <h3>Operational attention — highest site impact first</h3>
+      <ol>
+        <% assessment[:operational_issues].each do |issue| %>
+          <li class="health-operational-issue health-traffic--<%= issue[:state] %>" data-health-issue="<%= issue[:code] %>">
+            <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
+            <%= issue[:summary] %>
+            <%# The detail page already links to its next diagnostic below the summary. %>
+            <% unless detail_view && issue[:path] == assessment.dig(:next_diagnostic, :path) %>
+              <%= link_to "Inspect", issue[:path] %>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
+  <% if !webpage && (cleanup = Health::HistoricalCleanup.call(website: website)) %>
+    <section class="health-traffic-item health-traffic--<%= cleanup[:state] %>" id="historical-cleanup-status" aria-label="Historical cleanup status">
+      <strong>Historical cleanup · <%= cleanup[:headline] %></strong>
+      <span><%= cleanup[:detail] %></span>
+      <span>Latest import excluded <strong><%= cleanup[:excluded_from_latest_import] %></strong> confirmed-past source URLs;
+        backlog checks archived <strong><%= cleanup[:archived_since_import] %></strong> pages since that import;
+        <strong><%= cleanup[:confirmed_receipts] %></strong> past-event exclusion receipts are retained.
+        <% unless cleanup[:remaining_eligible].nil? %>
+          <%= cleanup[:remaining_eligible] %> pages were still eligible after the last batch; this is not the total unresolved historical inventory.
+        <% end %>
+      </span>
+      <% if cleanup[:state] == "caution" %>
+        <%= link_to "Inspect Event discovery", website_path(website, anchor: "resource-list-refresh") %>
+      <% end %>
+    </section>
+  <% end %>
+  <% paired = assessment.dig(:dimensions, "consistency", :metrics, :bilingual_current_identities_paired) %>
+  <% if paired.to_i.positive? %>
+    <p class="health-evidence">Saved EN/FR identities linked: <strong><%= paired %></strong> current pairs.
+      Independent Date parity is a separate verification.</p>
+  <% end %>
+  <% if !detail_view && (hazard = assessment[:findings].first) %>
     <p class="health-hazard health-hazard--<%= hazard[:sign] %>"><strong><%= health_state_label(hazard[:sign]) %>:</strong> <%= hazard[:reason] %>
       <% if hazard[:denominator] %><span>(<%= hazard[:affected] %>/<%= hazard[:denominator] %> <%= hazard[:unit] %>)</span><% end %></p>
   <% end %>
+  <details class="health-evidence-details">
+    <summary>Five-dimensional evidence, uncertainty and diagnostic details</summary>
+    <p>Unverified means required independent evidence is absent. It is not a detected failure.</p>
   <table class="health-dimensions">
     <thead><tr><th>Dimension</th><th>Evidence state</th><th>Finding</th></tr></thead>
     <tbody>
@@ -15,18 +73,21 @@
       <% end %>
     </tbody>
   </table>
+  </details>
   <% cohorts = assessment[:cohorts] %>
-  <p><%= cohorts[:current_resolved_events] || "Unknown" %> assessed current distinct Events ·
-    <%= cohorts[:confirmed_historical_resources] || "Unknown" %> confirmed historical Events + <%= cohorts[:confirmed_historical_candidate_pages] || "Unknown" %> historical candidate pages ·
-    <%= cohorts[:temporally_unresolved_resources] || "Unknown" %> with unresolved time ·
-    <%= cohorts[:pending_identity_pages] || "Unknown" %> pages with unresolved identity.
-    These populations can overlap where a currently listed Event has unknown Dates.</p>
-  <p class="health-evidence">Last source capture: <%= assessment.dig(:dimensions, "freshness", :metrics, :inventory_observed_at) || "Unverified" %>.
-    Assessment calculated <time datetime="<%= assessment[:as_of] %>"><%= assessment[:as_of] %></time> ·
-    Confidence: <%= assessment[:confidence][:inspected_webpages] || "Unknown" %>/<%= assessment[:confidence][:scope_webpages] || "Unknown" %> scope webpages inspected.
-    Unverified does not mean incorrect or healthy. Live accuracy and Artsdata delivery are not proved by this audit.</p>
-  <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %> ·
-    <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %></p>
+  <p class="health-evidence"><%= cohorts[:current_resolved_events] || "Unknown" %> current resolved Events in the saved cohort ·
+    <%= cohorts[:pending_identity_pages] || "Unknown" %> pending identity pages.
+    <% if cohorts[:temporally_unresolved_resources].to_i.positive? %>
+      <%= cohorts[:temporally_unresolved_resources] %> additional or overlapping identities have unresolved time (not necessarily a current Event).
+    <% end %>
+    <span class="health-detail-hint">Historical and cohort details are available in the evidence report.</span></p>
+  <p class="health-evidence">Saved scope inspected: <%= assessment.dig(:confidence, :inspected_webpages) || "Unknown" %>/<%= assessment.dig(:confidence, :scope_webpages) || "Unknown" %> webpages.
+    Assessment calculated <time datetime="<%= assessment[:as_of] %>"><%= assessment[:as_of] %></time>.
+    These are saved webpage counts, not a source catalogue completeness percentage.</p>
+  <% unless detail_view %>
+    <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %> ·
+      <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %></p>
+  <% end %>
   <% action_label = latest&.status == "running" ? "Check worker and retry if interrupted" : latest&.status == "queued" ? "Retry queued diagnostic" : "Run saved-evidence diagnostic" %>
   <%= button_to action_label, health_path_for(website, webpage), method: :post %>
   <p>No network requests, Statement refresh, identity changes, repair or publication.</p>

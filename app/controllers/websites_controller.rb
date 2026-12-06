@@ -13,16 +13,28 @@ class WebsitesController < ApplicationController
   def refresh_resource_lists
     return redirect_to edit_website_path(@website), alert: "Enable automatic pairing or past-event handling in Website settings first.", status: :see_other unless
       @website.coordinated_resource_list_refresh?
-    previous_run_id = @website.resource_list_refresh_runs.maximum(:id) || 0
     CoordinatedResourceListRefreshJob.perform_later(@website.id)
-    redirect_to check_pairing_website_path(@website, follow_after: previous_run_id),
-      notice: "ResourceList collection and Event import queued. This report follows the new run.", status: :see_other
+    # Discovery, optional historical exclusion and optional pairing run from
+    # this same queue. Operators return to Website status; pairing audits are
+    # exception drill-downs, not mandatory approval screens.
+    redirect_to website_path(@website, anchor: "resource-list-refresh"),
+      notice: "Event discovery queued. Enabled historical exclusion and pairing run automatically; inspect recorded issues only if needed.", status: :see_other
   end
 
   def retry_resource_list_exclusion
     exclusion = @website.resource_list_exclusions.find(params[:exclusion_id])
-    exclusion.update!(retry_at: Time.current)
-    @website.resource_list_date_evidences.where(url: exclusion.url).delete_all
+    @website.with_lock do
+      exclusion.update!(retry_at: Time.current)
+      @website.resource_list_date_evidences.where(url: exclusion.url).delete_all
+      # Bypass the independent backlog cooldown for this explicitly requested
+      # retry; ordinary discovery cannot probe URLs absent from its XML source.
+      if exclusion.reason == "past_event"
+        page_ids = @website.webpages.event_pages.where(url: exclusion.url).select(:id)
+        @website.resource_list_historical_checks.where(webpage_id: page_ids).each do |check|
+          check.update!(evidence: check.evidence.to_h.merge("retry_requested_at" => Time.current.iso8601(6)))
+        end
+      end
+    end
     CoordinatedResourceListRefreshJob.perform_later(@website.id)
     redirect_to website_path(@website), notice: "The excluded page will be checked again during refresh.", status: :see_other
   end
@@ -378,11 +390,15 @@ class WebsitesController < ApplicationController
     end
     @rollout_counts = Website.group(:distillator_mode).count
 
-    @total_statements = Statement.all.count
+    # Dashboard attention and activity summarize operational Statements, not
+    # archived Event history; JSON totals retain their prior inventory meaning.
+    dashboard_statements = Statement.joins(webpage: :website)
+    dashboard_statements = dashboard_statements.where.not(webpage_id: Webpage.old_event_pages.select(:id)) if html_dashboard
+    @total_statements = html_dashboard ? dashboard_statements.count : Statement.count
 
-    @statements_grouped = Statement.joins(webpage: :website).group(:seedurl).count
-    @statements_refreshed_24hr = Statement.joins(webpage: :website).where(cache_refreshed: [(Time.zone.now - 24.hours)..(Time.zone.now)]).group(:seedurl).count
-    @statements_updated_24hr = Statement.joins(webpage: :website).where(cache_changed: [(Time.zone.now - 24.hours)..(Time.zone.now)]).group(:seedurl).count
+    @statements_grouped = dashboard_statements.group(:seedurl).count
+    @statements_refreshed_24hr = dashboard_statements.where(cache_refreshed: [(Time.zone.now - 24.hours)..(Time.zone.now)]).group(:seedurl).count
+    @statements_updated_24hr = dashboard_statements.where(cache_changed: [(Time.zone.now - 24.hours)..(Time.zone.now)]).group(:seedurl).count
     website_ids = Array(@websites).map(&:id)
     if html_dashboard
       @recent_error_cache_count = Statement.where("cache LIKE ?", "%error%")
@@ -391,8 +407,12 @@ class WebsitesController < ApplicationController
         seedurl: Website.where(id: website_ids).select(:seedurl)).group(:seedurl).count
     end
     @webpage_summaries = Distillator::WebsiteWebpageSummary.for_websites(website_ids)
-    @flags = Statement.joins(webpage: :website).where(status: ["problem"], selected_individual: true, webpages: { rdfs_class_id: 1}).group(:seedurl).count
-    @updated = Statement.joins(webpage: :website).where(status: "updated", selected_individual: true, webpages: { rdfs_class_id: 1}).group(:seedurl).count
+    if html_dashboard
+      @active_event_page_counts = Webpage.event_pages.active.where(website_id: website_ids).group(:website_id).count
+      @active_publishable_event_page_counts = Webpage.event_pages.active.publishable.where(website_id: website_ids).group(:website_id).count
+    end
+    @flags = dashboard_statements.where(status: ["problem"], selected_individual: true, webpages: { rdfs_class_id: 1 }).group(:seedurl).count
+    @updated = dashboard_statements.where(status: "updated", selected_individual: true, webpages: { rdfs_class_id: 1 }).group(:seedurl).count
 
     if computed_sort?
       @websites = sort_in_memory(@websites)
@@ -454,6 +474,7 @@ class WebsitesController < ApplicationController
     return unless request.format.html?
 
     @health_assessment = Health::Assessment.routine(website: @website)
+    @archived_event_webpages_count = @website.webpages.old_event_pages.count
     @validation_summary = website_validation_summary if @website.distillator_mode == "active"
     @migration_baselines = Distillator::MigrationBaseline.where(website: @website).latest_first.includes(:validation_run).to_a
     @validation_workflows = Distillator::WebsiteValidationHistory.workflows([@website.id]).to_a
@@ -509,18 +530,30 @@ class WebsitesController < ApplicationController
   # PATCH/PUT /websites/1
   # PATCH/PUT /websites/1.json
   def update
-    result = nil
-    respond_to do |format|
-      result = Distillator::RolloutTransition.call(
-        website: @website,
-        to_mode: website_params[:distillator_mode],
-        actor: rollout_actor,
-        reason: params[:reason],
-        attributes: website_params.to_h
-      )
+    # Enablement is the operator's one-time request to run pairing. Do not
+    # re-run on unrelated edits, page views or ordinary settings saves.
+    pairing_was_enabled = @website.auto_pair_events?
+    result = Distillator::RolloutTransition.call(
+      website: @website,
+      to_mode: website_params[:distillator_mode],
+      actor: rollout_actor,
+      reason: params[:reason],
+      attributes: website_params.to_h
+    )
 
+    respond_to do |format|
       if result.success?
         flash_notice = ["Website was successfully updated."]
+        if !pairing_was_enabled && @website.auto_pair_events?
+          begin
+            job = CoordinatedResourceListRefreshJob.perform_later(@website.id)
+            flash_notice << (job ? "Automatic discovery and pairing queued; any issues will appear in Website Health." :
+              "Automatic pairing was enabled, but no check was queued. Run Event discovery manually.")
+          rescue StandardError => error
+            Rails.logger.error(event: "pairing.enable_enqueue_failed", website_id: @website.id, error_class: error.class.name)
+            flash_notice << "Automatic pairing was enabled, but its first check could not be queued. Run Event discovery manually."
+          end
+        end
         flash_notice << "Warnings: #{result.warnings.join(', ')}" if result.warnings.any?
         format.html { redirect_to @website, notice: flash_notice.join(" ") }
         format.json { render :show, status: :ok, location: @website }
@@ -699,7 +732,7 @@ class WebsitesController < ApplicationController
         when "webpages_count"
           pages[:total]
         when "event_pages_count"
-          pages[:by_class].fetch("Event")
+          @active_event_page_counts&.fetch(website.id, 0) || pages[:by_class].fetch("Event")
         when "publishable_event_percentage"
           pages[:publishable_event_resource_percentage]
         when "statements_count"

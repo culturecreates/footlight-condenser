@@ -17,6 +17,57 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_nil report.dig(:dimensions, "coverage", :metrics, :expected_source_urls)
   end
 
+  test "website triage puts confirmed export failure ahead of missing ResourceList and blocked refresh" do
+    health_event(1)
+    cycle = @site.refresh_cycles.create!(root_url: "https://example.org", status: "failed",
+      error_message: "Export requires review (Timeout::Error)")
+    report = assess
+    issues = report.fetch(:operational_issues)
+    assert_equal ["artsdata_export_failed", "missing_resource_list_language"], issues.map { |item| item[:code] }.first(2)
+    assert_equal [1, 2], issues.first(2).map { |item| item[:priority] }
+    assert_equal ["danger", "caution"], issues.first(2).map { |item| item[:state] }
+    assert_equal cycle.id, @site.refresh_cycles.last.id
+  end
+
+  test "zero or missing schedule does not create refresh failure and absent ResourceList remains orange" do
+    health_event(1)
+    [0, nil].each do |schedule|
+      @site.update_columns(schedule_every_days: schedule, schedule_time: nil, last_refresh: nil)
+      issues = assess.fetch(:operational_issues)
+      assert_equal "caution", issues.find { |item| item[:code] == "missing_resource_list_language" }[:state]
+      assert issues.none? { |item| item[:code].in?(%w[refresh_overdue refresh_cycle_blocked]) }
+    end
+  end
+
+  test "a required field missing on all current Events outranks an individual Statement error" do
+    page = health_event(1)
+    page.statements.find_by!(source: @sources.fetch(@title_property)).update_columns(status: "problem", cache: "")
+    issues = assess.fetch(:operational_issues)
+    assert_equal "danger", issues.find { |item| item[:code] == "all_current_events_missing_title" }[:state]
+    assert_operator issues.index { |item| item[:code] == "all_current_events_missing_title" }, :<,
+      issues.index { |item| item[:code] == "selected_extraction_problems" }
+  end
+
+  test "configured bilingual mode reports only the missing language as orange" do
+    health_event(1)
+    @site.update_columns(auto_pair_events: true, resource_list_refresh_plan: { "__language_mode" => "bilingual" })
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list_fr", rdfs_class: list_class)
+    issues = assess.fetch(:operational_issues)
+    missing = issues.find { |issue| issue[:code] == "missing_resource_list_language" }
+    assert_equal "caution", missing[:state]
+    assert_match(/EN/, missing[:summary])
+    assert_equal 2, missing[:priority]
+    assert issues.none? { |issue| issue[:state] == "danger" }
+  end
+
+  test "missing source language stays orange with no Event pages and an unscheduled Website" do
+    @site.update_columns(schedule_every_days: nil, schedule_time: nil, last_refresh: nil)
+    issue = assess.fetch(:operational_issues).find { |item| item[:code] == "missing_resource_list_language" }
+    assert_equal ["caution", 2], issue.values_at(:state, :priority)
+  end
+
   test "confirmed historical undated records do not dominate current requirements" do
     current = health_event(1)
     old = 100.times.map { |i| health_event(i + 10, dates: false, location: false) }

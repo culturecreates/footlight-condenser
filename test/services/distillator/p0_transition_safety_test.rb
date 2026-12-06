@@ -11,6 +11,7 @@ class Distillator::P0TransitionSafetyTest < ActiveSupport::TestCase
     end
 
     def save!; true; end
+    def persisted?; true; end
   end
 
   Evidence = Struct.new(:status, :checked_at, :details, keyword_init: true) do
@@ -146,9 +147,13 @@ class Distillator::P0TransitionSafetyTest < ActiveSupport::TestCase
   end
 
   def fetch(cache, mode:, response:, **options)
-    Distillator::FetchCache.stub :find_by, cache do
-      Distillator::FetchService.stub :fetch_result, response do
-        Distillator::FetchCacheStore.fetch(uri: cache.normalized_url, mode: mode, logger: Logger.new(StringIO.new), **options)
+    # Both reads describe the same persisted fake. Real locking/insert races
+    # are covered with independent PostgreSQL connections in the race suite.
+    Distillator::FetchCache.stub :lock, Distillator::FetchCache do
+      Distillator::FetchCache.stub :find_by, cache do
+        Distillator::FetchService.stub :fetch_result, response do
+          Distillator::FetchCacheStore.fetch(uri: cache.normalized_url, mode: mode, logger: Logger.new(StringIO.new), **options)
+        end
       end
     end
   end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_03_090000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -522,6 +522,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
     t.index ["website_id"], name: "index_resource_list_date_evidences_on_website_id"
   end
 
+  create_table "resource_list_historical_checks", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.bigint "webpage_id", null: false
+    t.string "configuration_digest", null: false
+    t.string "status", null: false
+    t.datetime "checked_at", null: false
+    t.jsonb "evidence", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["webpage_id"], name: "index_resource_list_historical_checks_on_webpage_id"
+    t.index ["website_id", "webpage_id"], name: "unique_resource_list_historical_check", unique: true
+    t.index ["website_id"], name: "index_resource_list_historical_checks_on_website_id"
+  end
+
   create_table "resource_list_exclusions", force: :cascade do |t|
     t.bigint "website_id", null: false
     t.text "url", null: false
@@ -701,6 +715,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_093000) do
   add_foreign_key "preprocessing_runs", "preprocessing_policies"
   add_foreign_key "properties", "rdfs_classes"
   add_foreign_key "resource_list_date_evidences", "websites"
+  add_foreign_key "resource_list_historical_checks", "webpages"
+  add_foreign_key "resource_list_historical_checks", "websites"
   add_foreign_key "resource_list_exclusions", "websites"
   add_foreign_key "resource_list_monitoring_states", "webpages", on_delete: :cascade
   add_foreign_key "resource_list_monitoring_states", "websites", on_delete: :cascade

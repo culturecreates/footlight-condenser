@@ -35,7 +35,7 @@
     <tbody>
       <% websites.each do |website| %>
         <% pages = @webpage_summaries.fetch(website.id, Distillator::WebsiteWebpageSummary.empty_summary) %>
-        <% event_count = pages[:by_class].fetch("Event") %>
+        <% event_count = @active_event_page_counts.fetch(website.id, 0) %>
         <% validation = @validation_summaries.fetch(website.id) %>
         <% inventory = @inventory_freshness.fetch(website.id) %>
         <% state = validation.milestone || website.distillator_mode.presence || "unknown" %>

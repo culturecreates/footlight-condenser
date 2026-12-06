@@ -2,16 +2,18 @@ module Distillator
   class WebsiteWebpageSummary
     CLASS_BUCKETS = %w[Event Person Place ResourceList WebPage].freeze
 
-    def self.for_websites(website_ids)
+    def self.for_websites(website_ids, exclude_old_events: false)
       ids = Array(website_ids).map(&:to_i).uniq
       return {} if ids.empty?
 
       summaries = ids.index_with { empty_summary }
+      pages = Webpage.where(website_id: ids)
+      pages = pages.without_old_event_pages if exclude_old_events
 
-      populate_totals!(summaries, ids)
-      populate_class_counts!(summaries, ids)
-      populate_publishable_counts!(summaries, ids)
-      populate_event_resources!(summaries, ids)
+      populate_totals!(summaries, pages)
+      populate_class_counts!(summaries, pages)
+      populate_publishable_counts!(summaries, pages)
+      populate_event_resources!(summaries, pages)
 
       summaries
     end
@@ -34,9 +36,8 @@ module Distillator
       }
     end
 
-    def self.populate_totals!(summaries, website_ids)
-      counts = Webpage.where(website_id: website_ids)
-                      .group(:website_id)
+    def self.populate_totals!(summaries, pages)
+      counts = pages.group(:website_id)
                       .pluck(
                         :website_id,
                         Arel.sql("COUNT(*)"),
@@ -52,10 +53,9 @@ module Distillator
       end
     end
 
-    def self.populate_class_counts!(summaries, website_ids)
-      Webpage.left_outer_joins(:rdfs_class)
-             .where(website_id: website_ids)
-             .group(:website_id, "rdfs_classes.name")
+    def self.populate_class_counts!(summaries, pages)
+      pages.left_outer_joins(:rdfs_class)
+           .group(:website_id, "rdfs_classes.name")
              .count
              .each do |(website_id, class_name), count|
         bucket = CLASS_BUCKETS.include?(class_name) ? class_name : "Other"
@@ -63,10 +63,8 @@ module Distillator
       end
     end
 
-    def self.populate_publishable_counts!(summaries, website_ids)
-      Webpage.where(website_id: website_ids)
-             .publishable
-             .group(:website_id)
+    def self.populate_publishable_counts!(summaries, pages)
+      pages.publishable.group(:website_id)
              .count
              .each do |website_id, count|
         summaries.fetch(website_id)[:publishable] = count.to_i
@@ -79,8 +77,8 @@ module Distillator
       end
     end
 
-    def self.populate_event_resources!(summaries, website_ids)
-      scope = Webpage.event_pages.where(website_id: website_ids)
+    def self.populate_event_resources!(summaries, pages)
+      scope = pages.event_pages
       events = Events::ResourcePublishability.new(scope)
       published_by_site = Webpage.from(events.publishable_resources, :event_resources).group("event_resources.website_id").count
       # One row per language and resource. A translated page counts once, even

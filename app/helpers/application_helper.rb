@@ -9,6 +9,12 @@ module ApplicationHelper
       class: class_names("webpage-url-link", options.delete(:class)), **options
   end
 
+  # Resolve the public RDF identity for operator navigation, not an HTML source URL.
+  def public_resource_url(rdf_uri)
+    url = JsonldGenerator.full_uri(rdf_uri.to_s)
+    url if external_http_url?(url)
+  end
+
   def link_webpage_urls(value)
     parts = value.to_s.split(%r{(https?://[^\s<>"'`\\]+)})
     safe_join(parts.each_with_index.map do |part, index|

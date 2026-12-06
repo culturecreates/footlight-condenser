@@ -80,21 +80,25 @@ module WebpagesHelper
 
   def webpages_index_summary_heading(website:, visible_count:, filtered_count:, total_count:, filters:)
     page_label = "publishable event #{'page'.pluralize(visible_count)}"
-    return "Showing #{visible_count} matching webpages." if webpages_all_scope?(filters)
+    if webpages_all_scope?(filters)
+      mode = filters[:event_state].to_s
+      return "Showing #{visible_count} old Event webpages." if mode == "archived"
+      return "Showing #{visible_count} matching webpages (including historical Events)." if mode == "all"
+      return "Showing #{visible_count} matching webpages (old Events hidden by default)."
+    end
     return "Showing #{visible_count} #{page_label}." unless website.present?
 
     "Showing #{visible_count} #{page_label} for this website."
   end
 
-  def webpages_index_summary_secondary_lines(website:, summary:, filters:, total_count:)
+  def webpages_index_summary_secondary_lines(website:, summary:, filters:)
     return [] unless website.present? && summary.present?
+    # Historical views are for targeted inspection, not routine inventory
+    # statistics. The Website detail page carries the retained archive count.
+    return [] if filters[:event_state].to_s.in?(%w[all archived])
 
     lines = []
-    if webpages_all_scope?(filters) || webpages_filter_active?(filters)
-      lines << "Total website webpages: #{total_count}."
-    end
-
-    lines << "#{summary[:public_urls]} public source URLs · #{summary[:internal_uris]} internal entity URIs"
+    lines << "#{summary[:public_urls]} HTTP(S) URLs · #{summary[:internal_uris]} non-HTTP URIs"
     lines << [
       "Events #{summary[:by_class]['Event']}",
       "People #{summary[:by_class]['Person']}",
@@ -103,7 +107,8 @@ module WebpagesHelper
       "Web pages #{summary[:by_class]['WebPage']}",
       "Other #{summary[:by_class]['Other']}"
     ].join(" · ")
-    lines << "Publishable #{summary[:publishable]} · Not publishable #{summary[:not_publishable]}"
+    event_count = summary[:by_class].fetch("Event")
+    lines << "Event publishing: #{summary[:publishable]} publishable · #{event_count - summary[:publishable]} not publishable"
     lines
   end
 
@@ -112,7 +117,10 @@ module WebpagesHelper
   end
 
   def webpages_scope_toggle_path(filters:, seedurl:, target_scope:)
-    scope_filters = filters.to_h.symbolize_keys.except(:scope, :publishable, :website_id)
+    # Scope switches always return to the routine (non-historical) Event
+    # inventory. The dedicated archive-only shortcut is the way into history.
+    scope_filters = filters.to_h.symbolize_keys.except(:scope, :publishable, :website_id, :event_state)
+    scope_filters.except!(:archive_state) unless target_scope.to_s == "all"
     scope_filters[:scope] = "all" if target_scope.to_s == "all"
     scope_filters[:seedurl] = seedurl if seedurl.present?
 
@@ -162,8 +170,8 @@ module WebpagesHelper
   def webpages_filter_label(filters)
     return "publishable" if filters[:publishable].to_s == "true"
     return "not publishable" if filters[:publishable].to_s == "false"
-    return "public source URL" if filters[:url_kind].to_s == "public"
-    return "internal entity URI" if filters[:url_kind].to_s == "internal"
+    return "HTTP(S) URL" if filters[:url_kind].to_s == "public"
+    return "non-HTTP URI" if filters[:url_kind].to_s == "internal"
 
     if filters[:rdfs_class_id].present?
       label = RdfsClass.find_by(id: filters[:rdfs_class_id])&.name

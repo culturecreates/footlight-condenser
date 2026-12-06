@@ -42,6 +42,9 @@
   <% else %>
     <%= render "shared/webpage_operation_evidence", operations: @operation_evidence %>
   <% end %>
+  <% if @webpage.archived_event? %>
+    <p>Archived Event — kept for inspection. Source and Statement refresh are disabled.</p>
+  <% else %>
   <ul class="webpage-show-link-list">
     <% if external_http_url?(@webpage.url) %>
       <li><%= button_to "Refetch source", refetch_source_webpage_path(@webpage), params: { return_to: @return_to } %></li>
@@ -53,6 +56,7 @@
       <li><%= button_to "Reconcile discovered URLs", reconcile_urls_webpage_path(@webpage), params: { return_to: @return_to } %></li>
     <% end %>
   </ul>
+  <% end %>
 </section>
 
 <section class="webpage-show-section">

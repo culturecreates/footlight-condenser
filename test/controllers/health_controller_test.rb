@@ -13,6 +13,78 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
   teardown { ActiveJob::Base.queue_adapter = @adapter }
 
+  test "PdA Health shows the next historical action without requiring repeated ResourceList refreshes" do
+    @site.update_columns(seedurl: "placedesarts-com", exclude_past_events: true)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#historical-cleanup-status.health-traffic--neutral", text: /Awaiting initial verified discovery/
+    assert_select "#historical-cleanup-status a", count: 0
+
+    # A missing schedule is actionable; an enabled schedule should not ask
+    # operators to repeatedly trigger discovery just to start cleanup.
+    @site.update_columns(schedule_every_days: nil, schedule_time: nil, last_refresh: nil)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#historical-cleanup-status.health-traffic--caution", text: /A verified discovery is needed/
+    assert_select "#historical-cleanup-status a", text: /Inspect Event discovery/
+
+    @site.update_columns(schedule_every_days: 1, schedule_time: Time.current, last_refresh: Time.current)
+    run = health_inventory([@page.url])
+    run.update!(details: run.details.merge("excluded_urls" => [@page.url],
+      "historical_backlog_progress" => { "status" => "scheduled", "batch" => 1,
+        "archived" => 32, "remaining_eligible" => 250 }))
+    get website_path(@site)
+    assert_response :success
+    assert_select "#historical-cleanup-status.health-traffic--good", text: /No action required/
+    assert_select "#historical-cleanup-status", text: /32/
+    assert_select "#historical-cleanup-status a", count: 0
+
+    get webpage_path(@page)
+    assert_response :success
+    assert_select "#historical-cleanup-status", count: 0
+  end
+
+  test "detail Health page has no self-navigation or duplicated Statement drill-down" do
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    statements = statements_path(seedurl: @site.seedurl)
+
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "a[href='#{website_health_path(@site)}']", count: 0
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
+    assert_select "#website-health a[href='#{statements}']", count: 0
+    assert_select "#health-findings a[href='#{statements}']", count: 1
+    assert_select "#website-health .health-hazard", count: 0
+    assert_select "#health-findings details.health-hazard", minimum: 1
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health a[href='#{website_health_path(@site)}']", count: 1
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location'] a[href='#{statements}']", count: 1
+
+    get webpage_health_path(@page)
+    assert_response :success
+    assert_select "a[href='#{webpage_health_path(@page)}']", count: 0
+    get webpage_path(@page)
+    assert_response :success
+    assert_select "#event-health a[href='#{webpage_health_path(@page)}']", count: 1
+  end
+
+  test "operational Statement drill-down remains on the website overview only" do
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    statements = statements_path(seedurl: @site.seedurl)
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 1
+
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
+    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 0
+    assert_select "#health-findings a[href='#{statements}']", count: 1
+  end
+
   test "site and Event entry points expose the same five definitions with explicit scopes" do
     get website_path(@site)
     assert_response :success
@@ -29,6 +101,138 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_equal "not_independently_checked", data.dig("confidence", "semantic_accuracy")
     get webpage_health_path(@page, format: :json)
     assert_equal "event", response.parsed_body.dig("assessment", "scope")
+  end
+
+  test "traffic lights distinguish existence validity and freshness without implying a failed site" do
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-traffic-headline.health-traffic--caution", text: /Refresh or review recommended/
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution", count: 1
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good", text: /1\/1 current Events/
+    assert_select "#website-health [data-health-signal='freshness'].health-traffic--good", count: 1
+    assert_select "#website-health .health-traffic--danger", count: 0
+    assert_select "#website-health .health-evidence-details:not([open]) [data-health-dimension]", count: 5
+  end
+
+  test "confirmed RDF identity collision outranks missing ResourceList caution" do
+    health_event(2, language: "fr", rdf_uri: @page.rdf_uri)
+    report = Health::Assessment.call(website: @site)
+    assert report[:findings].any? { |finding| finding[:dimension] == "consistency" && finding[:sign] == "stop" }
+    assert report[:operational_issues].any? { |issue| issue[:code] == "missing_resource_list_language" && issue[:state] == "caution" }
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-traffic-headline.health-traffic--danger", text: /Recorded serious problems need attention/
+    assert_select "#website-health [data-health-issue='missing_resource_list_language'].health-traffic--caution"
+    assert_select "#website-health .health-hazard--stop", count: 1
+  end
+
+  test "traffic light shows missing required location while retaining separately unknown existence" do
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution"
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--danger", text: /0\/1 current Events/
+    assert_select "#website-health [data-health-signal='freshness'].health-traffic--good"
+  end
+
+  test "traffic light displays saved EN FR identities without claiming independent Date parity" do
+    en = health_event(2, language: "en", rdf_uri: @page.rdf_uri)
+    # Distinct language-qualified Sources make each bilingual field unambiguous.
+    # Reusing the neutral-language Source for both pages is a real
+    # publishability conflict, not a reason to downgrade the validity check.
+    en.statements.includes(source: :property).each do |statement|
+      source = @site.sources.create!(property: statement.source.property, selected: true,
+        language: "en", algorithm_value: "manual=unused")
+      statement.update!(source: source)
+    end
+
+    assessment = Health::Assessment.call(website: @site)
+    assert_equal 1, assessment.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+    assert_equal 1, assessment.dig(:dimensions, "consistency", :metrics, :bilingual_current_identities_paired)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-evidence", text: /1 current pairs/
+    assert_select "#website-health .health-evidence", text: /Independent Date parity is a separate verification/
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
+  end
+
+  test "paired RDF identity does not mask duplicate language-neutral selected fields" do
+    health_event(2, language: "en", rdf_uri: @page.rdf_uri)
+    assessment = Health::Assessment.call(website: @site)
+    assert_equal 1, assessment.dig(:dimensions, "consistency", :metrics, :bilingual_current_identities_paired)
+    assert_equal 0, assessment.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--danger",
+      text: /0\/1 current Events/
+  end
+
+  test "freshness age warning does not change valid data or source existence verdict" do
+    @page.statements.find_by!(source: @sources.fetch(@title_property)).update_columns(cache_refreshed: 4.days.ago)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-traffic-headline.health-traffic--caution"
+    assert_select "#website-health [data-health-signal='freshness'].health-traffic--caution", text: /1\/3 selected Statements/
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--caution"
+  end
+
+  test "fresh configured inventory establishes existence without independently certifying validity or age" do
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+    health_inventory([@page.url])
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--good", text: /1\/1 expected source URLs/
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
+    assert_select "#website-health [data-health-signal='freshness'].health-traffic--good"
+  end
+
+  test "unverified inventory is grey while a known overdue schedule remains orange" do
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: list_class)
+    @site.update_column(:last_refresh, 4.days.ago)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-signal='existence'].health-traffic--neutral"
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
+    assert_select "#website-health [data-health-issue='refresh_overdue'].health-traffic--caution"
+    assert_select "#website-health .health-traffic-headline.health-traffic--caution"
+  end
+
+  test "missing required Location directs the next diagnostic to affected Statements" do
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    report = Health::Assessment.call(website: @site)
+    assert_equal "Inspect affected Event Statements", report.dig(:next_diagnostic, :label)
+    assert_equal Rails.application.routes.url_helpers.statements_path(seedurl: @site.seedurl), report.dig(:next_diagnostic, :path)
+  end
+
+  test "a missing ResourceList is orange even when scheduling is disabled or absent" do
+    @site.update_columns(schedule_every_days: 0, schedule_time: nil, last_refresh: nil)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-issue='missing_resource_list_language'].health-traffic--caution"
+    assert_select "#website-health [data-health-issue='refresh_overdue']", count: 0
+    assert_select "#website-health [data-health-issue='refresh_cycle_blocked']", count: 0
+    assert_select "#website-health .health-traffic--danger", count: 0
+
+    @site.update_columns(schedule_every_days: nil)
+    get website_path(@site)
+    assert_select "#website-health [data-health-issue='missing_resource_list_language'].health-traffic--caution"
+    assert_select "#website-health [data-health-issue='refresh_overdue']", count: 0
+  end
+
+  test "an existing ResourceList in the default language resolves the missing-list warning" do
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: list_class)
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-issue='missing_resource_list_language']", count: 0
+    assert_select "#website-health .health-traffic--danger", count: 0
   end
 
   test "Website summary ignores missing optional VirtualLocation when physical Location is usable" do
