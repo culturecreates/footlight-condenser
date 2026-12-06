@@ -216,12 +216,16 @@ module ResourceLists
           "missing"
         elsif row.configuration_digest != @digest
           "configuration_changed"
-        elsif checked_at.nil?
-          "missing_timestamp"
-        elsif checked_at > now + 1.second
-          "future_timestamp"
-        elsif checked_at < now - ResourceListDateEvidence::MAX_AGE
-          "expired_timestamp"
+        elsif !row.current?(@digest, at: now)
+          if checked_at.nil?
+            "missing_timestamp"
+          elsif checked_at > now + 1.second
+            "future_timestamp"
+          elsif checked_at < now - ResourceListDateEvidence::MAX_AGE
+            "expired_timestamp"
+          else
+            "expired_or_invalid_timestamp"
+          end
         elsif persisted["status"] != observed["status"]
           "status_changed"
         elsif persisted["dates"] != observed["dates"]
