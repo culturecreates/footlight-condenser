@@ -29,7 +29,7 @@ source_id = local_assigns[:source_id]
         </div>
         <div>
           <%= label_tag :url_kind, "URL kind" %>
-          <%= select_tag :url_kind, options_for_select([["Any", ""], ["Public source URLs", "public"], ["Internal URIs", "internal"]], filters[:url_kind]) %>
+          <%= select_tag :url_kind, options_for_select([["Any", ""], ["HTTP(S) URLs", "public"], ["Non-HTTP URIs", "internal"]], filters[:url_kind]) %>
         </div>
         <div>
           <%= label_tag :rdfs_class_id, "Class" %>
