@@ -7,7 +7,9 @@ class RefreshWebpageJobArchiveTest < ActiveJob::TestCase
     webpage = Webpage.create!(website: website, url: "https://example.org/queued-archive-boundary/old",
       rdf_uri: "footlight:queued-archive-boundary-old", language: "en",
       rdfs_class: rdfs_classes(:one), archive_date: 12.hours.ago)
-    before = webpage.updated_at
+    # Compare against the PostgreSQL-stored timestamp, not the in-memory
+    # nanosecond-precision value from create!.
+    before = webpage.reload.updated_at
 
     Distillator::RefreshRunner.expects(:call).never
     Distillator::WebpageRemovalCandidate.expects(:call).never
