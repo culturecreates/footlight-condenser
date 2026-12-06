@@ -107,7 +107,8 @@ module WebpagesHelper
       "Web pages #{summary[:by_class]['WebPage']}",
       "Other #{summary[:by_class]['Other']}"
     ].join(" · ")
-    lines << "Publishable #{summary[:publishable]} · Not publishable #{summary[:not_publishable]}"
+    event_count = summary[:by_class].fetch("Event")
+    lines << "Event publishing: #{summary[:publishable]} publishable · #{event_count - summary[:publishable]} not publishable"
     lines
   end
 
