@@ -344,6 +344,10 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
   end
 
   test "cold historical exclusion, warm reuse, deleted URL reappearance, and future recovery" do
+    # Cold/warm reuse is measured against the same freshness window. Time is
+    # advanced intentionally through receipt.retry_at below, not wall-clock
+    # drift while several mocked imports execute.
+    travel_to(Time.current + 2.seconds)
     @website.update!(auto_pair_events: false, resource_list_language_mode: "single", default_language: "fr")
     dates = { ["fr", "a"] => [], ["fr", "b"] => [] }
     calls = install_recording_probe(dates, past_key: "a")
