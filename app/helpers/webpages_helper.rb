@@ -117,10 +117,10 @@ module WebpagesHelper
   end
 
   def webpages_scope_toggle_path(filters:, seedurl:, target_scope:)
-    scope_filters = filters.to_h.symbolize_keys.except(:scope, :publishable, :website_id)
-    # Switching to the publishable-only view must discard history filters
-    # that would otherwise force normalization back to the broader scope.
-    scope_filters.except!(:event_state, :archive_state) unless target_scope.to_s == "all"
+    # Scope switches always return to the routine (non-historical) Event
+    # inventory. The dedicated archive-only shortcut is the way into history.
+    scope_filters = filters.to_h.symbolize_keys.except(:scope, :publishable, :website_id, :event_state)
+    scope_filters.except!(:archive_state) unless target_scope.to_s == "all"
     scope_filters[:scope] = "all" if target_scope.to_s == "all"
     scope_filters[:seedurl] = seedurl if seedurl.present?
 
