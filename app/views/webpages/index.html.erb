@@ -14,8 +14,7 @@
   <% webpages_index_summary_secondary_lines(
        website: @current_website,
        summary: @webpage_summary,
-       filters: @filters,
-       total_count: @website_webpages_total_count
+       filters: @filters
      ).each do |line| %>
     <p class="muted"><%= line %></p>
   <% end %>
