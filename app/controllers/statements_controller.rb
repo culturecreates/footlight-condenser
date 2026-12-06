@@ -370,7 +370,7 @@ class StatementsController < ApplicationController
       redirect_to statements_path(batch_redirect_params)
     end
     if params[:commit] == "Update"
-      @statements = build_query.where.not(webpage_id: Webpage.old_event_pages.select(:id))
+      @statements = actionable_batch_statements
       update_data = eval(params[:update_data])
       @statements.each do |stat|
         if !stat.update(update_data)
@@ -380,7 +380,7 @@ class StatementsController < ApplicationController
       redirect_to statements_path(batch_redirect_params)
     end
     if params[:commit] == "Refresh all listed"
-      statements = build_query.where.not(webpage_id: Webpage.old_event_pages.select(:id))
+      statements = actionable_batch_statements
       error_list = []
       statements.each do |stat|
         result = helpers.refresh_statement_helper(stat)
@@ -396,7 +396,7 @@ class StatementsController < ApplicationController
       redirect_to statements_path(batch_redirect_params), notice: notice
     end
     if params[:commit] == "Review all listed" 
-      statements = build_query.where.not(webpage_id: Webpage.old_event_pages.select(:id))
+      statements = actionable_batch_statements
       status_origin = "condenser-admin-review-all"
       statements.each do |statement|
         next if statement.is_problem? || statement.status == 'ok'
@@ -560,6 +560,13 @@ class StatementsController < ApplicationController
 
 
   private
+
+  # Preserve the already-filtered and paginated batch selection, regardless of
+  # whether build_query returns an ActiveRecord relation or an enumerable.
+  # Archived Events are never modified, even with explicit history filters.
+  def actionable_batch_statements
+    build_query.reject { |statement| statement.webpage.archived_event? }
+  end
 
   def statement_refresh_helper_proxy
     StatementsHelper.build_refresh_proxy(
