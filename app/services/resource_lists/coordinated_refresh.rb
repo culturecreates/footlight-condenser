@@ -232,7 +232,7 @@ module ResourceLists
         @probe.call(website: @website, candidate: candidate,
           **(@qa_pacer ? { qa_pacer: @qa_pacer } : {}))
       else
-        EventDatesProbe.call(website: @website, candidate: candidate,
+        CachedEventDatesProbe.call(website: @website, candidate: candidate,
           **(@qa_pacer ? { qa_pacer: @qa_pacer } : {}))
       end
     end
