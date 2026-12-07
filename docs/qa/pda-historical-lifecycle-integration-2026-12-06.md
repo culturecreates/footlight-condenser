@@ -14,6 +14,16 @@ This is an **unvalidated draft integration**, not authorization to merge, deploy
 - A normal scheduled refresh on the original site should apply the saved policy without another manual initialization. Do not activate on the original until the QA acceptance gate is met.
 - Already archived Events and Statements remain available for direct historical inspection; routine Webpage, Statement and Resource operations skip past-horizon Event records. Reversible receipts are retained.
 
+## Cache-only historical classification correction (2026-12-07)
+- Coordinated historical candidate classification and the unlisted-Event backlog now use `ResourceLists::CachedEventDatesProbe`, not the live `EventDatesProbe`.
+- The probe reads existing `Distillator::FetchCache` HTML (QA namespace first, then read-only shared cache), never calls the cache refresh/fetch service or persists cache entries.
+- Missing/untrusted cached HTML, unsupported network-capable DSL steps, or malformed Dates fail closed to an unavailable/held classification. Unverified Events are retained.
+- An Event Dates Source must be checked for local-document DSL compatibility. Trusted `ruby=` transformations are supported; this is **not** a security sandbox for arbitrary operator-authored Ruby.
+- Ordinary ResourceList discovery still performs a fresh inventory capture, and normal Event extraction may fetch pages after classification. Cache-only applies to **historical classification**, not to all workflow phases.
+- Verify source #10832 and cache coverage on QA Website #587 before a run. No fallback to Wringer or remote publisher is allowed for missing historical evidence.
+- Regression: `bash script/run_local_tests.sh -- test/services/resource_lists/cached_event_dates_probe_test.rb test/services/resource_lists/historical_backlog_sweep_test.rb test/services/resource_lists/coordinated_refresh_test.rb`.
+- Run the full suite after this change. The previous full-suite result qualified commit 23a71ca1 only.
+
 ## Required checks before acceptance
 1. Validate merge syntax and focused tests:
    `bash script/run_local_tests.sh -- test/services/resource_lists/coordinated_refresh_test.rb test/services/resource_lists/event_dates_probe_test.rb test/services/resource_lists/historical_exclusion_test.rb test/services/resource_lists/historical_backlog_sweep_test.rb test/jobs/historical_backlog_sweep_job_test.rb test/jobs/refresh_webpage_job_archive_test.rb test/controllers/coordinated_resource_list_refresh_test.rb test/controllers/health_controller_test.rb test/controllers/webpages_controller_test.rb test/controllers/statements_controller_test.rb test/controllers/resources_controller_test.rb`
