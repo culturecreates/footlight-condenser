@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "digest"
+require "json"
+
 module ResourceLists
   # Historical decisions consume existing, timestamped HTML evidence. This
   # class does not own a fetcher, Wringer client or write access to fetch cache.
