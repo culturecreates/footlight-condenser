@@ -18,8 +18,10 @@ websites:
     inherit_qa: true
     markers:
       fr:
+        label: data-tag=evenement_passe
         dsl: "xpath=//*[contains(concat(' ', normalize-space(@class), ' '), ' info__wrapper ')]/*[@data-tag='evenement_passe']/@data-tag"
         equals: [evenement_passe]
       en:
+        label: data-tag=past_event
         dsl: "xpath=//*[contains(concat(' ', normalize-space(@class), ' '), ' info__wrapper ')]/*[@data-tag='past_event']/@data-tag"
         equals: [past_event]

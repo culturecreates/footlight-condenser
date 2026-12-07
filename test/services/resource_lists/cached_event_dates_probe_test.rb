@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "socket"
 
 class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
   self.fixture_table_names = []
@@ -19,9 +20,9 @@ class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
       proposed_rdf_uri: "footlight:cached_event", context: {}, observations: [])
   end
 
-  def cached(html)
-    Struct.new(:id, :successful_refresh, :body, :html, :final_url).new(
-      123, 1.day.ago, html, html, @url)
+  def cached(html, status: 200, observed: 1.day.ago)
+    Struct.new(:id, :successful_refresh, :body, :html, :final_url, :scrape_date, :http_response_code).new(
+      123, observed, html, html, @url, observed, status)
   end
 
   def probe
@@ -66,6 +67,82 @@ class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
 
   test "network-capable Ruby DSL is refused before execution" do
     @source.update!(algorithm_value: 'ruby=HTTParty.get("https://example.org")')
+    Distillator::FetchCache.expects(:find_by).never
+    assert_raises(ResourceLists::CachedEventDatesProbe::Invalid) { probe }
+  end
+
+  test "stale cache is held with its original observation timestamp rather than refreshed" do
+    html = '<html><div class="info__wrapper"><span data-tag="past_event"></span></div></html>'
+    observed = 22.days.ago
+    Distillator::FetchCache.stubs(:find_by).returns(cached(html, observed: observed))
+    Distillator::FetchService.expects(:fetch_result).never
+    EventLifecycle::SavedDocumentEvaluator.expects(:call).never
+    error = assert_raises(ResourceLists::CachedEventDatesProbe::Invalid) { probe }
+    assert_match(/stale/, error.message)
+    assert_equal observed.iso8601(6), error.evidence.dig(:fetch, :source_fetched_at)
+    assert_equal Digest::SHA256.hexdigest(html), error.evidence.dig(:fetch, :fingerprint)
+  end
+
+  test "retained successful HTML with a latest 404 remains distinct from a successful response" do
+    html = '<html><div class="info__wrapper"><span data-tag="past_event"></span></div></html>'
+    Distillator::FetchCache.stubs(:find_by).returns(cached(html, status: 404))
+    Distillator::FetchService.expects(:fetch_result).never
+    error = assert_raises(ResourceLists::CachedEventDatesProbe::Invalid) { probe }
+    assert_equal 404, error.evidence.dig(:fetch, :http_status)
+    assert_equal Digest::SHA256.hexdigest(html), error.evidence.dig(:fetch, :fingerprint)
+    assert_equal "unverified", error.evidence.dig(:fetch, :result)
+  end
+
+  test "a frozen reference time uses the saved observation without rewriting cache freshness" do
+    html = '<html><time datetime="2026-11-01T20:00:00-05:00"></time><div class="info__wrapper"><span data-tag="past_event"></span></div></html>'
+    observed = 30.days.ago
+    row = cached(html, observed: observed)
+    Distillator::FetchCache.stubs(:find_by).returns(row)
+    result = ResourceLists::CachedEventDatesProbe.call(website: @website, candidate: @candidate, as_of: observed + 1.day)
+    assert_equal observed.iso8601(6), result.evidence.dig(:fetch, :source_fetched_at)
+    assert_equal (observed + 1.day).iso8601(6), result.evidence[:reference_time]
+    assert_equal "exclude", result.evidence.dig(:lifecycle, :decision)
+    assert_equal observed, row.successful_refresh
+  end
+
+  test "positive marker with empty Dates follows explicit YAML instead of overriding a review policy" do
+    html = '<html><div class="info__wrapper"><span data-tag="past_event"></span></div></html>'
+    Distillator::FetchCache.stubs(:find_by).returns(cached(html))
+    result = probe
+    assert_equal "undated", result.status
+    assert ResourceLists::HistoricalExclusion.confirmed_past?(result)
+    original = EventLifecycle::Policy.for(@website)
+    review_policy = EventLifecycle::Policy.new(seedurl: original.seedurl, profile: original.profile, inherited: false,
+      configuration: original.configuration.merge("undated" => "hold"), markers: original.markers)
+    EventLifecycle::Policy.stubs(:for).with(@website).returns(review_policy)
+    held = probe
+    assert_equal "hold", held.evidence.dig(:lifecycle, :decision)
+    refute ResourceLists::HistoricalExclusion.confirmed_past?(held)
+  end
+
+  test "explicit Dates-only policy works without inventing a publisher marker" do
+    original = EventLifecycle::Policy.for(@website)
+    configured = EventLifecycle::Policy.new(seedurl: original.seedurl, profile: "dates_only", inherited: false,
+      configuration: original.configuration.merge("mode" => "past_dates", "undated" => "hold"), markers: {})
+    EventLifecycle::Policy.stubs(:for).with(@website).returns(configured)
+    Distillator::FetchCache.stubs(:find_by).returns(cached('<html><time datetime="2026-11-01T20:00:00-05:00"></time></html>'))
+    result = probe
+    assert ResourceLists::HistoricalExclusion.confirmed_past?(result)
+    assert_nil result.evidence[:past_event]
+  end
+
+  test "indirect Ruby network code cannot reach a real listener or become empty Dates" do
+    server = TCPServer.new("127.0.0.1", 0)
+    @source.update!(algorithm_value: "ruby=Object.const_get(['TCP','So','cket'].join).new('127.0.0.1',#{server.addr[1]}).write('fetch')")
+    Distillator::FetchCache.stubs(:find_by).returns(cached("<html></html>"))
+    assert_raises(ResourceLists::CachedEventDatesProbe::Invalid) { probe }
+    assert_nil IO.select([server], nil, nil, 0)
+  ensure
+    server&.close
+  end
+
+  test "an unknown Website cannot acquire historical authority from a familiar marker" do
+    @website.update!(seedurl: "unknown-publisher")
     Distillator::FetchCache.expects(:find_by).never
     assert_raises(ResourceLists::CachedEventDatesProbe::Invalid) { probe }
   end

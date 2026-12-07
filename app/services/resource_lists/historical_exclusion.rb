@@ -39,8 +39,24 @@ module ResourceLists
       return false unless probe && %w[dated undated].include?(probe.status.to_s)
       return false if (probe.status.to_s == "dated" && Array(probe.dates).empty?) ||
         (probe.status.to_s == "undated" && Array(probe.dates).any?)
-      marker = probe.evidence.to_h.with_indifferent_access.dig(:past_event, :kind)
-      return false unless marker == "site_past_event_marker"
+      evidence = probe.evidence.to_h.with_indifferent_access
+      if (decision = evidence[:lifecycle])
+        policy = evidence[:policy]
+        return false unless decision[:decision] == "exclude" && decision[:policy_digest].present? &&
+          policy && policy[:digest] == decision[:policy_digest]
+        config = policy[:configuration]
+        return false unless config && config[:mode].in?(%w[publisher_marker past_dates])
+        if config[:mode] == "past_dates"
+          return false unless probe.status.to_s == "dated" && Array(probe.dates).any?
+        else
+          return false unless evidence.dig(:past_event, :kind) == "site_past_event_marker"
+          return false if probe.status.to_s == "undated" && config[:undated] != "allow_with_marker"
+        end
+      else
+        # Compatibility for explicitly supplied diagnostic probes/old fixtures.
+        # Production saved-document probes always include the YAML decision.
+        return false unless evidence.dig(:past_event, :kind) == "site_past_event_marker"
+      end
 
       Array(probe.dates).all? { |value| Date.iso8601(value.to_s[0, 10]) < today }
     rescue Date::Error, TypeError

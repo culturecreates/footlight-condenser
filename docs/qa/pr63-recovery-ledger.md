@@ -158,4 +158,21 @@ Added reusable YAML profiles/site mappings, strict loader/QA inheritance/fingerp
 
 Evidence covers YAML errors, fingerprint changes/immutability, explicit QA inheritance, non-PdA EN/FR HTML through actual existing DSL extraction and classification, marker/empty/past/future/failure boundaries, indirect TCP attempts reaching no controlled listener, inherited-socket closure, exec refusal, deadlines and missing isolation. The parent retains normal transport capability. This qualifies the primitives only: consumers, complete provenance, independent operations, scheduling, UI, full-source and real-data qualification remain pending. See `docs/qa/event-lifecycle-policy.md`.
 
+### Cached-probe integration checkpoint
+
+Foundation published as `ff3a45cfcbfe5bb86f9448d628e210bd8910d9b4`, tree `a022ed305da84335e7061e336b1fa5dd7e33735f`. The remote's three #64 development-helper additions (`44f1cc1`, `29a068b`, `96f58e0`) were preserved; they were not imported into the running test environment or used to start services.
+
+The production cached probe now loads explicit YAML, expands existing DSL in the parent, and runs Dates plus publisher observations inside the enforced child boundary. Evidence retains policy/DSL snapshots and digests, raw observations, original publisher time, classification reference/execution times, cache identity/content fingerprint, latest HTTP/attempt status and QA-private versus inherited provenance. Missing/stale/future/failed/redirected evidence holds without fallback fetching. HTTP 404 with retained HTML is not rewritten to HTTP 200. A private QA cache record is authoritative for that namespace and cannot silently fall back to shared evidence after failing validation.
+
+`HistoricalExclusion.confirmed_past?` respects explicit classification/undated policy and Dates-only opt-in; it cannot reinterpret a YAML hold as permission to archive. Compatibility remains for explicitly supplied diagnostic probes used by existing QA tests.
+
+```sh
+bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55448 \
+  --db footlight_condenser_lifecycle_baseline_test -- test/services/event_lifecycle \
+  test/services/resource_lists/cached_event_dates_probe_test.rb \
+  test/services/resource_lists/historical_exclusion_test.rb --seed 20261207
+```
+
+Observed **30 tests / 185 assertions / zero failures/errors/skips** (`../runtime/lifecycle-cache-policy-integration.log`). This includes real indirect network denial through the production cached path, unknown publishers, frozen reference time, stale evidence, retained-404 distinction and YAML empty-Date/Date-only behavior. The live diagnostic marker path and backlog support check still need externalization; independent operations/UI and final-source full/CI/real-data gates remain pending. This is an early recoverable milestone, not completed acceptance.
+
 Current assessment: **NO-GO**. Passing stabilization/full regression checks do not establish a no-fetch guarantee, real-data parity or historical lifecycle acceptance. CI and the remaining P0 implementation are still blockers.

@@ -95,7 +95,10 @@ module EventLifecycle
           named_mapping!(site["markers"], "markers")
           site["markers"].each do |language, marker|
             raise Invalid, "Invalid historical marker language" unless language.match?(/\A[a-z]{2}(?:-[A-Za-z]{2})?\z/)
-            mapping!(marker, %w[dsl equals], "marker #{language}", required: %w[dsl equals])
+            mapping!(marker, %w[dsl equals label], "marker #{language}", required: %w[dsl equals])
+            if marker.key?("label") && !(marker["label"].is_a?(String) && marker["label"].bytesize.between?(1, 200))
+              raise Invalid, "Historical marker label must be a bounded string"
+            end
             raise Invalid, "Historical marker requires a bounded DSL" unless marker["dsl"].is_a?(String) && marker["dsl"].bytesize.between?(1, 16_384)
             raise Invalid, "Historical marker requires explicit nonempty matching values" unless marker["equals"].is_a?(Array) &&
               marker["equals"].size.between?(1, 20) && marker["equals"].all? { |value| value.is_a?(String) && value.bytesize.between?(1, 1000) }
