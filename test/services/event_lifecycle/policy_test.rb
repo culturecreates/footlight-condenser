@@ -72,6 +72,21 @@ class EventLifecycle::PolicyTest < ActiveSupport::TestCase
     assert_raises(EventLifecycle::Policy::Invalid) { registry(config) }
   end
 
+  test "policy changes invalidate historical captures without changing discovery identity for disabled sites" do
+    website = Website.create!(name: "Policy fingerprint", seedurl: "policy-fingerprint")
+    baseline = ResourceLists::DiscoveryConfiguration.digest(website)
+    EventLifecycle::Policy.stubs(:identity_for).returns(["configured", "first-policy"])
+    assert_equal baseline, ResourceLists::DiscoveryConfiguration.digest(website)
+    # An incomplete Website must still have a configuration identity so normal
+    # acquisition can fail closed per candidate instead of losing all progress.
+    website.update_columns(exclude_past_events: true)
+    first = ResourceLists::DiscoveryConfiguration.digest(website)
+    EventLifecycle::Policy.stubs(:identity_for).returns(["configured", "changed-policy"])
+    refute_equal first, ResourceLists::DiscoveryConfiguration.digest(website)
+    website.update_columns(exclude_past_events: false)
+    assert_equal baseline, ResourceLists::DiscoveryConfiguration.digest(website)
+  end
+
   test "malformed unsafe ambiguous or unreviewed policies fail closed" do
     invalid = ["", "schema_version: 1\nschema_version: 1\n", "--- !ruby/object:Object {}",
       "defaults: &x {}\nprofiles: *x", YAML.dump(document) + "---\nignored: true\n"]

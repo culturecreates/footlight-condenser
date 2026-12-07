@@ -27,6 +27,14 @@ module EventLifecycle
       raise Invalid, "Historical policy configuration is unavailable (#{error.class})"
     end
 
+    def self.identity_for(website)
+      ["configured", self.for(website).digest]
+    rescue Invalid
+      ["unconfigured", Digest::SHA256.hexdigest(File.read(PATH, MAX_BYTES + 1))]
+    rescue SystemCallError
+      ["unavailable"]
+    end
+
     def initialize(seedurl:, profile:, configuration:, markers:, inherited:)
       @seedurl, @profile, @inherited = seedurl.dup.freeze, profile.dup.freeze, inherited
       @configuration = freeze_tree(configuration.deep_dup)

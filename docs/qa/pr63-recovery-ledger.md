@@ -175,4 +175,16 @@ bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55448 \
 
 Observed **30 tests / 185 assertions / zero failures/errors/skips** (`../runtime/lifecycle-cache-policy-integration.log`). This includes real indirect network denial through the production cached path, unknown publishers, frozen reference time, stale evidence, retained-404 distinction and YAML empty-Date/Date-only behavior. The live diagnostic marker path and backlog support check still need externalization; independent operations/UI and final-source full/CI/real-data gates remain pending. This is an early recoverable milestone, not completed acceptance.
 
+### Generic consumers and warm-evidence safeguards
+
+Cached integration published as `cff7ba8de8148ce2ed110251333474baa9d2e52c`, tree `f66395f2fa44b8676194c138cbc1c251ec41f1c6`.
+
+The remaining generic diagnostic marker extraction and backlog support check now use YAML and the existing isolated DSL observation path. PdA seedurl/markup/publisher strings no longer occur in these generic historical services. The named `PlaceDesArtsRecipe` remains an unrelated ResourceList setup recipe, not a historical classifier.
+
+Date evidence and exclusion receipts now validate the original publisher-observation age and the precise extraction implementation digest (relevant files, bundle lock, Ruby version and timezone). Receipt creation does not reset observation age. YAML changes invalidate captures for enabled historical policies without changing the configuration identity of disabled Websites. A retained last-good HTML document and the latest failed body have separate fingerprints/status; no failed HTTP response is relabeled 200.
+
+Checkpoint command (same guarded DB/port and seed): `test/services/event_lifecycle`, cached/live Dates probe tests, historical exclusion/backlog and its job, coordinated refresh, dynamic discovery and discovery snapshot tests. **142 tests / 1,196 assertions / zero failures/errors/skips**, 30.528866 seconds; log `../runtime/lifecycle-yaml-consumers-checkpoint.log`.
+
+Next implementation milestone: an independent saved-evidence dry-run/apply operation with immutable per-Event decisions, bounded durable progress and QA-safe inputs. It must not call ordinary discovery, queue Event refreshes, pair identities or publish ResourceList Statements. Final-source full/CI and PdA acceptance remain unqualified. An asynchronous question asks for an administrator-approved CI dependency route; organization policy has not been changed.
+
 Current assessment: **NO-GO**. Passing stabilization/full regression checks do not establish a no-fetch guarantee, real-data parity or historical lifecycle acceptance. CI and the remaining P0 implementation are still blockers.

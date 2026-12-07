@@ -22,7 +22,7 @@ module ResourceLists
     def self.call(website:, candidate:, qa_pacer: nil, as_of: Time.current)
       evidence = {}
       raise Invalid, "Historical classification cannot use a live QA pacer" if qa_pacer
-      raise Invalid, "Invalid saved-evidence reference time" unless as_of.respond_to?(:iso8601) && as_of <= Time.current + 1.second
+      raise Invalid, "Invalid saved-evidence reference time" unless (as_of.is_a?(Time) || as_of.is_a?(ActiveSupport::TimeWithZone)) && as_of <= Time.current + 1.second
       policy = EventLifecycle::Policy.for(website)
 
       sources = StrictPairingVerification.date_sources(website)
@@ -49,13 +49,16 @@ module ResourceLists
       cache ||= Distillator::FetchCache.find_by(uri_key: key)
       raise Invalid, "Cached Event HTML unavailable" unless cache
 
-      html = cache.body.presence || cache.html
+      successful_attempt = cache.http_response_code.to_i.between?(200, 299)
+      content_field = successful_attempt ? (cache.body.present? ? "body" : "html") : (cache.html.present? ? "html" : "body")
+      html = content_field == "body" ? cache.body : cache.html
       evidence = { source_id: source.id, checked_at: Time.current.iso8601(6), reference_time: as_of.iso8601(6),
         source_dsl: { algorithm: source.algorithm_value, steps: dates_dsl.fetch(:steps), library: dates_dsl.fetch(:evidence), digest: dates_dsl.fetch(:digest) },
         policy: { seedurl: policy.seedurl, profile: policy.profile, digest: policy.digest, inherited: policy.inherited,
           configuration: policy.configuration, markers: policy.markers },
         fetch: { identity: Digest::SHA256.hexdigest(url), cache_id: cache.id, namespace: namespace,
           source_url: url, final_url: cache.final_url.presence || url,
+          content_field: content_field, latest_body_fingerprint: (Digest::SHA256.hexdigest(cache.body) if cache.body.is_a?(String)),
           fingerprint: (Digest::SHA256.hexdigest(html) if html.is_a?(String)),
           source_fetched_at: cache.successful_refresh&.iso8601(6), latest_attempt_at: cache.scrape_date&.iso8601(6),
           http_status: cache.http_response_code, usage: "cached", result: "unverified" } }
@@ -77,8 +80,10 @@ module ResourceLists
       decision = EventLifecycle::Classifier.call(policy: policy, language: candidate.language,
         status: dates.empty? ? "undated" : "dated", dates: dates, marker_values: extracted.fetch("marker_values"), today: as_of.in_time_zone.to_date)
       evidence[:fetch][:result] = "ok"
-      evidence[:lifecycle] = decision.to_h.merge(raw_dates: extracted.fetch("raw_dates"), marker_values: extracted.fetch("marker_values"),
-        marker_dsl_digest: marker_dsl&.fetch(:digest), isolation: EventLifecycle::NoFetchSandbox::VERSION)
+      evidence[:lifecycle] = decision.to_h.merge(dates: dates, status: dates.empty? ? "undated" : "dated",
+        raw_dates: extracted.fetch("raw_dates"), marker_values: extracted.fetch("marker_values"),
+        marker_dsl_digest: marker_dsl&.fetch(:digest), isolation: EventLifecycle::NoFetchSandbox::VERSION,
+        implementation_digest: EventLifecycle::Evidence.implementation_digest)
       evidence[:past_event] = { kind: "site_past_event_marker", marker: marker.fetch("label", "publisher_past_marker") } if decision.marker_positive
       if html.match?(/<html\b/i)
         evidence[:language_links] = PairedEventLinkAudit.document(url: url, html: html, language: candidate.language)

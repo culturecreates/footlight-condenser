@@ -85,11 +85,15 @@ class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
 
   test "retained successful HTML with a latest 404 remains distinct from a successful response" do
     html = '<html><div class="info__wrapper"><span data-tag="past_event"></span></div></html>'
-    Distillator::FetchCache.stubs(:find_by).returns(cached(html, status: 404))
+    row = cached(html, status: 404)
+    row.body = "Latest failed attempt"
+    Distillator::FetchCache.stubs(:find_by).returns(row)
     Distillator::FetchService.expects(:fetch_result).never
     error = assert_raises(ResourceLists::CachedEventDatesProbe::Invalid) { probe }
     assert_equal 404, error.evidence.dig(:fetch, :http_status)
     assert_equal Digest::SHA256.hexdigest(html), error.evidence.dig(:fetch, :fingerprint)
+    assert_equal "html", error.evidence.dig(:fetch, :content_field)
+    assert_equal Digest::SHA256.hexdigest(row.body), error.evidence.dig(:fetch, :latest_body_fingerprint)
     assert_equal "unverified", error.evidence.dig(:fetch, :result)
   end
 
@@ -145,5 +149,25 @@ class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
     @website.update!(seedurl: "unknown-publisher")
     Distillator::FetchCache.expects(:find_by).never
     assert_raises(ResourceLists::CachedEventDatesProbe::Invalid) { probe }
+  end
+
+  test "warm exclusion and Date receipts cannot outlive their original evidence or implementation" do
+    freeze_time do
+      html = '<html><time datetime="2026-11-01T20:00:00-05:00"></time><div class="info__wrapper"><span data-tag="past_event"></span></div></html>'
+      Distillator::FetchCache.stubs(:find_by).returns(cached(html, observed: 20.days.ago))
+      result = probe
+      dates = ResourceListDateEvidence.new(configuration_digest: "receipt-config", checked_at: Time.current,
+        status: result.status, dates: result.dates, evidence: result.evidence)
+      exclusion = ResourceListExclusion.new(configuration_digest: "receipt-config", checked_at: Time.current,
+        retry_at: 7.days.from_now, evidence: result.evidence)
+      [dates, exclusion].each do |row|
+        assert row.current?("receipt-config")
+        refute row.current?("receipt-config", at: 2.days.from_now), "A new receipt cannot freshen an old publisher observation"
+        changed = row.evidence.deep_dup
+        changed.fetch("lifecycle")["implementation_digest"] = "different-source"
+        row.evidence = changed
+        refute row.current?("receipt-config")
+      end
+    end
   end
 end

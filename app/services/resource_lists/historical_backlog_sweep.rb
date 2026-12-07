@@ -13,7 +13,10 @@ module ResourceLists
     Result = Data.define(:examined, :archived, :unverified, :failed, :remaining)
 
     def self.supported?(website)
-      website.seedurl == "placedesarts-com" || website.test_copy_of_website&.seedurl == "placedesarts-com"
+      EventLifecycle::Policy.for(website)
+      true
+    rescue EventLifecycle::Policy::Invalid
+      false
     end
 
     def self.call(website:, run:, probe: CachedEventDatesProbe, limit: LIMIT)

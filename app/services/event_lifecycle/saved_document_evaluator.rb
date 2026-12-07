@@ -45,5 +45,19 @@ module EventLifecycle
     rescue Dsl::LibraryExpander::Error => error
       raise Invalid, error.message
     end
+
+    def self.observe(html:, url:, algorithm:)
+      expanded = expand(algorithm)
+      runner_class = Dsl::Core::AlgorithmRunner
+      tracer_class = Dsl::Tracing::NullTracer
+      values = NoFetchSandbox.call do
+        runner_class.new(url: url, render_js: false, tracer: tracer_class.new, scrape_options: {})
+          .run(expanded.fetch(:steps).join(";"), snapshot_html: html)
+      end
+      values = [values] if values.is_a?(String)
+      raise Invalid, "Invalid publisher observation" unless values.is_a?(Array) && values.size <= 100 &&
+        values.all? { |value| value.is_a?(String) && value.bytesize <= 1000 }
+      { values: values, dsl_digest: expanded.fetch(:digest) }
+    end
   end
 end
