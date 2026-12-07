@@ -1,0 +1,24 @@
+# Copy to .condenser.local in this repository (gitignored).
+# Adjust these local development values. Never commit personal DB names/secrets.
+# bin/condenser and script/footlight-dev-shell.sh both read this file.
+
+# Select the local database explicitly. Test DBs are managed separately.
+CONDENSER_DB=footlight_condenser_development
+CONDENSER_RAILS_ENV=development
+CONDENSER_PGHOST=/var/run/postgresql
+CONDENSER_PGPORT=5432
+
+# Condenser and its Sidekiq worker share an isolated, persistent Redis.
+FOOTLIGHT_TMUX_SESSION=footlight
+FOOTLIGHT_QA_REDIS_PORT=6380
+FOOTLIGHT_QA_REDIS_DB=0
+FOOTLIGHT_QA_REDIS_DIR=tmp/redis-pda-qa
+
+# Optional; defaults shown. The repository root is derived from the script.
+FOOTLIGHT_CONSOLE_ROOT="$HOME/footlight-console"
+FOOTLIGHT_WRINGER_ROOT="$HOME/footlight-wringer"
+FOOTLIGHT_CONSOLE_RUBY=3.1.2
+FOOTLIGHT_WRINGER_RUBY=3.2.0
+FOOTLIGHT_CONSOLE_PORT=3001
+FOOTLIGHT_WRINGER_PORT=3009
+FOOTLIGHT_RESTART_GRACE_SECONDS=2
