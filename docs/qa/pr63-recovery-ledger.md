@@ -18,8 +18,9 @@ The checks below executed on the fetched head plus that CSS change, before the d
 | Capture actual New/Edit HTML through controller tests | 3 tests, 56 assertions, 0 failures/errors/skips |
 | Frozen Yarn install, JS build and Rails asset precompilation | Passed after adding the missing Node/Yarn runtime |
 | `node --test test/javascript/*.mjs` | 42 passed, 0 failed/skipped |
-| Desktop/mobile browser measurements | NOT QUALIFIED: installed Chromium launcher points to a missing executable; Playwright browser download returned HTTP 403 |
-| Full Rails, final-source CI, PdA saved-evidence acceptance | Not yet executed for this checkpoint |
+| Desktop/mobile browser measurements | Subsequently passed using registry-provided Chromium 158.0.1; see results below |
+| Full Rails | Subsequently passed at published Save-only commit `b630b89`; see results below |
+| Final-source CI, PdA saved-evidence acceptance | Not qualified |
 
 The fresh test database is `footlight_condenser_lifecycle_baseline_test`, PostgreSQL 17.12 on loopback port 55448; schema `20261203090000`. Ruby 3.4.12, Node 26.14.0, Yarn 1.22.22. Existing application databases, Redis and queues were not used. Ruby/PostgreSQL were reused; the environment was not rebuilt.
 
@@ -99,4 +100,23 @@ Observed: **124 tests, 1,103 assertions, zero failures/errors/skips**. Raw red/g
 
 Next: publish the Save-only correction and run the full baseline through the guarded runner. Continue policy-independent work while answers are pending. Commit and publish coherent milestones before expensive qualification. Inspect Git and logs before resuming an interrupted run; do not assume completion.
 
-Current assessment: **NO-GO**. Passing controller/build checks do not qualify historical exclusion, a no-fetch guarantee, real-data parity or release readiness. GitHub Actions run [47903882283](https://github.com/culturecreates/footlight-condenser/actions/runs/47903882283) at the fetched head completed with `startup_failure` and zero jobs; its cause is not yet established. It provides no test-execution evidence.
+### Published-source full regression and responsive verification
+
+Save-only correction published as `b630b8906d6e702862abd990f732043afc9c5008`, tree `ea8d1140291af239b1851c67a1d1f2c2be99f419`. The worktree was advanced to this canonical commit before the full run; it had no working changes during execution.
+
+```sh
+bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55448 \
+  --db footlight_condenser_lifecycle_baseline_test -- --seed 20261207
+```
+
+Observed: **3,480 tests, 22,187 assertions, 0 failures, 0 errors, 1 skip**, exit 0, 242.489235 seconds. The only explicit existing skip is the extraction-drift sentinel in `test/services/dsl_contract_test.rb`; it remains unchanged. Log SHA-256: `ec40ea2a9fcc2c903468887a1afdd9fe0bf3253248050ada2717e4516617a605`. This qualifies that source, not subsequent lifecycle changes. No reduced selection was used.
+
+The missing system browser and failed Playwright download were overcome by installing only a separate scratch test-browser package from the npm registry (`@sparticuz/chromium` 158.0.1). Captured New/Edit controller HTML and embedded compiled CSS passed at 1366×1000 and 390×844: desktop width 1160px/two columns, mobile width 346px/one column, no horizontal overflow, Advanced collapsed and fields present. HTTP(S) was blocked; scripts and external assets were removed. This proves responsive static layout, not the unimplemented interactive historical workflow. Captured application source is the stabilization code above; the Save-only update does not change GET rendering.
+
+The browser exposed the actual annotation for [Actions run 47910791889](https://github.com/culturecreates/footlight-condenser/actions/runs/47910791889): `actions/checkout@v7` and `ruby/setup-ruby@v1` are disallowed because the repository permits only actions owned by `culturecreates`. The API independently reports zero jobs. No security/Actions policy was changed or bypassed. Approved action dependencies or an administrator policy decision are required for CI qualification.
+
+Machine-readable checkpoint: `docs/qa/evidence/pr63-b630b89-stabilization.json`.
+
+Next: protect established multilingual identities from archival when selected future Dates exist, with pairing both OFF and ON. The six policy questions remain unanswered; dependent changes stay pending.
+
+Current assessment: **NO-GO**. Passing stabilization/full regression checks do not establish a no-fetch guarantee, real-data parity or historical lifecycle acceptance. CI and the remaining P0 implementation are still blockers.
