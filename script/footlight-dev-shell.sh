@@ -27,14 +27,17 @@ _footlight_load_config() {
   : "${FOOTLIGHT_QA_REDIS_DIR:=$root/tmp/redis-pda-qa}"
   : "${FOOTLIGHT_CONSOLE_ROOT:=$HOME/footlight-console}"
   : "${FOOTLIGHT_WRINGER_ROOT:=$HOME/footlight-wringer}"
+  : "${FOOTLIGHT_WRINGER_DB:=}"
+  : "${FOOTLIGHT_WRINGER_PGHOST:=/var/run/postgresql}"
+  : "${FOOTLIGHT_WRINGER_PGPORT:=5432}"
   : "${FOOTLIGHT_CONSOLE_RUBY:=3.1.2}"
   : "${FOOTLIGHT_WRINGER_RUBY:=3.2.0}"
   : "${FOOTLIGHT_CONSOLE_PORT:=3001}"
   : "${FOOTLIGHT_WRINGER_PORT:=3009}"
   : "${FOOTLIGHT_RESTART_GRACE_SECONDS:=2}"
 
-  [[ "$CONDENSER_PGPORT" =~ ^[0-9]+$ && "$FOOTLIGHT_QA_REDIS_PORT" =~ ^[0-9]+$ && "$FOOTLIGHT_QA_REDIS_DB" =~ ^[0-9]+$ ]] || {
-    echo "Invalid Condenser/PostgreSQL/QA Redis port or database number." >&2
+  [[ "$CONDENSER_PGPORT" =~ ^[0-9]+$ && "$FOOTLIGHT_WRINGER_PGPORT" =~ ^[0-9]+$ && "$FOOTLIGHT_QA_REDIS_PORT" =~ ^[0-9]+$ && "$FOOTLIGHT_QA_REDIS_DB" =~ ^[0-9]+$ ]] || {
+    echo "Invalid PostgreSQL/QA Redis port or database number." >&2
     return 2
   }
   [[ "$CONDENSER_RAILS_ENV" == development ]] || {
@@ -79,12 +82,49 @@ cui() (
   fi
 )
 
+# Wringer has its own PostgreSQL database. Pin it explicitly instead of
+# relying on database.yml defaults or inherited shell variables. Work from
+# any directory: this subshell changes to the configured Wringer checkout.
+wui() (
+  local db host port
+  _footlight_load_config || return
+  db="$FOOTLIGHT_WRINGER_DB"
+  host="$FOOTLIGHT_WRINGER_PGHOST"
+  port="$FOOTLIGHT_WRINGER_PGPORT"
+
+  [[ "$db" =~ ^[a-zA-Z0-9_-]+$ && "$db" != *production* && "$db" != *test* &&
+     "$host" == /* && "$port" =~ ^[0-9]+$ ]] || {
+    echo "Configure a non-production, non-test FOOTLIGHT_WRINGER_DB, PostgreSQL socket and port in .condenser.local." >&2
+    return 2
+  }
+  [[ -d "$FOOTLIGHT_WRINGER_ROOT" ]] || {
+    echo "Wringer checkout not found: $FOOTLIGHT_WRINGER_ROOT" >&2
+    return 2
+  }
+  cd "$FOOTLIGHT_WRINGER_ROOT" || return
+
+  printf 'Wringer: env=development db=%s host=%s port=%s command=%s\n' \
+    "$db" "$host" "$port" "${1:-none}"
+  local -a environment=(
+    -u PGHOSTADDR -u PGSERVICE -u PGSERVICEFILE
+    -u PGUSER -u PGDATABASE -u PGOPTIONS
+    -u DATABASE_URL -u TEST_DATABASE_URL
+    RAILS_ENV=development
+    DISABLE_SPRING=1
+    PGHOST="$host"
+    PGPORT="$port"
+    DATABASE_URL="postgresql:///$db?host=$host&port=$port"
+  )
+  env "${environment[@]}" mise exec "ruby@$FOOTLIGHT_WRINGER_RUBY" -- bundle exec rails "$@"
+)
+
 # Launch the full local stack in independent tmux windows. Reattach if present.
 flup() (
   local root session qa_port qa_dir redis_command console_cmd wringer_cmd
   root="$(_footlight_repo_root)" || return 1
   cd "$root" || return 1
   _footlight_load_config || return
+  [[ -n "$FOOTLIGHT_WRINGER_DB" ]] || { echo "Set FOOTLIGHT_WRINGER_DB in .condenser.local before starting the stack." >&2; return 2; }
   session="$FOOTLIGHT_TMUX_SESSION"
   qa_port="$FOOTLIGHT_QA_REDIS_PORT"
   qa_dir="$FOOTLIGHT_QA_REDIS_DIR"
@@ -129,7 +169,7 @@ flup() (
 
   # Quote configurable values before embedding them in tmux shell commands.
   printf -v console_cmd 'mise exec ruby@%q -- bundle exec rails server -b 127.0.0.1 -p %q; echo "Console exited ($?)"; exec bash' "$FOOTLIGHT_CONSOLE_RUBY" "$FOOTLIGHT_CONSOLE_PORT"
-  printf -v wringer_cmd 'mise exec ruby@%q -- bundle exec rails server -b 127.0.0.1 -p %q; echo "Wringer exited ($?)"; exec bash' "$FOOTLIGHT_WRINGER_RUBY" "$FOOTLIGHT_WRINGER_PORT"
+  printf -v wringer_cmd 'bash -ic %q' "wui server -b 127.0.0.1 -p $FOOTLIGHT_WRINGER_PORT; echo 'Wringer exited'; exec bash"
   tmux new-window -t "$session" -n console -c "$FOOTLIGHT_CONSOLE_ROOT" "$console_cmd" || return 1
   tmux new-window -t "$session" -n wringer -c "$FOOTLIGHT_WRINGER_ROOT" "$wringer_cmd" || return 1
 
