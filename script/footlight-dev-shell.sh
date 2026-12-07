@@ -203,19 +203,24 @@ flrestart() (
     [[ "$answer" =~ ^[Yy]$ ]] || return 1
   fi
 
-  # Graceful interrupt gives Foreman/Rails a chance to stop child processes.
-  tmux send-keys -t "$session:$window" C-c || return 1
-  sleep "$FOOTLIGHT_RESTART_GRACE_SECONDS"
+  # Preflight Wringer configuration BEFORE interrupting the running server.
+  local wringer_cmd
   if [[ "$window" == wringer ]]; then
     # Old tmux sessions may retain a pre-wui Rails command. Supply a fresh
     # command so --wringer actually applies the selected database settings.
     [[ "$FOOTLIGHT_WRINGER_DB" =~ ^[a-zA-Z0-9_-]+$ &&
-       "$FOOTLIGHT_WRINGER_DB" != *production* && "$FOOTLIGHT_WRINGER_DB" != *test* ]] || {
-      echo "Set a safe FOOTLIGHT_WRINGER_DB in .condenser.local before restarting Wringer." >&2
+       "$FOOTLIGHT_WRINGER_DB" != *production* && "$FOOTLIGHT_WRINGER_DB" != *test* &&
+       "$FOOTLIGHT_WRINGER_PGHOST" == /* && "$FOOTLIGHT_WRINGER_PGPORT" =~ ^[0-9]+$ &&
+       -d "$FOOTLIGHT_WRINGER_ROOT" ]] || {
+      echo "Configure a safe Wringer database, socket, port and checkout in .condenser.local before restarting." >&2
       return 2
     }
-    local wringer_cmd
     printf -v wringer_cmd 'bash -ic %q' "wui server -b 127.0.0.1 -p $FOOTLIGHT_WRINGER_PORT; echo 'Wringer exited'; exec bash"
+  fi
+  # Graceful interrupt gives Foreman/Rails a chance to stop child processes.
+  tmux send-keys -t "$session:$window" C-c || return 1
+  sleep "$FOOTLIGHT_RESTART_GRACE_SECONDS"
+  if [[ "$window" == wringer ]]; then
     tmux respawn-window -k -t "$session:$window" "$wringer_cmd" || return 1
   else
     tmux respawn-window -k -t "$session:$window" || return 1
