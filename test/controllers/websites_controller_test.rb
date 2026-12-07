@@ -947,6 +947,29 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes @response.body, ">internal<"
   end
 
+  test "Website editor groups settings with advanced disclosure while keeping all persisted fields editable" do
+    get edit_website_url(@website)
+    assert_response :success
+    assert_select "main#website-settings.website-settings", 1
+    assert_select "nav.website-settings__nav[aria-label='Settings sections']", 1
+    assert_select "#website-settings-general", 1
+    assert_select "#website-settings-operations", 1
+    assert_select "#website-resource-list-refresh", 1
+    assert_select "details#website-settings-advanced", 1
+    assert_select "details#website-settings-advanced[open]", 0
+    assert_select "#website-historical-exclusion input[name='website[exclude_past_events]']", 2
+    assert_select "input[name='website[auto_pair_events]']", 2
+    assert_select "select[name='website[resource_list_language_mode]']", 1
+    assert_select "#website-pairing-verification select[name='website[resource_list_pairing_mode]']", 1
+    assert_select "#website-pairing-verification select[name='website[pairing_verification_mode]']", 1
+    assert_select "details#website-settings-advanced input[name='website[graph_name]']", 1
+    assert_select "details#website-settings-advanced select[name='website[distillator_mode]']", 1
+    assert_select "details#website-settings-advanced textarea[name='website[resource_list_refresh_plan]']", 1
+    assert_select "details#website-settings-advanced select[name='website[fetch_pacing_mode]']", 1
+    assert_select ".website-settings__actions input[type=submit][value='Save settings']", 1
+    assert_select "details.operator-context-disclosure", 1
+  end
+
   test "should update website" do
     patch website_url(@website), params: { website: { name: @website.name, seedurl: @website.seedurl, distillator_mode: "active" } }
     assert_response :success
