@@ -16,7 +16,7 @@ module ResourceLists
       website.seedurl == "placedesarts-com" || website.test_copy_of_website&.seedurl == "placedesarts-com"
     end
 
-    def self.call(website:, run:, probe: EventDatesProbe, limit: LIMIT)
+    def self.call(website:, run:, probe: CachedEventDatesProbe, limit: LIMIT)
       new(website: website, run: run, probe: probe, limit: limit).call
     end
 
