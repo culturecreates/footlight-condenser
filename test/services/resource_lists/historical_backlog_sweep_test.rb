@@ -33,6 +33,17 @@ class ResourceLists::HistoricalBacklogSweepTest < ActiveSupport::TestCase
       evidence: past ? { past_event: { kind: "site_past_event_marker" } } : {})
   end
 
+  test "default backlog classification uses cached evidence, never live fetching" do
+    ResourceLists::CachedEventDatesProbe.expects(:call).once.with do |website:, candidate:|
+      website == @site && candidate.discovered_url == @old.url
+    end.returns(observation(past: true))
+    ResourceLists::EventDatesProbe.expects(:call).never
+    Distillator::FetchService.expects(:fetch_result).never
+
+    result = ResourceLists::HistoricalBacklogSweep.call(website: @site, run: @run, limit: 1)
+    assert_equal 1, result.archived
+  end
+
   test "bounded sweeps archive confirmed old but retain unverified and current webpages without changing importer evidence" do
     original_uri = @old.rdf_uri
     probe, calls = mock_probe(@old.url => observation(past: true), @unknown.url => observation,
