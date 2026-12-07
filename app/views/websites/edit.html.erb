@@ -1,3 +1,12 @@
-<h1>Editing Website</h1>
+<% content_for :compact_operator_context, true %>
 
-<%= render 'form', website: @website %>
+<main class="website-settings" id="website-settings">
+  <header class="website-settings__header">
+    <div>
+      <h1>Website settings <%= content_tag(:span, "QA copy", class: "website-settings__qa") if @website.test_copy_of_website_id.present? %></h1>
+      <p><%= @website.name %> · <%= @website.seedurl %></p>
+    </div>
+    <%= link_to "Website overview", website_path(@website), class: "website-settings__back" %>
+  </header>
+  <%= render "form", website: @website %>
+</main>
