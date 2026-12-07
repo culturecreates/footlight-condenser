@@ -646,11 +646,11 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
       "unknown" => ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [], evidence: {})
     }
     observations.each do |key, result|
-      ResourceLists::EventDatesProbe.expects(:call).with do |website:, candidate:|
+      ResourceLists::CachedEventDatesProbe.expects(:call).with do |website:, candidate:|
         website.id == @website.id && candidate.discovered_url == event_url("fr", key)
       end.returns(result)
     end
-    ResourceLists::EventDatesProbe.expects(:call).with do |website:, candidate:|
+    ResourceLists::CachedEventDatesProbe.expects(:call).with do |website:, candidate:|
       candidate.discovered_url == event_url("fr", "broken")
     end.raises(ArgumentError, "Invalid Event Dates")
 
@@ -691,19 +691,19 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_equal run.id, @website.resource_list_refresh_runs.order(id: :desc).first.id
   end
 
-  test "publisher refusal aborts classification before queuing full extraction" do
+  test "missing cached classification evidence is held without fetching or suppressing Event acquisition" do
     @website.update!(resource_list_language_mode: "single", auto_pair_events: false)
     capture(fr: %w[a], en: [])
-    ResourceLists::EventDatesProbe.expects(:call).once.raises(
-      ResourceLists::EventDatesProbe::Blocked, "Publisher refused independent Dates probing (HTTP 429)")
+    ResourceLists::EventDatesProbe.expects(:call).never
+    ResourceLists::CachedEventDatesProbe.expects(:call).once.raises(
+      ResourceLists::CachedEventDatesProbe::Invalid, "Cached Event HTML unavailable")
 
-    assert_raises(ResourceLists::CoordinatedRefresh::Invalid) do
-      ResourceLists::CoordinatedRefresh.call(website: @website)
-    end
+    run = ResourceLists::CoordinatedRefresh.call(website: @website)
+    assert_equal "imported_with_issues", run.status
+    assert_equal "unavailable", @website.resource_list_date_evidences.find_by!(url: event_url("fr", "a")).status
     assert_empty @website.resource_list_exclusions
-    assert_empty @website.webpages.event_pages
-    assert_equal "failed", @website.resource_list_refresh_runs.last.status
-    assert_empty enqueued_jobs.select { |job| job[:job] == RefreshWebpageJob }
+    assert_equal 1, @website.webpages.event_pages.count
+    assert_equal 1, enqueued_jobs.count { |job| job[:job] == RefreshWebpageJob }
   end
 
   test "a new independent probe retries an old Event extraction pending receipt" do
@@ -714,7 +714,7 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
       checked_at: Time.current, status: "unavailable", dates: [],
       evidence: { issue: "Event extraction pending" })
     capture(fr: %w[a], en: [])
-    ResourceLists::EventDatesProbe.expects(:call).once.returns(
+    ResourceLists::CachedEventDatesProbe.expects(:call).once.returns(
       ResourceLists::EventDatesProbe::Result.new(status: "undated", dates: [],
         evidence: { past_event: { kind: "site_past_event_marker" } }))
     run = ResourceLists::CoordinatedRefresh.call(website: @website)
