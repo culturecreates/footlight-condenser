@@ -1,6 +1,7 @@
 /* Website editor: compact, scannable, and isolated from other operator forms. */
 .website-settings {
-  width: min(100% - 2rem, 1160px);
+  width: calc(100% - 2rem);
+  max-width: 1160px;
   margin: 1.25rem auto 4rem;
   color: var(--operator-ink, #263243);
 }
@@ -106,7 +107,7 @@
 }
 .website-settings__actions input[type=submit]:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 @media (max-width: 760px) {
-  .website-settings { width: min(100% - 1.25rem, 1160px); }
+  .website-settings { width: calc(100% - 1.25rem); }
   .website-settings__columns, .website-settings__fields--two { grid-template-columns: minmax(0, 1fr); }
   .website-settings__section, .website-settings__advanced { padding: 1rem; }
   .website-settings__actions { justify-content: space-between; }
