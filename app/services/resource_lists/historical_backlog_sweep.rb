@@ -188,16 +188,7 @@ module ResourceLists
     end
 
     def reviewed_or_sibling_future_dates?(page)
-      siblings = @website.webpages.event_pages.where(rdf_uri: page.rdf_uri)
-      rows = Statement.joins(source: :property).where(webpage_id: siblings.select(:id),
-        selected_individual: true, properties: { label: "Dates" }).pluck(:cache, :status, :manual)
-      rows.any? do |cache, status, manual|
-        parsed = SavedEventDates.parse(cache)
-        # A manual Date that cannot be parsed must block archival, as must
-        # any saved future Date on a known sibling.
-        (manual && (!parsed || !status.in?(%w[ok updated]))) ||
-          (parsed && parsed[:date_values].any? { |date| Date.iso8601(date[0, 10]) >= Time.zone.today })
-      end
+      HistoricalExclusion.protection_reason(website: @website, url: page.url).present?
     end
   end
 end

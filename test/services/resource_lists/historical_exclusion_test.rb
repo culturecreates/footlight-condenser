@@ -51,4 +51,41 @@ class ResourceLists::HistoricalExclusionTest < ActiveSupport::TestCase
         digest: digest, probe: probe(status: "undated"), at: when_checked)
     end
   end
+
+  test "established sibling future or unverified reviewed Dates block archival independently of pairing" do
+    cases = [
+      { manual: false, cache: JSON.generate([(Time.zone.today + 30).iso8601]), status: "updated" },
+      { manual: true, cache: JSON.generate([(Time.zone.today + 30).iso8601]), status: "ok" },
+      { manual: true, cache: "unparseable reviewed date", status: "ok" },
+      { manual: true, cache: JSON.generate([(Time.zone.today - 30).iso8601]), status: "missing" }
+    ]
+    [false, true].product(cases).each_with_index do |(pairing, saved), index|
+      site = Website.create!(name: "Shared current Event", seedurl: "shared-current-#{index}")
+      klass = RdfsClass.find_or_create_by!(name: "Event")
+      list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+      list = site.webpages.create!(url: "https://example.org/sitemap-#{index}.xml", language: "fr",
+        rdfs_class: list_class, rdf_uri: "urn:shared:list:#{index}")
+      declaration = Property.create!(rdfs_class: list_class, label: "RDF Class", uri: "urn:shared:class:#{index}")
+      declaration_source = site.sources.create!(property: declaration, selected: true, algorithm_value: "manual=Event")
+      list.statements.create!(source: declaration_source, selected_individual: true, cache: "Event", status: "ok")
+      site.update!(auto_pair_events: pairing)
+      pages = %w[fr en].map do |language|
+        site.webpages.create!(url: "https://example.org/#{language}/current-#{index}", language: language,
+          rdfs_class: klass, rdf_uri: "footlight:shared-current-#{index}")
+      end
+      property = Property.create!(rdfs_class: klass, label: "Dates", uri: "urn:shared:dates:#{index}")
+      source = site.sources.create!(property: property, language: "en", selected: true, algorithm_value: "xpath=//time")
+      statement = pages.last.statements.create!(source: source, selected_individual: true, **saved)
+      # Snapshot imported status exactly, without creation callbacks normalizing it.
+      statement.update_columns(status: saved.fetch(:status))
+      before = [pages.map { |page| page.reload.attributes }, statement.reload.attributes]
+      assert_no_difference("ResourceListExclusion.count") do
+        assert_raises(ArgumentError) do
+          ResourceLists::HistoricalExclusion.archive!(website: site, url: pages.first.url, language: "fr",
+            digest: "shared-config", probe: probe(status: "dated", dates: [(Time.zone.today - 30).iso8601], past: true))
+        end
+      end
+      assert_equal before, [pages.map { |page| page.reload.attributes }, statement.reload.attributes]
+    end
+  end
 end

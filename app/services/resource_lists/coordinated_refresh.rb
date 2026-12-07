@@ -57,6 +57,7 @@ module ResourceLists
       @probes, @excluded, @created, @held, @pairing_warnings = {}, {}, [], {}, {}
       @fresh_probe_count = 0
       @reviewed_date_holds = []
+      @identity_protection_holds = []
     end
 
     def call
@@ -108,6 +109,7 @@ module ResourceLists
       # KG reconciliation and bilingual identity association.
       @run.update!(details: @run.details.merge("snapshot" => @snapshot.to_h)) unless @reconcile_run_id
       candidates = vet_candidates
+      protect_established_identities
       if @website.exclude_past_events?
         @run.update!(details: @run.details.merge("historical_classification_complete" => true))
       end
@@ -188,7 +190,8 @@ module ResourceLists
           Array(result["values"]).each do |url|
             receipt = @website.resource_list_exclusions.find_by(url: url)
             next if @website.exclude_past_events? && receipt&.current?(@digest) &&
-              !reviewed_date_rows.joins(:webpage).where(webpages: { url: url }).exists?
+              !reviewed_date_rows.joins(:webpage).where(webpages: { url: url }).exists? &&
+              HistoricalExclusion.protection_reason(website: @website, url: url).nil?
             page = @website.webpages.find_by(url: url)
             if page && (page.rdfs_class.name != "Event" || page.language != capture["language"])
               @held[url] = "Existing URL class or language conflicts with discovery"
@@ -397,6 +400,17 @@ module ResourceLists
       end
     end
 
+    def protect_established_identities
+      @excluded.keys.each do |url|
+        reason = HistoricalExclusion.protection_reason(website: @website, url: url)
+        next unless reason
+
+        @excluded.delete(url)
+        @held[url] = reason
+        @identity_protection_holds << url
+      end
+    end
+
     def reconciliation_groups
       return @snapshot.candidates.map { |candidate| [candidate] } unless @comparison
       by_url = @snapshot.candidates.index_by(&:discovered_url)
@@ -540,10 +554,11 @@ module ResourceLists
     end
 
     def apply_exclusions
-      @website.resource_list_exclusions.where(url: @held.keys - @reviewed_date_holds).delete_all
+      protected_holds = @reviewed_date_holds | @identity_protection_holds
+      @website.resource_list_exclusions.where(url: @held.keys - protected_holds).delete_all
       # Keep an expired provenance receipt so a later verified recovery can
       # reverse policy archival without treating a review hold as suppression.
-      @website.resource_list_exclusions.where(url: @reviewed_date_holds).update_all(retry_at: Time.current)
+      @website.resource_list_exclusions.where(url: protected_holds).update_all(retry_at: Time.current)
       @excluded.each do |url, entry|
         candidate = entry.fetch(:candidate)
         # The lifecycle decision is independent of pairing. Keep receipts,

@@ -6,6 +6,34 @@ module ResourceLists
   # evidence by itself that an Event is past.
   module HistoricalExclusion
     RETRY_AFTER = 7.days
+    ProtectedIdentity = Class.new(ArgumentError)
+
+    # Established ownership remains authoritative even when pairing is OFF.
+    # This reads selected saved Dates only; it neither reconciles nor fetches.
+    def self.protection_reason(website:, url:, at: Time.current, lock: false)
+      owners = website.webpages.event_pages.where(url: url)
+      owners = lock ? owners.lock("FOR UPDATE OF webpages").to_a : owners.to_a
+      return if owners.empty?
+
+      # A shared URI provides veto evidence, never permission to pair or merge.
+      identities = owners.map(&:rdf_uri).reject(&:blank?)
+      pages = website.webpages.event_pages.where("webpages.id IN (?) OR webpages.rdf_uri IN (?)",
+        owners.map(&:id), identities).order(:id)
+      pages = lock ? pages.lock("FOR UPDATE OF webpages").to_a : pages.to_a
+      rows = Statement.joins(source: :property).where(webpage_id: pages.map(&:id),
+        selected_individual: true, properties: { label: "Dates" }).order(:id)
+      rows = rows.lock("FOR UPDATE OF statements") if lock
+      rows.each do |row|
+        dates = SavedEventDates.parse(row.cache)
+        if dates && dates[:date_values].any? { |value| Date.iso8601(value[0, 10]) >= at.in_time_zone.to_date }
+          return "Established Event identity has selected current or future Dates"
+        end
+        if row.manual? && (!dates || !row.status.in?(%w[ok updated]))
+          return "Established Event identity has unverified reviewed Dates"
+        end
+      end
+      nil
+    end
 
     def self.confirmed_past?(probe, today: Time.zone.today)
       return false unless probe && %w[dated undated].include?(probe.status.to_s)
@@ -23,19 +51,24 @@ module ResourceLists
     # still-current previously recorded receipt. Writes stay inside the
     # caller's Website transaction when used by the coordinated importer.
     def self.archive!(website:, url:, language:, digest:, probe: nil, receipt: nil, at: Time.current)
-      if receipt
-        raise ArgumentError, "Past-event receipt expired or changed" unless receipt.current?(digest, at: at)
-      else
-        raise ArgumentError, "Positive past-event evidence required" unless confirmed_past?(probe, today: at.in_time_zone.to_date)
-        receipt = website.resource_list_exclusions.find_or_initialize_by(url: url)
-        receipt.update!(language: language, reason: "past_event", configuration_digest: digest,
-          checked_at: at, retry_at: at + RETRY_AFTER, evidence: probe.evidence)
-      end
+      website.with_lock do
+        reason = protection_reason(website: website, url: url, at: at, lock: true)
+        raise ProtectedIdentity, reason if reason
 
-      website.webpages.event_pages.where(url: url).active(at).each do |page|
-        page.update!(archive_date: at - 1.second)
+        if receipt
+          raise ArgumentError, "Past-event receipt expired or changed" unless receipt.current?(digest, at: at)
+        else
+          raise ArgumentError, "Positive past-event evidence required" unless confirmed_past?(probe, today: at.in_time_zone.to_date)
+          receipt = website.resource_list_exclusions.find_or_initialize_by(url: url)
+          receipt.update!(language: language, reason: "past_event", configuration_digest: digest,
+            checked_at: at, retry_at: at + RETRY_AFTER, evidence: probe.evidence)
+        end
+
+        website.webpages.event_pages.where(url: url).active(at).each do |page|
+          page.update!(archive_date: at - 1.second)
+        end
+        receipt
       end
-      receipt
     end
   end
 end

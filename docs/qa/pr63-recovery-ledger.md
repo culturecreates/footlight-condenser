@@ -117,6 +117,35 @@ The browser exposed the actual annotation for [Actions run 47910791889](https://
 
 Machine-readable checkpoint: `docs/qa/evidence/pr63-b630b89-stabilization.json`.
 
-Next: protect established multilingual identities from archival when selected future Dates exist, with pairing both OFF and ON. The six policy questions remain unanswered; dependent changes stay pending.
+### Established-identity archival veto
+
+Two new regressions reproduced the gap before the correction: direct archival accepted a shared identity's future Dates, and a pairing-OFF coordinated run reused an old receipt despite a sibling's selected future Dates. `HistoricalExclusion` now centralizes the selected-Date veto and rechecks under Website/Webpage/Statement locks before any receipt or archive write. Coordinated refresh turns those exclusions into visible holds before acquisition; a current receipt cannot suppress the affected page's ordinary job. The receipt is retained but expired. Backlog processing uses the same veto. No RDF or Statement values are rewritten, no counterpart is paired, and this change does not reopen an already archived page.
+
+The focused run below passed **68 tests, 817 assertions, zero failures/errors/skips**. It includes pairing OFF/ON, reviewed/unreviewed future Dates, unparseable or failed reviewed Dates, warm receipts, preservation of persisted rows, and unrelated Event progress. Test setup was corrected to compare database-persisted timestamp precision and supply the ResourceList required for a valid pairing-enabled Website; no protection assertion was removed.
+
+```sh
+bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55448 \
+  --db footlight_condenser_lifecycle_baseline_test -- \
+  test/services/resource_lists/historical_exclusion_test.rb \
+  test/services/resource_lists/coordinated_refresh_test.rb \
+  test/services/resource_lists/historical_backlog_sweep_test.rb --seed 20261207
+```
+
+Raw final focused log: `../runtime/lifecycle-identity-checkpoint-focused.log`. Full regression is required again after publishing this production-code checkpoint.
+
+### Policy answers received
+
+The user resolved the six questions after stabilization:
+
+- Positive publisher marker plus successfully empty Dates may authorize reversible archival through explicit YAML, with identity/reviewed/future-Date safeguards. Extraction errors remain holds.
+- Evidence freshness is configurable per policy, default **21 days**. Do not fetch solely to initialize historical cleanup; frozen QA requires its explicit observation reference time.
+- Initialization may process stored pages without a verified inventory; membership is unknown and absence proves nothing.
+- Automatically reopen only policy-created archives when fresh future evidence and identity/reviewed checks agree; conflicting/manual archives require review.
+- Keep trusted Ruby Dates transformations. Enforce the no-fetch execution boundary rather than relying on the existing regex.
+- Publisher markers are the default; Dates-only historical classification requires explicit YAML opt-in and the same safeguards.
+
+Original inputs remain available and unchanged: dump SHA-256 `7d604e113e2124785d2304c9fa73445e6c5f0a97f6adf5abaacfca765dd63ba1`; cache CSV SHA-256 `93f50223a87bcaf6e1334e19e81fa9fb0b6c945eebd4fb73b192565de962bb71`, both matching the supplied manifest. PostgreSQL 17 can read the dump TOC: 27 table-data entries, including Websites/Webpages/Sources/Statements. This is input verification, not a restore or PdA acceptance replay.
+
+Next: publish the identity checkpoint, then implement YAML and enforced saved-document evaluation using the accepted rules. The integration remains unqualified until the complete lifecycle and exact-source full/CI/QA gates pass.
 
 Current assessment: **NO-GO**. Passing stabilization/full regression checks do not establish a no-fetch guarantee, real-data parity or historical lifecycle acceptance. CI and the remaining P0 implementation are still blockers.

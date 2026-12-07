@@ -1,5 +1,7 @@
 # PdA historical lifecycle integration — 2026-12-06
 
+**2026-12-07 update:** the new assignment supersedes the initialization steps below. Normal Event discovery may fetch; it must not be used as the initial saved-evidence-only acceptance operation. The separate historical action and YAML policy are under implementation. Save now only persists settings. Current source-pinned checks, approved policy decisions, remaining P0 work and the verified Actions policy blocker are in [the recovery ledger](pr63-recovery-ledger.md). The earlier validation-status section below records the original integration checkpoint, not the current test results.
+
 ## Scope and source
 Integrates independent publisher-marker + Dates classification from PR #53 (head `4b0c4eca5f0be4e052ada1c7f715a731c2e93af8`) with archived Event retention, operator visibility, and refresh protections from PR #61 (head `82f883cc148f2175d28797c7a2a24f77896750fb`). Includes staging's already-integrated manual Rails CI files at `552e7902406af5c871c4572a56ec3f6daecee729`, plus the narrow Health link correction from PR #54 and complementary regression assertions from PR #58. It does not import experimental hierarchical CI machinery (#54), the closed source-pinned experiment (#57), or read-only DSL highlighting (#62).
 

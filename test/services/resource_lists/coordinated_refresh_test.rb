@@ -130,6 +130,38 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     assert_empty @website.resource_list_exclusions
   end
 
+  test "pairing OFF cannot reuse a past receipt against an established sibling's selected future Dates" do
+    @website.update!(auto_pair_events: false)
+    fr = @website.webpages.create!(url: event_url("fr", "a"), language: "fr",
+      rdfs_class: @event_class, rdf_uri: "footlight:established-current")
+    en = @website.webpages.create!(url: event_url("en", "a"), language: "en",
+      rdfs_class: @event_class, rdf_uri: fr.rdf_uri)
+    property = Property.create!(rdfs_class: @event_class, label: "Dates", uri: "urn:established:dates")
+    source = @website.sources.create!(property: property, language: "en", selected: true, algorithm_value: "xpath=//time")
+    statement = en.statements.create!(source: source, cache: JSON.generate(good_dates.fetch(["en", "a"])),
+      selected_individual: true, manual: true, status: "ok")
+    original_dates = statement.attributes
+    original_archive = fr.archive_date
+    receipt = @website.resource_list_exclusions.create!(url: fr.url, language: "fr", reason: "past_event",
+      configuration_digest: ResourceLists::DiscoveryConfiguration.digest(@website),
+      checked_at: 1.hour.ago, retry_at: 6.days.from_now, evidence: { "past_event" => { "kind" => "site_past_event_marker" } })
+    ResourceLists::PairingComparison.expects(:for_audit).never
+    capture
+    probe(good_dates.except(["fr", "a"]))
+    run = refresh
+
+    assert_equal "imported_with_issues", run.status, run.error_message
+    assert_match(/future Dates/, run.details.fetch("held_candidates").fetch(fr.url))
+    assert_empty run.details.fetch("excluded_urls")
+    assert_equal original_archive, fr.reload.archive_date
+    assert_equal original_dates, statement.reload.attributes
+    assert_equal fr.rdf_uri, en.reload.rdf_uri
+    assert receipt.reload.retry_at <= Time.current, "Retain the receipt for audit but stop authorizing suppression"
+    assert_enqueued_with(job: RefreshWebpageJob, args: [fr.id])
+    assert_equal 2, @website.webpages.event_pages.resolved_identity.where(url: %w[fr en].map { |lang| event_url(lang, "b") }).count,
+      "An unrelated Event must progress despite the lifecycle hold"
+  end
+
   test "strict verification permits bilingual discovery without automatic pairing" do
     @website.update!(pairing_verification_mode: "strict", auto_pair_events: false,
       resource_list_language_mode: "bilingual")
