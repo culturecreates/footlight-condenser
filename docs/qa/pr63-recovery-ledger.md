@@ -188,3 +188,30 @@ Checkpoint command (same guarded DB/port and seed): `test/services/event_lifecyc
 Next implementation milestone: an independent saved-evidence dry-run/apply operation with immutable per-Event decisions, bounded durable progress and QA-safe inputs. It must not call ordinary discovery, queue Event refreshes, pair identities or publish ResourceList Statements. Final-source full/CI and PdA acceptance remain unqualified. An asynchronous question asks for an administrator-approved CI dependency route; organization policy has not been changed.
 
 Current assessment: **NO-GO**. Passing stabilization/full regression checks do not establish a no-fetch guarantee, real-data parity or historical lifecycle acceptance. CI and the remaining P0 implementation are still blockers.
+
+
+### Executor disconnection — journal foundation recovery
+
+Latest fully source-bound published historical-consumer checkpoint: 47bd0b2b08cefe733d2acbb945bdd0648f1857d3, tree 0305b42638cbe8cfe38650a652f1986dc66ddd55; 142 focused tests / 1,196 assertions passed before subsequent journal work.
+
+The user prioritizes real PdA acceptance and their PC workflow over CI. At their request, administrator approval of the existing Actions dependencies was requested from verified repository admin @saumier: https://github.com/culturecreates/footlight-condenser/pull/63#issuecomment-7496349469. This is supplemental; do not let it displace local real-data work.
+
+Before the executor went offline, the new journal migration ran successfully ONLY on the task-created footlight_condenser_lifecycle_baseline_test database (PG 17 / port 55448). The guarded runner executed test/models/event_lifecycle_run_test.rb: **3 tests / 16 assertions / zero failures/errors/skips**, 0.223300 seconds. It checked DB uniqueness of active operations, immutable decision data, duplicate-delivery uniqueness and retention of URL/RDF/original Event ID after an explicitly deleted fixture Webpage.
+
+**Recovery qualification boundary:** the executor disconnected before the journal checkpoint was committed locally or its source hashes were collected. The migration, models and test in this recovery commit were reconstructed from the applied patches; the minimal schema additions were reconstructed from the observed generated schema diff and the remote predecessor. This published reconstruction has NOT been executed. Do not attribute the pre-disconnect result to this new commit without source verification and a focused rerun. The last attempted schema-normalization/guard-metadata command failed during exec-server recovery; do not assume it completed.
+
+The schema reconstruction preserves all previous tables, extension namespaces and index expressions. It adds only the two generated tables/FKs and migration version. The migration creates journal tables/constraints; it does not update/delete existing Events, Statements or RDF identities. Decision rows retain original IDs/URLs/identities if a Webpage is explicitly removed; routine historical work never deletes it.
+
+Resume:
+
+1. Inspect actual Git/worktree and compare reconstructed files before modifying anything. Preserve all committed and uncommitted work, including the #64 helpers.
+2. Verify the exact local isolated test DB, migration version/tables, schema content and guard metadata. Reconcile only the task-created test database; never reset an existing application/QA database or the uploaded dump.
+3. Verify/rerun the 3 journal model tests at the reconstructed source. Do not repeat earlier completed campaigns unless relevant source/configuration changed.
+4. Implement the independent saved-evidence dry-run/apply operation and UI/progress. The current journal is a foundation, not a functioning new execution action.
+5. Prioritize the real PdA fixture. Original uploaded dump/cache checksums still matched before disconnect. Earlier private evidence is under ../footlight-condenser-acceptance/tmp/bilingual-acceptance*; it is historical evidence, not current passing acceptance. The original snapshot records 975 PdA Event pages, 202 publishable identities, two ResourceLists and 82 Sources. The run3 discovery recorded 963 candidates and 705 marker candidates. Recompute rather than assume those classifications.
+6. Private CSV has 1,349 PdA rows (1,345 latest HTTP 200; four latest 404 with retained HTML); original successful observations span 2025-06-22 through 2026-11-23. The remaining 108 rows are Cogeco. Do not manufacture freshness or treat cache absence as empty Dates.
+7. Keep every PdA Event in initial baseline preparation. No historical omission/reduced dataset or real PdA dry-run/apply has been performed in this session.
+
+Still required: independent operation/job and immutable progress, reviewed/conflicting-future reclassification/reversal, QA evidence provisioning, correct scheduled guards/order/recovery, operator action/readiness/Health, full final-source Rails/build tests, real saved-evidence PdA assessment and idempotency/RDF/Statement comparisons. In particular, assess future Dates in current independent counterpart evidence as well as selected Statements when pairing is OFF. Preserve ordinary acquisition and publishing contracts.
+
+Current status: **NO-GO / unfinished**. No real publisher request, publication, deployment, merge or original-dataset modification was performed.
