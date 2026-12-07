@@ -82,6 +82,21 @@ Specific unsafe assumptions to remove: fabricated HTTP 200 in cached evidence, c
 
 Six questions were submitted together. No answers are recorded at this checkpoint: positive marker with successfully empty Dates; numeric freshness limits; stored-page execution without a verified inventory; automatic reversal versus review; enforceable execution model for arbitrary Ruby; and optional explicitly configured Dates-only policies. No dependent policy values have been chosen. Recheck user replies before implementing them. YAML file organization can use reusable profiles plus explicit site mappings without another approval.
 
-Next: commit/publish this stabilization checkpoint, fix the independently specified Save-only contract, and run the full baseline through the guarded runner. Continue policy-independent work while answers are pending. Commit and publish coherent milestones before expensive qualification. Inspect Git and logs before resuming an interrupted run; do not assume completion.
+Stabilization was published as `3407ddd229e356c0453854403a3e93a1e343d3aa` (the connector-created commit has the same tree as local checkpoint `55a621f`). No other branch ref changed.
+
+### Save-only correction
+
+The new regression first failed on the original controller: one HTML Save queued a discovery job; repeated JSON toggles queued two. The controller now persists configuration without that enqueue. The explicit discovery action remains covered by its existing positive enqueue test. Both HTML and JSON settings paths, repeated toggles, retained Statements and RDF identity are checked.
+
+```sh
+bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55448 \
+  --db footlight_condenser_lifecycle_baseline_test -- \
+  test/controllers/coordinated_resource_list_refresh_test.rb \
+  test/controllers/websites_controller_test.rb --seed 20261207
+```
+
+Observed: **124 tests, 1,103 assertions, zero failures/errors/skips**. Raw red/green logs: `../runtime/lifecycle-save-red.log`, `../runtime/lifecycle-save-green.log`. This is an intentional operator-contract change required by task J2; no historical classification, pairing or fetch implementation changed.
+
+Next: publish the Save-only correction and run the full baseline through the guarded runner. Continue policy-independent work while answers are pending. Commit and publish coherent milestones before expensive qualification. Inspect Git and logs before resuming an interrupted run; do not assume completion.
 
 Current assessment: **NO-GO**. Passing controller/build checks do not qualify historical exclusion, a no-fetch guarantee, real-data parity or release readiness. GitHub Actions run [47903882283](https://github.com/culturecreates/footlight-condenser/actions/runs/47903882283) at the fetched head completed with `startup_failure` and zero jobs; its cause is not yet established. It provides no test-execution evidence.

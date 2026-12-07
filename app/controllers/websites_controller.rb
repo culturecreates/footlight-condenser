@@ -530,9 +530,8 @@ class WebsitesController < ApplicationController
   # PATCH/PUT /websites/1
   # PATCH/PUT /websites/1.json
   def update
-    # Enablement is the operator's one-time request to run pairing. Do not
-    # re-run on unrelated edits, page views or ordinary settings saves.
-    pairing_was_enabled = @website.auto_pair_events?
+    # Save configures future operations. Discovery, pairing and historical
+    # execution are explicit actions or authorized scheduled work.
     result = Distillator::RolloutTransition.call(
       website: @website,
       to_mode: website_params[:distillator_mode],
@@ -544,16 +543,6 @@ class WebsitesController < ApplicationController
     respond_to do |format|
       if result.success?
         flash_notice = ["Website was successfully updated."]
-        if !pairing_was_enabled && @website.auto_pair_events?
-          begin
-            job = CoordinatedResourceListRefreshJob.perform_later(@website.id)
-            flash_notice << (job ? "Automatic discovery and pairing queued; any issues will appear in Website Health." :
-              "Automatic pairing was enabled, but no check was queued. Run Event discovery manually.")
-          rescue StandardError => error
-            Rails.logger.error(event: "pairing.enable_enqueue_failed", website_id: @website.id, error_class: error.class.name)
-            flash_notice << "Automatic pairing was enabled, but its first check could not be queued. Run Event discovery manually."
-          end
-        end
         flash_notice << "Warnings: #{result.warnings.join(', ')}" if result.warnings.any?
         format.html { redirect_to @website, notice: flash_notice.join(" ") }
         format.json { render :show, status: :ok, location: @website }

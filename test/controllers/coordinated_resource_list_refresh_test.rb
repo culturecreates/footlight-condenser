@@ -25,8 +25,10 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
   end
 
   test "settings accept and persist a reviewed collection plan and eligibility options" do
-    patch website_path(@website), params: { website: { distillator_mode: "shadow",
-      resource_list_refresh_plan: JSON.generate(@plan), auto_pair_events: "1", exclude_past_events: "1" } }
+    assert_no_enqueued_jobs do
+      patch website_path(@website), params: { website: { distillator_mode: "shadow",
+        resource_list_refresh_plan: JSON.generate(@plan), auto_pair_events: "1", exclude_past_events: "1" } }
+    end
     assert_redirected_to website_path(@website)
     assert_equal @plan, @website.reload.resource_list_refresh_plan
     assert @website.auto_pair_events?
@@ -34,6 +36,26 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     get website_path(@website)
     assert_response :success
     assert_select "#resource-list-refresh form[action='#{refresh_resource_lists_website_path(@website)}']", count: 1
+  end
+
+  test "saving pairing and historical settings never starts a refresh or changes existing statements" do
+    original = @page.statements.pluck(:id, :source_id, :cache, :selected_individual, :manual, :status)
+    identity = @page.rdf_uri
+    assert_no_difference ["ResourceListRefreshRun.count", "Webpage.count", "Statement.count"] do
+      assert_no_enqueued_jobs do
+        [{ auto_pair_events: "1", exclude_past_events: "0" },
+         { auto_pair_events: "1", exclude_past_events: "1" },
+         { auto_pair_events: "0", exclude_past_events: "1" },
+         { auto_pair_events: "1", exclude_past_events: "1" }].each do |settings|
+          patch website_path(@website, format: :json), params: { website: settings }
+          assert_response :ok
+          assert_equal settings[:auto_pair_events] == "1", @website.reload.auto_pair_events?
+          assert_equal settings[:exclude_past_events] == "1", @website.exclude_past_events?
+        end
+      end
+    end
+    assert_equal original, @page.statements.pluck(:id, :source_id, :cache, :selected_individual, :manual, :status)
+    assert_equal identity, @page.reload.rdf_uri
   end
 
   test "language mode changes via website form without dropping retained ResourceList configuration" do
