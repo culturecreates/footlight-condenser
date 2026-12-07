@@ -98,7 +98,7 @@
   border: 1px solid var(--operator-line, #d3dbe5);
   border-radius: 9px;
   background: var(--operator-surface-raised, #fff);
-  box-shadow: 0 -2px 12px rgb(0 0 0 / .07);
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, .07);
 }
 .website-settings__actions-note { color: var(--operator-ink-muted, #607082); font-size: .85rem; }
 .website-settings__actions input[type=submit] {
