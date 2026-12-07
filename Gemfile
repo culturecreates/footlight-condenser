@@ -7,6 +7,7 @@ gem 'rails', '~> 8.0.2'
 gem 'pg', '~> 1.5'
 gem 'puma', '~> 7.0', '>= 7.0.3'
 gem 'sassc-rails' # replaces deprecated sass-rails
+gem 'ffi', '~> 1.17' # libseccomp boundary for saved-evidence Ruby DSL execution
 gem 'jbuilder', '~> 2.11'
 
 # Modern asset bundling

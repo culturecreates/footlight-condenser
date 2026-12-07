@@ -148,4 +148,14 @@ Original inputs remain available and unchanged: dump SHA-256 `7d604e113e2124785d
 
 Next: publish the identity checkpoint, then implement YAML and enforced saved-document evaluation using the accepted rules. The integration remains unqualified until the complete lifecycle and exact-source full/CI/QA gates pass.
 
+### Declarative policy and isolation foundation
+
+Identity correction published as `0037a93a37139a5aa29831468de01d16c5f52faf`, tree `c58b4f6747c671f94051190d2e0cf43d479556e8` (metadata-equivalent local commit `ace7aee`).
+
+Added reusable YAML profiles/site mappings, strict loader/QA inheritance/fingerprints, a pure generic classifier, and extraction through the existing DSL runner in a Linux child with enforced no-network/no-exec filtering and closed inherited sockets. ffi was already installed transitively; it is now an explicit dependency. No replacement Ruby runtime or application environment was created.
+
+`bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55448 --db footlight_condenser_lifecycle_baseline_test -- test/services/event_lifecycle --seed 20261207`: **15 tests / 90 assertions / zero failures/errors/skips**; `bundle check` passed. Raw logs: `../runtime/lifecycle-policy-core.log`, `../runtime/lifecycle-ffi-bundle-check.log`.
+
+Evidence covers YAML errors, fingerprint changes/immutability, explicit QA inheritance, non-PdA EN/FR HTML through actual existing DSL extraction and classification, marker/empty/past/future/failure boundaries, indirect TCP attempts reaching no controlled listener, inherited-socket closure, exec refusal, deadlines and missing isolation. The parent retains normal transport capability. This qualifies the primitives only: consumers, complete provenance, independent operations, scheduling, UI, full-source and real-data qualification remain pending. See `docs/qa/event-lifecycle-policy.md`.
+
 Current assessment: **NO-GO**. Passing stabilization/full regression checks do not establish a no-fetch guarantee, real-data parity or historical lifecycle acceptance. CI and the remaining P0 implementation are still blockers.

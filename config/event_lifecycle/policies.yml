@@ -1,0 +1,25 @@
+schema_version: 1
+defaults:
+  max_evidence_age_days: 21
+  confirmed_recheck_days: 7
+  uncertain_recheck_days: 14
+  batch_size: 50
+  max_batch_seconds: 180
+  continuation_seconds: 3600
+  max_batches: 20
+profiles:
+  publisher_marked_past:
+    mode: publisher_marker
+    undated: allow_with_marker
+    recovery: policy_archives_only
+websites:
+  placedesarts-com:
+    profile: publisher_marked_past
+    inherit_qa: true
+    markers:
+      fr:
+        dsl: "xpath=//*[contains(concat(' ', normalize-space(@class), ' '), ' info__wrapper ')]/*[@data-tag='evenement_passe']/@data-tag"
+        equals: [evenement_passe]
+      en:
+        dsl: "xpath=//*[contains(concat(' ', normalize-space(@class), ' '), ' info__wrapper ')]/*[@data-tag='past_event']/@data-tag"
+        equals: [past_event]
