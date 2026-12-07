@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Source from ~/.bashrc; do not execute as a standalone script.
+# Machine-specific values belong in the gitignored .condenser.local.
+
+_footlight_repo_root() {
+  if [[ -n "${FOOTLIGHT_CONDENSER_ROOT:-}" ]]; then
+    printf '%s\n' "$FOOTLIGHT_CONDENSER_ROOT"
+  else
+    (cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+  fi
+}
+
+_footlight_load_config() {
+  local root
+  root="$(_footlight_repo_root)" || return 1
+  if [[ -f "$root/.condenser.local" ]]; then
+    # This file is user-owned shell configuration, also read by bin/condenser.
+    source "$root/.condenser.local"
+  fi
+  : "${CONDENSER_DB:=}"
+  : "${CONDENSER_PGHOST:=/var/run/postgresql}"
+  : "${CONDENSER_PGPORT:=5432}"
+  : "${CONDENSER_RAILS_ENV:=development}"
+  : "${FOOTLIGHT_TMUX_SESSION:=footlight}"
+  : "${FOOTLIGHT_QA_REDIS_PORT:=6380}"
+  : "${FOOTLIGHT_QA_REDIS_DB:=0}"
+  : "${FOOTLIGHT_QA_REDIS_DIR:=$root/tmp/redis-pda-qa}"
+  : "${FOOTLIGHT_CONSOLE_ROOT:=$HOME/footlight-console}"
+  : "${FOOTLIGHT_WRINGER_ROOT:=$HOME/footlight-wringer}"
+  : "${FOOTLIGHT_CONSOLE_RUBY:=3.1.2}"
+  : "${FOOTLIGHT_WRINGER_RUBY:=3.2.0}"
+  : "${FOOTLIGHT_CONSOLE_PORT:=3001}"
+  : "${FOOTLIGHT_WRINGER_PORT:=3009}"
+  : "${FOOTLIGHT_RESTART_GRACE_SECONDS:=2}"
+
+  [[ "$CONDENSER_PGPORT" =~ ^[0-9]+$ && "$FOOTLIGHT_QA_REDIS_PORT" =~ ^[0-9]+$ && "$FOOTLIGHT_QA_REDIS_DB" =~ ^[0-9]+$ ]] || {
+    echo "Invalid Condenser/PostgreSQL/QA Redis port or database number." >&2
+    return 2
+  }
+  [[ "$CONDENSER_RAILS_ENV" == development ]] || {
+    echo "Footlight development tmux helpers require CONDENSER_RAILS_ENV=development." >&2
+    return 2
+  }
+  [[ -n "$CONDENSER_DB" ]] || {
+    echo "Set CONDENSER_DB in $root/.condenser.local (see the example file)." >&2
+    return 2
+  }
+}
+
+# Condenser commands use the same DB/socket as its Sidekiq worker.
+cui() (
+  local root redis_url
+  root="$(_footlight_repo_root)" || return 1
+  cd "$root" || return 1
+  _footlight_load_config || return
+  redis_url="redis://127.0.0.1:${FOOTLIGHT_QA_REDIS_PORT}/${FOOTLIGHT_QA_REDIS_DB}"
+
+  local -a environment=(
+    -u PGHOSTADDR -u PGSERVICE -u PGSERVICEFILE
+    -u PGUSER -u PGDATABASE -u PGOPTIONS
+    -u DATABASE_URL -u TEST_DATABASE_URL
+    -u FOOTLIGHT_CONDENSER_DB_DEV -u FOOTLIGHT_CONDENSER_DB_TEST
+    -u 'FOOTLIGHT-CONDENSER-DB_DEV' -u 'FOOTLIGHT-CONDENSER-DB_TEST'
+    RAILS_ENV=development
+    FOOTLIGHT_CONDENSER_DB_DEV="$CONDENSER_DB"
+    CONDENSER_DEV_SIDEKIQ=1
+    PGHOST="$CONDENSER_PGHOST"
+    PGPORT="$CONDENSER_PGPORT"
+    REDIS_URL="$redis_url"
+  )
+
+  if [[ "${1:-}" == sidekiq ]]; then
+    shift
+    env "${environment[@]}" bundle exec sidekiq -q default "$@"
+  else
+    env "${environment[@]}" bin/condenser \
+      --db "$CONDENSER_DB" --rails-env development \
+      --pghost "$CONDENSER_PGHOST" --pgport "$CONDENSER_PGPORT" "$@"
+  fi
+)
+
+# Launch the full local stack in independent tmux windows. Reattach if present.
+flup() (
+  local root session qa_port qa_dir redis_command console_cmd wringer_cmd
+  root="$(_footlight_repo_root)" || return 1
+  cd "$root" || return 1
+  _footlight_load_config || return
+  session="$FOOTLIGHT_TMUX_SESSION"
+  qa_port="$FOOTLIGHT_QA_REDIS_PORT"
+  qa_dir="$FOOTLIGHT_QA_REDIS_DIR"
+  [[ "$qa_dir" == /* ]] || qa_dir="$root/$qa_dir"
+
+  if tmux has-session -t "=$session" 2>/dev/null; then
+    tmux attach -t "$session"
+    return
+  fi
+
+  # Console/Wringer use the ordinary Redis; Condenser/Sidekiq use QA Redis.
+  if ! redis-cli ping 2>/dev/null | grep -qx PONG; then
+    sudo service redis-server start || return 1
+  fi
+  if redis-cli -p "$qa_port" ping 2>/dev/null | grep -qx PONG; then
+    echo "QA Redis port $qa_port is already occupied; not starting a second instance." >&2
+    return 1
+  fi
+  mkdir -p "$qa_dir" || return 1
+
+  tmux new-session -d -s "$session" -n control -c "$root" || return 1
+  printf -v redis_command 'redis-server --bind 127.0.0.1 --port %q --protected-mode yes --save %q --appendonly yes --dir %q; echo "QA Redis exited"; exec bash' "$qa_port" '' "$qa_dir"
+  tmux new-window -t "$session" -n redis-qa -c "$root" "$redis_command" || return 1
+
+  local i
+  for ((i=0; i<40; i++)); do
+    redis-cli -p "$qa_port" ping 2>/dev/null | grep -qx PONG && break
+    sleep 0.25
+  done
+  if ! redis-cli -p "$qa_port" ping 2>/dev/null | grep -qx PONG; then
+    echo "QA Redis failed to start." >&2
+    tmux capture-pane -pt "$session:redis-qa" -S -30 >&2 || true
+    tmux kill-session -t "$session" || true
+    return 1
+  fi
+
+  # Interactive shells load ~/.bashrc, which sources this helper and defines cui.
+  tmux new-window -t "$session" -n condenser -c "$root" \
+    "bash -ic 'cui dev; echo \"Condenser exited\"; exec bash'" || return 1
+  tmux new-window -t "$session" -n sidekiq -c "$root" \
+    "bash -ic 'cui sidekiq; echo \"Sidekiq exited\"; exec bash'" || return 1
+
+  # Quote configurable values before embedding them in tmux shell commands.
+  printf -v console_cmd 'mise exec ruby@%q -- bundle exec rails server -b 127.0.0.1 -p %q; echo "Console exited ($?)"; exec bash' "$FOOTLIGHT_CONSOLE_RUBY" "$FOOTLIGHT_CONSOLE_PORT"
+  printf -v wringer_cmd 'mise exec ruby@%q -- bundle exec rails server -b 127.0.0.1 -p %q; echo "Wringer exited ($?)"; exec bash' "$FOOTLIGHT_WRINGER_RUBY" "$FOOTLIGHT_WRINGER_PORT"
+  tmux new-window -t "$session" -n console -c "$FOOTLIGHT_CONSOLE_ROOT" "$console_cmd" || return 1
+  tmux new-window -t "$session" -n wringer -c "$FOOTLIGHT_WRINGER_ROOT" "$wringer_cmd" || return 1
+
+  tmux select-window -t "$session:condenser"
+  tmux attach -t "$session"
+)
+
+# Restart one tmux window; leave QA Redis and the other services untouched.
+flrestart() (
+  local session window answer
+  _footlight_load_config || return
+  session="$FOOTLIGHT_TMUX_SESSION"
+  case "${1:---condenser}" in
+    --condenser) window=condenser ;;
+    --sidekiq) window=sidekiq ;;
+    --console) window=console ;;
+    --wringer) window=wringer ;;
+    *) echo 'Usage: flrestart [--condenser|--sidekiq|--console|--wringer]' >&2; return 2 ;;
+  esac
+  if ! tmux has-session -t "=$session" 2>/dev/null; then
+    echo 'Footlight is not running. Use flup first.' >&2
+    return 1
+  fi
+  if ! tmux list-windows -t "$session" -F '#{window_name}' | grep -Fxq "$window"; then
+    echo "Window '$window' does not exist." >&2
+    return 1
+  fi
+  if [[ "$window" == sidekiq ]]; then
+    echo 'Sidekiq may be processing jobs. Restarting can interrupt active work.' >&2
+    read -r -p 'Restart Sidekiq? [y/N] ' answer
+    [[ "$answer" =~ ^[Yy]$ ]] || return 1
+  fi
+
+  # Graceful interrupt gives Foreman/Rails a chance to stop child processes.
+  tmux send-keys -t "$session:$window" C-c || return 1
+  sleep "$FOOTLIGHT_RESTART_GRACE_SECONDS"
+  tmux respawn-window -k -t "$session:$window" || return 1
+  echo "Restarted $window in tmux session $session."
+)
+
+# Stop app services and only the dedicated QA Redis, leaving normal Redis alone.
+flstop() (
+  local session window
+  _footlight_load_config || return
+  session="$FOOTLIGHT_TMUX_SESSION"
+  if ! tmux has-session -t "=$session" 2>/dev/null; then
+    echo 'Footlight is not running.'
+    return 0
+  fi
+  for window in sidekiq condenser console wringer; do
+    tmux send-keys -t "$session:$window" C-c 2>/dev/null || true
+  done
+  sleep 3
+  if redis-cli -p "$FOOTLIGHT_QA_REDIS_PORT" ping 2>/dev/null | grep -qx PONG; then
+    redis-cli -p "$FOOTLIGHT_QA_REDIS_PORT" shutdown || true
+  fi
+  tmux kill-session -t "$session"
+  echo 'Footlight stopped.'
+)
