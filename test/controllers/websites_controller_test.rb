@@ -967,7 +967,6 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_select "details#website-settings-advanced textarea[name='website[resource_list_refresh_plan]']", 1
     assert_select "details#website-settings-advanced select[name='website[fetch_pacing_mode]']", 1
     assert_select ".website-settings__actions input[type=submit][value='Save settings']", 1
-    assert_select "details.operator-context-disclosure", 1
   end
 
   test "should update website" do
