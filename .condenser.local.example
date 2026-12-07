@@ -17,6 +17,12 @@ FOOTLIGHT_QA_REDIS_DIR=tmp/redis-pda-qa
 # Optional; defaults shown. The repository root is derived from the script.
 FOOTLIGHT_CONSOLE_ROOT="$HOME/footlight-console"
 FOOTLIGHT_WRINGER_ROOT="$HOME/footlight-wringer"
+
+# Wringer connects independently; verify the DB and server port actually used
+# by localhost:3009 before filling in these values.
+FOOTLIGHT_WRINGER_DB=footlight-wringer_development
+FOOTLIGHT_WRINGER_PGHOST=/var/run/postgresql
+FOOTLIGHT_WRINGER_PGPORT=5432
 FOOTLIGHT_CONSOLE_RUBY=3.1.2
 FOOTLIGHT_WRINGER_RUBY=3.2.0
 FOOTLIGHT_CONSOLE_PORT=3001
