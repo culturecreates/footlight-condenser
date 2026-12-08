@@ -32,6 +32,23 @@ module ResourceLists
           return "Established Event identity has unverified reviewed Dates"
         end
       end
+      # An independent saved-document observation can establish future Dates
+      # before ordinary extraction has refreshed selected Event Statements.
+      # It is veto evidence only, never permission to merge Event identities.
+      independent = website.resource_list_date_evidences.where(url: pages.map(&:url), status: "dated").to_a
+      if independent.any?
+        digest = DiscoveryConfiguration.digest(website)
+        independent.each do |row|
+          verified = if row.evidence.to_h.key?("lifecycle")
+            row.configuration_digest == digest && EventLifecycle::Evidence.current?(row.evidence, at: at)
+          else
+            row.current?(digest, at: at)
+          end
+          dates = SavedEventDates.parse(JSON.generate(row.dates))
+          return "Established Event identity has independently verified current or future Dates" if verified && dates &&
+            dates[:date_values].any? { |value| Date.iso8601(value[0, 10]) >= at.in_time_zone.to_date }
+        end
+      end
       nil
     end
 

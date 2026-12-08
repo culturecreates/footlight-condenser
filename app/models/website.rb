@@ -117,7 +117,10 @@ class Website < ApplicationRecord
       errors.add(:resource_list_pairing_mode, "must be auto, natural or keyed")
       return
     end
-    return if resource_list_refresh_plan.is_a?(Hash) && (resource_list_refresh_plan.keys - %w[__language_mode __pairing_mode]).empty? && !coordinated_resource_list_refresh?
+    # Stored-page historical assessment needs no ResourceList at initialization.
+    # Pairing, language selection and explicit traversal still require a plan.
+    return if resource_list_refresh_plan.is_a?(Hash) && (resource_list_refresh_plan.keys - %w[__language_mode __pairing_mode]).empty? &&
+      !auto_pair_events? && resource_list_language_mode == "all"
     # Two active ResourceList languages do not require joining Event identities.
     # Historical exclusion is independent from optional EN/FR pairing.
     ResourceLists::DynamicDiscoveryPlan.parse(website: self, raw: resource_list_refresh_plan)
