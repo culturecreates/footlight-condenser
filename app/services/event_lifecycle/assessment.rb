@@ -6,12 +6,12 @@ module EventLifecycle
   class Assessment
     Result = Data.define(:outcome, :reason, :dates, :evidence)
 
-    def self.call(webpage:, as_of: Time.current, probes: {})
-      new(webpage: webpage, as_of: as_of, probes: probes).call
+    def self.call(webpage:, as_of: Time.current, probes: {}, allow_new_observations: true)
+      new(webpage: webpage, as_of: as_of, probes: probes, allow_new_observations: allow_new_observations).call
     end
 
-    def initialize(webpage:, as_of:, probes:)
-      @page, @website, @as_of, @probes = webpage, webpage.website, as_of, probes
+    def initialize(webpage:, as_of:, probes:, allow_new_observations:)
+      @page, @website, @as_of, @probes, @allow_new_observations = webpage, webpage.website, as_of, probes, allow_new_observations
     end
 
     def call
@@ -73,7 +73,8 @@ module EventLifecycle
       key = [@website.id, page.id, page.url, page.language]
       @probes[key] ||= ResourceLists::CachedEventDatesProbe.call(website: @website,
         candidate: ResourceLists::DiscoverySnapshot::Candidate.new(language: page.language, discovered_url: page.url,
-          fetch_url: page.url, identity_url: nil, proposed_rdf_uri: page.rdf_uri, context: {}, observations: []), as_of: @as_of)
+          fetch_url: page.url, identity_url: nil, proposed_rdf_uri: page.rdf_uri, context: {}, observations: []), as_of: @as_of,
+        allow_new_observations: @allow_new_observations)
     end
 
     def result(outcome, reason)
