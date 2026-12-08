@@ -20,7 +20,7 @@ module EventLifecycle
       probes = {}
       examined = previously_archived = 0
       scope.each do |page|
-        assessment = Assessment.call(webpage: page, as_of: as_of, probes: probes)
+        assessment = Assessment.call(webpage: page, as_of: as_of, probes: probes, allow_new_observations: false)
         archive_date = page.attribute_in_database("archive_date")
         previously_archived += 1 if archive_date && archive_date <= as_of
         examined += 1
