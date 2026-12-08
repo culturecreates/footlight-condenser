@@ -17,7 +17,10 @@ raise "Output directory already exists; preserve prior evidence" if File.exist?(
 FileUtils.mkdir_p(output, mode: 0o700)
 File.chmod(0o700, output)
 ids = JSON.parse(File.read(ENV["EVENT_LIFECYCLE_CANDIDATE_IDS"])) if ENV["EVENT_LIFECYCLE_CANDIDATE_IDS"].present?
-as_of = ENV["EVENT_LIFECYCLE_AS_OF"].present? ? Time.iso8601(ENV["EVENT_LIFECYCLE_AS_OF"]) : Time.current
+frozen_reference = ENV["EVENT_LIFECYCLE_AS_OF"].present?
+# An ordinary audit may acquire fresh saved HTML via Wringer after it starts.
+# An explicit AS_OF is a frozen evidence cutoff, never silently advanced.
+as_of = frozen_reference ? Time.iso8601(ENV.fetch("EVENT_LIFECYCLE_AS_OF")) : Time.current
 raise "Reference time is in the future" if as_of > Time.current + 1.second
 
 rows_file = File.open(File.join(output, "private-decisions.jsonl"), File::WRONLY | File::CREAT | File::EXCL, 0o600)
@@ -31,7 +34,8 @@ begin
     raise "Read-only transaction was not established" unless ActiveRecord::Base.connection.select_value("SHOW transaction_read_only") == "on"
     website = Website.find(id)
     raise "Use an isolated QA Website copy" unless website.test_copy_of_website_id.present?
-    EventLifecycle::SavedEvidenceAudit.call(website: website, as_of: as_of, webpage_ids: ids) do |row|
+    EventLifecycle::SavedEvidenceAudit.call(website: website, as_of: as_of, webpage_ids: ids,
+      allow_new_observations: !frozen_reference) do |row|
       rows_file.puts(JSON.generate(row))
       fetch = row.fetch(:evidence).with_indifferent_access[:fetch] || {}
       csv << [row[:mode], row[:applied], row[:webpage_id], row[:url], row[:language], row[:rdf_uri], row[:archive_date],
