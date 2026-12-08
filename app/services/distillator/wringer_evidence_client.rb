@@ -69,7 +69,7 @@ module Distillator
 
     def stale_success?(payload, max_age_days)
       observed = payload["successful_refresh"]
-      return false if observed.blank?
+      return true if observed.blank? # No authenticated success time: retry once.
       Time.iso8601(observed) < Time.current - max_age_days.days
     rescue ArgumentError, TypeError
       true
