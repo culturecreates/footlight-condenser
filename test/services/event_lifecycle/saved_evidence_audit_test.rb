@@ -111,6 +111,41 @@ class EventLifecycle::SavedEvidenceAuditTest < ActiveSupport::TestCase
     assert_equal 200, rows.first[:evidence]["fetch"]["http_status"]
   end
 
+  test "live dry-run accepts a Wringer refresh after start but frozen audits do not" do
+    page = event("refresh-after-start", cached: false)
+    started = 5.minutes.ago
+    observed = Time.current
+    html = "<html><div class='info__wrapper'><span data-tag='evenement_passe'></span></div></html>"
+    document = Distillator::CachedDocumentResolver::Document.new(id: 77, body: nil, html: html,
+      successful_refresh: observed, scrape_date: observed, http_response_code: 200, final_url: nil,
+      uri_key: Distillator::WringerUrlKey.call(page.url).uri_key,
+      provenance: { provider: "wringer", provider_record_id: 77, lookup_key_kind: "normalized",
+        fetched_by_wringer: true })
+    Distillator::CachedDocumentResolver.stubs(:call).with { |website:, url:|
+      website.id == @site.id && url == page.url
+    }.returns(document)
+
+    frozen_rows = []
+    frozen = EventLifecycle::SavedEvidenceAudit.call(website: @site, as_of: started,
+      webpage_ids: [page.id], allow_new_observations: false) { |row| frozen_rows << row }
+    assert_equal "frozen", frozen[:reference_time_mode]
+    assert_equal 1, frozen[:classifications]["unavailable"]
+    assert_match(/newer than the reference/, frozen_rows.first[:reason])
+
+    live_rows = []
+    live = nil
+    assert_no_difference ["Webpage.count", "Statement.count", "Distillator::FetchCache.count"] do
+      live = EventLifecycle::SavedEvidenceAudit.call(website: @site, as_of: started,
+        webpage_ids: [page.id], allow_new_observations: true) { |row| live_rows << row }
+    end
+    assert_equal "live", live[:reference_time_mode]
+    assert_equal 1, live[:classifications]["excluded"]
+    assert_equal "publisher_past_marker_with_successfully_empty_dates", live_rows.first[:reason]
+    assert_equal observed.iso8601(6), live_rows.first[:evidence].dig("fetch", "source_fetched_at")
+    assert_equal observed.iso8601(6), live_rows.first[:evidence]["reference_time"]
+    assert_equal "wringer", live_rows.first[:evidence].dig("fetch", "provider")
+  end
+
   test "explicit candidate selection rejects missing and foreign IDs rather than inventing missing URLs" do
     page = event("chosen")
     event("not-chosen", cached: false)
