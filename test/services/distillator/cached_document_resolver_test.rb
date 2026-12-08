@@ -4,9 +4,9 @@ class Distillator::CachedDocumentResolverTest < ActiveSupport::TestCase
   self.fixture_table_names = []
 
   setup do
-    @site = Website.create!(name: "Saved evidence", seedurl: "saved-evidence")
+    @site = Website.create!(name: "Saved evidence", seedurl: "placedesarts-com")
     @url = "https://example.org/event"
-    @wringer = mock("read-only Wringer evidence")
+    @wringer = mock("Wringer HTTP evidence fallback")
   end
 
   def native(status: 200)
@@ -39,13 +39,13 @@ class Distillator::CachedDocumentResolverTest < ActiveSupport::TestCase
   test "a miss resolves authentic Wringer fields without inventing final URL or cache records" do
     Distillator::FetchCache.stubs(:find_by).returns(nil)
     @wringer.expects(:enabled?).returns(true)
-    @wringer.expects(:lookup).with do |keys:|
+    @wringer.expects(:lookup).with do |keys:, max_age_days:|
       key = keys.first
-      key.kind == "normalized" && key.uri_key == Distillator::WringerUrlKey.call(@url).uri_key
+      max_age_days == 21 && key.kind == "normalized" && key.uri_key == Distillator::WringerUrlKey.call(@url).uri_key
     end.returns({ row: wringer_row(Distillator::CachedDocumentResolver::Key.new(kind: "normalized",
       uri_key: Distillator::WringerUrlKey.call(@url).uri_key, normalized_url: @url)),
       key: Distillator::CachedDocumentResolver::Key.new(kind: "normalized", uri_key: "unused", normalized_url: @url),
-      provenance: { provider_database: "read_only_fixture" } })
+      provenance: { service: "wringer_http", fetched_by_wringer: false } })
     assert_no_difference ["Distillator::FetchCache.count", "Webpage.count", "Statement.count"] do
       doc = resolve
       assert_equal "saved publisher HTML", doc.html
@@ -54,7 +54,7 @@ class Distillator::CachedDocumentResolverTest < ActiveSupport::TestCase
       assert_equal Time.utc(2026, 12, 1, 12, 0, 0, 123456), doc.successful_refresh
       assert_equal 77, doc.provenance[:provider_record_id]
       assert_equal "wringer", doc.provenance[:provider]
-      assert doc.provenance[:read_only]
+      refute doc.provenance[:read_only]
       assert_nil doc.final_url
       assert_nil doc.body
     end
@@ -67,7 +67,7 @@ class Distillator::CachedDocumentResolverTest < ActiveSupport::TestCase
       uri_key: Distillator::WringerUrlKey.legacy(url).uri_key, normalized_url: Distillator::WringerUrlKey.legacy(url).normalized_url)
     @wringer.expects(:enabled?).returns(true)
     @wringer.expects(:lookup).with do |keys:|
-      keys.map(&:kind) == %w[normalized legacy] && keys.last.uri_key == legacy.uri_key && keys.first.uri_key != legacy.uri_key
+      max_age_days == 21 && keys.map(&:kind) == %w[normalized legacy] && keys.last.uri_key == legacy.uri_key && keys.first.uri_key != legacy.uri_key
     end.returns({ row: wringer_row(legacy), key: legacy, provenance: {} })
     result = resolve(url: url)
     assert_equal legacy.uri_key, result.uri_key
@@ -87,7 +87,7 @@ class Distillator::CachedDocumentResolverTest < ActiveSupport::TestCase
     assert_equal 503, result.http_response_code
   end
 
-  test "the migration fallback can be disabled and misses never invoke a fetcher" do
+  test "missing configured Wringer HTTP fallback leaves cache misses unavailable" do
     Distillator::FetchCache.stubs(:find_by).returns(nil)
     Distillator::FetchService.expects(:fetch_result).never
     @wringer.expects(:enabled?).returns(false)
