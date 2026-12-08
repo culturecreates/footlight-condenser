@@ -87,6 +87,28 @@ class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
     assert_equal Digest::SHA256.hexdigest(html), error.evidence.dig(:fetch, :fingerprint)
   end
 
+  test "a fresh Wringer observation after batch start is usable only in live mode" do
+    html = '<html><div class="info__wrapper"><span data-tag="past_event"></span></div></html>'
+    observed = Time.current
+    started = 5.minutes.ago
+    document = Distillator::CachedDocumentResolver::Document.new(id: 77, body: nil, html: html,
+      successful_refresh: observed, scrape_date: observed, http_response_code: 200,
+      final_url: nil, uri_key: Distillator::WringerUrlKey.call(@url).uri_key,
+      provenance: { provider: "wringer", fetched_by_wringer: true })
+    Distillator::CachedDocumentResolver.stubs(:call).returns(document)
+
+    live = ResourceLists::CachedEventDatesProbe.call(website: @website, candidate: @candidate,
+      as_of: started, allow_new_observations: true)
+    assert_equal "exclude", live.evidence.dig(:lifecycle, :decision)
+    assert_equal observed.iso8601(6), live.evidence[:reference_time]
+
+    error = assert_raises(ResourceLists::CachedEventDatesProbe::Invalid) do
+      ResourceLists::CachedEventDatesProbe.call(website: @website, candidate: @candidate,
+        as_of: started, allow_new_observations: false)
+    end
+    assert_match(/newer than the reference/, error.message)
+  end
+
   test "retained successful HTML with a latest 404 remains distinct from a successful response" do
     html = '<html><div class="info__wrapper"><span data-tag="past_event"></span></div></html>'
     row = cached(html, status: 404)
