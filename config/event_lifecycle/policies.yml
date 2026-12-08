@@ -5,7 +5,7 @@ defaults:
   uncertain_recheck_days: 14
   batch_size: 50
   max_batch_seconds: 180
-  continuation_seconds: 3600
+  continuation_seconds: 120
   max_batches: 20
 profiles:
   publisher_marked_past:
