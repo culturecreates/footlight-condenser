@@ -66,7 +66,7 @@ class Distillator::CachedDocumentResolverTest < ActiveSupport::TestCase
     legacy = Distillator::CachedDocumentResolver::Key.new(kind: "legacy",
       uri_key: Distillator::WringerUrlKey.legacy(url).uri_key, normalized_url: Distillator::WringerUrlKey.legacy(url).normalized_url)
     @wringer.expects(:enabled?).returns(true)
-    @wringer.expects(:lookup).with do |keys:|
+    @wringer.expects(:lookup).with do |keys:, max_age_days:|
       max_age_days == 21 && keys.map(&:kind) == %w[normalized legacy] && keys.last.uri_key == legacy.uri_key && keys.first.uri_key != legacy.uri_key
     end.returns({ row: wringer_row(legacy), key: legacy, provenance: {} })
     result = resolve(url: url)
