@@ -4,7 +4,7 @@ module EventLifecycle
   # Stream assessments without writing Events, Statements, cache, ResourceLists
   # or job queues. The CLI also enforces a read-only Condenser transaction.
   class SavedEvidenceAudit
-    def self.call(website:, as_of: Time.current, webpage_ids: nil)
+    def self.call(website:, as_of: Time.current, webpage_ids: nil, allow_new_observations: false)
       raise ArgumentError, "Invalid saved-evidence reference time" unless
         (as_of.is_a?(Time) || as_of.is_a?(ActiveSupport::TimeWithZone)) && as_of <= Time.current + 1.second
       policy = Policy.for(website)
@@ -20,7 +20,7 @@ module EventLifecycle
       probes = {}
       examined = previously_archived = 0
       scope.each do |page|
-        assessment = Assessment.call(webpage: page, as_of: as_of, probes: probes, allow_new_observations: false)
+        assessment = Assessment.call(webpage: page, as_of: as_of, probes: probes, allow_new_observations: allow_new_observations)
         archive_date = page.attribute_in_database("archive_date")
         previously_archived += 1 if archive_date && archive_date <= as_of
         examined += 1
@@ -34,7 +34,7 @@ module EventLifecycle
           evidence: assessment.evidence }) if block_given?
       end
       { mode: "dry_run", applied: false, website_id: website.id, source_website_id: website.test_copy_of_website_id,
-        reference_time: as_of.iso8601(6), policy_digest: policy.digest, implementation_digest: Evidence.implementation_digest,
+        reference_time: as_of.iso8601(6), reference_time_mode: allow_new_observations ? "live" : "frozen", policy_digest: policy.digest, implementation_digest: Evidence.implementation_digest,
         examined: examined, classifications: counts, providers: providers, lookup_keys: keys,
         previously_archived: previously_archived, inventory_scope: "stored_pages_no_absence_inference" }
     end
