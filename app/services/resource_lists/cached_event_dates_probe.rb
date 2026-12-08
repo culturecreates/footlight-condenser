@@ -4,9 +4,9 @@ require "digest"
 require "json"
 
 module ResourceLists
-  # Historical decisions consume existing, timestamped HTML evidence. This
-  # class does not own a fetcher, Wringer client or write access to fetch cache.
-  # Acquisition remains a separate operation.
+  # Historical decisions require authenticated observation timestamps. An
+  # upstream Wringer cache-or-fetch fallback may acquire HTML before the DSL
+  # is evaluated in its separate, network-denied process.
   class CachedEventDatesProbe
     class Invalid < ArgumentError
       attr_reader :evidence
@@ -19,7 +19,7 @@ module ResourceLists
     # indirect Ruby/FFI clients from fetching. Existing local Ruby remains valid.
     NETWORK_RUBY = /\b(?:HTTParty|Net::HTTP|Mechanize|Faraday|Typhoeus|TCPSocket|Socket|OpenURI|URI\.open|open_uri|fetch_result|FetchService|FetchCacheStore|system|exec|spawn|IO\.popen)\b|\x60/i
 
-    def self.call(website:, candidate:, qa_pacer: nil, as_of: Time.current)
+    def self.call(website:, candidate:, qa_pacer: nil, as_of: Time.current, allow_new_observations: true)
       evidence = {}
       raise Invalid, "Historical classification cannot use a live QA pacer" if qa_pacer
       raise Invalid, "Invalid saved-evidence reference time" unless (as_of.is_a?(Time) || as_of.is_a?(ActiveSupport::TimeWithZone)) && as_of <= Time.current + 1.second
@@ -43,7 +43,12 @@ module ResourceLists
       raise Invalid, "Cached Event HTML unavailable" unless cache
 
       content_field, html = cache.content_field, cache.content
-      evidence = { source_id: source.id, checked_at: Time.current.iso8601(6), reference_time: as_of.iso8601(6),
+      reference_at = as_of
+      if allow_new_observations && cache.provenance[:provider] == "wringer"
+        reference_at = [as_of, cache.scrape_date, cache.successful_refresh].compact.max
+      end
+      raise Invalid, "Cached Event evidence has a future observation" if reference_at > Time.current + 1.second
+      evidence = { source_id: source.id, checked_at: Time.current.iso8601(6), reference_time: reference_at.iso8601(6),
         source_dsl: { algorithm: source.algorithm_value, steps: dates_dsl.fetch(:steps), library: dates_dsl.fetch(:evidence), digest: dates_dsl.fetch(:digest) },
         policy: { seedurl: policy.seedurl, profile: policy.profile, digest: policy.digest, inherited: policy.inherited,
           configuration: policy.configuration, markers: policy.markers },
@@ -57,9 +62,9 @@ module ResourceLists
       # Retained successful HTML is distinct from the latest failed attempt.
       # Keep its fingerprint/provenance, but never manufacture an HTTP 200.
       raise Invalid, "Latest cache attempt is not a successful response" unless cache.http_response_code.to_i.between?(200, 299)
-      raise Invalid, "Cached Event evidence is newer than the reference time" if cache.successful_refresh > as_of + 1.second ||
-        (cache.scrape_date && cache.scrape_date > as_of + 1.second)
-      raise Invalid, "Cached Event evidence is stale" if cache.successful_refresh < as_of - policy.configuration.fetch("max_evidence_age_days").days
+      raise Invalid, "Cached Event evidence is newer than the reference time" if cache.successful_refresh > reference_at + 1.second ||
+        (cache.scrape_date && cache.scrape_date > reference_at + 1.second)
+      raise Invalid, "Cached Event evidence is stale" if cache.successful_refresh < reference_at - policy.configuration.fetch("max_evidence_age_days").days
       raise Invalid, "Cached Event document is untrusted" if Distillator::PageEvidence.call(body: html).flagged?
       raise Invalid, "Cached Event URL redirected" if cache.final_url.present? && cache.final_url != url
 
@@ -69,7 +74,7 @@ module ResourceLists
         dates: dates_dsl, marker: marker_dsl, property: source.property, webpage: page)
       dates = extracted.fetch("dates")
       decision = EventLifecycle::Classifier.call(policy: policy, language: candidate.language,
-        status: dates.empty? ? "undated" : "dated", dates: dates, marker_values: extracted.fetch("marker_values"), today: as_of.in_time_zone.to_date)
+        status: dates.empty? ? "undated" : "dated", dates: dates, marker_values: extracted.fetch("marker_values"), today: reference_at.in_time_zone.to_date)
       evidence[:fetch][:result] = "ok"
       evidence[:lifecycle] = decision.to_h.merge(dates: dates, status: dates.empty? ? "undated" : "dated",
         raw_dates: extracted.fetch("raw_dates"), marker_values: extracted.fetch("marker_values"),
@@ -82,7 +87,7 @@ module ResourceLists
       EventDatesProbe::Result.new(status: dates.empty? ? "undated" : "dated", dates: dates, evidence: evidence)
     rescue Invalid, Dsl::LibraryExpander::Error, EventLifecycle::Policy::Invalid,
         EventLifecycle::SavedDocumentEvaluator::Invalid, EventLifecycle::NoFetchSandbox::Unavailable,
-        Distillator::CachedDocumentResolver::Unavailable, Distillator::ReadOnlyWringerCache::Unavailable => error
+        Distillator::CachedDocumentResolver::Unavailable, Distillator::WringerEvidenceClient::Unavailable => error
       raise Invalid.new(error.message, evidence: evidence)
     end
   end
