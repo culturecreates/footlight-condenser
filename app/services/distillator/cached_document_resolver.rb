@@ -4,9 +4,9 @@ require "time"
 require "digest"
 
 module Distillator
-  # Saved-document lookup only: no FetchService, cache population or Wringer
-  # HTTP client. The optional migration provider can be disabled/removed once
-  # Distillator owns the complete evidence cache.
+  # Distillator cache wins; an absent key falls back to the configured Wringer
+  # HTTP cache-or-fetch endpoint. No local cache entries or Statements are
+  # created by an evidence lookup.
   class CachedDocumentResolver
     Unavailable = Class.new(StandardError)
     Key = Data.define(:kind, :uri_key, :normalized_url)
@@ -25,7 +25,7 @@ module Distillator
       end
     end
 
-    def self.call(website:, url:, wringer: ReadOnlyWringerCache.new)
+    def self.call(website:, url:, wringer: WringerEvidenceClient.new)
       keys = []
       [[:normalized, :call], [:legacy, :legacy]].each do |kind, method|
         value = WringerUrlKey.public_send(method, url)
@@ -51,16 +51,16 @@ module Distillator
       end
       return unless wringer.enabled?
 
-      found = wringer.lookup(keys: keys)
+      found = wringer.lookup(keys: keys, max_age_days: EventLifecycle::Policy.for(website).configuration.fetch("max_evidence_age_days"))
       return unless found
       row, key = found.fetch(:row), found.fetch(:key)
       Document.new(id: Integer(row.fetch("id")), body: nil, html: row["html"],
         successful_refresh: timestamp(row["successful_refresh"]), scrape_date: timestamp(row["scrape_date"]),
-        http_response_code: (Integer(row["http_response_code"]) if row["http_response_code"]), final_url: nil,
+        http_response_code: (Integer(row["http_response_code"]) if row["http_response_code"]), final_url: row["final_url"],
         uri_key: row.fetch("uri"), provenance: found.fetch(:provenance).merge(provider: "wringer",
-          namespace: qa ? "inherited_read_only" : "shared_read_only", read_only: true,
+          namespace: qa ? "inherited_read_only" : "shared_read_only", read_only: false,
           provider_record_id: Integer(row.fetch("id")), provider_uri: row.fetch("uri"), lookup_key_kind: key.kind,
-          original_url: url, successful_refresh_raw: row["successful_refresh"], final_url_recorded: false))
+          original_url: url, successful_refresh_raw: row["successful_refresh"], final_url_recorded: row["final_url"].present?))
     rescue ArgumentError, TypeError, KeyError => error
       raise Unavailable, "Saved-document metadata is invalid (#{error.class})"
     end
