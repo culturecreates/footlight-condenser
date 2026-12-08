@@ -28,6 +28,7 @@ begin
   raise "Audit must begin outside an existing transaction" if ActiveRecord::Base.connection.transaction_open?
   report = ActiveRecord::Base.transaction(isolation: :repeatable_read) do
     ActiveRecord::Base.connection.execute("SET TRANSACTION READ ONLY")
+    raise "Read-only transaction was not established" unless ActiveRecord::Base.connection.select_value("SHOW transaction_read_only") == "on"
     website = Website.find(id)
     raise "Use an isolated QA Website copy" unless website.test_copy_of_website_id.present?
     EventLifecycle::SavedEvidenceAudit.call(website: website, as_of: as_of, webpage_ids: ids) do |row|
