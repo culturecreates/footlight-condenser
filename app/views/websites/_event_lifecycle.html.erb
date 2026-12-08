@@ -1,7 +1,7 @@
 <% if website.exclude_past_events? || readiness[:configured] || run %>
   <section class="website-show-section website-workflow" id="saved-event-lifecycle">
     <h2>Stored Event history</h2>
-    <p>Assess saved pages independently of discovery and pairing. Dry-run records proposals; apply changes only confirmed policy archives. Missing Dates or unknown inventory membership never establish expiration.</p>
+    <p>Assess Event pages independently of discovery and pairing. Distillator cache is preferred; Wringer may fetch missing or stale publisher HTML. Dry-run records proposals without archiving. Missing Dates or unknown inventory membership never establish expiration.</p>
     <% if readiness[:policy] %>
       <p>Policy: <strong><%= readiness[:policy].profile.humanize %></strong> · Evidence limit: <%= readiness[:policy].configuration.fetch("max_evidence_age_days") %> days<%= " · inherited by QA copy" if readiness[:policy].inherited %>.</p>
     <% end %>
