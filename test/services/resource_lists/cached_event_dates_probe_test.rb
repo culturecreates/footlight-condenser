@@ -4,7 +4,6 @@ require "test_helper"
 require "socket"
 
 class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
-  include WringerEvidenceFixtures
   self.fixture_table_names = []
 
   setup do
@@ -47,6 +46,10 @@ class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
 
   test "cache miss fails closed without attempting an HTTP request" do
     Distillator::FetchCache.stubs(:find_by).returns(nil)
+    disabled = mock("unconfigured Wringer endpoint")
+    disabled.expects(:enabled?).returns(false)
+    disabled.expects(:lookup).never
+    Distillator::WringerEvidenceClient.stubs(:new).returns(disabled)
     Distillator::FetchService.expects(:fetch_result).never
     assert_raises(ResourceLists::CachedEventDatesProbe::Invalid) { probe }
   end
@@ -172,13 +175,20 @@ class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
     end
   end
 
-  test "Wringer fallback feeds actual Dates and marker extraction without HTTP or cache population" do
+  test "Wringer HTTP fallback feeds real Dates and marker extraction without changing Distillator cache" do
     observed = Time.iso8601(1.day.ago.utc.iso8601(6))
     html = '<html><time datetime="2026-11-01T20:00:00-05:00"></time><div class="info__wrapper"><span data-tag="past_event"></span></div></html>'
     key = Distillator::WringerUrlKey.call(@url).uri_key
-    reader = wringer_evidence_provider([[key, { html: html, id: 77, scrape_date: observed.iso8601(6), successful_refresh: observed.iso8601(6) }]])
+    reader = mock("Wringer HTTP response")
+    reader.expects(:enabled?).returns(true)
+    reader.expects(:lookup).with do |keys:, max_age_days:|
+      max_age_days == 21 && keys.first.uri_key == key
+    end.returns({ row: { "id" => 77, "uri" => key, "html" => html, "http_response_code" => 200,
+      "scrape_date" => observed.iso8601(6), "successful_refresh" => observed.iso8601(6),
+      "final_url" => nil }, key: Distillator::CachedDocumentResolver::Key.new(kind: "normalized",
+      uri_key: key, normalized_url: @url), provenance: { service: "wringer_http", fetched_by_wringer: false } })
     Distillator::FetchCache.stubs(:find_by).returns(nil)
-    Distillator::ReadOnlyWringerCache.stubs(:new).returns(reader)
+    Distillator::WringerEvidenceClient.stubs(:new).returns(reader)
     Distillator::FetchService.expects(:fetch_result).never
     assert_no_difference ["Distillator::FetchCache.count", "Statement.count", "Webpage.count"] do
       result = probe
