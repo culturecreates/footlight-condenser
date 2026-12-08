@@ -71,6 +71,15 @@ class Distillator::WringerEvidenceClientTest < ActiveSupport::TestCase
     assert_equal "true", URI.decode_www_form(requests.last.uri.query).to_h["force_scrape"]
   end
 
+  test "Wringer cache records without a success timestamp trigger one real refresh" do
+    missing = payload.merge("successful_refresh" => nil)
+    observed = payload(observed: Time.current, fetched: true)
+    requests = stub_http(http_response(missing), http_response(observed))
+    found = client.lookup(keys: [key], max_age_days: 21)
+    assert_equal observed["successful_refresh"], found.dig(:row, "successful_refresh")
+    assert_equal 2, requests.length
+  end
+
   test "retains real HTTP status and final URL for a redirected live fetch" do
     redirected = payload(fetched: true, final_url: "https://example.org/other", code: 200)
     stub_http(http_response(redirected))
