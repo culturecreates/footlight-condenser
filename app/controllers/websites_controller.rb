@@ -7,7 +7,49 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:retry_resource_list_dates, :refresh_resource_lists, :retry_resource_list_exclusion, :run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:run_event_lifecycle, :resume_event_lifecycle, :event_lifecycle_report, :retry_resource_list_dates, :refresh_resource_lists, :retry_resource_list_exclusion, :run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+
+  def run_event_lifecycle
+    readiness = EventLifecycle::Readiness.call(@website)
+    raise EventLifecycle::StoredPageOperation::Invalid, readiness[:errors].join("; ") unless readiness[:ready]
+    run = EventLifecycle::StoredPageOperation.start!(website: @website, mode: params[:mode])
+    queued = EventLifecycle::Delivery.enqueue!(run)
+    redirect_to website_path(@website, anchor: "saved-event-lifecycle"), status: :see_other,
+      notice: queued ? "Saved-page #{run.mode.humanize.downcase} queued; no discovery or Event refresh is requested." : "Queue unavailable; the saved-page operation can be resumed."
+  rescue ActiveRecord::RecordNotUnique
+    redirect_to website_path(@website, anchor: "saved-event-lifecycle"), status: :see_other, alert: "A saved-page operation is already active."
+  rescue EventLifecycle::StoredPageOperation::Invalid, EventLifecycle::Policy::Invalid => error
+    redirect_to website_path(@website, anchor: "saved-event-lifecycle"), status: :see_other, alert: error.message
+  end
+
+  def resume_event_lifecycle
+    run = @website.event_lifecycle_runs.find(params[:run_id])
+    queued = EventLifecycle::Delivery.enqueue!(run, resume: true)
+    redirect_to website_path(@website, anchor: "saved-event-lifecycle"), status: :see_other,
+      notice: queued ? "Saved-page operation resumed from its recorded cursor." : "No work queued; inspect the operation status."
+  end
+
+  def event_lifecycle_report
+    run = @website.event_lifecycle_runs.find(params[:run_id])
+    response.headers["Cache-Control"] = "no-store"
+    respond_to do |format|
+      format.json do
+        render json: { run: run.attributes.except("inputs"), decisions: run.decisions.order(:id).map(&:attributes) }
+      end
+      format.csv do
+        require "csv"
+        body = CSV.generate do |csv|
+          csv << %w[event_id url language rdf_uri mode classification reason applied prior_archive_date new_archive_date provider observation_time http_status fingerprint]
+          run.decisions.order(:id).find_each do |row|
+            fetch = row.evidence.fetch("fetch", {})
+            csv << [row.original_webpage_id, row.url, row.language, row.rdf_uri, run.mode, row.outcome, row.reason, row.applied,
+              row.prior_archive_date&.iso8601(6), row.new_archive_date&.iso8601(6), fetch["provider"], fetch["source_fetched_at"], fetch["http_status"], fetch["fingerprint"]]
+          end
+        end
+        send_data body, type: "text/csv", filename: "saved-event-lifecycle-#{run.id}.csv", disposition: "attachment"
+      end
+    end
+  end
 
   # POST /websites/:id/copy_for_qa — creates a disabled, unpublished website.
   def refresh_resource_lists
@@ -469,6 +511,8 @@ class WebsitesController < ApplicationController
   # GET /websites/1
   # GET /websites/1.json
   def show
+    @event_lifecycle_readiness = EventLifecycle::Readiness.call(@website)
+    @event_lifecycle_run = @website.event_lifecycle_runs.where(kind: "stored_pages").order(id: :desc).first
     @resource_list_workflow_status = ResourceLists::WebsiteStatus.new(@website) if @website.coordinated_resource_list_refresh?
     cookies[:seedurl] = @website.seedurl
     return unless request.format.html?

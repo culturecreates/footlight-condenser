@@ -273,3 +273,13 @@ Resume:
 6. The documented QA-only CLI can perform a saved-document dry-run on copy588. It is not an apply action and does not authorize automatic archival of the569 candidates. Do not use Wringer HTTP or live discovery to fill evidence gaps.
 
 The task remains **NO-GO / unfinished**. No main/staging branch changes, merge, deployment, publication, publisher reads or production/staging writes occurred. CI remains supplemental; the latest interruption is an executor failure, not an observed test regression.
+
+### Delivery/actions recovered and validated
+
+The executor returned. Fetched canonical recovery checkpoint `97241d4bc90d9ac570b5925c9efc6f306042b6cc`, preserving all concurrent helpers and the local pending work. All six new files and all four modified files matched the recovery-data reconstruction exactly. The interrupted log contained only the runner header, so it was not accepted as completed. The existing task-owned PG17 cluster was restarted on55448 without a reset; the same schema/guard passed.
+
+Actual rerun: `bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55448 --db footlight_condenser_lifecycle_baseline_test -- test/jobs/stored_event_lifecycle_job_test.rb test/controllers/event_lifecycle_actions_test.rb test/controllers/websites_controller_test.rb test/services/health --seed 20261207`. **163 tests / 1,249 assertions / zero failures/errors/skips**, 17.044559 seconds; `../runtime/lifecycle-delivery-actions-recovered.log`.
+
+The pending delivery/readiness/Website integration is now actual source, including distinct dry-run/apply, progress, resumable queue failures and scoped private JSON/CSV. GET and Save do not execute; explicit POST is required. Reservation/duplicate-delivery/interruption tests and Website-scoping checks passed. The recovery-only artifact is removed after exact comparison; its original blob/commit remain in history. This qualification does not cover real PdA data, scheduled pre-fetch protection or the final full suite.
+
+Next: commit/push this milestone immediately. Continue scheduled guarding and Health readiness/progress, then final-source full regression and real-data acceptance where evidence is available. Original dumps and local-PC databases remain untouched.
