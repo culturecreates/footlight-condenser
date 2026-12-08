@@ -35,7 +35,7 @@ class Distillator::WringerEvidenceClientTest < ActiveSupport::TestCase
       requests << request
       responses.fetch(requests.length - 1)
     end
-    Net::HTTP.stubs(:start).yields(connection)
+    Net::HTTP.stubs(:start).yields(connection).returns(*responses)
     requests
   end
 
