@@ -92,15 +92,16 @@ class Distillator::WringerEvidenceClientTest < ActiveSupport::TestCase
     assert_requested request, times: 1
   end
 
-  test "rejects a mismatched URI or an old Wringer response without persisted timestamps" do
-    wrong_key_request = stub_wringer_response(payload.merge("uri" => "wrong-key"))
+  test "rejects a mismatched URI" do
+    request = stub_wringer_response(payload.merge("uri" => "wrong-key"))
     assert_raises(Distillator::WringerEvidenceClient::Unavailable) { client.lookup(keys: [key], max_age_days: 21) }
-    assert_requested wrong_key_request, times: 1
+    assert_requested request, times: 1
+  end
 
-    old_response = payload.except("successful_refresh")
-    missing_timestamp_request = stub_wringer_response(old_response)
+  test "rejects an old Wringer response without persisted timestamps" do
+    request = stub_wringer_response(payload.except("successful_refresh"))
     assert_raises(Distillator::WringerEvidenceClient::Unavailable) { client.lookup(keys: [key], max_age_days: 21) }
-    assert_requested missing_timestamp_request, times: 1
+    assert_requested request, times: 1
   end
 
   test "unconfigured endpoint never tries a default database or HTTP host" do
