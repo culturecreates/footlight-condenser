@@ -39,7 +39,7 @@ module Distillator
 
       # Wringer's force_scrape_every_hrs checks the latest ATTEMPT, not the
       # last success. A recent failed attempt can hide stale last-good HTML.
-      if stale_success?(payload, max_age_days) && !payload["fetched"]
+      if payload.key?("successful_refresh") && stale_success?(payload, max_age_days) && !payload["fetched"]
         payload = request_document(url, max_age_days: max_age_days, force: true)
         return unless payload
       end
