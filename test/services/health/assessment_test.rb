@@ -6,6 +6,33 @@ class Health::AssessmentTest < ActiveSupport::TestCase
   setup { build_health_site }
   def assess(**options) = Health::Assessment.call(website: @site, **options)
 
+  test "historical configuration and interrupted operations are site issues without pretending Event evidence failed" do
+    page = health_event(1)
+    @site.update_columns(exclude_past_events: true)
+    report = assess
+    issue = report[:operational_issues].find { |item| item[:code] == "historical_policy_not_ready" }
+    assert_equal "caution", issue[:state]
+    assert_match(/saved-event-lifecycle/, issue[:path])
+    refute report[:findings].any? { |finding| finding[:code] == "historical_policy_not_ready" }
+    run = @site.event_lifecycle_runs.create!(mode: "dry_run", status: "enqueue_failed", reference_time: Time.current,
+      configuration_digest: "health-fixture", inputs: {}, counts: { "held" => 1 })
+    assert assess[:operational_issues].any? { |item| item[:code] == "historical_operation_needs_review" }
+    event_report = Health::Assessment.call(website: @site, webpage: page)
+    assert_empty event_report[:operational_issues]
+    assert_equal "enqueue_failed", run.reload.status
+  end
+
+  test "an imported missing language is a readiness issue rather than a Website rendering exception" do
+    @site.update_columns(seedurl: "placedesarts-com", exclude_past_events: true)
+    @sources.fetch(@date_property).update!(algorithm_value: "xpath=//time/@datetime")
+    health_event(1, language: "fr")
+    health_event(2, language: nil)
+    readiness = EventLifecycle::Readiness.call(@site)
+    refute readiness[:ready]
+    assert readiness[:errors].any?
+    assert assess[:operational_issues].any? { |item| item[:code] == "historical_policy_not_ready" }
+  end
+
   test "settings and stored publishability never prove discovery or pairing was performed" do
     @site.update_columns(auto_pair_events: true)
     health_event(1)

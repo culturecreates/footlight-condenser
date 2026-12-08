@@ -50,6 +50,11 @@ class BatchJobsController < ApplicationController
 
   def check_for_new_webpages_jobs(seedurl, scheduled: false)
     website = Website.find_by(seedurl: seedurl)
+    # Stored-page historical maintenance can be initialized without a source
+    # inventory. There is then no ResourceList acquisition job to queue.
+    return if website&.exclude_past_events? && !website.auto_pair_events? && website.resource_list_language_mode == "all" &&
+      website.resource_list_refresh_plan.keys.excluding("__language_mode", "__pairing_mode").empty? &&
+      Distillator::TransitionEventInventory.list_pages(website.id).none?
     if website&.coordinated_resource_list_refresh?
       stamp = Time.current.floor(6) if scheduled
       active_plan = ResourceLists::DynamicDiscoveryPlan.parse(website: website, raw: website.resource_list_refresh_plan)

@@ -66,6 +66,21 @@ module Health
       return [] if @evidence.webpage
 
       issues = []
+      if site.exclude_past_events?
+        readiness = EventLifecycle::Readiness.call(site)
+        unless readiness[:ready]
+          issues << operational_issue("historical_policy_not_ready", 2, "caution",
+            "Confirmed-past handling is enabled but its policy, Dates DSL or saved-document isolation needs attention.",
+            routes.website_path(site, anchor: "saved-event-lifecycle"))
+        end
+        operation = site.event_lifecycle_runs.order(id: :desc).first
+        if operation && (operation.status.in?(%w[failed stale enqueue_failed batch_limit no_progress]) ||
+            operation.counts.values_at("held", "unavailable").sum(&:to_i).positive?)
+          issues << operational_issue("historical_operation_needs_review", 4, "caution",
+            "The latest saved-page operation has unresolved evidence or requires recovery; inspect its recorded decisions.",
+            routes.website_path(site, anchor: "saved-event-lifecycle"))
+        end
+      end
       cycle = site.refresh_cycles.order(id: :desc).first
       if cycle&.status == "failed" && cycle.error_message.to_s.start_with?("Export requires review")
         issues << operational_issue("artsdata_export_failed", 1, "danger",

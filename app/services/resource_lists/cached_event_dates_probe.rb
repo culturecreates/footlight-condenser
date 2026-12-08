@@ -28,7 +28,7 @@ module ResourceLists
       sources = StrictPairingVerification.date_sources(website)
       exact = sources.select { |source| source.language == candidate.language }
       eligible = exact.any? ? exact : sources.select { |source| source.language.blank? }
-      raise Invalid, "Exactly one selected #{candidate.language.upcase} Dates DSL is required" unless eligible.one?
+      raise Invalid, "Exactly one selected #{candidate.language.to_s.upcase} Dates DSL is required" unless eligible.one?
       source = eligible.first
 
       dates_dsl = EventLifecycle::SavedDocumentEvaluator.expand(source.algorithm_value)

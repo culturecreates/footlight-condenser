@@ -9,7 +9,7 @@ module EventLifecycle
       sources = ResourceLists::StrictPairingVerification.date_sources(website)
       errors = []
       errors << "Saved-document isolation is unavailable on this host" unless NoFetchSandbox.supported?
-      languages.sort.each do |language|
+      languages.sort_by(&:to_s).each do |language|
         exact = sources.select { |source| source.language == language }
         eligible = exact.any? ? exact : sources.select { |source| source.language.blank? }
         if eligible.one?

@@ -6,12 +6,18 @@ module EventLifecycle
   class StoredPageOperation
     Invalid = Class.new(ArgumentError)
 
-    def self.start!(website:, mode:, webpage_ids: nil, as_of: nil)
+    def self.start!(website:, mode:, webpage_ids: nil, as_of: nil, kind: "stored_pages", refresh_cycle_id: nil)
       raise Invalid, "Unknown historical operation mode" unless mode.in?(%w[dry_run apply])
+      raise Invalid, "Unknown historical operation kind" unless kind.in?(%w[stored_pages refresh_guard])
       raise Invalid, "Application must use current evidence time" if mode == "apply" && as_of
       reference = as_of || Time.current
       raise Invalid, "Invalid reference time" unless (reference.is_a?(Time) || reference.is_a?(ActiveSupport::TimeWithZone)) && reference <= Time.current + 1.second
       website.with_lock(requires_new: true) do
+        if refresh_cycle_id
+          raise Invalid, "Refresh cycle belongs to another Website" unless website.refresh_cycles.exists?(id: refresh_cycle_id)
+          existing = website.event_lifecycle_runs.where(kind: kind).where("inputs @> ?::jsonb", JSON.generate(refresh_cycle_id: refresh_cycle_id)).order(:id).last
+          return existing if existing
+        end
         raise Invalid, "Enable confirmed-past handling before application" if mode == "apply" && !website.exclude_past_events?
         snapshot = Configuration.snapshot(website)
         pages = website.webpages.event_pages.public_source_urls.order(:id)
@@ -21,9 +27,9 @@ module EventLifecycle
           raise Invalid, "Candidate IDs include missing or out-of-scope Events" unless pages.where(id: webpage_ids).count == webpage_ids.size
           pages = pages.where(id: webpage_ids)
         end
-        inputs = { configuration: snapshot, inventory_scope: "stored_pages_no_absence_inference",
+        inputs = { configuration: snapshot, inventory_scope: "stored_pages_no_absence_inference", refresh_cycle_id: refresh_cycle_id,
           webpages: pages.pluck(:id, :url, :language, :rdf_uri, :resource_list_identity_pending) }
-        website.event_lifecycle_runs.create!(mode: mode, reference_time: reference, inputs: inputs,
+        website.event_lifecycle_runs.create!(kind: kind, mode: mode, reference_time: reference, inputs: inputs,
           configuration_digest: Configuration.digest(snapshot), counts: empty_counts)
       end
     end
@@ -43,7 +49,7 @@ module EventLifecycle
         Property.where(id: run.website.sources.select(:property_id)).order(:id).lock("FOR SHARE").load
         DslLibraryEntry.order(:id).lock("FOR SHARE").load
         unless Configuration.digest(Configuration.snapshot(run.website)) == run.configuration_digest
-          run.update!(status: "stale", error_code: "configuration_changed", completed_at: Time.current, next_batch_at: nil)
+          run.update!(status: "stale", error_code: "configuration_changed", completed_at: Time.current, next_batch_at: nil, job_id: nil)
           return run
         end
         policy = Policy.for(run.website)
@@ -70,7 +76,7 @@ module EventLifecycle
         elsif run.batch + 1 >= limits.fetch("max_batches") then "batch_limit"
         else "waiting"
         end
-        run.update!(status: status, counts: totals, batch: run.batch + 1, last_progress_at: Time.current,
+        run.update!(status: status, counts: totals, batch: run.batch + 1, last_progress_at: Time.current, job_id: nil,
           next_batch_at: (Time.current + limits.fetch("continuation_seconds").seconds if status == "waiting"),
           completed_at: (Time.current unless status == "waiting"))
       end
