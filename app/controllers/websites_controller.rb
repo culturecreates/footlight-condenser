@@ -15,7 +15,7 @@ class WebsitesController < ApplicationController
     run = EventLifecycle::StoredPageOperation.start!(website: @website, mode: params[:mode])
     queued = EventLifecycle::Delivery.enqueue!(run)
     redirect_to website_path(@website, anchor: "saved-event-lifecycle"), status: :see_other,
-      notice: queued ? "Saved-page #{run.mode.humanize.downcase} queued; no discovery or Event refresh is requested." : "Queue unavailable; the saved-page operation can be resumed."
+      notice: queued ? "Saved-page #{run.mode.humanize.downcase} queued; no Condenser discovery or Event refresh requested. Wringer may fetch missing or stale HTML." : "Queue unavailable; the saved-page operation can be resumed."
   rescue ActiveRecord::RecordNotUnique
     redirect_to website_path(@website, anchor: "saved-event-lifecycle"), status: :see_other, alert: "A saved-page operation is already active."
   rescue EventLifecycle::StoredPageOperation::Invalid, EventLifecycle::Policy::Invalid => error
