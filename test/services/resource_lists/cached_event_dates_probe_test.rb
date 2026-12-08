@@ -4,6 +4,7 @@ require "test_helper"
 require "socket"
 
 class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
+  include WringerEvidenceFixtures
   self.fixture_table_names = []
 
   setup do
@@ -168,6 +169,27 @@ class ResourceLists::CachedEventDatesProbeTest < ActiveSupport::TestCase
         row.evidence = changed
         refute row.current?("receipt-config")
       end
+    end
+  end
+
+  test "Wringer fallback feeds actual Dates and marker extraction without HTTP or cache population" do
+    observed = Time.iso8601(1.day.ago.utc.iso8601(6))
+    html = '<html><time datetime="2026-11-01T20:00:00-05:00"></time><div class="info__wrapper"><span data-tag="past_event"></span></div></html>'
+    key = Distillator::WringerUrlKey.call(@url).uri_key
+    reader = wringer_evidence_provider([[key, { html: html, id: 77, scrape_date: observed.iso8601(6), successful_refresh: observed.iso8601(6) }]])
+    Distillator::FetchCache.stubs(:find_by).returns(nil)
+    Distillator::ReadOnlyWringerCache.stubs(:new).returns(reader)
+    Distillator::FetchService.expects(:fetch_result).never
+    assert_no_difference ["Distillator::FetchCache.count", "Statement.count", "Webpage.count"] do
+      result = probe
+      assert_equal ["2026-11-01T20:00:00-05:00"], result.dates
+      assert_equal "wringer", result.evidence.dig(:fetch, :provider)
+      assert_equal 77, result.evidence.dig(:fetch, :provider_record_id)
+      assert_equal 200, result.evidence.dig(:fetch, :http_status)
+      assert_equal observed, Time.iso8601(result.evidence.dig(:fetch, :source_fetched_at))
+      assert_equal Digest::SHA256.hexdigest(html), result.evidence.dig(:fetch, :fingerprint)
+      assert_nil result.evidence.dig(:fetch, :final_url)
+      assert ResourceLists::HistoricalExclusion.confirmed_past?(result)
     end
   end
 end

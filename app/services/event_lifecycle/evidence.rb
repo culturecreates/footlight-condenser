@@ -5,6 +5,7 @@ module EventLifecycle
     FILES = %w[app/services/event_lifecycle/policy.rb app/services/event_lifecycle/classifier.rb
       app/services/event_lifecycle/no_fetch_sandbox.rb app/services/event_lifecycle/saved_document_evaluator.rb
       app/services/event_lifecycle/evidence.rb app/services/resource_lists/cached_event_dates_probe.rb
+      app/services/distillator/cached_document_resolver.rb app/services/distillator/read_only_wringer_cache.rb
       app/services/resource_lists/historical_exclusion.rb app/services/resource_lists/saved_event_dates.rb
       app/services/dsl/core/algorithm_runner.rb app/services/dsl/library_expander.rb
       app/helpers/statements_helper.rb Gemfile.lock].freeze

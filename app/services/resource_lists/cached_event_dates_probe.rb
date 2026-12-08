@@ -39,29 +39,20 @@ module ResourceLists
           .any? { |step| step.start_with?("ruby=") && step.match?(NETWORK_RUBY) }
 
       url = candidate.fetch_url
-      key = Distillator::WringerUrlKey.call(url).uri_key
-      # QA copies first consume their private cache. Reading the shared cache
-      # is allowed, but never writing it or using it for an HTTP refresh.
-      qa = website.test_copy_of_website_id.present?
-      private_key = Distillator::QaFetchIsolation.cache_key(uri_key: key, website_id: website.id) if qa
-      cache = Distillator::FetchCache.find_by(uri_key: private_key) if qa
-      namespace = cache ? "qa_private" : (qa ? "inherited_read_only" : "shared_read_only")
-      cache ||= Distillator::FetchCache.find_by(uri_key: key)
+      cache = Distillator::CachedDocumentResolver.call(website: website, url: url)
       raise Invalid, "Cached Event HTML unavailable" unless cache
 
-      successful_attempt = cache.http_response_code.to_i.between?(200, 299)
-      content_field = successful_attempt ? (cache.body.present? ? "body" : "html") : (cache.html.present? ? "html" : "body")
-      html = content_field == "body" ? cache.body : cache.html
+      content_field, html = cache.content_field, cache.content
       evidence = { source_id: source.id, checked_at: Time.current.iso8601(6), reference_time: as_of.iso8601(6),
         source_dsl: { algorithm: source.algorithm_value, steps: dates_dsl.fetch(:steps), library: dates_dsl.fetch(:evidence), digest: dates_dsl.fetch(:digest) },
         policy: { seedurl: policy.seedurl, profile: policy.profile, digest: policy.digest, inherited: policy.inherited,
           configuration: policy.configuration, markers: policy.markers },
-        fetch: { identity: Digest::SHA256.hexdigest(url), cache_id: cache.id, namespace: namespace,
-          source_url: url, final_url: cache.final_url.presence || url,
+        fetch: cache.provenance.merge(identity: Digest::SHA256.hexdigest(url), cache_id: cache.id,
+          source_url: url, final_url: cache.final_url,
           content_field: content_field, latest_body_fingerprint: (Digest::SHA256.hexdigest(cache.body) if cache.body.is_a?(String)),
-          fingerprint: (Digest::SHA256.hexdigest(html) if html.is_a?(String)),
+          fingerprint: cache.fingerprint,
           source_fetched_at: cache.successful_refresh&.iso8601(6), latest_attempt_at: cache.scrape_date&.iso8601(6),
-          http_status: cache.http_response_code, usage: "cached", result: "unverified" } }
+          http_status: cache.http_response_code, usage: "cached", result: "unverified") }
       raise Invalid, "Cached Event HTML has no successful publisher observation" unless cache.successful_refresh && html.present?
       # Retained successful HTML is distinct from the latest failed attempt.
       # Keep its fingerprint/provenance, but never manufacture an HTTP 200.
@@ -90,7 +81,8 @@ module ResourceLists
       end
       EventDatesProbe::Result.new(status: dates.empty? ? "undated" : "dated", dates: dates, evidence: evidence)
     rescue Invalid, Dsl::LibraryExpander::Error, EventLifecycle::Policy::Invalid,
-        EventLifecycle::SavedDocumentEvaluator::Invalid, EventLifecycle::NoFetchSandbox::Unavailable => error
+        EventLifecycle::SavedDocumentEvaluator::Invalid, EventLifecycle::NoFetchSandbox::Unavailable,
+        Distillator::CachedDocumentResolver::Unavailable, Distillator::ReadOnlyWringerCache::Unavailable => error
       raise Invalid.new(error.message, evidence: evidence)
     end
   end
