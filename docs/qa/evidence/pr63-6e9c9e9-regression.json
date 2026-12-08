@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "source_sha": "6e9c9e9c1b7f4c6cb306c7b4b47e6286ee7c3299",
+  "source_tree": "d42dcea78c25621a6ce48e404ff1505643508cfc",
+  "source_worktree_clean_before_and_after": true,
+  "environment": {
+    "ruby": "3.4.12",
+    "rails": "8.0.2",
+    "postgresql": "17.12",
+    "node": "26.14.0",
+    "yarn": "1.22.22",
+    "timezone": "Eastern Time (US & Canada)",
+    "database": "footlight_condenser_lifecycle_baseline_test",
+    "host": "127.0.0.1",
+    "port": 55448,
+    "schema_version": "20261207210000",
+    "disposable": true
+  },
+  "rails": {
+    "status": "PASS_WITH_EXISTING_SKIP",
+    "tests": 3550,
+    "assertions": 22725,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1,
+    "exit_status": 0,
+    "duration_seconds": 258.487351,
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55448 --db footlight_condenser_lifecycle_baseline_test -- --seed 20261207",
+    "existing_unconditional_skip": "test/services/dsl_contract_test.rb:135; real world ticket extraction pipeline preserves semantics"
+  },
+  "javascript": {
+    "status": "PASS",
+    "tests": 42,
+    "passed": 42,
+    "failures": 0,
+    "skips": 0,
+    "exit_status": 0,
+    "command": "node --test test/javascript/*.mjs"
+  },
+  "assets": {
+    "status": "PASS",
+    "exit_status": 0,
+    "command": "RAILS_ENV=test CONDENSER_LOCAL_TEST_DB=footlight_condenser_lifecycle_baseline_test PGHOST=127.0.0.1 PGPORT=55448 PGUSER=<current OS user> DISABLE_SPRING=1 bundle exec rails assets:precompile"
+  },
+  "logs": {
+    "rails": {
+      "path": "../runtime/lifecycle-6e9c9e9-full-rails.log",
+      "sha256": "99457fd5704185b672e8abf59f2ff54248bc11f81c8a0085278b3c990cd86683",
+      "modified_at_utc": "2026-12-08T04:22:40.275958+00:00"
+    },
+    "javascript": {
+      "path": "../runtime/lifecycle-6e9c9e9-javascript.log",
+      "sha256": "3f912774e9a57eeabcc6c2f3f3948ef527c93bf5428744baa23c82f8346ab4aa",
+      "modified_at_utc": "2026-12-08T04:18:59.920310+00:00"
+    },
+    "assets": {
+      "path": "../runtime/lifecycle-6e9c9e9-assets.log",
+      "sha256": "4dda9105b942adb278dbc7ee247c09e0faa99cc4d28e277a01d90f21ca0808ff",
+      "modified_at_utc": "2026-12-08T04:22:45.495951+00:00"
+    }
+  },
+  "qualification": {
+    "regression_suite": "PASS_WITH_EXISTING_SKIP",
+    "real_pda_569": "INCONCLUSIVE_NOT_EXECUTED",
+    "legacy_receipt_revival": "UNVERIFIED_CONTRACT_GAP",
+    "rdf_statement_real_data_parity": "INCONCLUSIVE_NOT_EXECUTED",
+    "ci": "BLOCKED_ORGANIZATION_ACTION_ALLOWLIST",
+    "release": "NO_GO"
+  },
+  "remaining": [
+    "Verify/consolidate legacy coordinated/backlog revival and provenance with journal ownership and reviewed/counterpart safeguards.",
+    "Execute actual QA588/569 saved-evidence assessment and application/idempotency/reversal with RDF/Statement comparisons; PC port5433 unavailable to executor.",
+    "Complete interactive operator and real-data acceptance; do not equate synthetic regression pass with publication parity."
+  ],
+  "safety": {
+    "original_dumps_modified": false,
+    "production_staging_writes": false,
+    "live_publisher_discovery": false,
+    "artsdata_publication": false,
+    "merged": false,
+    "draft": true
+  }
+}
