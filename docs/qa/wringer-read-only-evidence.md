@@ -34,3 +34,21 @@ Condenser and its isolated worker must receive the settings after an explicitly 
 The user reported 569 candidate documents in the local Wringer baseline: 568 primary-key matches and one legacy encoded-key match, all HTTP 200 and observed within 21 days. The provided local configuration is Condenser `footlight_condenser_dansedanse_qa`, Wringer working `footlight_wringer_staging_work`, immutable Wringer baseline `footlight_wringer_staging_snapshot`, PostgreSQL 5433; original Website 114 and QA copy 588.
 
 Those databases are not reachable from the isolated executor. The finding is recorded as user-provided evidence, not a completed current-source 569-document extraction run. Resolver tests use disposable PostgreSQL fixtures, enforce read-only SQL even under a write-capable role, and feed actual Dates/marker extraction through the cached probe without HTTP or cache population. The independent dry-run/apply action and real PdA acceptance remain to be completed. Do not automatically archive the reported cohort.
+
+## Saved-page dry-run on the local QA copy
+
+After configuring the reader, use a new private output directory for each run:
+
+```sh
+EVENT_LIFECYCLE_WEBSITE_ID=588 \
+EVENT_LIFECYCLE_OUTPUT=tmp/pda-saved-evidence-001 \
+bin/condenser --db footlight_condenser_dansedanse_qa runner script/audit_saved_event_lifecycle.rb
+```
+
+This entry point requires an explicitly identified QA Website copy and enforces a read-only, repeatable-read Condenser transaction. It does not create journal records, archive Events, enqueue jobs, fetch, pair or publish. It streams private CSV/JSONL decisions and a summary with source/runtime/policy/implementation fingerprints; interrupted output is marked incomplete. Do not commit the private output.
+
+By default it assesses every stored public Event URL on that copy. To reproduce the exact 569-candidate population, set `EVENT_LIFECYCLE_CANDIDATE_IDS` to a local JSON file containing the corresponding **QA copy Webpage IDs**. IDs must be distinct, positive and all belong to that Website's Event population; original Website IDs are not silently mapped. Unselected URLs are outside scope rather than reported as missing. Without a verified ResourceList capture, membership is explicitly unknown and no absence inference is made.
+
+`EVENT_LIFECYCLE_AS_OF` may provide an explicit ISO-8601 frozen reference time. It must not precede an observation used by the assessment or be in the future. The default is now; the reader never substitutes lookup time for publisher-observation time. `excluded` in this dry-run means a proposed exclusion only (`applied=false`). Any hold or unavailable evidence makes the overall assessment `INCONCLUSIVE`; even `PASS_DRY_RUN_ONLY` does not qualify application or RDF parity.
+
+The service-level regression tests exercise real cached DSL extraction and counterpart/reviewed-Date safeguards. The CLI's separate-process/read-only execution still requires its independent integration check before it is treated as qualified evidence.
