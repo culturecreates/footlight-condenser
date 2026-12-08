@@ -28,6 +28,7 @@ module EventLifecycle
           pages = pages.where(id: webpage_ids)
         end
         inputs = { configuration: snapshot, inventory_scope: "stored_pages_no_absence_inference", refresh_cycle_id: refresh_cycle_id,
+          reference_time_mode: as_of ? "fixed" : "live",
           webpages: pages.pluck(:id, :url, :language, :rdf_uri, :resource_list_identity_pending) }
         website.event_lifecycle_runs.create!(kind: kind, mode: mode, reference_time: reference, inputs: inputs,
           configuration_digest: Configuration.digest(snapshot), counts: empty_counts)
@@ -93,7 +94,8 @@ module EventLifecycle
         siblings = run.website.webpages.event_pages.where("webpages.rdf_uri = ? OR webpages.url = ?", uri, url).order(:id).lock("FOR UPDATE OF webpages").to_a
         Statement.where(webpage_id: siblings.map(&:id), selected_individual: true).order(:id).lock.load
         page.reload
-        Assessment.call(webpage: page, as_of: run.reference_time, probes: probes)
+        Assessment.call(webpage: page, as_of: run.inputs["reference_time_mode"] == "live" ? Time.current : run.reference_time,
+          probes: probes, allow_new_observations: run.inputs["reference_time_mode"] == "live")
       else
         Assessment::Result.new(outcome: "held", reason: "webpage_ownership_changed_or_missing", dates: [], evidence: {})
       end
