@@ -17,6 +17,7 @@ class Distillator::TransitionBatchHeartbeatTest < ActiveJob::TestCase
     @old_adapter = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test
     Rails.application.config.active_job.stubs(:queue_adapter).returns(:sidekiq)
+    Distillator::TransitionBatchReconcileScheduler.stubs(:interval_seconds).returns(60)
     # Exercise the worker heartbeat without connecting to shared Redis.
     @redis = mock("heartbeat redis")
     @redis.stubs(:set).returns("OK")
