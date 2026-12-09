@@ -55,9 +55,13 @@
       <ul><% finding[:links].each do |link| %><li><%= link_to link[:label], link[:path] %></li><% end %></ul>
     </details>
   <% end %>
-  <p><%= @assessment[:next_diagnostic][:reason] %>
-    <% unless @assessment[:next_diagnostic][:path] == health_path_for(@health_website, @health_webpage) %>
-      <%= link_to @assessment[:next_diagnostic][:label], @assessment[:next_diagnostic][:path] %>
-    <% end %></p>
+  <% if @assessment[:findings].empty? && @assessment[:dimensions].values.any? { |dimension| dimension[:state] == "unverified" } %>
+    <p>No detected correction is required in inspected saved evidence. Independent verification remains incomplete.</p>
+  <% else %>
+    <p><%= @assessment[:next_diagnostic][:reason] %>
+      <% unless @assessment[:next_diagnostic][:path] == health_path_for(@health_website, @health_webpage) %>
+        <%= link_to @assessment[:next_diagnostic][:label], @assessment[:next_diagnostic][:path] %>
+      <% end %></p>
+  <% end %>
 </section>
 <% end %>
