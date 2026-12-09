@@ -130,6 +130,8 @@ module HealthHelper
     if missing_list
       existence[:state] = "caution"
       existence[:detail] = missing_list[:summary]
+      existence.delete(:metric)
+      existence.delete(:metric_explanation)
     end
     [existence, validity, freshness]
   end
