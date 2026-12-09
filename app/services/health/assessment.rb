@@ -394,9 +394,14 @@ module Health
     end
 
     def next_diagnostic
-      # Recommend work on a confirmed problem before optional independent checks.
-      # An unknown inventory must not distract from missing required Event data.
-      if @findings.any? { |item| item[:dimension] == "consistency" } || @evidence.reconciliation_holds.any?
+      # The highest-severity confirmed incident must outrank lower-priority
+      # incomplete requirements and optional inventory checks. Retain the
+      # existing consistency-first behavior for lower-severity findings.
+      critical = @findings.select { |item| %w[stop danger].include?(item[:sign]) }
+        .max_by { |item| [Risk::ORDER.fetch(item[:sign]), item[:priority].to_i] }
+      if critical && (link = critical[:links]&.first)
+        { label: link[:label], path: link[:path], reason: critical[:reason] }
+      elsif @findings.any? { |item| item[:dimension] == "consistency" } || @evidence.reconciliation_holds.any?
         { label: "Inspect pairing and identity evidence", path: routes.check_pairing_website_path(site),
           reason: "Review recorded pairing or identity findings before optional checks." }
       elsif @findings.any? { |item| item[:dimension] == "correctness" } ||
