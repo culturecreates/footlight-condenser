@@ -232,7 +232,7 @@ None of those missing proofs is represented as healthy in this implementation.
 
 ## Health v2 — prioritized TODO and acceptance plan (2026-12-09)
 
-**Status: H1 started; first focused implementation pending local validation.** This section is the forward work plan;
+**Status: H1 in progress; first focused implementation validated, second slice pending local validation.** This section is the forward work plan;
 the preceding sections describe the original saved-evidence slice and its historical
 verification. PR #67 (head `9827090f6c02ee3c1fe36ec05b826725c7b1163e` at review) is a draft stacked on #66.
 Its latest focused-run report was 62 tests / 349 assertions / 5 failures / 0 errors
@@ -510,4 +510,31 @@ requirements; configuration changes remain actionable even without an extraction
 target. The existing report and controller API fields remain additive.
 This is a first slice of H1.2–H1.4; origin/transition adapters, exhaustive producer
 inventory, full measurement catalogue and reason-level drill-down remain TODO.
-New focused tests are committed but not executed by the repository editing session.
+Operator local validation of commit `84a5431378fea033ad431999b7cb5fc52a815747`: 90 tests / 507 assertions / 0 failures / 0 errors / 0 skips, 7.660274s. Focused line coverage 43.23%, branch 20.1%. Full regression still pending.
+
+### H1 second implementation checkpoint — measurement catalogue and provenance
+
+The registry now defines stable keys, population, unit, basis, evidence-source
+categories and per-definition version. This is an additive report contract, not
+snapshot persistence. Five count measures are available:
+
+| Key | Numerator / denominator | Provenance and boundary |
+| --- | --- | --- |
+| events.temporal_resolution | temporally established / inspected identity-resolved Events | Saved Dates/lifecycle evidence; excludes pending identities; conservative policy unchanged |
+| events.saved_requirements | meet requirements / inspected current identity-resolved Events | Existing publication contract; no live certification |
+| discovery.configured_urls_acquired | acquired / eligible configured capture URLs | Website only; verified comparable capture receipt and source observation timestamp; stale retained separately, incompatible or unverified counts null; partial sample explicitly marked because eligibility depends on Dates evidence |
+| extraction.outside_age_target | selected Statements missing or outside age target / selected Statements on inspected webpages | Existing schedule target; no target is not applicable, not zero; not origin freshness |
+| extraction.predates_source_update | selected Statements extracted before Source.updated_at / selected Statements with both timestamps | Source timestamp proxy only; missing comparison timestamps separately counted; not actual executed revision history |
+
+The existing five dimensions and legacy metrics remain intact; the canonical
+measures reuse their calculations. Current configuration compatibility, receipt
+references, observation currency and applicability are separate from measured
+counts. Saved-value metrics do not invent a common source observation timestamp.
+Receipt references are typed IDs, not copied payloads. A capture is not the
+publisher's complete catalogue; a verified but stale capture remains historical
+evidence even when the latest collection fails. The new metric does not imply
+successful current observation. No schema changes or new persistent history yet.
+Four added regression tests cover missing/incompatible/stale/partial capture
+and independent extraction denominators. New tests not yet run locally.
+H1 remains open: full producer audit, observation and revision provenance across
+both backends, and broader catalogue coverage still need work.

@@ -45,6 +45,59 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal [0, 0, nil, "not_applicable"], measure.values_at(:numerator, :denominator, :ratio, :state)
   end
 
+  test "configured capture measurement distinguishes absent evidence from verified coverage" do
+    page = health_event(1)
+    absent = assess.fetch(:measurements).fetch("discovery.configured_urls_acquired")
+    assert_equal [nil, nil, nil, "unverified"], absent.values_at(:numerator, :denominator, :ratio, :state)
+    run = health_inventory([page.url, "https://example.org/fr/missing"])
+    report = assess
+    measure = report.fetch(:measurements).fetch("discovery.configured_urls_acquired")
+    assert_equal [1, 2, 0.5, "observed", "current"], measure.values_at(:numerator, :denominator, :ratio, :state, :currency)
+    assert_equal [{ kind: "ResourceListRefreshRun", id: run.id }], measure[:evidence_refs]
+    assert_equal report.dig(:dimensions, "coverage", :metrics, :inventory_observed_at).iso8601(6), measure[:observed_at]
+    assert_equal "unverified", measure.dig(:details, :publisher_catalogue_completeness)
+    event_report = Health::Assessment.call(website: @site, webpage: page)
+    refute event_report.fetch(:measurements).key?("discovery.configured_urls_acquired")
+  end
+
+  test "stale verified captures retain counts but incompatible captures do not establish coverage" do
+    page = health_event(1)
+    health_inventory([page.url], age: 3.days)
+    stale = assess.fetch(:measurements).fetch("discovery.configured_urls_acquired")
+    assert_equal [1, 1, "observed", "stale", true], stale.values_at(:numerator, :denominator, :state, :currency, :configuration_comparable)
+    @site.resource_list_refresh_runs.delete_all
+    run = health_inventory([page.url], digest: "old-configuration")
+    old = assess.fetch(:measurements).fetch("discovery.configured_urls_acquired")
+    assert_equal [nil, nil, "unverified", "unverified", false], old.values_at(:numerator, :denominator, :state, :currency, :configuration_comparable)
+    assert_equal run.id, old[:evidence_refs].first[:id]
+  end
+
+  test "configured acquisition measurement cannot certify a partial identity scope" do
+    pages = 2.times.map { |i| health_event(i) }
+    health_inventory(pages.map(&:url))
+    measure = assess(limit: 1).fetch(:measurements).fetch("discovery.configured_urls_acquired")
+    assert_equal [2, 2, "partial", false], measure.values_at(:numerator, :denominator, :state, :complete_scope)
+  end
+
+  test "extraction age target and source update comparison have independent denominators" do
+    page = health_event(1)
+    title = page.statements.find_by!(source: @sources.fetch(@title_property))
+    dates = page.statements.find_by!(source: @sources.fetch(@date_property))
+    title.update_columns(cache_refreshed: 3.days.ago)
+    dates.update_columns(cache_refreshed: nil)
+    report = assess.fetch(:measurements)
+    age = report.fetch("extraction.outside_age_target")
+    changed = report.fetch("extraction.predates_source_update")
+    assert_equal [2, 3, "observed"], age.values_at(:numerator, :denominator, :state)
+    assert_equal [1, 2, "observed"], changed.values_at(:numerator, :denominator, :state)
+    assert_equal 1, changed.dig(:details, :missing_comparison_timestamps)
+    assert_nil age[:observed_at]
+    @site.update_columns(schedule_every_days: nil, schedule_time: nil)
+    report = assess.fetch(:measurements)
+    assert_equal [nil, 3, nil, "not_applicable", false], report.fetch("extraction.outside_age_target").values_at(:numerator, :denominator, :ratio, :state, :applicable)
+    assert_equal 1, report.fetch("extraction.predates_source_update")[:numerator]
+  end
+
   test "historical configuration and interrupted operations are site issues without pretending Event evidence failed" do
     page = health_event(1)
     @site.update_columns(exclude_past_events: true)

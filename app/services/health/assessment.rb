@@ -237,16 +237,46 @@ module Health
     def measurements
       temporal = @evidence.temporal_resolution
       correctness = @dimensions.fetch("correctness").fetch(:metrics)
-      {
-        "events.temporal_resolution" => Measurement.count(key: "events.temporal_resolution", evidence: @evidence,
-          population: "inspected_identity_resolved_events", unit: "rdf_identities",
-          numerator: temporal.fetch(:resolved), denominator: temporal.fetch(:total),
-          basis: "saved_selected_dates_and_lifecycle_evidence", details: temporal),
-        "events.saved_requirements" => Measurement.count(key: "events.saved_requirements", evidence: @evidence,
-          population: "inspected_current_identity_resolved_events", unit: "rdf_identities",
-          numerator: correctness.fetch(:publishable_requirements_met), denominator: correctness.fetch(:assessed_current_resolved_events),
-          basis: "saved_publication_requirements")
-      }
+      freshness = @dimensions.fetch("freshness").fetch(:metrics)
+      coverage = @dimensions.fetch("coverage").fetch(:metrics)
+      inventory = @evidence.inventory
+      refs = inventory ? [{ kind: inventory[:kind], id: inventory[:run_id] }] : []
+      verified_capture = inventory && inventory[:source_verified] && inventory[:comparable]
+      capture_currency = if verified_capture && @evidence.target_seconds
+        @evidence.fresh_inventory? ? "current" : "stale"
+      else
+        "unverified"
+      end
+      data = {}
+      add_measure = ->(key, **options) { data[key] = Measurement.count(key: key, evidence: @evidence, **options) }
+      add_measure.call("events.temporal_resolution", numerator: temporal.fetch(:resolved), denominator: temporal.fetch(:total),
+        details: temporal, evidence_refs: refs)
+      add_measure.call("events.saved_requirements", numerator: correctness.fetch(:publishable_requirements_met),
+        denominator: correctness.fetch(:assessed_current_resolved_events), evidence_refs: refs)
+      unless @evidence.webpage
+        # Historical/incompatible captures remain inspectable through existing
+        # receipts; only verified comparable captures establish this denominator.
+        add_measure.call("discovery.configured_urls_acquired",
+          numerator: verified_capture ? coverage[:acquired_source_urls] : nil,
+          denominator: verified_capture ? coverage[:expected_source_urls] : nil,
+          observed_at: inventory&.fetch(:observed_at), evidence_refs: refs, currency: capture_currency,
+          configuration_comparable: inventory&.fetch(:comparable),
+          details: { capture_verified: inventory ? inventory[:source_verified] : nil,
+            publisher_catalogue_completeness: "unverified",
+            latest_collection_status: @evidence.latest_attempt&.status,
+            latest_collection_id: @evidence.latest_attempt&.id })
+      end
+      add_measure.call("extraction.outside_age_target",
+        numerator: freshness[:extraction_age_exceeded_or_missing], denominator: freshness[:selected_statements],
+        applicable: !freshness[:freshness_target_seconds].nil?,
+        details: { target_seconds: freshness[:freshness_target_seconds], target_basis: freshness[:target_basis],
+          oldest_selected_extraction_at: freshness[:oldest_selected_extraction_at] })
+      add_measure.call("extraction.predates_source_update", numerator: freshness[:source_changed_since_extraction],
+        denominator: freshness[:source_update_comparable_statements],
+        details: { selected_statements: freshness[:selected_statements],
+          missing_comparison_timestamps: freshness[:selected_statements] - freshness[:source_update_comparable_statements],
+          limitation: "Source.updated_at is a proxy for configuration change, not an executed revision identifier." })
+      data
     end
 
     def current_pending = @evidence.pending.slice(*@evidence.current.keys)
@@ -361,7 +391,8 @@ module Health
     def freshness
       scope = Statement.joins(:source).where(webpage_id: @evidence.pages.map(&:id), selected_individual: true)
       stamps = scope.pluck(:id, :cache_refreshed, "sources.updated_at")
-      changed = stamps.select { |_id, refreshed, source_updated| refreshed && source_updated && source_updated > refreshed }
+      comparable_stamps = stamps.select { |_id, refreshed, source_updated| refreshed && source_updated }
+      changed = comparable_stamps.select { |_id, refreshed, source_updated| source_updated > refreshed }
       oldest = stamps.filter_map { |_id, stamp, _source| stamp }.min
       target = @evidence.target_seconds
       stale = target ? stamps.count { |_id, stamp, _source| stamp.nil? || stamp < @evidence.as_of - target } : nil
@@ -378,7 +409,8 @@ module Health
       dimension("freshness", reason,
         { freshness_target_seconds: target, target_basis: target ? "configured_interval_plus_25_percent_grace" : "no_schedule_target",
           inventory_observed_at: @evidence.inventory&.fetch(:observed_at), oldest_selected_extraction_at: oldest,
-          selected_statements: stamps.size, extraction_age_exceeded_or_missing: stale, source_changed_since_extraction: changed.size },
+          selected_statements: stamps.size, extraction_age_exceeded_or_missing: stale, source_changed_since_extraction: changed.size,
+          source_update_comparable_statements: comparable_stamps.size },
         known: @evidence.fresh_inventory? && changed.empty? && stale == 0)
     end
 
