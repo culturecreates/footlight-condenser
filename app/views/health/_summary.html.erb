@@ -60,7 +60,7 @@
   <% end %>
   <% if !detail_view && (hazard = assessment[:findings].first) %>
     <p class="health-hazard health-hazard--<%= hazard[:sign] %>"><strong><%= health_state_label(hazard[:sign]) %>:</strong> <%= hazard[:reason] %>
-      <% if hazard[:denominator] %><span>(<%= health_metric_hint("#{hazard[:affected]}/#{hazard[:denominator]}", health_metric_explanation(hazard[:dimension])) %> <%= hazard[:unit] %>)</span><% end %></p>
+      <% if hazard[:denominator] %><span>(<%= health_metric_hint("#{hazard[:affected]}/#{hazard[:denominator]}", "Affected #{hazard[:unit]} / all #{hazard[:unit]} in this specific finding's assessed cohort; not the fraction of Events satisfying publication requirements.") %> <%= hazard[:unit] %>)</span><% end %></p>
   <% end %>
   <details class="health-evidence-details">
     <summary>Five-dimensional evidence, uncertainty and diagnostic details</summary>
