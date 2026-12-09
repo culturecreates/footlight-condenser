@@ -60,4 +60,36 @@ class ArtsdataExportEvidenceTest < ActiveSupport::TestCase
     assert_equal "failed", report.dig(:stages, :post_import, :status)
     assert_equal "danger", report[:status]
   end
+  test "a fully successful older export does not validate a newer configured inventory" do
+    travel_to Time.utc(2026, 11, 25, 18, 55) do
+      record("DataID created: http://example.org/old-good#DataId")
+      record("Passed SHACL")
+      record('Artsdata import result: {:code=>204, :message=>""}')
+      record('Artsdata post import SPARQLs result: {:code=>204, :msg=>"Successful SPARQLs: x. Failed SPARQLs: "}')
+    end
+
+    assessment = { confidence: { independent_inventory: true,
+      inventory_evidence: { observed_at: "2026-12-03T06:42:35Z" } } }
+    report = Health::ArtsdataExportEvidence.call(website: @site, assessment: assessment)
+    assert_equal "good", report[:status] # Historical attempt itself passed
+    assert_equal "predates_inventory", report[:evidence_relation]
+    assert_equal Time.utc(2026, 12, 3, 6, 42, 35), report[:inventory_observed_at]
+    assert_operator report[:last_stage_at], :<, report[:inventory_observed_at]
+    assert_equal "passed", report.dig(:stages, :shacl, :status)
+    assert_equal "passed", report.dig(:stages, :import, :status)
+  end
+
+  test "a later recorded export does not imply identity with the current snapshot" do
+    record("DataID created: http://example.org/later#DataId")
+    record("Passed SHACL")
+    assessment = { confidence: { independent_inventory: true,
+      inventory_evidence: { observed_at: 1.day.ago.iso8601 } } }
+
+    assert_equal "unverified_lineage",
+      Health::ArtsdataExportEvidence.call(website: @site, assessment: assessment)[:evidence_relation]
+    assert_equal "unverified_lineage",
+      Health::ArtsdataExportEvidence.call(website: @site)[:evidence_relation]
+  end
+
+
 end
