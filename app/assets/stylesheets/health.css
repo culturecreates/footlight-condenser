@@ -118,3 +118,20 @@
   .health-funnel-offshoot::before { display: none; }
   .health-funnel-row:not(:last-child) { padding-bottom: .65rem; }
 }
+
+/* Type-specific lifecycle tabs. These supplement, rather than replace,
+   the top-level Condenser vs Artsdata perspectives. */
+.health-type-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .75rem 0 1rem; border-bottom: 1px solid var(--border-color, #8888); }
+.health-type-tab { padding: .5rem .7rem; border: 1px solid var(--border-color, #8888);
+  border-bottom: 0; border-radius: .3rem .3rem 0 0; text-decoration: none; font-size: .9rem; }
+.health-type-tab.is-active { font-weight: 700; background: var(--operator-subtle, transparent); }
+.health-type-tab span { margin-left: .3rem; color: var(--operator-muted, inherit); font-variant-numeric: tabular-nums; }
+.health-type-tab:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.health-funnel-context { padding: .5rem .7rem; border-inline-start: .25rem solid var(--operator-muted, #7c858c); font-size: .88rem; }
+.health-funnel-handoff { border: 1px solid var(--border-color, #8888); border-inline-start: .3rem solid var(--operator-muted, #7c858c);
+  padding: .75rem 1rem; border-radius: .35rem; margin: .7rem 0 1rem; }
+.health-funnel-handoff p { font-size: .87rem; margin: .35rem 0; }
+.health-type-inventory { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .6rem; margin: 1rem 0; }
+.health-type-inventory > div { display: grid; align-content: start; gap: .25rem; border: 1px solid var(--border-color, #8888);
+  padding: .75rem; border-radius: .3rem; }
+.health-type-inventory strong { font-size: .85rem; }
