@@ -749,5 +749,26 @@ cross-operation correlation. The full digest remains in the JSON and tooltip.
 Invalid references do not broaden the query. No comparison across fingerprint
 kinds and no causal claim from coincident fingerprints. Missing digests remain
 unattributed; no fabricated revision history. No schema or execution changes.
-Two new focused service tests pending. Next: actual Source edit boundaries and
-execution revision lineage, then significant-change persistence/daily snapshots.
+Operator focused validation of `d10f13fefcb3da84e8a8e247b85301662cba7b7c`: 121 tests / 695 assertions / 0 failures / 0 errors / 0 skips, 9.425532s; line coverage 45.56%, branch 23.18% for the selected run. Visual acceptance remains pending.
+
+### H3 — actual evaluation program fingerprints
+
+The runner already holds the expansion (steps, origins, library revisions and
+body digests) after LibraryExpander succeeds and before DSL evaluation. Add
+compact execution evidence at that boundary to an existing PageFetch observation.
+No extra database read or expansion. Each record includes raw algorithm hash,
+expanded steps hash, canonical library revision hash/count, runner contract,
+requested render setting, optional supplied Source ID and evaluation timestamp.
+No DSL or library body copied. Multiple evaluations on a shared observation
+are retained up to 20, with explicit truncation; failed expansion creates no
+execution claim. Existing saved/attempt provenance separation remains intact.
+This identifies a program entering evaluation, not all inputs, property
+formatting, completed execution or validated output. Prepared ResourceList
+steps can already be expanded before reaching the runner; their fingerprint
+therefore identifies that actual runner argument, not a reconstructed original
+Source or library lineage. Some executions lack a Source ID or observation.
+Do not compare these hashes to the broader discovery/transition fingerprints.
+No schema change or Source edit hooks yet; Source configuration revision
+history and explicit attribution of pre-expanded steps remain outstanding.
+Three new focused tests pending; rerun shared DSL/Statement/ResourceList
+consumers because snapshot metadata is additive at a common execution boundary.

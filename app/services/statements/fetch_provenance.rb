@@ -1,10 +1,12 @@
 require "digest"
+require "json"
 require "addressable/uri"
 require "time"
 
 module Statements
   class FetchProvenance
     MAX_DEPENDENCIES = 20
+    MAX_EXECUTIONS = 20
 
     def self.document(url, result)
       metadata = result[:wringer].to_h.with_indifferent_access
@@ -59,6 +61,7 @@ module Statements
 
     def initialize
       @dependencies = []
+      @executions = []
     end
 
     def observe(document, primary:)
@@ -69,6 +72,28 @@ module Statements
       end
     end
 
+    # The runner supplies the actual expansion, not a later read of mutable
+    # Sources or library records. This identifies the program that entered
+    # evaluation, not completion, output validity or every runtime input.
+    def record_execution(algorithm:, expansion:, contract:, source_id:, render_js:)
+      if @executions.size >= MAX_EXECUTIONS
+        @executions_truncated = true
+        return
+      end
+      libraries = expansion.fetch(:evidence).map do |item|
+        [item.fetch(:name), item.fetch(:revision), item.fetch(:sha256)]
+      end.uniq.sort
+      @executions << {
+        "source_id" => source_id, "contract" => contract,
+        "algorithm_digest" => Digest::SHA256.hexdigest(algorithm),
+        "expanded_steps_digest" => Digest::SHA256.hexdigest(JSON.generate(expansion.fetch(:steps))),
+        "library_revision_digest" => Digest::SHA256.hexdigest(JSON.generate(libraries)),
+        "library_revision_count" => libraries.size,
+        "requested_render_js" => render_js,
+        "recorded_at" => Time.current.utc.iso8601(6)
+      }.compact
+    end
+
     def opaque_dependencies!
       @opaque_dependencies = true
     end
@@ -76,7 +101,9 @@ module Statements
     def snapshot(result:, recorded_at:)
       { "recorded_at" => recorded_at.utc.iso8601(6), "result" => result,
         "primary" => @primary, "dependencies" => @dependencies,
-        "dependencies_incomplete" => (@truncated || @opaque_dependencies || false) }.compact
+        "dependencies_incomplete" => (@truncated || @opaque_dependencies || false),
+        "executions" => (@executions.map(&:dup) if @executions.any?),
+        "executions_incomplete" => (true if @executions_truncated) }.compact
     end
   end
 end

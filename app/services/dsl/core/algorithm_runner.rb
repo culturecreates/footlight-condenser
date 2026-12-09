@@ -76,6 +76,8 @@ module Dsl
           url_before: @url, url_after: @url, duration_ms: 0) if tracing
         return result
       end
+      @page_fetch&.observation&.record_execution(algorithm: algorithm, expansion: expansion, contract: CONTRACT_VERSION,
+        source_id: @scrape_opts.dig(:log_context, :source_id), render_js: @render_js)
       if snapshot_html
         # Classify after expanding library tokens. Ruby and any unknown step
         # get their own HTML and DOM, since a DSL step can change runner state.
