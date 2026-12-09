@@ -7,13 +7,14 @@ module Health
       "discovery" => "ResourceListRefreshRun", "refresh" => "Distillator::RefreshCycle",
       "lifecycle" => "EventLifecycleRun", "transition_diagnostic" => "Distillator::TransitionRun",
       "saved_diagnostic" => "HealthDiagnosticRun", "rollout" => "Distillator::RolloutEvent",
-      "incident" => "MonitoringIssue", "delivery" => "Message", "baseline" => "HealthBaseline"
+      "incident" => "MonitoringIssue", "delivery" => "Message", "baseline" => "HealthBaseline",
+      "source_checkpoint" => "HealthSourceCheckpoint"
     }.freeze
     ATTENTION = %w[failed blocked stale batch_limit no_progress enqueue_failed imported_with_issues open].freeze
     STATUSES = %w[attention recorded initial_observed running awaiting_dates imported imported_with_issues
       failed building blocked ready exporting exported queued waiting completed stale batch_limit no_progress
       enqueue_failed open resolved].freeze
-    CONFIGURATION_KINDS = %w[discovery_configuration lifecycle_configuration transition_scope].freeze
+    CONFIGURATION_KINDS = %w[discovery_configuration lifecycle_configuration transition_scope owned_source_settings].freeze
     KEYS = %i[category status from to configuration before sort direction density].freeze
     SORTS = %w[at category status].freeze
 

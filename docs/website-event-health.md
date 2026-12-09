@@ -782,8 +782,7 @@ Source or library lineage. Some executions lack a Source ID or observation.
 Do not compare these hashes to the broader discovery/transition fingerprints.
 No schema change or Source edit hooks yet; Source configuration revision
 history and explicit attribution of pre-expanded steps remain outstanding.
-Three new focused tests pending; rerun shared DSL/Statement/ResourceList
-consumers because snapshot metadata is additive at a common execution boundary.
+Operator broader validation at `e9cd219e948d5fdbac356cc6fae6c271159c3869`: 242 tests / 1383 assertions / 0 failures / 0 errors / 0 skips, 10.993593s; line coverage 54.71%, branch 31.81%. Selection included Health, DSL runner, Statement refresh helper and dynamic discovery. Full regression remains pending.
 
 ### Source experimentation and checkpoint policy (operator feedback)
 
@@ -823,3 +822,36 @@ Source body or evaluation. A hash alone is not a reconstructable revision.
 Checkpoint storage, safe replayable references, attribution of pre-expanded
 steps, and criteria for consequential execution remain implementation TODOs.
 Do not add generic Source-save journaling before resolving those boundaries.
+
+### H3 — explicit owned-Source checkpoint persistence
+
+Add an immutable HealthSourceCheckpoint receipt with one row per explicitly
+retained changed state, not per edit. First scope is **owned Source settings**:
+Source ID, property ID, language, selected/render/auto-review settings and
+raw algorithm SHA-256 (same hash basis as ordinary runner argument). Do not
+copy DSL bodies, labels, secrets, property contents or global library history.
+The payload is a reference and net diff, not a restorable configuration or a
+complete effective configuration fingerprint. Linked owners, property and
+library dependencies, manual overrides, Website settings and execution
+attribution remain separate. The digest omits ordinary update timestamps.
+Website lock serializes captures; Source rows are read together under lock.
+Repeated unchanged explicit captures reuse the latest receipt. A -> B -> A
+retains all three if all three were checkpointed; unretained experiments that
+return to A do not add receipts. Source deletion retains prior references.
+Website deletion cascades. Model read-only guard is not a database-wide audit
+or tamper protection. Journal integrates the checkpoint category, typed
+configuration filter and scalar added/removed/changed Source counts.
+Explicit invocation in an intentionally selected local QA environment:
+
+```ruby
+Health::SourceCheckpointCapture.call(website: Website.find(website_id))
+```
+
+No automatic saves, previews, scheduled operations, publisher access, or
+new activation gate. Automatic consequential-operation boundaries, safe
+replayable revisions and complete dependency attribution remain TODO; no
+claim that a checkpoint was executed or approved for serving. Operator UI
+for explicit capture is not yet provided. New migration and matching schema,
+four tests pending local execution, full regression and migration verification.
+Use separate disposable test DB `footlight_condenser_health_checkpoint_test`
+with guarded runner --reset on initial setup only.

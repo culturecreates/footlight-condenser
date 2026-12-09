@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_09_220000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_09_223000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -429,6 +429,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_220000) do
     t.index ["website_id"], name: "index_health_diagnostic_runs_on_website_id"
   end
 
+  create_table "health_source_checkpoints", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.datetime "captured_at", null: false
+    t.integer "payload_version", null: false
+    t.string "configuration_digest", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "id"], name: "index_health_source_checkpoints_on_website_id_and_id"
+  end
+
   create_table "jsonld_outputs", force: :cascade do |t|
     t.string "name"
     t.datetime "created_at", precision: nil, null: false
@@ -772,6 +783,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_220000) do
   add_foreign_key "health_baselines", "websites", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "webpages", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "websites", on_delete: :cascade
+  add_foreign_key "health_source_checkpoints", "websites", on_delete: :cascade
   add_foreign_key "pairing_review_decisions", "websites"
   add_foreign_key "pairing_verification_runs", "websites"
   add_foreign_key "preprocessing_runs", "preprocessing_policies"

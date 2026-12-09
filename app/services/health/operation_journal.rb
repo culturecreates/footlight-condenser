@@ -17,7 +17,7 @@ module Health
     end
 
     def call
-      rows = @filters.valid? ? discovery + refresh_cycles + lifecycle + transitions + diagnostics + rollout + incidents + delivery + baseline : []
+      rows = @filters.valid? ? discovery + refresh_cycles + lifecycle + transitions + diagnostics + rollout + incidents + delivery + baseline + source_checkpoints : []
       sorted = rows.sort_by { |row| @filters.sort_key(row) }
       sorted.reverse! if @filters.descending?
       page = sorted.first(@limit)
@@ -97,6 +97,7 @@ module Health
       when "saved_diagnostic", "baseline" then ["discovery_configuration", "configuration_digest"]
       when "lifecycle" then ["lifecycle_configuration", "configuration_digest"]
       when "transition_diagnostic" then ["transition_scope", "configuration_digest"]
+      when "source_checkpoint" then ["owned_source_settings", "configuration_digest"]
       end
     end
 
@@ -181,6 +182,21 @@ module Health
       scope = Message.where(artifact: @website.seedurl).where("(#{kind}) IS NOT NULL")
       recent(scope, "created_at", Arel.sql(kind), category: "delivery", fixed_state: "recorded").map do |id, at, stage|
         entry("Message", id, at, "delivery", "recorded", "recorded_at", { stage: stage })
+      end
+    end
+
+    def source_checkpoints
+      changed_count = Arel.sql("payload ->> 'changed_source_count'")
+      counts = %w[added_source_ids removed_source_ids].map do |key|
+        Arel.sql("CASE WHEN jsonb_typeof(payload -> '#{key}') = 'array' THEN jsonb_array_length(payload -> '#{key}') END")
+      end
+      recent(HealthSourceCheckpoint.where(website_id: @website.id), "captured_at", :configuration_digest,
+        *counts, changed_count, Arel.sql("payload ->> 'previous_comparable'"), category: "source_checkpoint",
+        fixed_state: "recorded").map do |id, at, digest, added, removed, changed, comparable|
+        entry("HealthSourceCheckpoint", id, at, "source_checkpoint", "recorded", "capture_completed_at",
+          { reference: comparable == "true" ? "net changes" : "initial or new definition",
+            added_sources: added, removed_sources: removed, changed_sources: changed && changed.to_i })
+          .merge(configuration: configuration_reference("source_checkpoint", digest))
       end
     end
 
