@@ -11,10 +11,10 @@
     <% if @selected_diagnostic.error_code %><p>Diagnostic did not complete: <%= @selected_diagnostic.error_code.humanize %>. Previous completed evidence is retained.</p><% end %>
     <% if @selected_diagnostic.status == "completed" %>
       <% result = @selected_diagnostic.result.deep_symbolize_keys %>
-      <p>Recorded evidence as of <%= result[:as_of] %> · <%= result.dig(:confidence, :inspected_webpages) %>/<%= result.dig(:confidence, :scope_webpages) %> webpages inspected.</p>
+      <p>Recorded evidence as of <%= result[:as_of] %> · <%= health_metric_hint("#{result.dig(:confidence, :inspected_webpages)}/#{result.dig(:confidence, :scope_webpages)}", "Event webpages examined / total saved scope in this recorded diagnostic. This is historical evidence as of the recorded timestamp, not a fresh live-site inventory.") %> webpages inspected.</p>
       <details class="health-evidence-details">
         <summary>Recorded five-dimensional evidence, denominators and confidence</summary>
-        <% result.fetch(:dimensions, {}).each do |name, item| %><p><strong><%= name.capitalize %> · <%= health_state_label(item[:state]) %>:</strong> <%= item[:finding] %></p><% end %>
+        <% result.fetch(:dimensions, {}).each do |name, item| %><p><strong><%= name.capitalize %> · <%= health_metric_hint(health_state_label(item[:state]), health_status_explanation(item[:state])) %>:</strong> <%= health_dimension_finding(name, item) %></p><% end %>
         <pre><%= JSON.pretty_generate(result.slice(:cohorts, :confidence, :dimensions)) %></pre>
       </details>
     <% end %>
@@ -25,9 +25,9 @@
   <% if @assessment[:findings].empty? %><p>No material issue detected in the inspected saved evidence. Unverified dimensions still need independent evidence.</p><% end %>
   <% @assessment[:findings].each do |finding| %>
     <details class="health-hazard health-hazard--<%= finding[:sign] %>">
-      <summary><%= health_state_label(finding[:sign]) %> · <%= finding[:dimension].capitalize %> · <%= finding[:reason] %></summary>
-      <p>Affected <%= finding[:affected] %><% if finding[:denominator] %> of <%= finding[:denominator] %> <%= finding[:unit] %><% end %>.
-        Impact <%= finding[:impact] %>/5. Observed prevalence is an exposure proxy; recurrence probability is unknown.</p>
+      <summary><%= health_metric_hint(health_state_label(finding[:sign]), health_status_explanation(finding[:sign])) %> · <%= finding[:dimension].capitalize %> · <%= finding[:reason] %></summary>
+      <p>Affected <%= health_metric_hint(finding[:affected], "Count of affected #{finding[:unit]} recorded for this specific finding, not all Event webpages.") %><% if finding[:denominator] %> of <%= health_metric_hint(finding[:denominator], "Denominator of #{finding[:unit]} assessed for this particular finding. Scope can differ from other Health metrics.") %> <%= finding[:unit] %><% end %>.
+        Impact <%= health_metric_hint("#{finding[:impact]}/5", "Severity or impact rating out of five for this finding; it is not a percentage of Events affected.") %>. Observed prevalence is an exposure proxy; recurrence probability is unknown.</p>
       <ul><% finding[:links].each do |link| %><li><%= link_to link[:label], link[:path] %></li><% end %></ul>
     </details>
   <% end %>
