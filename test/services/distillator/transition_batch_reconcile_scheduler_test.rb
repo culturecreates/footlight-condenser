@@ -19,9 +19,12 @@ class Distillator::TransitionBatchReconcileSchedulerTest < ActiveJob::TestCase
       "OK"
     end
 
-    def eval(_script, keys:, argv:)
-      key = keys.fetch(0)
-      return 0 unless @values[key] == argv.fetch(0)
+    # Sidekiq 8's RedisClientAdapter supports positional Redis commands. Deliberately
+    # do not implement redis.eval(keys:, argv:) so incompatible calls fail in tests.
+    def call(command, script, numkeys, key, token)
+      raise ArgumentError, "Expected positional EVAL" unless command == "EVAL" && numkeys == 1
+      raise ArgumentError, "Unexpected release script" unless script == Distillator::TransitionBatchReconcileScheduler::RELEASE_IF_OWNER
+      return 0 unless @values[key] == token
 
       @values.delete(key)
       1
@@ -79,6 +82,19 @@ class Distillator::TransitionBatchReconcileSchedulerTest < ActiveJob::TestCase
       end
       assert_empty @redis.values
       assert Distillator::TransitionBatchReconcileScheduler.enqueue_once!
+    end
+  end
+
+  test "release uses Sidekiq 8 positional EVAL and only clears the matching owner" do
+    with_redis do
+      scheduler = Distillator::TransitionBatchReconcileScheduler
+      assert scheduler.enqueue_once!
+      token = enqueued_jobs.sole.fetch(:args).sole
+
+      assert_equal 0, scheduler.release!("another-owner")
+      assert_equal token, @redis.values.fetch(scheduler::RESERVATION_KEY)
+      assert_equal 1, scheduler.release!(token)
+      refute @redis.values.key?(scheduler::RESERVATION_KEY)
     end
   end
 
