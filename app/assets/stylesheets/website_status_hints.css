@@ -1,0 +1,13 @@
+/* The number or status itself carries the definition, not an extra column. */
+.website-metric-hint, .website-status-hint {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .2em;
+  cursor: help;
+}
+.website-metric-hint:focus-visible, .website-status-hint:focus-visible {
+  outline: 2px solid var(--operator-primary, #477ca2);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
