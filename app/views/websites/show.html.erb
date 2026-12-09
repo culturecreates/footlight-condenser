@@ -8,7 +8,7 @@
       <span class="rollout-inline"><%= website_cohort_badge(@website) %></span>
     <% end %>
     <% if milestone %>
-      <span class="rollout-inline website-state-badge" data-migration-state="<%= milestone %>"><%= milestone.humanize %></span>
+      <span class="rollout-inline website-state-badge" data-migration-state="<%= milestone %>"><%= website_status_hint(milestone.humanize, website_dashboard_state_explanation(@website, milestone)) %></span>
     <% else %>
       <span class="rollout-inline"><%= website_rollout_badge(@website) %></span>
     <% end %>
@@ -25,7 +25,7 @@
 </section>
 
 <section class="website-show-section" id="website-archived-event-inventory">
-  <p><strong>Archived Event webpages:</strong> <%= number_with_delimiter(@archived_event_webpages_count) %> retained, outside the normal operating horizon.
+  <p><strong>Archived Event webpages:</strong> <%= website_metric_hint(number_with_delimiter(@archived_event_webpages_count), "Saved Event webpages whose archive date is in the past, retained for inspection but excluded from routine refresh. Counts webpage rows, not distinct Event RDF identities or ResourceList exclusion receipts.") %> retained, outside the normal operating horizon.
   <% if @archived_event_webpages_count.positive? %>
     <%= link_to "Inspect archived pages", webpages_path(seedurl: @website.seedurl, scope: "all", event_state: "archived") %>
   <% end %></p>
