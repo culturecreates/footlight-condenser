@@ -1,0 +1,33 @@
+<details class="health-evidence-details" data-health-attempt-breakdown>
+  <summary>
+    Latest failed attempts:
+    <% parts = [["primary retrieval aborted", :primary_abort], ["primary result OK", :primary_ok], ["other / unknown primary result", :other_or_unknown]].filter_map { |label, key| count = breakdown.fetch(key).fetch(:statements); "#{count} #{label}" if count.positive? } %>
+    <%= parts.join(" · ") %>
+  </summary>
+  <p>Counts Statements, not HTTP requests. An OK primary result can be cached; later dependencies, extraction, formatting or saving may fail. These observations do not establish current origin availability or a missing required value.</p>
+  <% if breakdown[:abort_webpage_groups].positive? %>
+    <h4>Primary retrieval aborts by webpage (<%= breakdown[:abort_webpage_groups] %>)</h4>
+    <table class="health-dimensions">
+      <thead><tr><th>Webpage</th><th>Failed Statements</th><th>Sources</th><% if event_scope %><th>Current Event identities</th><% end %></tr></thead>
+      <tbody>
+        <% breakdown[:abort_webpage_examples].each do |group| %>
+          <tr><td><%= link_to "##{group[:webpage_id]}", webpage_path(group[:webpage_id]) %></td><td><%= group[:statements] %></td><td><%= group[:sources] %></td><% if event_scope %><td><%= group[:current_event_identities] %></td><% end %></tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% if breakdown[:abort_webpage_groups] > breakdown[:abort_webpage_examples].size %><p>Top <%= breakdown[:abort_webpage_examples].size %> of <%= breakdown[:abort_webpage_groups] %> webpages by failed Statement count.</p><% end %>
+  <% end %>
+  <% if breakdown[:other_source_groups].positive? %>
+    <h4>Other failed attempts by Source (<%= breakdown[:other_source_groups] %>)</h4>
+    <table class="health-dimensions">
+      <thead><tr><th>Source / Property</th><th>Failed Statements</th><th>Primary OK</th><th>Webpages</th><% if event_scope %><th>Current Event identities</th><% end %></tr></thead>
+      <tbody>
+        <% breakdown[:other_source_examples].each do |group| %>
+          <tr><td><%= link_to "#{group[:property].presence || 'Source'} ##{group[:source_id]}#{' · ' + group[:source_language] if group[:source_language].present?}", source_path(group[:source_id]) %></td>
+            <td><%= group[:statements] %></td><td><%= group[:primary_ok_statements] %></td><td><%= group[:webpages] %></td><% if event_scope %><td><%= group[:current_event_identities] %></td><% end %></tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% if breakdown[:other_source_groups] > breakdown[:other_source_examples].size %><p>Top <%= breakdown[:other_source_examples].size %> of <%= breakdown[:other_source_groups] %> Sources by failed Statement count.</p><% end %>
+  <% end %>
+</details>

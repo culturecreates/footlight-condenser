@@ -194,6 +194,9 @@
       <% if provenance[:latest_failed_extraction_statements].positive? %><%= provenance[:latest_failed_extraction_statements] %> have a recorded failed latest extraction attempt; <%= provenance[:latest_failed_with_saved_primary_statements] %> retain saved primary evidence.<% end %>
       <% unless provenance[:complete_scope] %>Partial webpage scope.<% end %> Not a current origin availability check.
     </p>
+    <% if provenance[:latest_failed_extraction_statements].positive? && (breakdown = provenance[:failed_attempt_breakdown]) %>
+      <%= render "health/attempt_breakdown", breakdown: breakdown, event_scope: selected == "event" %>
+    <% end %>
   <% end %>
   <% if selected == "event" %>
     <% linked = consistency[:bilingual_current_identities_paired].to_i %>

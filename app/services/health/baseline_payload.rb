@@ -40,7 +40,8 @@ module Health
         cohorts: assessment.fetch(:cohorts),
         event_population: assessment.fetch(:pipeline).slice(*PIPELINE_FIELDS),
         measurements: assessment.fetch(:measurements).transform_values { |measure| measure.slice(*MEASUREMENT_FIELDS) },
-        acquisition: acquisition.slice(:basis, :current_origin_health, :events, :resource_lists, :blocked_fetches),
+        acquisition: acquisition.slice(:basis, :current_origin_health, :events, :resource_lists, :blocked_fetches)
+          .transform_values { |value| value.is_a?(Hash) ? value.except(:failed_attempt_breakdown) : value },
         transition: assessment[:transition_observation]&.except(:issue_groups),
         delivery: delivery.slice(:status, :registration_message_id, :registered_at, :last_stage_at, :evidence_relation, :truncated)
           .merge(stages: delivery.fetch(:stages).transform_values { |stage| stage.slice(:status, :message_id, :at, :violations) }),

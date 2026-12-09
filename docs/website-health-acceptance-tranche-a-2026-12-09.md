@@ -102,3 +102,18 @@ checks the observation of retained evidence, not a replay of real failures.
   visual/interactive acceptance, focused/full regression after new changes.
 
 No new persistence or automatic operation is authorized by this audit.
+
+## Focused verification and next correction
+
+Operator reported the focused Health services/controller suite on the freshness
+correction checkpoint `bdd5ebad`: 154 runs, 876 assertions, 0 failures/errors/skips,
+9.716271s; line coverage 47.5% (5779/12167), branch 24.87% (1740/6996).
+Full suite and browser acceptance remain open.
+
+Latest failed attempts now have an additive read-only breakdown based on the
+recorded attempt primary result: abort, OK, other/unknown. Aborts are grouped by
+webpage, other failures by Source; exact counts with at most ten examples per
+grouping, including distinct current non-pending Event identities. No inference
+of HTTP request count, optional-field legitimacy, live failure or causal
+relationship. Baselines omit example detail. No automatic change to severity.
+New focused tests must run after this correction.

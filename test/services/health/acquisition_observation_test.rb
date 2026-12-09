@@ -23,6 +23,35 @@ class Health::AcquisitionObservationTest < ActiveSupport::TestCase
     assert_equal 1, report.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
   end
 
+  test "failed attempt groups separate primary aborts from other outcomes without claiming current origin failure" do
+    first = health_event(1)
+    second = health_event(2)
+    first.statements.each do |statement|
+      statement.update_columns(fetch_provenance: { "attempt" => { "result" => "failed",
+        "recorded_at" => Time.current.iso8601(6), "primary" => { "result" => "abort" } } })
+    end
+    title = second.statements.find_by!(source: @sources.fetch(@title_property))
+    dates = second.statements.find_by!(source: @sources.fetch(@date_property))
+    retained = proof(failed: true)
+    retained["attempt"]["primary"] = { "result" => "ok" }
+    title.update_columns(fetch_provenance: retained)
+    dates.update_columns(fetch_provenance: proof(failed: true))
+    report = Health::Assessment.call(website: @site)
+    observation = report.dig(:acquisition_observation, :events)
+    breakdown = observation.fetch(:failed_attempt_breakdown)
+    assert_equal [3, 1, 1], breakdown.values_at(:primary_abort, :primary_ok, :other_or_unknown).map { |group| group[:statements] }
+    assert_equal 5, observation[:latest_failed_extraction_statements]
+    assert_equal [3, 1, 3, 1], breakdown.fetch(:primary_abort).values_at(:statements, :webpages, :sources, :current_event_identities)
+    assert_equal [first.id], breakdown[:abort_webpage_examples].map { |group| group[:webpage_id] }
+    assert_equal [title.source_id, dates.source_id].sort, breakdown[:other_source_examples].map { |group| group[:source_id] }.sort
+    assert_equal 1, breakdown.dig(:primary_ok, :with_saved_primary)
+    assert_equal 0, breakdown.dig(:primary_ok, :with_problem_status)
+    assert_equal "unverified", report.dig(:acquisition_observation, :current_origin_health)
+    assert_equal 2, report.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+    baseline = Health::BaselinePayload.call(website: @site, assessment: report, settings: Health::BaselinePayload.settings(@site))
+    refute baseline.dig(:acquisition, :events).key?(:failed_attempt_breakdown)
+  end
+
   test "local cache and upstream observation clocks remain independent" do
     page = health_event(1)
     title = page.statements.find_by!(source: @sources.fetch(@title_property))

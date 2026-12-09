@@ -38,7 +38,8 @@ module Health
           Arel.sql("fetch_provenance #>> '{saved,primary,source_timestamp_basis}'"),
           Arel.sql("fetch_provenance #>> '{saved,primary,wringer_reported_origin_success_at}'"),
           Arel.sql("fetch_provenance #>> '{attempt,recorded_at}'"),
-          Arel.sql("fetch_provenance #>> '{attempt,result}'"))
+          Arel.sql("fetch_provenance #>> '{attempt,result}'"),
+          Arel.sql("fetch_provenance #>> '{attempt,primary,result}'"), :source_id, :status)
       primary_pages, timestamp_pages, failed_pages = Set.new, Set.new, Set.new
       primary_count = timestamp_count = attempts = failures = failed_with_saved = 0
       oldest = newest = oldest_wringer = newest_wringer = nil
@@ -46,7 +47,8 @@ module Health
       wringer_pages = Set.new
       backends = Hash.new(0)
       timestamp_bases = Hash.new(0)
-      rows.each do |page_id, saved_result, stamp, backend, basis, wringer_stamp, attempt_at, attempt_result|
+      failed_rows = []
+      rows.each do |page_id, saved_result, stamp, backend, basis, wringer_stamp, attempt_at, attempt_result, attempt_primary, source_id, status|
         saved_primary = saved_result.present?
         if saved_primary
           primary_count += 1
@@ -75,6 +77,8 @@ module Health
         failures += 1
         failed_pages << page_id
         failed_with_saved += 1 if saved_primary
+        failed_rows << { webpage_id: page_id, source_id: source_id, primary_result: attempt_primary,
+          saved_primary: saved_primary, problem_status: status == "problem" }
       end
       { unit: "selected_nonmanual_statements", inspected_webpages: page_ids.size, scope_webpages: total_pages,
         complete_scope: page_ids.size == total_pages, selected_statements: rows.size,
@@ -87,7 +91,8 @@ module Health
         newest_wringer_reported_origin_success: newest_wringer&.iso8601(6),
         saved_primary_backend_statement_counts: backends.to_h, latest_attempt_recorded_statements: attempts,
         latest_failed_extraction_statements: failures, webpages_with_failed_extraction_attempt: failed_pages.size,
-        latest_failed_with_saved_primary_statements: failed_with_saved }
+        latest_failed_with_saved_primary_statements: failed_with_saved,
+        failed_attempt_breakdown: AttemptBreakdown.call(rows: failed_rows, evidence: @evidence) }
     end
 
     def recorded_time(value)
