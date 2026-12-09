@@ -53,7 +53,7 @@ module Distillator
 
       # Compare-and-delete: a delayed job must not clear a newer reservation
       # established after its original lease expired.
-      Sidekiq.redis { |redis| redis.eval(RELEASE_IF_OWNER, keys: [RESERVATION_KEY], argv: [token]) }
+      Sidekiq.redis { |redis| redis.call("EVAL", RELEASE_IF_OWNER, 1, RESERVATION_KEY, token) }
     end
   end
 end
