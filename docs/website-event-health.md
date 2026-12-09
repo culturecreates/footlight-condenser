@@ -1289,3 +1289,21 @@ that its result content is not rendered, and that actual diagnostic SELECT
 projections omit result/options and wildcard columns across Journal and
 comparison requests. The Artsdata test's no-scope expectation remains valid.
 No production code or schema change. Focused rerun pending.
+
+### Consolidation focused acceptance — green
+
+Operator guarded Health controller/services run at `a15985d657944307f336800c760c4965bf935e99`:
+148 tests / 850 assertions / 0 failures / 0 errors / 0 skips, 11.527241s.
+Focused line coverage 47.05% (5671/12053), branch coverage 24.62%
+(1713/6958). This validates the consolidated measurement and signal
+contracts and the Journal's scalar diagnostic SQL projection, alongside
+existing focused Health regressions. PR #66 head b22373e13394e888651cd5302e3d6471f06483f4
+is the current #67 base and was incorporated by dfe7a13. Full integration
+acceptance remains outstanding; the older 3571-test pass does not qualify
+this head. Next run the complete guarded suite against the existing local
+footlight_condenser_health_checkpoint_test database on PostgreSQL 5433,
+without reset. Record any failures and skips, correct narrowly, and then
+validate both Health migrations by actual rollback/forward and schema parity
+in an isolated disposable database. Representative-site performance and
+browser acceptance remain open. No feature expansion, runtime or schema
+changes in this checkpoint.
