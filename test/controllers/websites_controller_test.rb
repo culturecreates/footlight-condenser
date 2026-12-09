@@ -522,7 +522,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_select "thead a[href*='sort=publishable_event_percentage']", text: /% Publishable/
     assert_select "tr.website-index-row a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", rdfs_class: "Event", archive_state: "active"), text: "2"
     assert_select "tr.website-index-row .website-metric-hint[title*='publishable stored Event identities']", text: "50%"
-    assert_select "tr.website-index-detail-row a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", publishable: true), text: "1/2 publishable"
+    assert_select "tr.website-index-detail-row a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", rdfs_class: "Event", archive_state: "active", publishable: true), text: "1/2 publishable"
     assert_includes @response.body, "7 total"
     assert_includes @response.body, "4 public"
     assert_includes @response.body, "3 internal"
