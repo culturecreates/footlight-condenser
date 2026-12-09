@@ -29,6 +29,7 @@ module Health
       end
       { kind: "initial_observed", verified_healthy: false,
         assessment_schema_version: assessment.fetch(:schema_version), settings: settings,
+        schedule_observation: assessment[:schedule_observation],
         dimensions: assessment.fetch(:dimensions).transform_values { |dimension| dimension.fetch(:state) },
         confidence: assessment.fetch(:confidence).slice(:inspected_webpages, :scope_webpages, :complete_sample,
           :independent_inventory, :inventory_current, :semantic_accuracy, :artsdata_delivery, :publisher_catalogue_completeness,

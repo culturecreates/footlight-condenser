@@ -57,10 +57,11 @@ module Health
 
     def complete_sample? = pages.size == total_pages
     def qa? = website.test_copy_of_website_id.present?
-    def target_seconds
-      return if qa? || !website.schedule_every_days.to_i.positive? || website.schedule_time.blank?
-      website.schedule_every_days.days.to_i * 1.25
+    def schedule_observation
+      @schedule_observation ||= ScheduleObservation.call(website: website, as_of: as_of)
     end
+
+    def target_seconds = schedule_observation.fetch(:freshness_target_seconds)
 
     def fresh_inventory?
       inventory && inventory[:comparable] && inventory[:source_verified] && target_seconds &&

@@ -101,6 +101,22 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "schedule status remains visible across Health perspectives without new operations" do
+    @site.update_columns(schedule_every_days: 0)
+    assert_no_enqueued_jobs do
+      get website_path(@site)
+      assert_response :success
+      assert_select "#website-health [data-health-schedule-state='inactive']", text: /Inactive/
+      %w[journal artsdata condenser].each do |tab|
+        get website_health_path(@site, tab: tab)
+        assert_response :success
+        assert_select "[data-health-schedule-state='inactive']", count: 1
+      end
+      get website_health_path(@site, format: :json)
+      assert_equal false, response.parsed_body.dig("assessment", "schedule_observation", "automatic_monitoring_eligible")
+    end
+  end
+
   test "discovery comparison is an explicit scoped journal drill-down" do
     first = health_inventory([@page.url])
     last = health_inventory([])

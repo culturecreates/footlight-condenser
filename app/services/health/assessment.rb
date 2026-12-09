@@ -37,6 +37,7 @@ module Health
       report = { schema_version: VERSION, scope: @evidence.webpage ? "event" : "website", website_id: site.id,
         webpage_id: @evidence.webpage&.id, as_of: @evidence.as_of.iso8601(6), basis: "saved_evidence",
         configuration_digest: @evidence.configuration_digest, dimensions: @dimensions,
+        schedule_observation: @evidence.schedule_observation,
         pipeline: source_to_event_pipeline,
         measurements: measurements,
         transition_observation: @evidence.webpage ? nil : TransitionObservation.call(website: site, as_of: @evidence.as_of),
@@ -100,6 +101,11 @@ module Health
             routes.website_path(site, anchor: "saved-event-lifecycle"))
         end
       end
+      if @evidence.schedule_observation[:state] == "configuration_incomplete"
+        issues << operational_issue("refresh_schedule_incomplete", 2, "caution",
+          "A refresh interval is configured but scheduling prerequisites are incomplete or invalid.",
+          routes.website_path(site))
+      end
       cycle = site.refresh_cycles.order(id: :desc).first
       if cycle&.status == "failed" && cycle.error_message.to_s.start_with?("Export requires review")
         issues << operational_issue("artsdata_export_failed", 1, "danger",
@@ -145,7 +151,7 @@ module Health
         issues << operational_issue("refresh_cycle_blocked", 4, "danger",
           "The latest refresh cycle is blocked; inspect failed or suspended jobs.",
           routes.website_path(site, anchor: "website-transition-workflow"))
-      elsif site.refresh_scheduled? && site.last_refresh < @evidence.as_of - site.schedule_every_days.days * 1.25
+      elsif @evidence.schedule_observation[:scheduling_marker_overdue]
         issues << operational_issue("refresh_overdue", 4, "caution",
           "The last recorded refresh scheduling is overdue; this timestamp does not prove successful execution.",
           routes.website_path(site))

@@ -1082,5 +1082,29 @@ and filters preserved. Older snapshots without manifests may support membership
 comparison but not prepared Source comparison. Same list scope does not prove
 unchanged publisher documents or identical traversal configuration. Full causal
 replay, durable significant-change summaries and ordinary Event attribution
-remain pending. Eight new tests await local validation. Export suspension is
+remain pending. Operator focused validation at `47cde1e5194a0f579fce2e4c6175130bd38483d9`: 137 tests / 789 assertions / 0 failures / 0 errors / 0 skips, 9.705545s; line coverage 46.66%, branch 23.91%. Export suspension is
 separate proposed operational PR; no publication changes in this tranche.
+
+### H5 — canonical schedule observation and monitoring eligibility
+
+Read-only Health::ScheduleObservation version 1 classifies current settings as
+active, inactive (absent/zero interval), QA, or configuration_incomplete. Use
+Website#refresh_scheduled? for active eligibility, not monitorable or rollout
+mode. Active sites retain the existing 25% age grace; inactive/QA/incomplete
+sites have no schedule-based freshness target. Missing prerequisites produce
+a configuration warning, not a missed refresh. Mirror existing scheduler's
+elapsed local day-boundary and UTC HHMM predicate without modifying scheduling;
+DST elapsed-seconds semantics are deliberately preserved, not redesigned.
+Due is a predicate, not a missed-job finding or proof of completed work.
+Future markers yield unknown due. last_refresh remains a scheduling marker;
+existing overdue age proxy is separate from due. Current settings are not a
+historical reconstruction. No query for refresh receipts in this adapter;
+existing operation evidence remains separate and on-demand findings remain
+visible even on inactive sites. Add schedule evidence to assessment JSON,
+future initial baseline payloads and a compact status on Website overview and
+all Website Health perspectives. No new automatic snapshot work or scheduler
+changes yet. Automatic delivery obligation reflects only the existing scheduled
+chain; independent export suspension and manual export policy remain separate
+PR work. Seven new tests pending local validation; no migration needed.
+Next: daily observation persistence with active eligibility, explicit inactive
+gaps, bounded computation, and idempotent capture; no backdated measurements.

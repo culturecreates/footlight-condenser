@@ -3,6 +3,7 @@
 <% detail_view = local_assigns.fetch(:detail_view, false) %>
 <section class="website-show-section health-summary" id="<%= webpage ? 'event-health' : 'website-health' %>" aria-label="<%= webpage ? 'Event health' : 'Website health' %>">
   <h2><%= webpage ? "Event health" : "Website Health" %></h2>
+  <% unless webpage || detail_view %><%= render "health/schedule_observation", schedule: assessment[:schedule_observation] %><% end %>
   <% traffic = health_traffic_state(assessment) %>
   <% traffic_label = {"good" => "No material problem detected in inspected saved data",
     "neutral" => "Overall Health not established",

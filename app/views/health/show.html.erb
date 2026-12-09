@@ -3,6 +3,7 @@
   <% if @health_webpage %> · <%= link_to "Event webpage and Statements", webpage_path(@health_webpage) %><% end %>
 </p>
 <% unless @health_webpage %>
+  <%= render "health/schedule_observation", schedule: @assessment[:schedule_observation] %>
   <nav class="health-perspective-tabs" aria-label="Website Health perspectives">
     <% { "condenser" => "Condenser operations", "artsdata" => "Artsdata validation", "journal" => "Journal" }.each do |tab, label| %>
       <% if @health_tab == tab %>
