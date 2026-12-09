@@ -8,7 +8,7 @@
     <strong><%= {"good" => "No material problem detected in inspected saved data",
       "neutral" => "Insufficient saved evidence for a health verdict",
       "caution" => "Refresh or review recommended",
-      "danger" => "Recorded serious problems need attention"}.fetch(traffic) %></strong>
+      "danger" => "Recorded serious problems need attention"}.fetch(traffic).then { |label| health_metric_hint(label, "Combined saved-evidence attention, not live publisher certification. Inspect acquisition, required fields, freshness, consistency and export separately; unknown evidence is not a failure.") } %></strong>
     <span>Existence, validity and freshness are assessed separately. This does not certify the live publisher or Artsdata delivery.</span>
   </p>
   <% if webpage %><p>This Event and its known language representations; not a site-wide verdict.</p><% end %>
@@ -39,7 +39,7 @@
   <% end %>
   <% if !webpage && (cleanup = Health::HistoricalCleanup.call(website: website)) %>
     <section class="health-traffic-item health-traffic--<%= cleanup[:state] %>" id="historical-cleanup-status" aria-label="Historical cleanup status">
-      <strong>Historical cleanup · <%= cleanup[:headline] %></strong>
+      <strong>Historical cleanup · <%= health_metric_hint(cleanup[:headline], "Historical cleanup workflow status for this capture only. No action required means no eligible backlog currently needs checking; it does not mean all retained Event histories are resolved.") %></strong>
       <span><%= cleanup[:detail] %></span>
       <span>Latest import excluded <strong><%= health_metric_hint(cleanup[:excluded_from_latest_import], "Distinct source URLs excluded from the last completed ResourceList import using independent confirmed-past evidence. Not all retained historical Event webpages and not all saved exclusion receipts.") %></strong> confirmed-past source URLs;
         backlog checks archived <strong><%= health_metric_hint(cleanup[:archived_since_import], "Webpages archived by historical backlog sweep batches since the last completed import. Stored Event history can archive other pages; this figure is not the total archived inventory.") %></strong> pages since that import;
