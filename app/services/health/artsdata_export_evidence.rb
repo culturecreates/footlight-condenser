@@ -7,12 +7,13 @@ module Health
   class ArtsdataExportEvidence
     MAX_MESSAGES = 200
 
-    def self.call(website:)
-      new(website).call
+    def self.call(website:, assessment: nil)
+      new(website, assessment).call
     end
 
-    def initialize(website)
+    def initialize(website, assessment)
       @website = website
+      @assessment = assessment
     end
 
     def call
@@ -64,9 +65,31 @@ module Health
         "unverified"
       end
 
+      inventory_time = inventory_observed_at
+      latest_stage_time = stages.values.filter_map { |stage| stage[:at] }.max || marker.created_at
+      evidence_relation = if inventory_time && latest_stage_time < inventory_time
+        "predates_inventory"
+      else
+        "unverified_lineage"
+      end
+
       { status: status, data_id: marker.message.to_s.sub(/\ADataID created:\s*/, "").strip,
-        registered_at: marker.created_at, registration_message_id: marker.id, truncated: truncated,
-        stages: stages }
+        registered_at: marker.created_at, last_stage_at: latest_stage_time,
+        inventory_observed_at: inventory_time, evidence_relation: evidence_relation,
+        registration_message_id: marker.id, truncated: truncated, stages: stages }
+    end
+
+    private
+
+    def inventory_observed_at
+      # Only compare against an independently verified configured capture.
+      return unless @assessment&.dig(:confidence, :independent_inventory)
+      raw = @assessment.dig(:confidence, :inventory_evidence, :observed_at)
+      raw ||= @assessment.dig(:dimensions, "coverage", :metrics, :inventory_observed_at)
+      return if raw.blank?
+      raw.is_a?(Time) ? raw : Time.iso8601(raw.to_s)
+    rescue ArgumentError, TypeError
+      nil
     end
   end
 end
