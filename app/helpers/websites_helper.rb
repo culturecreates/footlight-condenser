@@ -94,8 +94,7 @@ module WebsitesHelper
   # to the labels instead of asking operators to infer meaning from colors.
   # The native title works on hover and aria-label works for non-mouse readers.
   def website_status_hint(label, explanation)
-    tag.span(label, class: "website-status-hint", title: explanation, tabindex: "0",
-      aria: { label: "#{label}. #{explanation}" })
+    operator_status_hint(label, explanation)
   end
 
   def website_metric_hint(value, explanation)
