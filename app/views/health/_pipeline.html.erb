@@ -37,7 +37,7 @@
           side: { count: pipeline[:active_without_selected_extraction], label: "No selected extraction recorded", kind: "neutral" } },
         { key: "identity", count: pipeline[:current_resolved_events], label: "Current resolved RDF Event identities",
           hint: "Active Event webpages grouped by RDF Event identity; EN and FR pages can become one logical Event. The current status comes from saved Date and discovery evidence.",
-          side: { count: pipeline[:active_other_identity_groups], label: "Other active identity groups / pending classification", kind: "neutral" } },
+          side: { count: nil } },
         { key: "ready", count: pipeline[:current_requirements_met], label: "Meet saved publication requirements",
           hint: "Current resolved Event identities with usable selected Title, Dates and Location or VirtualLocation; not independent publisher or Artsdata certification.",
           side: { count: pipeline[:current_requirements_missing], label: "Current identities requiring data", kind: "caution" } }
@@ -62,6 +62,17 @@
                 </div>
               <% end %>
               <% if stage[:key] == "identity" %>
+                <% [
+                  { count: pipeline[:pending_identity_groups], label: "Identity pending / not resolved", kind: "caution" },
+                  { count: pipeline[:active_historical_identity_groups], label: "Historically classified identities", kind: "history" },
+                  { count: pipeline[:active_unresolved_only_identity_groups], label: "Time / lifecycle unresolved", kind: "neutral" }
+                ].each do |branch| %>
+                  <% if branch[:count].to_i.positive? %>
+                    <div class="health-funnel-offshoot health-funnel-offshoot--<%= branch[:kind] %>">
+                      <strong><%= branch[:count] %></strong><span><%= branch[:label] %></span>
+                    </div>
+                  <% end %>
+                <% end %>
                 <small class="health-funnel-note"><%= pipeline[:bilingual_paired] || 0 %> linked EN/FR current identities; joining language webpages is not an extraction failure.</small>
               <% end %>
             </div>
