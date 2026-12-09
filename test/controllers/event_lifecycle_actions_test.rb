@@ -56,6 +56,41 @@ class EventLifecycleActionsTest < ActionDispatch::IntegrationTest
     assert_match(/already active/, flash[:alert])
   end
 
+  test "automatic progress hides resume; a failed delivery exposes recovery" do
+    assert_enqueued_jobs 1, only: StoredEventLifecycleJob do
+      post run_event_lifecycle_website_path(@site), params: { mode: "dry_run" }
+    end
+    run = @site.event_lifecycle_runs.sole
+    assert run.job_id.present?
+    get website_path(@site)
+    assert_select "#saved-event-lifecycle p", text: /Queued for automatic processing/
+    assert_select '#saved-event-lifecycle input[type="submit"][value="Resume saved-page operation"]', count: 0
+
+    assert_no_enqueued_jobs do
+      post resume_event_lifecycle_website_path(@site), params: { run_id: run.id }
+    end
+    assert_match(/already has an automatic continuation/, flash[:notice])
+
+    run.update!(status: "running")
+    get website_path(@site)
+    assert_select "#saved-event-lifecycle p", text: /Processing automatically/
+    assert_select '#saved-event-lifecycle input[type="submit"][value="Resume saved-page operation"]', count: 0
+
+    run.update!(status: "waiting", next_batch_at: Time.current + 120.seconds)
+    get website_path(@site)
+    assert_select "#saved-event-lifecycle p", text: /Next batch scheduled automatically/
+    assert_select '#saved-event-lifecycle input[type="submit"][value="Resume saved-page operation"]', count: 0
+
+    run.update!(status: "enqueue_failed", job_id: nil, next_batch_at: nil, error_code: "TestDeliveryFailure")
+    get website_path(@site)
+    assert_select '#saved-event-lifecycle input[type="submit"][value="Resume saved-page operation"]', count: 1
+    assert_enqueued_jobs 1, only: StoredEventLifecycleJob do
+      post resume_event_lifecycle_website_path(@site), params: { run_id: run.id }
+    end
+    assert_response :see_other
+    assert_equal "queued", run.reload.status
+  end
+
   test "reports are read-only and Website scoped and stale readiness prevents execution" do
     run = EventLifecycle::StoredPageOperation.start!(website: @site, mode: "dry_run")
     EventLifecycle::StoredPageOperation.advance!(run.id)
