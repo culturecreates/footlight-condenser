@@ -1,0 +1,72 @@
+<% coverage = assessment.dig(:dimensions, "coverage", :metrics) || {} %>
+<% cohorts = assessment[:cohorts] || {} %>
+<% correctness = assessment.dig(:dimensions, "correctness", :metrics) || {} %>
+<% consistency = assessment.dig(:dimensions, "consistency", :metrics) || {} %>
+<% signals = health_traffic_items(assessment) %>
+<section id="health-pipeline" class="health-pipeline" aria-label="Condenser source-to-Event pipeline">
+  <h2>From source URLs to Events</h2>
+  <p class="health-pipeline-note">Stages describe different populations: source URLs, saved webpages and RDF Event identities. Counts are not a single conversion percentage. A grey branch is intentional history, not a failure.</p>
+  <ol class="health-pipeline-flow">
+    <li class="health-pipeline-stage health-traffic--<%= signals[0][:state] %>">
+      <div class="health-pipeline-stage-heading">
+        <strong><span aria-hidden="true">▣</span> Source acquisition</strong>
+        <% if coverage[:expected_source_urls] && assessment.dig(:confidence, :independent_inventory) %>
+          <%= health_metric_hint("#{coverage[:acquired_source_urls]}/#{coverage[:expected_source_urls]}", health_metric_explanation("coverage")) %>
+        <% else %>
+          <span>Unverified inventory</span>
+        <% end %>
+      </div>
+      <p>Eligible URLs in the latest verified configured ResourceList capture, not the entire publisher catalogue.</p>
+      <div class="health-pipeline-branches">
+        <div class="health-pipeline-branch health-traffic--<%= signals[0][:state] %>"><strong>Acquired URLs</strong><span><%= coverage[:acquired_source_urls] || "Unverified" %></span></div>
+        <div class="health-pipeline-branch health-pipeline-archived"><strong>Confirmed past URLs</strong><span><%= coverage[:independently_confirmed_past_urls] || "Unverified" %></span><small>Excluded from this inventory scope</small></div>
+      </div>
+    </li>
+    <li class="health-pipeline-stage health-traffic--neutral">
+      <div class="health-pipeline-stage-heading">
+        <strong><span aria-hidden="true">▣</span> Saved webpage evidence</strong>
+        <%= health_metric_hint("#{assessment.dig(:confidence, :inspected_webpages) || "?"}/#{assessment.dig(:confidence, :scope_webpages) || "?"}", "Event webpages inspected / saved webpages in this assessment's scope. This is not the number of ResourceList URLs or unique Event identities.") %>
+      </div>
+      <p>Existing acquired webpages and selected Statements inspected; this is not a measure of successful extraction for every source URL.</p>
+    </li>
+    <li class="health-pipeline-stage health-traffic--neutral">
+      <div class="health-pipeline-stage-heading">
+        <strong><span aria-hidden="true">◇</span> Event identity reconciliation</strong>
+        <%= health_metric_hint(cohorts[:current_resolved_events] || "Unverified", "Distinct current Event RDF identities with resolved ownership, not webpages. Several language webpages can represent one Event.") %>
+      </div>
+      <p>Current resolved Event identities; bilingual webpages can converge onto one identity.</p>
+      <div class="health-pipeline-branches">
+        <div class="health-pipeline-branch health-traffic--<%= cohorts[:pending_identity_pages].to_i.positive? ? "caution" : "good" %>"><strong>Pending identity pages</strong><span><%= cohorts[:pending_identity_pages] || "Unverified" %></span></div>
+        <div class="health-pipeline-branch health-pipeline-archived"><strong>Historical identities</strong><span><%= cohorts[:confirmed_historical_resources] || "Unverified" %></span></div>
+        <div class="health-pipeline-branch health-traffic--<%= cohorts[:temporally_unresolved_resources].to_i.positive? ? "caution" : "neutral" %>"><strong>Time unresolved</strong><span><%= cohorts[:temporally_unresolved_resources] || "Unverified" %></span><small>May overlap the current cohort</small></div>
+      </div>
+      <% if consistency[:bilingual_current_identities_paired].to_i.positive? %>
+        <p class="health-pipeline-note"><%= health_metric_hint(consistency[:bilingual_current_identities_paired], "Current resolved Event identities with EN and FR representations; this is not independent Date parity.") %> linked EN/FR identities · <%= health_metric_hint(consistency[:bilingual_identities_compared] || 0, "Bilingual identities having independently saved Dates on both representations; zero compared does not mean zero discrepancies.") %> independently Date-compared.</p>
+      <% end %>
+    </li>
+    <li class="health-pipeline-stage health-traffic--<%= signals[1][:state] %>">
+      <div class="health-pipeline-stage-heading">
+        <strong><span aria-hidden="true">◇</span> Saved publication requirements</strong>
+        <% if correctness[:assessed_current_resolved_events].to_i.positive? %>
+          <%= health_metric_hint("#{correctness[:publishable_requirements_met]}/#{correctness[:assessed_current_resolved_events]}", health_metric_explanation("correctness")) %>
+        <% else %><span>Unverified</span><% end %>
+      </div>
+      <p>Saved Title, Dates and Location or VirtualLocation. Not independent verification of publisher accuracy.</p>
+      <% if correctness[:assessed_current_resolved_events].to_i.positive? %>
+        <div class="health-pipeline-branches">
+          <div class="health-pipeline-branch health-traffic--good"><strong>Requirements met</strong><span><%= correctness[:publishable_requirements_met] %></span></div>
+          <div class="health-pipeline-branch health-traffic--<%= correctness[:assessed_current_resolved_events].to_i > correctness[:publishable_requirements_met].to_i ? "caution" : "neutral" %>"><strong>Needs required data</strong><span><%= correctness[:assessed_current_resolved_events].to_i - correctness[:publishable_requirements_met].to_i %></span></div>
+        </div>
+      <% end %>
+    </li>
+  </ol>
+  <div class="health-pipeline-checks" aria-label="Independent existence, freshness and correctness checks">
+    <% [["▣", "Existence", signals[0]], ["◷", "Freshness", signals[2]], ["◇", "Required data", signals[1]]].each do |symbol, label, signal| %>
+      <div class="health-pipeline-check health-traffic--<%= signal[:state] %>">
+        <strong><span aria-hidden="true"><%= symbol %></span> <%= label %></strong>
+        <span><%= health_metric_hint(health_state_label(signal[:state] == "good" ? "observed" : signal[:state] == "neutral" ? "unverified" : signal[:state]), signal[:detail]) %></span>
+      </div>
+    <% end %>
+  </div>
+  <p>Next: <%= link_to "Artsdata validation and import results", website_health_path(website, tab: "artsdata") %>. Export acceptance is not inferred from saved publication requirements.</p>
+</section>
