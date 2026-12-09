@@ -983,3 +983,33 @@ QA isolation, and resumption with focused and broader integration tests.
 This is a proposal recorded for design review, not a new serving control,
 migration or activation gate. Implement separately from read-only Health
 history unless explicitly authorized. Discovery comparison remains pending.
+
+### Export suspension — operator visibility and safety requirements
+
+The suspension/resumption control belongs in the existing Website Danger zone,
+not alongside routine schedule settings. Require an explicit state-changing
+confirmation with the consequences clearly stated; do not toggle publication
+through an incidental settings save. Explain that scheduled refreshes continue
+(if configured), that no new data will be sent to Artsdata while suspended,
+and that previously delivered RDF is not withdrawn. A suspension reason and
+recorded time should be retained with the operational boundary. Resumption is
+also explicit and subject to the normal refresh/export safeguards above.
+
+The control may be inside the collapsed Danger zone, but the active suspension
+status must never be hidden there. Show a persistent, conspicuous text status
+**Artsdata exports suspended — no new data sent to Artsdata** near the Website
+header and in Website Health, including the Artsdata perspective. Expose the
+same state in portfolio/list views with filtering; use text and icon, not color
+alone. Show last recorded delivery evidence and its timestamp separately when
+available; an earlier successful delivery is not current delivery. Do not
+claim an independently verified downstream graph or cancellation of an export
+already in flight. Keep local refresh Health separate, so intentional suspension
+is unmistakable without manufacturing delivery failures or concealing real
+acquisition/extraction failures. Historical receipts stay inspectable.
+
+Use the established website-danger-zone and harmonized table conventions.
+Acceptance must verify persistent visibility with the Danger zone collapsed,
+correct suspended versus failed versus unknown delivery semantics, confirmation,
+queued-job protection, and accessible text labels. This remains a design
+requirement for the separate export-suspension implementation; no runtime or
+schema changes in this documentation checkpoint.
