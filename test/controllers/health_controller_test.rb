@@ -348,7 +348,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "nav.health-perspective-tabs [aria-current='page']", text: /Condenser operations/
     assert_select "#health-pipeline", count: 1
-    assert_select "#health-pipeline #health-funnel .health-funnel-row", count: 5
+    assert_select "#health-pipeline #health-funnel .health-funnel-row", count: 4
     assert_select "#health-pipeline nav.health-type-tabs [data-resource-type='event'][aria-current='page']", count: 1
     assert_select "#website-health", count: 1
     assert_select "#health-artsdata-report", count: 0
@@ -447,8 +447,9 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "#health-pipeline [data-resource-type='event'][aria-current='page']", text: /Events.*3/
       assert_select "#health-pipeline [data-funnel-step='saved'] .health-funnel-value", text: "3"
-      assert_select "#health-pipeline [data-funnel-step='active'] .health-funnel-value", text: "2"
-      assert_select "#health-pipeline [data-funnel-step='identity'] .health-funnel-value", text: "1"
+      assert_select "#health-pipeline [data-event-archive-horizon]", text: /2.*in horizon.*1.*outside/m
+      assert_select "#health-pipeline [data-funnel-step='identity'] .health-funnel-value", text: "2"
+      assert_select "#health-pipeline [data-funnel-step='current'] .health-funnel-value", text: "1"
       assert_select "#health-pipeline [data-resource-type='place']", text: /Places.*2/
       assert_select "#health-pipeline [data-resource-type='organization']", text: /Organizations.*2/
       assert_select "#health-pipeline [data-resource-type='person']", text: /People.*0/
@@ -470,6 +471,25 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+
+  test "future Event with expired archive-date horizon remains in current RDF identities" do
+    archived_current = health_event(2)
+    archived_current.update_columns(archive_date: 1.day.ago)
+    report = Health::Assessment.call(website: @site)
+    assert_equal 2, report.dig(:cohorts, :current_resolved_events)
+    assert_equal 2, report.dig(:pipeline, :current_resolved_events)
+    assert_equal 1, report.dig(:pipeline, :active_event_pages)
+    assert_equal 1, report.dig(:pipeline, :archived_event_pages)
+    assert_equal 1, report.dig(:pipeline, :current_with_archived_pages)
+    assert_equal 1, report.dig(:pipeline, :current_only_archived_pages)
+    assert_equal 2, report.dig(:pipeline, :current_requirements_met)
+
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline [data-funnel-step='current'] .health-funnel-value", text: "2"
+    assert_select "#health-pipeline [data-event-archive-disagreement]", text: /1 current Event identities/
+    assert_select "#health-pipeline [data-event-archive-horizon]", text: /1.*in horizon.*1.*outside/m
+  end
 
   test "overdue and stale saved extraction stays actionable even when coverage is unverified" do
     # Ensure overdue scheduling is the top operational issue, not an unrelated
