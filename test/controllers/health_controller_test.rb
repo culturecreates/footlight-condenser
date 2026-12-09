@@ -431,7 +431,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
         rdf_uri: "footlight:organization-#{n}", rdfs_class: org_class)
     end
     en = health_event(2, language: "en", rdf_uri: @page.rdf_uri)
-    old = health_event(3)
+    # Archived webpage with no usable Dates is unresolved, not proven historical.
+    old = health_event(3, dates: false)
     old.update_columns(archive_date: 1.day.ago)
     health_inventory([@page.url, en.url])
 
@@ -440,7 +441,9 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_equal 3, funnel[:total_saved_event_pages]
     assert_equal 2, funnel[:active_event_pages]
     assert_equal 1, funnel[:archived_event_pages]
-    assert_equal 1, funnel[:active_identity_groups]
+    assert_equal 2, funnel[:identity_groups]
+    assert_equal 1, funnel[:current_resolved_events]
+    assert_equal 1, funnel[:unresolved_only_identity_groups]
 
     assert_no_difference ["Webpage.count", "Statement.count", "Message.count"] do
       get website_health_path(@site)
