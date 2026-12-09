@@ -117,9 +117,10 @@ module HealthHelper
     outdated = freshness_metrics[:extraction_age_exceeded_or_missing]
     changed = freshness_metrics[:source_changed_since_extraction].to_i
     freshness = if selected.positive? && !outdated.nil?
+      changed_note = changed.positive? ? "; #{changed} selected Statements were extracted before their Source was last changed" : ""
       { state: outdated.positive? || changed.positive? ? "caution" : "good",
         title: "Freshness / extraction",
-        detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold; source inventory currency is separate",
+        detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold#{changed_note}; source inventory currency is separate",
         metric: "#{outdated}/#{selected}", metric_explanation: health_metric_explanation("freshness") }
     else
       { state: "neutral", title: "Freshness / extraction",
