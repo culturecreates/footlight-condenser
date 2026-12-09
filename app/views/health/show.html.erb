@@ -19,10 +19,14 @@
   <% unless @health_webpage %>
     <%= render "pipeline", assessment: @assessment, website: @health_website %>
   <% end %>
-  <details class="health-existing-assessment">
-    <summary>Existing five-dimensional assessment and diagnostic controls</summary>
+  <% if @health_webpage %>
     <%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
-  </details>
+  <% else %>
+    <details class="health-existing-assessment">
+      <summary>Existing five-dimensional assessment and diagnostic controls</summary>
+      <%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
+    </details>
+  <% end %>
 <% if @selected_diagnostic %>
   <section id="health-diagnostic-result">
     <h2>Diagnostic #<%= @selected_diagnostic.id %> · <%= @selected_diagnostic.status.humanize %></h2>
