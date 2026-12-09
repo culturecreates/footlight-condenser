@@ -338,6 +338,18 @@ Statement, historical exclusion, pacing, export or migration safety contracts.
   before/after counts. No credentials, full HTML, RDF graphs, individual
   Statement value history or per-request event-sourcing log. Capture execution
   revision, not simply the configuration at queue time.
+- [ ] Source revision history must be checkpoint-based, not an edit-by-edit
+  operator journal. Routine working saves and experimental previews are not
+  significant events. Establish meaningful configuration references explicitly
+  (accepted/ready checkpoint) and automatically at consequential operational
+  boundaries when the effective configuration has changed. Coalesce the net
+  changes since the previous retained checkpoint. Keep intermediate revisions
+  if they were actually used by consequential operations, even if later
+  corrected. Deduplicate unchanged configurations and reference existing DSL
+  library versions rather than copying their bodies. Development convenience
+  must not suppress real serving-site failures or evidence of applied changes.
+  No mandatory start/end editing session, and no model after_save journal row
+  for every Source edit.
 - [ ] Consolidate repeated equivalent failures into incident counts and time
   bounds; routine successes into summaries/last-success observations. Preserve
   open incidents until evidence-backed resolution. Do not claim exact historical
@@ -772,3 +784,42 @@ No schema change or Source edit hooks yet; Source configuration revision
 history and explicit attribution of pre-expanded steps remain outstanding.
 Three new focused tests pending; rerun shared DSL/Statement/ResourceList
 consumers because snapshot metadata is additive at a common execution boundary.
+
+### Source experimentation and checkpoint policy (operator feedback)
+
+Onboarding or repairing a website can involve roughly ten iterations across
+twenty Sources. Hundreds of working saves are not hundreds of meaningful
+operational changes. Treat working configuration, retained configuration
+checkpoints and actual evaluation evidence as separate concepts.
+
+Proposed implementation boundaries, to be refined before persistence:
+- Ordinary working edits, manual Source tests and isolated QA experiments:
+  no separate significant-change journal entry per save or per preview. Existing
+  working state, trace and saved/attempt provenance retain their own semantics.
+- Explicit accepted-configuration checkpoint: retain one compact reference for
+  a coherent set of Sources, with timestamp, changed Source IDs, net difference
+  from the last retained reference, and safe revision references as available.
+  Initial accepted configuration may be a single onboarding checkpoint.
+- Consequential ordinary discovery, extraction or publication: associate the
+  actual configuration used; if it differs from the last retained operational
+  reference, preserve the relevant boundary. Do not treat the act of queueing
+  as proof of execution. Repeated runs under the same configuration reuse its
+  reference. An intermediate version that affected actual operational data
+  cannot be hidden by a later correction or by an experimental-mode label.
+- Keep dry runs, previews, QA and serving operations distinguishable. Record
+  significant diagnostic evidence as diagnostic, not as production impact.
+  No new activation gate or change to existing serving/scheduling semantics.
+
+Example: 200 working saves during new-site development may produce a single
+initial accepted checkpoint if no consequential operation used intermediate
+states. If a running site executes a broken configuration that yields zero
+discovered candidates, then executes a corrected configuration two hours
+later, retain both operation boundaries and their recorded outcomes. Do not
+claim deletions, missing publisher Events or causation solely from the count.
+
+Execution fingerprints introduced in `6dd3847b6acd0f02e9329486e3b75c574b6629c4`
+are bounded metadata in existing provenance, not a retained archive of every
+Source body or evaluation. A hash alone is not a reconstructable revision.
+Checkpoint storage, safe replayable references, attribution of pre-expanded
+steps, and criteria for consequential execution remain implementation TODOs.
+Do not add generic Source-save journaling before resolving those boundaries.
