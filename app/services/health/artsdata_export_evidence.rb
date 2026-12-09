@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "time"
+
 module Health
   # Read-only projection of existing Artsdata webhook Messages into one export
   # attempt. DataID creation is the boundary: do not attach old SHACL failures
