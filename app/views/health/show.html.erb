@@ -17,7 +17,7 @@
   <%= render "artsdata_validation", report: @artsdata_evidence, website: @health_website %>
 <% else %>
   <% unless @health_webpage %>
-    <%= render "pipeline", assessment: @assessment, website: @health_website %>
+    <%= render "pipeline", assessment: @assessment, website: @health_website, inventory: @type_inventory %>
   <% end %>
   <% if @health_webpage %>
     <%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
