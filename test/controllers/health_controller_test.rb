@@ -384,6 +384,37 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#health-artsdata-report", text: /900 violations/, count: 0
   end
 
+  test "Artsdata tab reports older successful validation as unverified for a newer captured inventory" do
+    Message.create!(artifact: @site.seedurl, message: "DataID created: http://example.org/old#DataId")
+    Message.create!(artifact: @site.seedurl, message: "Passed SHACL")
+    Message.create!(artifact: @site.seedurl, message: 'Artsdata import result: {:code=>204, :message=>""}')
+    Message.create!(artifact: @site.seedurl, message: 'Artsdata post import SPARQLs result: {:code=>204, :msg=>"Successful SPARQLs: x. Failed SPARQLs: "}')
+    travel 2.days do
+      @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+        rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+      health_inventory([@page.url])
+      get website_health_path(@site, tab: "artsdata")
+      assert_response :success
+      assert_select "#health-artsdata-report [data-export-currency='predates_inventory']", text: /Validation of current Condenser evidence.*Unverified/m
+      assert_select "#health-artsdata-report [data-export-stage='shacl'].health-traffic--good"
+      assert_select "#health-artsdata-report [data-export-stage='import'].health-traffic--good"
+      assert_select "#health-artsdata-report", text: /predates the verified configured ResourceList capture/
+    end
+  end
+
+  test "Condenser pipeline highlights independent Date uncertainty and freshness evidence" do
+    health_event(2, language: "en", rdf_uri: @page.rdf_uri)
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+    health_inventory([@page.url])
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline .health-pipeline-check", text: /EN\/FR Date consistency/
+    assert_select "#health-pipeline .health-pipeline-check.health-traffic--neutral", text: /Unverified/
+    assert_select "#health-pipeline", text: /Configured inventory observed/
+    assert_select "#health-pipeline", text: /Selected Statement age threshold/
+  end
+
   def assert_health_action(label)
     controls = css_select("#website-health form input[type=submit], #website-health form button")
     assert_equal 1, controls.size
