@@ -13,6 +13,14 @@
     <% end %>
   </nav>
 <% end %>
+<% if @initial_baseline %>
+  <p class="health-evidence" data-initial-health-baseline>
+    Initial observed baseline · <time datetime="<%= @initial_baseline.captured_at.iso8601 %>"><%= @initial_baseline.captured_at.to_date %></time> ·
+    <%= @initial_baseline.payload.dig("confidence", "scope_webpages") %> saved public Event webpages.
+    Not a verified healthy reference.
+    <% unless @initial_baseline.configuration_digest == @assessment[:configuration_digest] %>Discovery configuration differs from the baseline.<% end %>
+  </p>
+<% end %>
 <% if @health_tab == "artsdata" && !@health_webpage %>
   <%= render "artsdata_validation", report: @artsdata_evidence, website: @health_website %>
 <% else %>

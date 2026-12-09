@@ -1,0 +1,50 @@
+module Health
+  # Allowlisted projection. Do not persist complete assessments, per-resource
+  # details, URLs, DSL, Statement values, raw response messages or documents.
+  class BaselinePayload
+    VERSION = 1
+    MEASUREMENT_FIELDS = %i[definition_version numerator denominator state applicable complete_scope observed_at
+      currency configuration_comparable evidence_refs].freeze
+    PIPELINE_FIELDS = %i[total_saved_event_pages inspected_pages active_event_pages archived_event_pages identity_groups
+      pending_identity_groups pending_identity_pages resolved_identity_groups current_resolved_events historical_identity_groups
+      unresolved_only_identity_groups current_requirements_met current_requirements_missing current_with_archived_pages
+      current_only_archived_pages with_selected_extraction without_selected_extraction].freeze
+
+    def self.settings(website)
+      { rollout_mode: website.distillator_mode, qa_copy: website.test_copy_of_website_id.present?,
+        monitorable: website.monitorable?, default_language: website.default_language,
+        resource_list_language_mode: website.resource_list_language_mode,
+        resource_list_pairing_mode: website.resource_list_pairing_mode,
+        auto_pair_events: website.auto_pair_events?, exclude_past_events: website.exclude_past_events?,
+        schedule_every_days: website.schedule_every_days, schedule_time: website.schedule_time&.strftime("%H:%M:%S") }
+    end
+
+    def self.call(website:, assessment:, settings:)
+      acquisition = assessment.fetch(:acquisition_observation)
+      inventory = TypeInventory.call(website: website, assessment: assessment)
+      delivery = if settings[:qa_copy]
+        { status: "not_applicable", stages: {} }
+      else
+        ArtsdataExportEvidence.call(website: website, assessment: assessment)
+      end
+      { kind: "initial_observed", verified_healthy: false,
+        assessment_schema_version: assessment.fetch(:schema_version), settings: settings,
+        dimensions: assessment.fetch(:dimensions).transform_values { |dimension| dimension.fetch(:state) },
+        confidence: assessment.fetch(:confidence).slice(:inspected_webpages, :scope_webpages, :complete_sample,
+          :independent_inventory, :inventory_current, :semantic_accuracy, :artsdata_delivery, :publisher_catalogue_completeness,
+          :inventory_evidence),
+        publisher_origin_currency: "unverified",
+        attention_state: assessment.dig(:summary, :state),
+        resource_counts: inventory.fetch(:tabs).to_h { |tab| [tab.fetch(:key), tab.fetch(:count)] },
+        cohorts: assessment.fetch(:cohorts),
+        event_population: assessment.fetch(:pipeline).slice(*PIPELINE_FIELDS),
+        measurements: assessment.fetch(:measurements).transform_values { |measure| measure.slice(*MEASUREMENT_FIELDS) },
+        acquisition: acquisition.slice(:basis, :current_origin_health, :events, :resource_lists, :blocked_fetches),
+        transition: assessment[:transition_observation]&.except(:issue_groups),
+        delivery: delivery.slice(:status, :registration_message_id, :registered_at, :last_stage_at, :evidence_relation, :truncated)
+          .merge(stages: delivery.fetch(:stages).transform_values { |stage| stage.slice(:status, :message_id, :at, :violations) }),
+        finding_counts: assessment.fetch(:findings).group_by { |finding| finding.fetch(:sign) }.transform_values(&:size),
+        operational_issue_codes: assessment.fetch(:operational_issues).map { |issue| issue.fetch(:code) }.uniq.sort }
+    end
+  end
+end

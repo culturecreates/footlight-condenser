@@ -232,7 +232,7 @@ None of those missing proofs is represented as healthy in this implementation.
 
 ## Health v2 — prioritized TODO and acceptance plan (2026-12-09)
 
-**Status: H1 in progress; first focused implementation validated, second slice validated; transition evidence slice validated; ordinary acquisition evidence slice validated; timestamp provenance slice pending local validation.** This section is the forward work plan;
+**Status: H1 in progress; first focused implementation validated, second slice validated; transition evidence slice validated; ordinary acquisition evidence slice validated; timestamp provenance validated; initial baseline capture pending local validation.** This section is the forward work plan;
 the preceding sections describe the original saved-evidence slice and its historical
 verification. PR #67 (head `9827090f6c02ee3c1fe36ec05b826725c7b1163e` at review) is a draft stacked on #66.
 Its latest focused-run report was 62 tests / 349 assertions / 5 failures / 0 errors
@@ -622,9 +622,48 @@ Do not rewrite existing receipts or the compatibility timestamp field.
 
 Health separately counts timestamp bases and eligible Wringer-reported upstream
 success timestamps, including affected webpage count and timestamp bounds. No
-new schema, scheduler or extra requests. Two new focused tests plus additional
-historical-provenance assertions await local validation. Because this slice adds
-metadata to a shared producer, also run DSL runner, dynamic discovery/snapshot
-and preprocessing tests before moving on. Full origin observation contract and
+new schema, scheduler or extra requests in that slice. Operator local validation
+of commit `3823d934fe82ccefd444e28f60c63c722e859bb6`: broader selected suite
+(Health, DSL runner, dynamic discovery, discovery snapshot and preprocessing),
+207 tests / 1189 assertions / 0 failures / 0 errors / 0 skips, 14.463724s;
+line coverage 54.75%, branch 31.21% for that selection. Full regression pending. Full origin observation contract and
 recovery attribution remain open; do not certify discovery currency from this
 change alone.
+
+### H3 first slice — immutable initial observed baseline
+
+Start collecting a trustworthy reference without waiting for all evidence gaps
+to close. `HealthBaseline` stores one initial observed reference per Website
+(unique database index and explicit Website lock), with capture interval,
+configuration digest, versioned compact payload and read-only persisted model.
+This is not `Distillator::MigrationBaseline`, a cutover authorization, a healthy
+reference or a publisher inventory certification. It can describe impaired or
+partial evidence. The strict saved assessment must succeed; the configuration
+fingerprint and selected operational settings are checked before/after capture.
+The interval is not an atomic historical reconstruction of mutable records.
+
+The allowlisted payload retains count-based resource inventory, identity and
+lifecycle populations, canonical measure values and versions, evidence states,
+receipt references, ordinary acquisition observations, historical comparison
+counts, Artsdata stage statuses and issue summaries. No raw publisher content,
+Statement values, DSL, URL lists, full reports or webhook messages are stored.
+Legacy configured-capture currency remains distinct from unverified publisher
+origin currency. QA-copy delivery is not applicable. Existing initial references
+are returned unchanged on repeated capture; structural/verified references and
+daily summaries are separate future work. No scheduler, automatic capture,
+new journal rows or operation log added. Explicit website deletion cascades;
+Event cleanup does not delete the baseline.
+
+Explicit invocation from a deliberately selected local QA environment:
+```ruby
+Health::BaselineCapture.call(website: Website.find(website_id))
+```
+Health GET only reads an existing reference (never creates one); Website JSON
+includes its compact payload and the HTML shows a short baseline annotation.
+Do not create baselines on staging/production without separate authorization.
+Migration and matching schema definition included; schema dump regeneration,
+rollback/forward verification and five focused tests require local execution.
+Use a new disposable test DB through the guarded runner, e.g.
+`bash script/run_local_tests.sh --db footlight_condenser_health_baseline_test --pgport 5433 --reset -- test/controllers/health_controller_test.rb test/services/health`.
+The reset targets only that named test database; preserve existing QA evidence DBs.
+H2 qualification gaps remain explicit; H3 journal projection is next.

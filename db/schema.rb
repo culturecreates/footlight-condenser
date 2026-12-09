@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_07_210000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_09_220000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -400,6 +400,18 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_210000) do
     t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'running'::character varying, 'waiting'::character varying, 'completed'::character varying, 'failed'::character varying, 'stale'::character varying, 'enqueue_failed'::character varying, 'batch_limit'::character varying, 'no_progress'::character varying]::text[])", name: "event_lifecycle_run_status"
   end
 
+  create_table "health_baselines", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.datetime "captured_at", null: false
+    t.datetime "completed_at", null: false
+    t.string "configuration_digest", null: false
+    t.integer "payload_version", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id"], name: "index_health_baselines_on_website_id", unique: true
+  end
+
   create_table "health_diagnostic_runs", force: :cascade do |t|
     t.bigint "website_id", null: false
     t.bigint "webpage_id"
@@ -757,6 +769,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_210000) do
   add_foreign_key "event_lifecycle_decisions", "event_lifecycle_runs", on_delete: :cascade
   add_foreign_key "event_lifecycle_decisions", "webpages", on_delete: :nullify
   add_foreign_key "event_lifecycle_runs", "websites", on_delete: :cascade
+  add_foreign_key "health_baselines", "websites", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "webpages", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "websites", on_delete: :cascade
   add_foreign_key "pairing_review_decisions", "websites"

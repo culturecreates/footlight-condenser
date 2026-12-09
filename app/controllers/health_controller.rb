@@ -3,6 +3,7 @@ class HealthController < ApplicationController
 
   def show
     @assessment = Health::Assessment.routine(website: @health_website, webpage: @health_webpage)
+    @initial_baseline = HealthBaseline.find_by(website_id: @health_website.id) unless @health_webpage
     runs = HealthDiagnosticRun.for_scope(@health_website, @health_webpage)
     @latest_diagnostic = runs.order(id: :desc).first
     @last_completed_diagnostic = runs.where(status: "completed").order(id: :desc).first
@@ -15,7 +16,8 @@ class HealthController < ApplicationController
     respond_to do |format|
       format.html
       format.json { render json: { assessment: @assessment, latest_diagnostic: receipt(@latest_diagnostic),
-        last_completed_diagnostic: receipt(@last_completed_diagnostic), selected_diagnostic: receipt(@selected_diagnostic) } }
+        last_completed_diagnostic: receipt(@last_completed_diagnostic), selected_diagnostic: receipt(@selected_diagnostic),
+        initial_baseline: baseline_receipt } }
     end
   end
 
@@ -42,6 +44,11 @@ class HealthController < ApplicationController
 
   def health_location(**options)
     @health_webpage ? webpage_health_path(@health_webpage, **options) : website_health_path(@health_website, **options)
+  end
+
+  def baseline_receipt
+    return unless @initial_baseline
+    @initial_baseline.as_json(only: %i[id website_id captured_at completed_at configuration_digest payload_version payload])
   end
 
   def receipt(run)
