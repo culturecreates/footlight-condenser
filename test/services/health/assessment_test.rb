@@ -359,6 +359,44 @@ class Health::AssessmentTest < ActiveSupport::TestCase
   end
 
 
+  test "Event lifecycle keeps future-dated archive-expired records current and undated history unresolved" do
+    current = health_event(1)
+    current.update_columns(archive_date: 1.day.ago)
+    health_event(2, location: false)
+    3.times do |i|
+      page = health_event(10 + i, dates: false)
+      page.update_columns(archive_date: 1.day.ago)
+    end
+
+    report = assess
+    pipeline = report.fetch(:pipeline)
+    assert pipeline[:verified]
+    assert_equal 5, pipeline[:total_saved_event_pages]
+    assert_equal 5, pipeline[:identity_groups]
+    assert_equal 2, pipeline[:current_resolved_events]
+    assert_equal 3, pipeline[:unresolved_only_identity_groups]
+    assert_equal 0, pipeline[:historical_identity_groups]
+    assert_equal 1, pipeline[:current_with_archived_pages]
+    assert_equal 1, pipeline[:current_requirements_met]
+    assert_equal 1, pipeline[:current_requirements_missing]
+    assert_equal 2, report.dig(:cohorts, :current_resolved_events)
+    assert_equal 3, report.dig(:cohorts, :temporally_unresolved_resources)
+  end
+
+  test "serious failed collection outranks lower-severity missing publication fields in next diagnostic" do
+    page = health_event(1, location: false)
+    @site.resource_list_refresh_runs.create!(status: "failed",
+      completed_at: Time.current, error_message: "Independent discovery failed")
+    report = assess
+    assert report[:findings].any? { |finding| finding[:code] == "latest_collection_failed" && finding[:sign] == "danger" }
+    assert report[:findings].any? { |finding| finding[:dimension] == "correctness" }
+    assert_equal "Inspect discovery status", report.dig(:next_diagnostic, :label)
+    assert_equal Rails.application.routes.url_helpers.website_path(@site, anchor: "resource-list-refresh"),
+      report.dig(:next_diagnostic, :path)
+    assert_equal 0, report.dig(:pipeline, :current_requirements_met)
+    assert_equal 1, report.dig(:pipeline, :current_requirements_missing)
+  end
+
   test "Event funnel explains fourteen active bilingual webpages and two archived pages without adding ResourceList URL counts" do
     urls = []
     7.times do |n|
