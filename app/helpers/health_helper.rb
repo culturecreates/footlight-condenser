@@ -143,6 +143,16 @@ module HealthHelper
     "neutral"
   end
 
+  # Display observation age without turning malformed historical evidence
+  # into a view exception or incorrectly describing it as recent.
+  def health_observation_age_days(timestamp)
+    return if timestamp.blank?
+    observed = timestamp.is_a?(Time) ? timestamp : Time.iso8601(timestamp.to_s)
+    [(Time.current - observed) / 86_400.0, 0].max.round(1)
+  rescue ArgumentError, TypeError
+    nil
+  end
+
   def health_path_for(website, webpage = nil, **options)
     webpage ? webpage_health_path(webpage, **options) : website_health_path(website, **options)
   end
