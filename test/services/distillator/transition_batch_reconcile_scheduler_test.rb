@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "minitest/mock"
 
 class Distillator::TransitionBatchReconcileSchedulerTest < ActiveJob::TestCase
   class MemoryRedis
@@ -44,7 +45,7 @@ class Distillator::TransitionBatchReconcileSchedulerTest < ActiveJob::TestCase
         refute Distillator::TransitionBatchReconcileScheduler.enqueue_once!
       end
       assert_equal 1, @redis.values.size
-      assert_match(/\\A[0-9a-f]{32}\\z/, enqueued_jobs.sole.fetch(:args).sole)
+      assert_match(/\A[0-9a-f]{32}\z/, enqueued_jobs.sole.fetch(:args).sole)
     end
   end
 
