@@ -348,7 +348,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "nav.health-perspective-tabs [aria-current='page']", text: /Condenser operations/
     assert_select "#health-pipeline", count: 1
-    assert_select "#health-pipeline .health-pipeline-stage", count: 4
+    assert_select "#health-pipeline #health-funnel .health-funnel-row", count: 5
+    assert_select "#health-pipeline nav.health-type-tabs [data-resource-type='event'][aria-current='page']", count: 1
     assert_select "#website-health", count: 1
     assert_select "#health-artsdata-report", count: 0
 
@@ -413,6 +414,60 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#health-pipeline .health-pipeline-check.health-traffic--neutral", text: /Unverified/
     assert_select "#health-pipeline", text: /Configured inventory observed/
     assert_select "#health-pipeline", text: /Selected Statement age threshold/
+  end
+
+  test "resource type tabs separate Event lifecycle from ResourceList output and Console records" do
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    place_class = RdfsClass.find_or_create_by!(name: "Place")
+    org_class = RdfsClass.find_or_create_by!(name: "Organization")
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health_list_fr", rdfs_class: list_class)
+    @site.webpages.create!(url: "https://example.org/en/events", language: "en",
+      rdf_uri: "footlight:health_list_en", rdfs_class: list_class)
+    2.times do |n|
+      @site.webpages.create!(url: "footlight:place-#{n}", language: "fr",
+        rdf_uri: "footlight:place-#{n}", rdfs_class: place_class)
+      @site.webpages.create!(url: "footlight:organization-#{n}", language: "fr",
+        rdf_uri: "footlight:organization-#{n}", rdfs_class: org_class)
+    end
+    en = health_event(2, language: "en", rdf_uri: @page.rdf_uri)
+    old = health_event(3)
+    old.update_columns(archive_date: 1.day.ago)
+    health_inventory([@page.url, en.url])
+
+    report = Health::Assessment.call(website: @site)
+    funnel = report.fetch(:pipeline)
+    assert_equal 3, funnel[:total_saved_event_pages]
+    assert_equal 2, funnel[:active_event_pages]
+    assert_equal 1, funnel[:archived_event_pages]
+    assert_equal 1, funnel[:active_identity_groups]
+
+    assert_no_difference ["Webpage.count", "Statement.count", "Message.count"] do
+      get website_health_path(@site)
+      assert_response :success
+      assert_select "#health-pipeline [data-resource-type='event'][aria-current='page']", text: /Events.*3/
+      assert_select "#health-pipeline [data-funnel-step='saved'] .health-funnel-value", text: "3"
+      assert_select "#health-pipeline [data-funnel-step='active'] .health-funnel-value", text: "2"
+      assert_select "#health-pipeline [data-funnel-step='identity'] .health-funnel-value", text: "1"
+      assert_select "#health-pipeline [data-resource-type='place']", text: /Places.*2/
+      assert_select "#health-pipeline [data-resource-type='organization']", text: /Organizations.*2/
+      assert_select "#health-pipeline [data-resource-type='person']", text: /People.*0/
+
+      get website_health_path(@site, type: "resource_list")
+      assert_response :success
+      assert_select "#health-pipeline [data-funnel-step='saved'] .health-funnel-value", text: "2"
+      assert_select "#health-pipeline [data-funnel-handoff]", text: /eligible Event URLs/
+      assert_select "#health-pipeline [data-resource-type='resource_list'][aria-current='page']"
+
+      get website_health_path(@site, type: "place")
+      assert_response :success
+      assert_select "#health-pipeline [data-resource-inventory='place']", text: /2.*Saved resource webpages/m
+      assert_select "#health-pipeline", text: /Place creation belongs to Console/
+
+      get website_health_path(@site, type: "person")
+      assert_response :success
+      assert_select "#health-pipeline [data-resource-inventory='person'] .health-funnel-value", text: "0", minimum: 1
+    end
   end
 
   def assert_health_action(label)
