@@ -162,54 +162,69 @@ module Health
       { code: code, priority: priority, state: state, summary: summary, path: path }
     end
 
-    # Event-type funnel. Every step refers to the same saved public Event
-    # webpages or to an explicitly grouped subset. No ResourceList URL
-    # denominator is silently converted into an Event webpage denominator.
+    # Event-type funnel: archive_date controls an operating horizon, not the
+    # semantic current/historical classification. Group ALL saved public Event
+    # webpages before classifying identities. Otherwise a future-dated Event
+    # with an expired archive_date vanishes from the funnel despite appearing
+    # in the Website Health correctness assessment.
     def source_to_event_pipeline
       return { verified: false, reason: "Event Health is identity scoped; use Website Health for the Event inventory." } if @evidence.webpage
       pages = @evidence.pages
-      return { verified: false, reason: "Only #{pages.size}/#{@evidence.total_pages} saved public Event webpages were inspected.",
-        total_saved_event_pages: @evidence.total_pages, inspected_pages: pages.size } unless @evidence.complete_sample?
+      unless @evidence.complete_sample?
+        return { verified: false,
+          reason: "Only #{pages.size}/#{@evidence.total_pages} saved public Event webpages were inspected.",
+          total_saved_event_pages: @evidence.total_pages, inspected_pages: pages.size }
+      end
 
       active_pages, archived_pages = pages.partition do |page|
         page.archive_date.nil? || page.archive_date > @evidence.as_of
       end
-      ids = active_pages.map(&:id)
-      extracted = if ids.any?
-        Statement.joins(:source).where(webpage_id: ids, selected_individual: true,
-          sources: { selected: true }).where.not(cache_refreshed: nil).distinct.pluck(:webpage_id).to_set
-      else
-        Set.new
-      end
-      # The grouping step can only contain pages that reached extraction.
-      # Unextracted pages branch off before identity reconciliation.
-      extracted_pages = active_pages.select { |page| extracted.include?(page.id) }
-      groups = extracted_pages.group_by do |page|
-        page.resource_list_identity_pending? ? "pending:#{page.id}" : ResourceLists::ReviewedImportManifest.identity(page.rdf_uri)
-      end
+      groups = @evidence.groups
       pending_keys = groups.keys & @evidence.pending.keys
-      resolved_keys = groups.keys - pending_keys
-      current_keys = resolved_keys & @evidence.current.keys
-      historical_keys = (resolved_keys - current_keys) & @evidence.historical.keys
-      unresolved_keys = resolved_keys - current_keys - historical_keys
-      no_current_keys = groups.keys - current_keys
-      current_ready = current_keys.count { |key| @evidence.issues_for(@evidence.groups.fetch(key)).empty? }
+      current_keys = (groups.keys & @evidence.current.keys) - pending_keys
+      historical_keys = (groups.keys & @evidence.historical.keys) - pending_keys - current_keys
+      unresolved_only_keys = groups.keys - pending_keys - current_keys - historical_keys
+      current_ready = current_keys.count { |key| @evidence.issues_for(groups.fetch(key)).empty? }
+      archived_ids = archived_pages.map(&:id).to_set
+      current_with_archived_pages = current_keys.count do |key|
+        groups.fetch(key).any? { |page| archived_ids.include?(page.id) }
+      end
+      current_only_archived_pages = current_keys.count do |key|
+        groups.fetch(key).all? { |page| archived_ids.include?(page.id) }
+      end
+
+      pages_with_selected_extraction = Statement.joins(:source)
+        .where(webpage_id: pages.map(&:id), selected_individual: true, sources: { selected: true })
+        .where.not(cache_refreshed: nil).distinct.pluck(:webpage_id).to_set
+      active_ids = active_pages.map(&:id)
+      active_selected_rows = Statement.joins(:source).where(webpage_id: active_ids, selected_individual: true)
+        .pluck(:cache_refreshed, "sources.updated_at")
+      age_target = @evidence.target_seconds
+      active_stale = age_target && active_selected_rows.count { |stamp, _| stamp.nil? || stamp < @evidence.as_of - age_target }
+      active_config_changed = active_selected_rows.count { |stamp, updated| stamp && updated && updated > stamp }
       expected = @dimensions.dig("coverage", :metrics, :expected_source_urls)
       acquired = @dimensions.dig("coverage", :metrics, :acquired_source_urls)
 
       { verified: true, total_saved_event_pages: pages.size,
         active_event_pages: active_pages.size, archived_event_pages: archived_pages.size,
-        active_with_selected_extraction: extracted.size, active_without_selected_extraction: active_pages.size - extracted.size,
-        active_identity_groups: groups.size, identity_pending_pages: extracted_pages.count(&:resource_list_identity_pending?),
-        pending_identity_groups: pending_keys.size, active_historical_identity_groups: historical_keys.size,
-        active_unresolved_only_identity_groups: unresolved_keys.size,
-        resolved_active_identities: resolved_keys.size, current_resolved_events: current_keys.size,
-        active_other_identity_groups: no_current_keys.size,
+        with_selected_extraction: pages_with_selected_extraction.size,
+        without_selected_extraction: pages.size - pages_with_selected_extraction.size,
+        active_with_selected_extraction: active_pages.count { |page| pages_with_selected_extraction.include?(page.id) },
+        page_level_publishable: Webpage.where(id: active_ids).publishable.count,
+        identity_groups: groups.size, pending_identity_groups: pending_keys.size,
+        pending_identity_pages: pending_keys.sum { |key| groups.fetch(key).size },
+        resolved_identity_groups: groups.size - pending_keys.size,
+        current_resolved_events: current_keys.size,
+        historical_identity_groups: historical_keys.size,
+        unresolved_only_identity_groups: unresolved_only_keys.size,
         current_requirements_met: current_ready, current_requirements_missing: current_keys.size - current_ready,
-        page_level_publishable: Webpage.where(id: ids).publishable.count,
+        current_with_archived_pages: current_with_archived_pages,
+        current_only_archived_pages: current_only_archived_pages,
         current_time_uncertain: (current_keys & @evidence.unresolved.keys).size,
         total_time_uncertain: @evidence.unresolved.size,
         bilingual_paired: @dimensions.dig("consistency", :metrics, :bilingual_current_identities_paired),
+        active_selected_statements: active_selected_rows.size, active_stale_statements: active_stale,
+        active_source_changes_since_extraction: active_config_changed,
         source_verified: !!@evidence.inventory&.values_at(:source_verified, :comparable)&.all?,
         source_expected_urls: expected, source_acquired_urls: acquired,
         source_snapshot_at: @evidence.inventory&.fetch(:observed_at) }
