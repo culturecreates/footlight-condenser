@@ -16,6 +16,19 @@
     <% end %>
   </nav>
 
+  <%# A confirmed incident should remain visible even when the older
+      five-dimensional assessment is collapsed below the funnel. %>
+  <% critical = assessment[:findings].find { |item| %w[stop danger].include?(item[:sign]) } %>
+  <% if critical %>
+    <div class="health-hazard health-hazard--<%= critical[:sign] %>" data-funnel-critical-issue role="status">
+      <strong><%= health_state_label(critical[:sign]) %> · <%= critical[:dimension].capitalize %></strong>
+      <span><%= critical[:reason] %></span>
+      <% if (link = critical[:links]&.first) %>
+        <%= link_to link[:label], link[:path] %>
+      <% end %>
+    </div>
+  <% end %>
+
   <% if selected == "event" %>
     <p class="health-pipeline-note">Saved public Event webpages are grouped into RDF identities and classified by saved Date and discovery evidence.
       Archive-date horizon and extraction recency are independent observations: neither removes an Event from identity reconciliation.
