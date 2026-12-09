@@ -343,6 +343,47 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_equal "queued", HealthDiagnosticRun.last.status
   end
 
+  test "website detail exposes two views while Event Health stays scoped" do
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "nav.health-perspective-tabs [aria-current='page']", text: /Condenser operations/
+    assert_select "#health-pipeline", count: 1
+    assert_select "#health-pipeline .health-pipeline-stage", count: 4
+    assert_select "#website-health", count: 1
+    assert_select "#health-artsdata-report", count: 0
+
+    get website_health_path(@site, tab: "artsdata")
+    assert_response :success
+    assert_select "nav.health-perspective-tabs [aria-current='page']", text: /Artsdata validation/
+    assert_select "#health-artsdata-report", text: /No export attempt with a recorded DataID/
+    assert_select "#health-pipeline", count: 0
+    assert_select "#website-health", count: 0
+
+    get webpage_health_path(@page, tab: "artsdata")
+    assert_response :success
+    assert_select "#event-health", count: 1
+    assert_select "nav.health-perspective-tabs", count: 0
+  end
+
+  test "Artsdata tab preserves SHACL failures alongside successful import messages" do
+    Message.create!(artifact: @site.seedurl, message: "DataID created: http://example.org/export#DataId")
+    Message.create!(artifact: @site.seedurl, message: "Failed SHACL with 1 violations in shapes: http://kg.artsdata.ca/shacl/LocationSh for nodes: http://kg.footlight.io/resource/problem-event")
+    Message.create!(artifact: @site.seedurl, message: 'Artsdata import result: {:code=>204, :message=>""}')
+    Message.create!(artifact: @site.seedurl, message: 'Artsdata post import SPARQLs result: {:code=>204, :msg=>"Successful SPARQLs: x. Failed SPARQLs: "}')
+    Message.create!(artifact: "unrelated-site", message: "Failed SHACL with 900 violations")
+
+    assert_no_difference ["Message.count", "Statement.count", "Webpage.count"] do
+      get website_health_path(@site, tab: "artsdata")
+      assert_response :success
+    end
+    assert_select "#health-artsdata-report [data-export-stage='shacl'].health-traffic--danger", text: /1 violations/
+    assert_select "#health-artsdata-report [data-export-stage='shacl']", text: /LocationSh/
+    assert_select "#health-artsdata-report [data-export-stage='import'].health-traffic--good", text: /204/
+    assert_select "#health-artsdata-report [data-export-stage='post_import'].health-traffic--good"
+    assert_select "#health-artsdata-report a[href='#{messages_path(seedurl: @site.seedurl)}']", count: 1
+    assert_select "#health-artsdata-report", text: /900 violations/, count: 0
+  end
+
   def assert_health_action(label)
     controls = css_select("#website-health form input[type=submit], #website-health form button")
     assert_equal 1, controls.size
