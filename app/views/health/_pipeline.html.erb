@@ -189,7 +189,8 @@
 
   <% if %w[event resource_list].include?(selected) && (provenance = assessment.dig(:acquisition_observation, selected == "event" ? :events : :resource_lists)) %>
     <p class="health-pipeline-note" data-health-fetch-provenance>
-      <strong>Retained source evidence:</strong> <%= provenance[:saved_reported_source_timestamp_statements] %>/<%= provenance[:selected_statements] %> selected non-manual Statements have a saved primary document with a reported source timestamp.
+      <strong>Retained source evidence:</strong> <%= provenance[:saved_reported_source_timestamp_statements] %>/<%= provenance[:selected_statements] %> selected non-manual Statements have a saved primary document with a reported document timestamp (may be local cache acceptance).
+      <% if provenance[:wringer_reported_origin_success_statements].to_i.positive? %><%= provenance[:wringer_reported_origin_success_statements] %> also have an explicit successful upstream timestamp reported by Wringer.<% end %>
       <% if provenance[:latest_failed_extraction_statements].positive? %><%= provenance[:latest_failed_extraction_statements] %> have a recorded failed latest extraction attempt; <%= provenance[:latest_failed_with_saved_primary_statements] %> retain saved primary evidence.<% end %>
       <% unless provenance[:complete_scope] %>Partial webpage scope.<% end %> Not a current origin availability check.
     </p>

@@ -317,7 +317,7 @@ module Dsl
           if (observation = @page_fetch&.observation)
             code = data&.code
             result = { status: (code.to_i.in?(200..299) ? :ok : :abort), body: data&.body, http_code: code,
-              headers: (data.headers if data.respond_to?(:headers)), wringer: { source_fetched_at: Time.current.iso8601(6), cache_hit: false, backend: "api" } }
+              headers: (data.headers if data.respond_to?(:headers)), wringer: { source_fetched_at: Time.current.iso8601(6), source_timestamp_basis: "api_response_received", cache_hit: false, backend: "api" } }
             @page_fetch.record_response(new_url, result)
             @page_fetch.after_fetch&.call(result)
             observation.observe(Statements::FetchProvenance.document(new_url, result), primary: false)
@@ -914,6 +914,7 @@ module Dsl
           normalized_url: fetch.normalized_url,
           cache_id: fetch.try(:cache)&.id,
           source_fetched_at: fetch.try(:successful_refresh)&.utc&.iso8601(6),
+          source_timestamp_basis: "distillator_cache_success",
           backend: signals.dig("body_profile", "backend") || signals["fetch_backend"]
         },
         duration_ms: fetch.duration_ms,

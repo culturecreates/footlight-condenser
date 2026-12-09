@@ -16,9 +16,49 @@ class Health::AcquisitionObservationTest < ActiveSupport::TestCase
       :latest_failed_extraction_statements, :latest_failed_with_saved_primary_statements)
     assert_equal 1, observation[:webpages_with_failed_extraction_attempt]
     assert_equal({ "legacy" => 1 }, observation[:saved_primary_backend_statement_counts])
+    assert_equal({ "unknown" => 1 }, observation[:reported_timestamp_basis_counts])
+    assert_equal 0, observation[:wringer_reported_origin_success_statements]
     assert_equal 3.days.ago.iso8601(6), observation[:oldest_reported_source_timestamp]
     assert_equal "unverified", report.dig(:acquisition_observation, :current_origin_health)
     assert_equal 1, report.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+  end
+
+  test "local cache and upstream observation clocks remain independent" do
+    page = health_event(1)
+    title = page.statements.find_by!(source: @sources.fetch(@title_property))
+    document = Statements::FetchProvenance.document(page.url, legacy_result)
+    assert_equal Time.current.iso8601(6), document[:source_fetched_at]
+    assert_equal 3.days.ago.utc.iso8601(6), document[:wringer_reported_origin_success_at]
+    assert_equal "distillator_cache_success", document[:source_timestamp_basis]
+    retained = proof
+    retained["saved"]["primary"] = document
+    title.update_columns(fetch_provenance: retained)
+    observation = Health::Assessment.call(website: @site).dig(:acquisition_observation, :events)
+    assert_equal({ "distillator_cache_success" => 1 }, observation[:reported_timestamp_basis_counts])
+    assert_equal 1, observation[:wringer_reported_origin_success_statements]
+    assert_equal document[:wringer_reported_origin_success_at], observation[:oldest_wringer_reported_origin_success]
+  end
+
+  test "legacy timestamp is not qualified from failed upstream or mismatched body metadata" do
+    page = health_event(1)
+    failed = legacy_result
+    failed[:headers]["X-Wringer-Upstream-Status"] = "403"
+    assert_nil Statements::FetchProvenance.document(page.url, failed)[:wringer_reported_origin_success_at]
+    preserved = legacy_result
+    preserved[:wringer][:signals]["last_good_preserved_failure"] = true
+    assert_nil Statements::FetchProvenance.document(page.url, preserved)[:wringer_reported_origin_success_at]
+    mismatched = legacy_result
+    mismatched[:wringer][:signals]["body_profile"]["backend"] = "native"
+    assert_nil Statements::FetchProvenance.document(page.url, mismatched)[:wringer_reported_origin_success_at]
+    missing = legacy_result
+    missing[:headers].delete("X-Wringer-Last-Success-At")
+    assert_nil Statements::FetchProvenance.document(page.url, missing)[:wringer_reported_origin_success_at]
+    newer = legacy_result
+    newer[:headers]["X-Wringer-Last-Success-At"] = 1.day.from_now.iso8601(6)
+    assert_nil Statements::FetchProvenance.document(page.url, newer)[:wringer_reported_origin_success_at]
+    stale = legacy_result
+    stale[:headers]["X-Wringer-Last-Attempt-At"] = 1.day.ago.iso8601(6)
+    assert_nil Statements::FetchProvenance.document(page.url, stale)[:wringer_reported_origin_success_at]
   end
 
   test "manual values and missing provenance do not certify origin availability" do
@@ -58,6 +98,14 @@ class Health::AcquisitionObservationTest < ActiveSupport::TestCase
   end
 
   private
+
+  def legacy_result
+    { status: :ok, body: "<html>stored source</html>", http_code: 200,
+      headers: { "X-Wringer-Upstream-Status" => "200", "X-Wringer-Last-Attempt-At" => 3.days.ago.iso8601(6),
+        "X-Wringer-Last-Success-At" => 3.days.ago.iso8601(6) },
+      wringer: { source_fetched_at: Time.current.iso8601(6), source_timestamp_basis: "distillator_cache_success",
+        backend: "legacy", cache_hit: false, signals: { "fetch_backend" => "legacy", "body_profile" => { "backend" => "legacy" } } } }
+  end
 
   def proof(failed: false)
     saved = { "recorded_at" => 1.day.ago.iso8601(6), "result" => "saved",

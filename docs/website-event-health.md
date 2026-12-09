@@ -232,7 +232,7 @@ None of those missing proofs is represented as healthy in this implementation.
 
 ## Health v2 — prioritized TODO and acceptance plan (2026-12-09)
 
-**Status: H1 in progress; first focused implementation validated, second slice validated; transition evidence slice validated; ordinary acquisition evidence slice pending local validation.** This section is the forward work plan;
+**Status: H1 in progress; first focused implementation validated, second slice validated; transition evidence slice validated; ordinary acquisition evidence slice validated; timestamp provenance slice pending local validation.** This section is the forward work plan;
 the preceding sections describe the original saved-evidence slice and its historical
 verification. PR #67 (head `9827090f6c02ee3c1fe36ec05b826725c7b1163e` at review) is a draft stacked on #66.
 Its latest focused-run report was 62 tests / 349 assertions / 5 failures / 0 errors
@@ -592,5 +592,39 @@ backend, source ownership over time and complete request lineage remain gaps.
 The new observation is separate from the historical Transition adapter and from
 verified ResourceList capture evidence. Full origin timestamp and backend
 qualification, revision provenance and proximity exposure remain TODO.
-Four new focused tests require operator execution. No migration or operational
-writes; no full regression or browser acceptance claimed.
+Operator local validation of commit `9318347e623374f54d784c41d051fd8d22a89334`:
+102 tests / 551 assertions / 0 failures / 0 errors / 0 skips, 8.566865s;
+focused line coverage 44.04%, branch 21.26%. No migration or operational writes;
+full regression and browser acceptance pending.
+
+### H2 — separate local cache acceptance from publisher observation
+
+Source audit at `9318347`: AlgorithmRunner's successful cached-fetch response
+sets `source_fetched_at` from Distillator's `successful_refresh`. FetchCacheStore
+sets that timestamp when it accepts a local cache body, including a Wringer
+response whose underlying origin observation may be older. A local cache miss
+(`usage=fetched`) likewise need not be a fresh publisher request. The existing
+dynamic discovery checks use these fields; therefore their current operational
+capture qualification does NOT independently establish publisher origin currency.
+Audit this distinction before revising discovery qualification; this tranche
+preserves existing import, fetch and migration decisions.
+
+New provenance explicitly records timestamp basis (local Distillator cache
+acceptance or API response receipt). Historical receipts without a basis remain
+unknown. For accepted legacy bodies with matching recorded backend/body profile,
+valid upstream HTTP 2xx and explicit chronological Wringer attempt/success
+headers, retain the separate Wringer-reported successful origin timestamp.
+Reject preserved failures, missing/invalid headers, mismatched profiles and
+implausible ordering. This is reported historical evidence, not independent
+publisher validation or proof of current serving accessibility. Native and
+rendered local acceptance times are not silently promoted to origin observations.
+Do not rewrite existing receipts or the compatibility timestamp field.
+
+Health separately counts timestamp bases and eligible Wringer-reported upstream
+success timestamps, including affected webpage count and timestamp bounds. No
+new schema, scheduler or extra requests. Two new focused tests plus additional
+historical-provenance assertions await local validation. Because this slice adds
+metadata to a shared producer, also run DSL runner, dynamic discovery/snapshot
+and preprocessing tests before moving on. Full origin observation contract and
+recovery attribution remain open; do not certify discovery currency from this
+change alone.

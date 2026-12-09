@@ -35,21 +35,34 @@ module Health
           Arel.sql("fetch_provenance #>> '{saved,primary,result}'"),
           Arel.sql("fetch_provenance #>> '{saved,primary,source_fetched_at}'"),
           Arel.sql("fetch_provenance #>> '{saved,primary,backend}'"),
+          Arel.sql("fetch_provenance #>> '{saved,primary,source_timestamp_basis}'"),
+          Arel.sql("fetch_provenance #>> '{saved,primary,wringer_reported_origin_success_at}'"),
           Arel.sql("fetch_provenance #>> '{attempt,recorded_at}'"),
           Arel.sql("fetch_provenance #>> '{attempt,result}'"))
       primary_pages, timestamp_pages, failed_pages = Set.new, Set.new, Set.new
       primary_count = timestamp_count = attempts = failures = failed_with_saved = 0
-      oldest = newest = nil
+      oldest = newest = oldest_wringer = newest_wringer = nil
+      wringer_count = 0
+      wringer_pages = Set.new
       backends = Hash.new(0)
-      rows.each do |page_id, saved_result, stamp, backend, attempt_at, attempt_result|
+      timestamp_bases = Hash.new(0)
+      rows.each do |page_id, saved_result, stamp, backend, basis, wringer_stamp, attempt_at, attempt_result|
         saved_primary = saved_result.present?
         if saved_primary
           primary_count += 1
           primary_pages << page_id
-          backends[backend.in?(%w[native legacy condenser wringer replay]) ? backend : "unknown"] += 1
+          backends[backend.in?(%w[native legacy condenser wringer replay phantomjs api]) ? backend : "unknown"] += 1
           if saved_result == "ok" && (time = recorded_time(stamp))
             timestamp_count += 1
             timestamp_pages << page_id
+            timestamp_bases[basis.in?(%w[distillator_cache_success api_response_received]) ? basis : "unknown"] += 1
+            if backend == "legacy" && basis == "distillator_cache_success" &&
+                (upstream = recorded_time(wringer_stamp)) && upstream <= time + 1.second
+              wringer_count += 1
+              wringer_pages << page_id
+              oldest_wringer = upstream if oldest_wringer.nil? || upstream < oldest_wringer
+              newest_wringer = upstream if newest_wringer.nil? || upstream > newest_wringer
+            end
             oldest = time if oldest.nil? || time < oldest
             newest = time if newest.nil? || time > newest
           end
@@ -68,6 +81,10 @@ module Health
         saved_primary_statements: primary_count, webpages_with_saved_primary: primary_pages.size,
         saved_reported_source_timestamp_statements: timestamp_count, webpages_with_reported_source_timestamp: timestamp_pages.size,
         oldest_reported_source_timestamp: oldest&.iso8601(6), newest_reported_source_timestamp: newest&.iso8601(6),
+        reported_timestamp_basis_counts: timestamp_bases.to_h,
+        wringer_reported_origin_success_statements: wringer_count, webpages_with_wringer_reported_origin_success: wringer_pages.size,
+        oldest_wringer_reported_origin_success: oldest_wringer&.iso8601(6),
+        newest_wringer_reported_origin_success: newest_wringer&.iso8601(6),
         saved_primary_backend_statement_counts: backends.to_h, latest_attempt_recorded_statements: attempts,
         latest_failed_extraction_statements: failures, webpages_with_failed_extraction_attempt: failed_pages.size,
         latest_failed_with_saved_primary_statements: failed_with_saved }
