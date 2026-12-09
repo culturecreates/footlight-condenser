@@ -1307,3 +1307,20 @@ validate both Health migrations by actual rollback/forward and schema parity
 in an isolated disposable database. Representative-site performance and
 browser acceptance remain open. No feature expansion, runtime or schema
 changes in this checkpoint.
+
+### Consolidation integrated regression — green
+
+Operator full guarded Rails suite at `218760c15498a671f70a3dc50d3e0a635c294c45`, existing disposable
+footlight_condenser_health_checkpoint_test on local PostgreSQL 5433:
+3646 tests / 23320 assertions / 0 failures / 0 errors / 1 skip,
+145.746258s. Line coverage 91.61% (28381/30980), branch coverage
+75.11% (13099/17440). Compared to the earlier full pass at 0168a0f:
++75 tests, +482 assertions, +0.13 and +0.47 percentage points respectively.
+The skip count is unchanged but its identity has not been confirmed.
+This supersedes the earlier full-suite qualification gap at the tested head.
+Parent synchronization and focused Health validation are complete.
+Next: actual Health migration rollback/forward and schema parity in a separate
+explicitly disposable local database, then representative-site read-only
+performance and browser acceptance. No schema or runtime changes in this
+checkpoint; PR remains draft. Do not treat a schema-load test or the full
+suite as migration execution evidence. No feature expansion yet.
