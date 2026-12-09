@@ -17,8 +17,9 @@
   </nav>
 
   <% if selected == "event" %>
-    <p class="health-pipeline-note">Event funnel: saved public Event webpages move through an archive-date filter, selected extraction and RDF identity grouping.
-      Counts change units only at the explicitly labeled identity grouping step. This is not a ResourceList-URL conversion rate.</p>
+    <p class="health-pipeline-note">Saved public Event webpages are grouped into RDF identities and classified by saved Date and discovery evidence.
+      Archive-date horizon and extraction recency are independent observations: neither removes an Event from identity reconciliation.
+      Counts change units at the identity grouping step; ResourceList URLs are a separate input.</p>
     <% if !pipeline[:verified] %>
       <div class="health-funnel-unverified health-traffic--neutral" data-funnel-unverified>
         <strong>Complete Event funnel unverified</strong>
@@ -27,20 +28,17 @@
     <% else %>
       <% stages = [
         { key: "saved", count: pipeline[:total_saved_event_pages], label: "Saved Event webpages",
-          hint: "All saved public Event webpages in the website, including those hidden by the default archived-Event filter.",
+          hint: "Complete saved public Event webpage cohort, including archive-date-expired records and pages with no selected extraction timestamp.",
           side: { count: nil } },
-        { key: "active", count: pipeline[:active_event_pages], label: "Within operating horizon",
-          hint: "Saved Event webpages whose archive date has not passed. An archive date is not independent proof of historical occurrence.",
-          side: { count: pipeline[:archived_event_pages], label: "Outside archive-date horizon", kind: "history" } },
-        { key: "extracted", count: pipeline[:active_with_selected_extraction], label: "With selected extraction evidence",
-          hint: "Active Event webpages with at least one selected Statement refresh recorded. Does not certify that every required field was extracted.",
-          side: { count: pipeline[:active_without_selected_extraction], label: "No selected extraction recorded", kind: "neutral" } },
-        { key: "identity", count: pipeline[:current_resolved_events], label: "Current resolved RDF Event identities",
-          hint: "Active Event webpages grouped by RDF Event identity; EN and FR pages can become one logical Event. The current status comes from saved Date and discovery evidence.",
+        { key: "identity", count: pipeline[:identity_groups], label: "RDF Event identity groups",
+          hint: "All saved public Event webpages grouped by RDF identity. EN/FR representations can map to the same Event. No archive-date filter is applied.",
+          side: { count: nil } },
+        { key: "current", count: pipeline[:current_resolved_events], label: "Current resolved Event identities",
+          hint: "Current identity classification from saved Dates and verified ResourceList evidence. An expired archive date is not proof that an Event is historical.",
           side: { count: nil } },
         { key: "ready", count: pipeline[:current_requirements_met], label: "Meet saved publication requirements",
           hint: "Current resolved Event identities with usable selected Title, Dates and Location or VirtualLocation; not independent publisher or Artsdata certification.",
-          side: { count: pipeline[:current_requirements_missing], label: "Current identities requiring data", kind: "caution" } }
+          side: { count: pipeline[:current_requirements_missing], label: "Current Events needing required fields", kind: "caution" } }
       ] %>
       <ol class="health-funnel" id="health-funnel">
         <% stages.each do |stage| %>
@@ -51,7 +49,7 @@
                 <span class="health-funnel-value"><%= stage[:count] %></span>
                 <strong><%= stage[:label] %></strong>
                 <% if stage[:key] == "identity" %>
-                  <small><%= pipeline[:active_event_pages] %> active webpages grouped into <%= pipeline[:active_identity_groups] %> identity groups; <%= pipeline[:identity_pending_pages] %> pending pages</small>
+                  <small><%= pipeline[:total_saved_event_pages] %> webpages grouped into <%= pipeline[:identity_groups] %> RDF identities</small>
                 <% end %>
               </div>
             </div>
@@ -61,11 +59,27 @@
                   <strong><%= stage[:side][:count] %></strong><span><%= stage[:side][:label] %></span>
                 </div>
               <% end %>
-              <% if stage[:key] == "identity" %>
+              <% if stage[:key] == "saved" %>
+                <div class="health-funnel-note" data-event-archive-horizon>
+                  Archive-date horizon: <strong><%= pipeline[:active_event_pages] %></strong> in horizon,
+                  <strong><%= pipeline[:archived_event_pages] %></strong> outside.
+                  All continue to identity classification; archive date does not independently prove a past Event.
+                </div>
+                <div class="health-funnel-note" data-event-extraction-observed>
+                  Selected extraction recorded: <strong><%= pipeline[:with_selected_extraction] %>/<%= pipeline[:total_saved_event_pages] %></strong> Event webpages;
+                  <%= pipeline[:without_selected_extraction] %> have no selected refresh timestamp.
+                </div>
+              <% elsif stage[:key] == "identity" %>
+                <% if pipeline[:pending_identity_groups].to_i.positive? %>
+                  <div class="health-funnel-offshoot health-funnel-offshoot--caution">
+                    <strong><%= pipeline[:pending_identity_groups] %></strong><span>Pending identity groups (<%= pipeline[:pending_identity_pages] %> webpages)</span>
+                  </div>
+                <% end %>
+                <small class="health-funnel-note"><%= pipeline[:bilingual_paired] || 0 %> current EN/FR identities are linked; joining language webpages is not a loss.</small>
+              <% elsif stage[:key] == "current" %>
                 <% [
-                  { count: pipeline[:pending_identity_groups], label: "Identity pending / not resolved", kind: "caution" },
-                  { count: pipeline[:active_historical_identity_groups], label: "Historically classified identities", kind: "history" },
-                  { count: pipeline[:active_unresolved_only_identity_groups], label: "Time / lifecycle unresolved", kind: "neutral" }
+                  { count: pipeline[:historical_identity_groups], label: "Independently confirmed historical identities", kind: "history" },
+                  { count: pipeline[:unresolved_only_identity_groups], label: "Time / lifecycle unresolved (not automatically historical)", kind: "neutral" }
                 ].each do |branch| %>
                   <% if branch[:count].to_i.positive? %>
                     <div class="health-funnel-offshoot health-funnel-offshoot--<%= branch[:kind] %>">
@@ -73,7 +87,10 @@
                     </div>
                   <% end %>
                 <% end %>
-                <small class="health-funnel-note"><%= pipeline[:bilingual_paired] || 0 %> linked EN/FR current identities; joining language webpages is not an extraction failure.</small>
+                <% if pipeline[:current_with_archived_pages].to_i.positive? %>
+                  <small class="health-funnel-note" data-event-archive-disagreement><%= pipeline[:current_with_archived_pages] %> current Event identities have at least one webpage outside the archive-date horizon
+                    (<%= pipeline[:current_only_archived_pages] %> represented exclusively by such webpages). Review archive dates separately; do not silently discard these Events.</small>
+                <% end %>
               <% end %>
             </div>
           </li>
