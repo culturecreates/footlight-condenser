@@ -98,6 +98,30 @@ module WebsitesHelper
       aria: { label: "#{label}. #{explanation}" })
   end
 
+  def website_metric_hint(value, explanation)
+    tag.span(value, class: "website-metric-hint", title: explanation, tabindex: "0",
+      aria: { label: "#{value}. #{explanation}" })
+  end
+
+  def website_statement_activity_explanation(kind)
+    case kind.to_sym
+    when :refreshed
+      "Statement cache refreshes in the last rolling 24 hours. Old Event webpages are excluded. This counts Statements, not distinct webpages or Events."
+    when :changed
+      "Statements whose cached values changed in the last rolling 24 hours. Old Event webpages are excluded. This counts Statements, not distinct webpages or Events."
+    else
+      "Saved Statements attached to non-historical webpages in this dashboard; archived Event webpages are excluded."
+    end
+  end
+
+  def website_active_event_pages_explanation
+    "Saved Event webpages with an archive date in the future or no archive date. Excludes archived Event webpages. Counts pages, not distinct Event RDF identities."
+  end
+
+  def website_active_publishable_pages_explanation
+    "Active Event webpages meeting page-level Title, Location and Dates checks / all active Event webpages. Differs from resource-level publishability and current resolved Event Health."
+  end
+
   def website_discovery_status_explanation(status)
     {
       "confirmed_discovery" => "Configured ResourceList discovery has verified saved evidence; this does not certify Event fields, pairing, or publication.",
