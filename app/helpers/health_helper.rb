@@ -74,17 +74,17 @@ module HealthHelper
   # Three independent risks: having the expected source records does not prove
   # their values are valid, and valid saved values do not prove they are fresh.
   def health_traffic_items(assessment)
+    states = assessment[:traffic_signals] || Health::TrafficSignals.call(assessment)
     coverage = assessment.dig(:dimensions, "coverage") || {}
     coverage_metrics = coverage[:metrics] || {}
     expected = coverage_metrics[:expected_source_urls]
-    missing = coverage_metrics[:missing_source_urls].to_i
     existence = if assessment.dig(:confidence, :independent_inventory) && !expected.nil?
-      { state: missing.positive? ? health_traffic_severity(assessment, "coverage") : "good",
+      { state: states.fetch(:existence),
         title: "Existence / acquisition",
         detail: "#{coverage_metrics[:acquired_source_urls]}/#{expected} expected source URLs acquired in the verified configured capture",
         metric: "#{coverage_metrics[:acquired_source_urls]}/#{expected}", metric_explanation: health_metric_explanation("coverage") }
     else
-      { state: "neutral", title: "Existence / acquisition",
+      { state: states.fetch(:existence), title: "Existence / acquisition",
         detail: "Expected source inventory not independently verified; missing Events have not been established" }
     end
 
@@ -93,12 +93,12 @@ module HealthHelper
     total = validity_metrics[:assessed_current_resolved_events].to_i
     valid = validity_metrics[:publishable_requirements_met].to_i
     validity = if total.positive?
-      { state: correctness[:state] == "observed" && valid == total ? "good" : valid < total ? health_traffic_severity(assessment, "correctness") : "neutral",
+      { state: states.fetch(:validity),
         title: "Validity / required data",
         detail: "#{valid}/#{total} current Events satisfy saved publication requirements; live semantic correctness not checked",
         metric: "#{valid}/#{total}", metric_explanation: health_metric_explanation("correctness") }
     else
-      { state: "neutral", title: "Validity / required data", detail: "No current resolved Events available for a saved-data assessment" }
+      { state: states.fetch(:validity), title: "Validity / required data", detail: "No current resolved Events available for a saved-data assessment" }
     end
 
     freshness_metrics = assessment.dig(:dimensions, "freshness", :metrics) || {}
@@ -107,32 +107,29 @@ module HealthHelper
     changed = freshness_metrics[:source_changed_since_extraction].to_i
     freshness = if selected.positive? && !outdated.nil?
       changed_note = changed.positive? ? "; #{changed} selected Statements were extracted before their Source was last changed" : ""
-      { state: outdated.positive? || changed.positive? ? "caution" : "good",
+      { state: states.fetch(:freshness),
         title: "Freshness / extraction",
         detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold#{changed_note}; source inventory currency is separate",
         metric: "#{outdated}/#{selected}", metric_explanation: health_metric_explanation("freshness") }
     elsif changed.positive?
-      { state: "caution", title: "Freshness / extraction", detail: "#{changed} selected Statements predate Source changes; no applicable extraction-age target" }
+      { state: states.fetch(:freshness), title: "Freshness / extraction", detail: "#{changed} selected Statements predate Source changes; no applicable extraction-age target" }
     else
-      { state: "neutral", title: "Freshness / extraction",
+      { state: states.fetch(:freshness), title: "Freshness / extraction",
         detail: "No applicable extraction-age measurement; source inventory currency is a separate check" }
     end
 
     missing_list = Array(assessment[:operational_issues]).find { |issue| issue[:code].in?(%w[missing_resource_list_language no_resource_list]) }
     if missing_list
-      existence[:state] = "caution"
       existence[:detail] = missing_list[:summary]
       existence.delete(:metric)
       existence.delete(:metric_explanation)
     end
+    [[existence, "discovery.configured_urls_acquired"], [validity, "events.saved_requirements"], [freshness, "extraction.outside_age_target"]].each do |item, key|
+      measurement = assessment.dig(:measurements, key)
+      item[:detail] += "; partial evidence scope" if measurement&.fetch(:state) == "partial"
+      item[:detail] += "; capture is stale" if measurement&.fetch(:currency) == "stale"
+    end
     [existence, validity, freshness]
-  end
-
-  def health_traffic_severity(assessment, dimension)
-    signs = Array(assessment[:findings]).select { |finding| finding[:dimension] == dimension }.map { |finding| finding[:sign] }
-    return "danger" if signs.any? { |sign| %w[stop danger].include?(sign) }
-    return "caution" if signs.include?("caution")
-    "neutral"
   end
 
   # Display observation age without turning malformed historical evidence

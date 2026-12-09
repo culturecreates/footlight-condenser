@@ -62,6 +62,7 @@ module Health
           "Past-only Dates without independent past-event evidence remain temporally unresolved.",
           "No successful Artsdata delivery receipt is available to this assessment."] }
       report[:summary] = AssessmentSummary.call(report)
+      report[:traffic_signals] = TrafficSignals.call(report)
       report
     end
 
@@ -278,8 +279,10 @@ module Health
           numerator: verified_capture ? coverage[:acquired_source_urls] : nil,
           denominator: verified_capture ? coverage[:expected_source_urls] : nil,
           observed_at: inventory&.fetch(:observed_at), evidence_refs: refs, currency: capture_currency,
-          configuration_comparable: inventory&.fetch(:comparable),
+          configuration_comparable: inventory&.fetch(:comparable), complete_scope: @evidence.acquisition_scope_complete?,
           details: { capture_verified: inventory ? inventory[:source_verified] : nil,
+            completeness_basis: @evidence.complete_sample? ? "complete_event_sample" :
+              (@evidence.acquisition_scope_complete? ? "full_url_query_no_applicable_past_receipts" : "capture_or_past_exclusion_scope_unverified"),
             publisher_catalogue_completeness: "unverified",
             latest_collection_status: @evidence.latest_attempt&.status,
             latest_collection_id: @evidence.latest_attempt&.id })
@@ -308,11 +311,11 @@ module Health
         affected: affected, denominator: denominator, integrity: integrity, links: links, observed_at: observed_at, unit: unit, exposure_kind: exposure_kind)
     end
 
-    def dimension(name, finding, metrics = {}, known: true, applicable: true)
+    def dimension(name, finding, metrics = {}, known: true, applicable: true, complete_scope: @evidence.complete_sample?)
       signs = @findings.select { |item| item[:dimension] == name }.map { |item| item[:sign] }
       state = signs.max_by { |sign| Risk::ORDER.fetch(sign) }
       state ||= applicable ? (known ? "observed" : "unverified") : "not_applicable"
-      state = "unverified" if state == "observed" && !@evidence.complete_sample?
+      state = "unverified" if state == "observed" && !complete_scope
       @dimensions[name] = { state: state, finding: finding, metrics: metrics }
     end
 
@@ -347,7 +350,7 @@ module Health
       dimension("coverage", "#{acquired.size}/#{expected.size} eligible configured source URLs acquired in the last complete capture; this counts URLs, not bilingual Events.",
         { expected_source_urls: expected.size, acquired_source_urls: acquired.size, missing_source_urls: missing.size, acquired_without_saved_extraction: unextracted.size,
           independently_confirmed_past_urls: inventory[:urls].size - expected.size, inventory_observed_at: inventory[:observed_at],
-          configuration_comparable: inventory[:comparable] }, known: @evidence.fresh_inventory?)
+          configuration_comparable: inventory[:comparable] }, known: @evidence.fresh_inventory?, complete_scope: @evidence.acquisition_scope_complete?)
     end
 
     def correctness

@@ -70,15 +70,30 @@ module Health
 
     def expected_urls
       return [] unless inventory
-      urls = inventory[:urls]
-      receipts = website.resource_list_exclusions.where(url: urls).index_by(&:url)
-      future_urls = groups.values.select { |members| future?(members) || members.any? { |page| @uncertain_date_pages.include?(page.id) } }.flatten.map(&:url)
-      urls.reject { |url| past_receipt?(receipts[url]) && !future_urls.include?(url) }
+
+      @expected_urls ||= begin
+        future_urls = groups.values.select { |members| future?(members) || members.any? { |page| @uncertain_date_pages.include?(page.id) } }.flatten.map(&:url)
+        inventory[:urls] - (past_candidate_urls - future_urls)
+      end
+    end
+
+    # Acquisition is queried over the full URL population, independent of the
+    # Event sample. But past exclusions depend on contradictory Dates and
+    # identity siblings; retain partial confidence when that guard is sampled.
+    def acquisition_scope_complete?
+      return false unless inventory && inventory[:source_verified] && inventory[:comparable]
+
+      complete_sample? || past_candidate_urls.empty?
+    end
+
+    def past_candidate_urls
+      @past_candidate_urls ||= website.resource_list_exclusions.where(url: inventory[:urls])
+        .select { |receipt| past_receipt?(receipt) }.map(&:url).uniq
     end
 
     def acquired_expected_urls
       # Coverage is acquisition, never circularly filtered through publishability.
-      website.webpages.event_pages.where(url: expected_urls).pluck(:url).uniq
+      @acquired_expected_urls ||= website.webpages.event_pages.where(url: expected_urls).distinct.pluck(:url)
     end
 
     def issues_for(members)

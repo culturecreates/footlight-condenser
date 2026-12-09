@@ -72,11 +72,44 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal run.id, old[:evidence_refs].first[:id]
   end
 
-  test "configured acquisition measurement cannot certify a partial identity scope" do
+  test "configured acquisition has full URL scope without applicable past exclusions even with partial identity scope" do
     pages = 2.times.map { |i| health_event(i) }
     health_inventory(pages.map(&:url))
-    measure = assess(limit: 1).fetch(:measurements).fetch("discovery.configured_urls_acquired")
-    assert_equal [2, 2, "partial", false], measure.values_at(:numerator, :denominator, :state, :complete_scope)
+    report = assess(limit: 1)
+    measure = report.fetch(:measurements).fetch("discovery.configured_urls_acquired")
+    assert_equal [2, 2, "observed", true, 2], measure.values_at(:numerator, :denominator, :state, :complete_scope, :definition_version)
+    assert_equal "partial", report.dig(:measurements, "events.saved_requirements", :state)
+    assert_equal "partial", report.dig(:measurements, "extraction.outside_age_target", :state)
+    assert_equal ["neutral", "neutral"], report[:traffic_signals].values_at(:validity, :freshness)
+  end
+
+  test "applicable past exclusions keep acquisition partial when Date guards are sampled" do
+    health_event(1)
+    old = health_event(2, dates: false)
+    confirm_health_history(old)
+    health_inventory([old.url])
+    report = assess(limit: 1)
+    measure = report.fetch(:measurements).fetch("discovery.configured_urls_acquired")
+    assert_equal [0, 0, "partial", false], measure.values_at(:numerator, :denominator, :state, :complete_scope)
+    refute_equal "good", report.dig(:traffic_signals, :existence)
+  end
+
+  test "zero eligible URLs and stale complete inventory cannot establish positive current acquisition" do
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: list_class)
+    old = health_event(1, dates: false)
+    confirm_health_history(old)
+    health_inventory([old.url])
+    report = assess
+    assert_equal [0, 0, "not_applicable"], report[:measurements]["discovery.configured_urls_acquired"].values_at(:numerator, :denominator, :state)
+    assert_equal "neutral", report.dig(:traffic_signals, :existence)
+    @site.resource_list_refresh_runs.delete_all
+    current = health_event(2)
+    health_inventory([current.url], age: 3.days)
+    report = assess
+    assert_equal "stale", report.dig(:measurements, "discovery.configured_urls_acquired", :currency)
+    assert_equal "neutral", report.dig(:traffic_signals, :existence)
   end
 
   test "extraction age target and source update comparison have independent denominators" do

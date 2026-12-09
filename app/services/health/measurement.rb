@@ -29,16 +29,19 @@ module Health
         basis: "saved_extraction_and_source_updated_at_comparison",
         evidence_sources: %w[Statement Source]
       }
-    }.transform_values { |definition| definition.merge(definition_version: 1).freeze }.freeze
+    }.transform_values { |definition| definition.merge(definition_version: 1).freeze }.tap do |definitions|
+      key = "discovery.configured_urls_acquired"
+      definitions[key] = definitions.fetch(key).merge(definition_version: 2).freeze
+    end.freeze
 
     def self.count(key:, evidence:, numerator:, denominator:, details: {}, observed_at: nil,
-      evidence_refs: [], currency: "unverified", configuration_comparable: nil, applicable: true)
+      evidence_refs: [], currency: "unverified", configuration_comparable: nil, applicable: true, complete_scope: evidence.complete_sample?)
       definition = DEFINITIONS.fetch(key)
       state = if !applicable
         "not_applicable"
       elsif numerator.nil? || denominator.nil?
         "unverified"
-      elsif !evidence.complete_sample?
+      elsif !complete_scope
         "partial"
       elsif denominator.zero?
         "not_applicable"
@@ -49,7 +52,7 @@ module Health
         scope: { website_id: evidence.website.id, webpage_id: evidence.webpage&.id },
         value: numerator, numerator: numerator, denominator: denominator,
         ratio: numerator && denominator&.positive? ? numerator.fdiv(denominator) : nil,
-        state: state, applicable: applicable, complete_scope: evidence.complete_sample?,
+        state: state, applicable: applicable, complete_scope: complete_scope,
         assessed_at: evidence.as_of.iso8601(6), observed_at: observed_at&.iso8601(6),
         currency: currency, evidence_refs: evidence_refs, configuration_comparable: configuration_comparable,
         discovery_configuration_digest: evidence.configuration_digest, details: details }

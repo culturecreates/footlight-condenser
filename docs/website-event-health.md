@@ -1231,3 +1231,30 @@ generic configuration/diagnostic history infrastructure.
 This checkpoint changes documentation and PR metadata only. Runtime fixes
 and acceptance tests above are follow-up work, not claimed completed. Keep
 the earlier detailed requirements and validation history for traceability.
+
+### Consolidation tranche 1 — synchronized base and measurement semantics
+
+PR #66 head b22373e13394e888651cd5302e3d6471f06483f4 had two parent-only
+commits changing WebsitesController tests; the child already had identical
+blob contents. Created merge dfe7a137c10f17e313b8604d693e86a5cf39142c with
+unchanged child tree and both parents. Verified zero commits behind #66.
+No merge of the PR itself or operational changes.
+
+Acquisition measure v2 explicitly separates full saved URL lookup from the
+bounded Event sample. Verified comparable capture and no applicable past
+receipts allow complete acquisition scope even when Event identity scope is
+partial. Applicable past receipts with incomplete sample conservatively keep
+acquisition partial because Date contradictions can change eligibility.
+Counts remain the existing assessed population (partial when guards sampled);
+no change to actual historical exclusion, acquisition or identity policies.
+Memoize expected/acquired URL queries per assessment. Coverage dimension uses
+this same completeness flag. Existing other metric definitions unchanged.
+Canonical TrafficSignals projection uses measurement states, completeness,
+current currency for acquisition, findings and readiness. Zero denominator,
+partial samples and stale captures do not create positive indicators. Actual
+adverse findings remain visible; missing-list caution no longer masks danger.
+View helper formats the shared states rather than computing them independently.
+Older reports missing measures are conservatively neutral unless findings
+support attention. Current extraction signal remains limited to extraction
+age and Source-update proxy, not publisher currency. Two additional tests and
+one changed contract test await validation. No schema changes.
