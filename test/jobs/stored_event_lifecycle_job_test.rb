@@ -46,6 +46,10 @@ class StoredEventLifecycleJobTest < ActiveSupport::TestCase
     end
     assert_equal reservation, @run.reload.job_id
     assert_equal "waiting", @run.status
+    assert_enqueued_jobs 1, only: StoredEventLifecycleJob do
+      assert EventLifecycle::Delivery.enqueue!(@run, resume: true, force: true)
+    end
+    refute_equal reservation, @run.reload.job_id
   end
 
   test "queue failure is visible and explicit resume recovers the same inputs" do
