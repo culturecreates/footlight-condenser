@@ -62,6 +62,17 @@ class Health::OperationJournalTest < ActiveSupport::TestCase
     assert_nil second[:configuration]
   end
 
+  test "discovery journal projects prepared Source evidence without copying the manifest" do
+    run = @site.resource_list_refresh_runs.create!(status: "failed",
+      details: { snapshot: { status: "incomplete", prepared_source_manifest: {
+        digest: "c" * 64, entries: [{ source_id: 1, algorithm_digest: "private-example" }] } } })
+    row = Health::OperationJournal.call(website: @site, filters: { category: "discovery" })[:entries].first
+    assert_equal run.id, row[:receipt_id]
+    assert_equal 1, row.dig(:details, :prepared_source_entries)
+    assert_equal "c" * 64, row[:prepared_source_manifest_digest]
+    refute_includes row.to_json, "private-example"
+  end
+
   test "configuration filtering joins only receipts with the same fingerprint kind before pagination" do
     digest = "b" * 64
     discovery = @site.resource_list_refresh_runs.create!(status: "imported", updated_at: 3.days.ago,

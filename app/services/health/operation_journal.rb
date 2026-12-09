@@ -109,14 +109,18 @@ module Health
 
     def discovery
       candidate_count = Arel.sql("CASE WHEN jsonb_typeof(details #> '{snapshot,candidates}') = 'array' THEN jsonb_array_length(details #> '{snapshot,candidates}') END")
+      prepared_count = Arel.sql("CASE WHEN jsonb_typeof(details #> '{snapshot,prepared_source_manifest,entries}') = 'array' THEN jsonb_array_length(details #> '{snapshot,prepared_source_manifest,entries}') END")
       recent(@website.resource_list_refresh_runs, "updated_at", :status, array_count("created_webpage_ids"),
         array_count("acquired_webpage_ids"), array_count("excluded_urls"),
         Arel.sql(configuration_spec("discovery").last), Arel.sql("details #>> '{snapshot,status}'"),
-        candidate_count, category: "discovery").map do |id, at, status, created, acquired, excluded, digest, capture_state, candidates|
+        candidate_count, prepared_count, Arel.sql("details #>> '{snapshot,prepared_source_manifest,digest}'"),
+        category: "discovery").map do |id, at, status, created, acquired, excluded, digest, capture_state, candidates, prepared, prepared_digest|
         entry("ResourceListRefreshRun", id, at, "discovery", status, "receipt_updated_at",
           { capture_state: capture_state.presence_in(%w[complete_capture no_event_discovery incomplete]),
             captured_candidate_entries: candidates, created_page_entries: created, acquired_page_entries: acquired,
-            excluded_url_entries: excluded }).merge(configuration: configuration_reference("discovery", digest))
+            excluded_url_entries: excluded, prepared_source_entries: prepared })
+          .merge(configuration: configuration_reference("discovery", digest),
+            prepared_source_manifest_digest: prepared_digest.to_s.match?(/\A[0-9a-f]{64}\z/) ? prepared_digest : nil)
       end
     end
 

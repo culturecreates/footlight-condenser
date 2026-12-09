@@ -57,6 +57,9 @@
               <% entry[:details].each do |key, value| %>
                 <% unless value.nil? %><div><%= key.to_s.humanize %>: <%= value %></div><% end %>
               <% end %>
+              <% if (prepared_digest = entry[:prepared_source_manifest_digest]) %>
+                <div>Prepared Source inputs: <code title="<%= prepared_digest %>"><%= prepared_digest.first(12) %></code></div>
+              <% end %>
               <% if (configuration = entry[:configuration]) %>
                 <% reference = "#{configuration[:kind]}:#{configuration[:digest]}" %>
                 <div><%= configuration[:kind].humanize %>:

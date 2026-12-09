@@ -852,6 +852,33 @@ new activation gate. Automatic consequential-operation boundaries, safe
 replayable revisions and complete dependency attribution remain TODO; no
 claim that a checkpoint was executed or approved for serving. Operator UI
 for explicit capture is not yet provided. New migration and matching schema,
-four tests pending local execution, full regression and migration verification.
+four tests passed in operator focused validation of `5bcb5b4b6f40c5e04757e841181a3409bc0c2f7c`: 128 tests / 744 assertions / 0 failures / 0 errors / 0 skips, 9.618729s; line coverage 46.90%, branch 24.0%. Full regression and migration rollback/forward verification remain pending.
 Use separate disposable test DB `footlight_condenser_health_checkpoint_test`
 with guarded runner --reset on initial setup only.
+
+### H3 — prepared Source references in discovery receipts
+
+Retain one compact versioned manifest in the existing DiscoverySnapshot after
+preparing the configured Sources and before collecting documents. Include
+ResourceList/owner/Source/Property identifiers, role, language, requested
+render setting, raw algorithm and prepared steps (or fixed-class value) hashes,
+preparation basis and runner contract. Hash the manifest canonically; keep it
+inside the existing snapshot digest. No raw algorithm/library body, additional
+expansion, Source re-read, journal row, callback or schema change. Older
+snapshots without a manifest still deserialize under the same digest contract.
+A preparation failure before the manifest is assembled remains unattributed;
+a per-Source preparation error that is retained by the collector is explicitly
+marked. Collection failures after preparation preserve the manifest when the
+snapshot receipt is saved. Distinguish prepared inputs from actual evaluation,
+per-page output status, successful import and current configuration. A library
+edit can change the prepared-steps hash without changing the raw Source hash;
+this is not an exact library revision ID or a complete effective configuration.
+Linked ResourceList sources retain their owner IDs. The journal projects only
+the count and shortened manifest fingerprint (full digest in JSON/tooltip),
+not all entries. Diagnostics retain evidence within their existing receipts;
+no new significant-change records for experimentation. The existing ordinary
+coordinated refresh persists the snapshot; no new write-path or qualification
+logic. Automatic checkpoint promotion and actual execution linkage for ordinary
+Event extraction remain open. Two new tests plus assertions in existing
+discovery tests require local validation. Run Health, dynamic discovery,
+discovery snapshot and coordinated refresh regression before advancing.
