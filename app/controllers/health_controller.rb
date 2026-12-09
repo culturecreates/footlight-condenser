@@ -8,6 +8,8 @@ class HealthController < ApplicationController
     @last_completed_diagnostic = runs.where(status: "completed").order(id: :desc).first
     @selected_diagnostic = params[:run_id].present? ? runs.find(params[:run_id]) : @last_completed_diagnostic
     @diagnostic_comparable = @selected_diagnostic&.configuration_digest == @assessment[:configuration_digest]
+    @health_tab = !@health_webpage && params[:tab] == "artsdata" ? "artsdata" : "condenser"
+    @artsdata_evidence = Health::ArtsdataExportEvidence.call(website: @health_website) if @health_tab == "artsdata" && request.format.html?
     respond_to do |format|
       format.html
       format.json { render json: { assessment: @assessment, latest_diagnostic: receipt(@latest_diagnostic),
