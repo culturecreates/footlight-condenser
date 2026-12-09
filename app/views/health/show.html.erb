@@ -2,7 +2,27 @@
 <p><%= link_to "Back to website", website_path(@health_website) %>
   <% if @health_webpage %> · <%= link_to "Event webpage and Statements", webpage_path(@health_webpage) %><% end %>
 </p>
-<%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
+<% unless @health_webpage %>
+  <nav class="health-perspective-tabs" aria-label="Website Health perspectives">
+    <% if @health_tab == "condenser" %>
+      <span class="health-perspective-tab is-active" aria-current="page">Condenser operations</span>
+      <%= link_to "Artsdata validation", website_health_path(@health_website, tab: "artsdata"), class: "health-perspective-tab" %>
+    <% else %>
+      <%= link_to "Condenser operations", website_health_path(@health_website), class: "health-perspective-tab" %>
+      <span class="health-perspective-tab is-active" aria-current="page">Artsdata validation</span>
+    <% end %>
+  </nav>
+<% end %>
+<% if @health_tab == "artsdata" && !@health_webpage %>
+  <%= render "artsdata_validation", report: @artsdata_evidence, website: @health_website %>
+<% else %>
+  <% unless @health_webpage %>
+    <%= render "pipeline", assessment: @assessment, website: @health_website %>
+  <% end %>
+  <details class="health-existing-assessment">
+    <summary>Existing five-dimensional assessment and diagnostic controls</summary>
+    <%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
+  </details>
 <% if @selected_diagnostic %>
   <section id="health-diagnostic-result">
     <h2>Diagnostic #<%= @selected_diagnostic.id %> · <%= @selected_diagnostic.status.humanize %></h2>
@@ -36,3 +56,4 @@
       <%= link_to @assessment[:next_diagnostic][:label], @assessment[:next_diagnostic][:path] %>
     <% end %></p>
 </section>
+<% end %>
