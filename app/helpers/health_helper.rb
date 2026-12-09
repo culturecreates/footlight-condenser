@@ -92,7 +92,8 @@ module HealthHelper
     existence = if assessment.dig(:confidence, :independent_inventory) && !expected.nil?
       { state: missing.positive? ? health_traffic_severity(assessment, "coverage") : "good",
         title: "Existence / acquisition",
-        detail: "#{coverage_metrics[:acquired_source_urls]}/#{expected} expected source URLs acquired in the verified configured capture" }
+        detail: "#{coverage_metrics[:acquired_source_urls]}/#{expected} expected source URLs acquired in the verified configured capture",
+        metric: "#{coverage_metrics[:acquired_source_urls]}/#{expected}", metric_explanation: health_metric_explanation("coverage") }
     else
       { state: "neutral", title: "Existence / acquisition",
         detail: "Expected source inventory not independently verified; missing Events have not been established" }
@@ -105,7 +106,8 @@ module HealthHelper
     validity = if total.positive?
       { state: correctness[:state] == "observed" && valid == total ? "good" : valid < total ? health_traffic_severity(assessment, "correctness") : "neutral",
         title: "Validity / required data",
-        detail: "#{valid}/#{total} current Events satisfy saved publication requirements; live semantic correctness not checked" }
+        detail: "#{valid}/#{total} current Events satisfy saved publication requirements; live semantic correctness not checked",
+        metric: "#{valid}/#{total}", metric_explanation: health_metric_explanation("correctness") }
     else
       { state: "neutral", title: "Validity / required data", detail: "No current resolved Events available for a saved-data assessment" }
     end
@@ -117,7 +119,8 @@ module HealthHelper
     freshness = if selected.positive? && !outdated.nil?
       { state: outdated.positive? || changed.positive? ? "caution" : "good",
         title: "Freshness / extraction",
-        detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold; source inventory currency is separate" }
+        detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold; source inventory currency is separate",
+        metric: "#{outdated}/#{selected}", metric_explanation: health_metric_explanation("freshness") }
     else
       { state: "neutral", title: "Freshness / extraction",
         detail: "No applicable extraction-age measurement; source inventory currency is a separate check" }
