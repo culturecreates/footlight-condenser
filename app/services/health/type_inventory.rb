@@ -37,11 +37,11 @@ module Health
         else totals.fetch(name, 0)
         end
       end
-      if @selected == "event"
-        # Saved public Event inventory includes archived records; the default
-        # Webpages screen hides these, hence its smaller visible Event count.
-        tab_counts["event"] = @event[:total_saved_event_pages] || totals.fetch("Event", 0)
-      end
+      # Tab counts must be stable when switching types. Event Health assesses
+      # saved public Event webpages, including archived rows; internal Event URI
+      # rows (if any) are not the same source cohort.
+      tab_counts["event"] = @event[:total_saved_event_pages] ||
+        @website.webpages.event_pages.public_source_urls.count
 
       scope = case @selected
       when "resource_list" then lists
