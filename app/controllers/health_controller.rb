@@ -10,6 +10,8 @@ class HealthController < ApplicationController
     @diagnostic_comparable = @selected_diagnostic&.configuration_digest == @assessment[:configuration_digest]
     @health_tab = !@health_webpage && params[:tab] == "artsdata" ? "artsdata" : "condenser"
     @artsdata_evidence = Health::ArtsdataExportEvidence.call(website: @health_website, assessment: @assessment) if @health_tab == "artsdata" && request.format.html?
+    @type_inventory = Health::TypeInventory.call(website: @health_website, assessment: @assessment,
+      selected: params[:type]) if @health_tab == "condenser" && !@health_webpage && request.format.html?
     respond_to do |format|
       format.html
       format.json { render json: { assessment: @assessment, latest_diagnostic: receipt(@latest_diagnostic),
