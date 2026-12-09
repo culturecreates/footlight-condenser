@@ -24,6 +24,10 @@ class WebsitesController < ApplicationController
 
   def resume_event_lifecycle
     run = @website.event_lifecycle_runs.find(params[:run_id])
+    if run.job_id.present? && run.status.in?(%w[queued running waiting])
+      return redirect_to website_path(@website, anchor: "saved-event-lifecycle"), status: :see_other,
+        notice: "Saved-page operation already has an automatic continuation."
+    end
     queued = EventLifecycle::Delivery.enqueue!(run, resume: true)
     redirect_to website_path(@website, anchor: "saved-event-lifecycle"), status: :see_other,
       notice: queued ? "Saved-page operation resumed from its recorded cursor." : "No work queued; inspect the operation status."
