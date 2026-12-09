@@ -1276,3 +1276,16 @@ services. This establishes avoided work by code path, not measured latency
 improvement. Actual SQL/time/allocations and further Artsdata read optimization
 remain acceptance work. No migration, scheduler, serving or delivery changes.
 Focused validation pending for both consolidation commits, then full suite.
+
+### Consolidation test correction
+
+Operator run at `299250267c860adfc18a1f412e9957e9d9f78948`: 148 tests / 835 assertions / 1 failure /
+0 errors / 0 skips, 10.235096s. The Journal legitimately invokes
+HealthDiagnosticRun.for_scope(website) to project scalar receipt metadata
+via pluck, so prohibiting that scope invocation was an incorrect test.
+Retain the assertions against routine assessment and baseline payload lookup;
+create a real diagnostic receipt and verify that it appears in the Journal,
+that its result content is not rendered, and that actual diagnostic SELECT
+projections omit result/options and wildcard columns across Journal and
+comparison requests. The Artsdata test's no-scope expectation remains valid.
+No production code or schema change. Focused rerun pending.

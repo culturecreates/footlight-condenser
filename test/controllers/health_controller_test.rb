@@ -104,16 +104,31 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   test "HTML journal and discovery comparison do not evaluate current Health or load diagnostic payloads" do
     health_inventory([@page.url])
     run = health_inventory([])
+    diagnostic = HealthDiagnosticRun.create!(website: @site, configuration_digest: "test", status: "completed",
+      result: { "private_detail" => "diagnostic payload sentinel" })
     Health::Assessment.expects(:routine).never
-    HealthDiagnosticRun.expects(:for_scope).never
     HealthBaseline.expects(:find_by).never
-    get website_health_path(@site, tab: "journal")
-    assert_response :success
-    assert_select "#health-operation-journal"
-    assert_select "[data-health-schedule-state='active']"
-    get website_health_path(@site, tab: "journal", compare_discovery: run.id)
-    assert_response :success
-    assert_select "#health-discovery-comparison"
+    diagnostic_sql = []
+    subscriber = ->(_name, _start, _finish, _id, payload) do
+      sql = payload[:sql].to_s
+      diagnostic_sql << sql if sql.match?(/\ASELECT\b/i) && sql.include?('"health_diagnostic_runs"')
+    end
+    ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") do
+      get website_health_path(@site, tab: "journal")
+      assert_response :success
+      assert_select "#health-operation-journal"
+      assert_select "#health-operation-journal tr[data-journal-receipt='HealthDiagnosticRun'][data-receipt-id='#{diagnostic.id}']", count: 1
+      assert_select "[data-health-schedule-state='active']"
+      refute_includes response.body, "diagnostic payload sentinel"
+      get website_health_path(@site, tab: "journal", compare_discovery: run.id)
+      assert_response :success
+      assert_select "#health-discovery-comparison"
+    end
+    assert diagnostic_sql.any?, "Expected Journal diagnostic receipt projection"
+    diagnostic_sql.each do |sql|
+      projection = sql.split(/\bFROM\b/i, 2).first
+      refute_match(/\*|\b(?:result|options)\b/i, projection, "Journal must not load full diagnostic records or payloads")
+    end
   end
 
   test "Artsdata HTML retains inventory assessment but does not load unused diagnostic payloads" do
