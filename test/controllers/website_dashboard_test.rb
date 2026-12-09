@@ -17,7 +17,7 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     assert_select "nav[aria-label='Dashboard perspective'] [aria-current=page]", text: "Information"
     assert_select "nav[aria-label='Dashboard perspective'] a[href=?]", websites_path(options.merge(dashboard: "action")), text: "Action"
     assert_select "nav[aria-label='Website lists'] [aria-current=page]", text: /Preferred/
-    assert_select "th", text: "Data health"
+    assert_select "th", text: "Discovery / stored Events"
     assert_select "a[href=?]", websites_path(options.merge(metrics: "full")), text: "Show all metrics"
     assert_select "th", text: "Inventory freshness", count: 0
 
@@ -30,7 +30,7 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     assert_select "tr[data-website-id='#{site.id}']"
 
     get websites_path, params: options.merge(dashboard: "information")
-    assert_select "th", text: "Data health"
+    assert_select "th", text: "Discovery / stored Events"
     get websites_path(format: :json), params: options.merge(dashboard: "action", action_filter: "progress")
     assert_equal [site.id], response.parsed_body.pluck("id")
   end
@@ -181,6 +181,25 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     get websites_path, params: { view: "all", dashboard: "action", q: site.name }
     assert_select "th", text: "Configured JS", count: 0
     assert_select "th", text: "Schedule (days)", count: 0
+  end
+
+  test "information dashboard makes stored Event and statement denominators discoverable" do
+    site = websites(:one)
+    site.webpages.create!(url: "https://example.org/dashboard-scope", rdf_uri: "urn:dashboard:scope",
+      language: site.default_language, rdfs_class: rdfs_classes(:one))
+
+    get websites_path, params: { dashboard: "information", view: "all", q: site.name }
+    assert_response :success
+    row = "tr[data-website-id='#{site.id}']"
+    assert_select "th", text: "Discovery / stored Events"
+    assert_select "#{row} .website-status-hint[title]", minimum: 2
+    assert_select "#{row} .website-metric-hint[title*='Denominator: all stored Event identities']"
+    assert_select "#{row} [title*='rolling 24 hours']", minimum: 1
+    assert_select "#{row} .website-status-hint[tabindex='0']", minimum: 1
+
+    get websites_path, params: { dashboard: "information", view: "all", metrics: "full", q: site.name }
+    assert_response :success
+    assert_select "#{row} .website-metric-hint[title*='including archived']", minimum: 1
   end
 
   test "recent cache text matches explain the global count and time window" do

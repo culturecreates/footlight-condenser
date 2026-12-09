@@ -5,6 +5,67 @@ module HealthHelper
   end
 
 
+  # Hover/focus definitions belong to the numbers themselves so operators can
+  # distinguish saved webpage, Event identity, and ResourceList capture cohorts.
+  def health_metric_hint(value, explanation)
+    tag.span(value, class: "website-metric-hint", title: explanation, tabindex: "0",
+      aria: { label: "#{value}. #{explanation}" })
+  end
+
+  def health_status_explanation(state)
+    {
+      "observed" => "Enough applicable saved evidence exists for this dimension; this is not independent publisher certification.",
+      "unverified" => "Required independent or time-relevant evidence is missing. Unknown is not a recorded failure.",
+      "caution" => "Saved evidence shows a condition needing review; other dimensions may still be healthy.",
+      "danger" => "Recorded evidence indicates a serious problem that warrants investigation.",
+      "stop" => "An integrity problem prevents a safe positive assessment.",
+      "not_applicable" => "This dimension or measure does not apply to the selected scope."
+    }.fetch(state.to_s, "Status applies only to this evidence dimension, not to the entire Website.")
+  end
+
+  def health_metric_explanation(dimension)
+    case dimension.to_s
+    when "coverage"
+      "Numerator: distinct eligible configured source URLs with saved Event webpages. Denominator: eligible URLs in the verified complete ResourceList capture, excluding independently confirmed past URLs. Not a census of all live publisher Events."
+    when "correctness"
+      "Numerator: current identity-resolved Event RDF identities with usable saved Title, Dates and Location or VirtualLocation. Denominator: assessed current resolved Event identities. Archived, temporally unresolved-only and pending-identity pages are not counted as current resolved Events."
+    when "freshness"
+      "Numerator: selected saved Statements whose extraction age is missing or exceeds the configured threshold. Denominator: selected Statements inspected for this saved evidence scope. Historical records may contribute; this is not a count of Events."
+    when "consistency"
+      "Counts relate to saved Event RDF identities and their language representations, not independent proof of matching publisher Dates."
+    else
+      "This measure uses saved evidence only; inspect the dimension's cohort and confidence details."
+    end
+  end
+
+  def health_hint_first_fraction(message, explanation)
+    match = message.to_s.match(/\d+\/\d+/)
+    return message unless match
+
+    safe_join([message[0...match.begin(0)], health_metric_hint(match[0], explanation),
+      message[match.end(0)..]])
+  end
+
+  def health_dimension_finding(name, dimension)
+    health_hint_first_fraction(dimension[:finding], health_metric_explanation(name))
+  end
+
+  def health_operational_issue_text(issue)
+    message = issue[:summary].to_s
+    case issue[:code]
+    when "individual_event_requirements"
+      health_hint_first_fraction(message, "Numerator: current resolved Event identities missing at least one usable required publication field. Denominator: all assessed current resolved Event identities. Archived and pending identities are excluded; different missing fields can overlap.")
+    when "selected_extraction_problems"
+      match = message.match(/\A\d+/)
+      return message unless match
+
+      safe_join([health_metric_hint(match[0], "Selected, non-manual Statement records with problem status in the saved assessment scope. Counts Statements, not distinct Events or webpages."),
+        message[match.end(0)..]])
+    else
+      message
+    end
+  end
+
   # Traffic lights describe saved observations, not live publisher certification.
   # Missing independent evidence never becomes a red failure.
   def health_traffic_state(assessment)
@@ -31,7 +92,8 @@ module HealthHelper
     existence = if assessment.dig(:confidence, :independent_inventory) && !expected.nil?
       { state: missing.positive? ? health_traffic_severity(assessment, "coverage") : "good",
         title: "Existence / acquisition",
-        detail: "#{coverage_metrics[:acquired_source_urls]}/#{expected} expected source URLs acquired in the verified configured capture" }
+        detail: "#{coverage_metrics[:acquired_source_urls]}/#{expected} expected source URLs acquired in the verified configured capture",
+        metric: "#{coverage_metrics[:acquired_source_urls]}/#{expected}", metric_explanation: health_metric_explanation("coverage") }
     else
       { state: "neutral", title: "Existence / acquisition",
         detail: "Expected source inventory not independently verified; missing Events have not been established" }
@@ -44,7 +106,8 @@ module HealthHelper
     validity = if total.positive?
       { state: correctness[:state] == "observed" && valid == total ? "good" : valid < total ? health_traffic_severity(assessment, "correctness") : "neutral",
         title: "Validity / required data",
-        detail: "#{valid}/#{total} current Events satisfy saved publication requirements; live semantic correctness not checked" }
+        detail: "#{valid}/#{total} current Events satisfy saved publication requirements; live semantic correctness not checked",
+        metric: "#{valid}/#{total}", metric_explanation: health_metric_explanation("correctness") }
     else
       { state: "neutral", title: "Validity / required data", detail: "No current resolved Events available for a saved-data assessment" }
     end
@@ -56,7 +119,8 @@ module HealthHelper
     freshness = if selected.positive? && !outdated.nil?
       { state: outdated.positive? || changed.positive? ? "caution" : "good",
         title: "Freshness / extraction",
-        detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold; source inventory currency is separate" }
+        detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold; source inventory currency is separate",
+        metric: "#{outdated}/#{selected}", metric_explanation: health_metric_explanation("freshness") }
     else
       { state: "neutral", title: "Freshness / extraction",
         detail: "No applicable extraction-age measurement; source inventory currency is a separate check" }
@@ -66,6 +130,8 @@ module HealthHelper
     if missing_list
       existence[:state] = "caution"
       existence[:detail] = missing_list[:summary]
+      existence.delete(:metric)
+      existence.delete(:metric_explanation)
     end
     [existence, validity, freshness]
   end

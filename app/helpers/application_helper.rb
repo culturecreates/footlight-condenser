@@ -101,6 +101,11 @@ module ApplicationHelper
     preserved_return_to_params(path)
   end
 
+  def operator_status_hint(label, explanation)
+    tag.span(label, class: "website-status-hint", title: explanation, tabindex: "0",
+      aria: { label: "#{label}. #{explanation}" })
+  end
+
   def operator_rollout_badge(website_or_mode)
     state = operator_rollout_state(website_or_mode)
     content_tag(:span, state[:label], class: "rollout-badge #{state[:css_class]}")

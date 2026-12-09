@@ -9,7 +9,7 @@
           <% if website.exclude_past_events? %> · Historical exclusion enabled<% end %>
         </p>
       </div>
-      <span class="operator-status operator-status--<%= workflow_status.attempt_tone %>" data-workflow-state="<%= workflow_status.latest_attempt&.status || 'not_run' %>"><%= workflow_status.attempt_label %></span>
+      <span class="operator-status operator-status--<%= workflow_status.attempt_tone %>" data-workflow-state="<%= workflow_status.latest_attempt&.status || 'not_run' %>"><%= website_status_hint(workflow_status.attempt_label, website_discovery_run_explanation(workflow_status.latest_attempt&.status)) %></span>
     </header>
 
     <% if workflow_status.latest_attempt.nil? %>
@@ -18,13 +18,13 @@
       <dl class="website-workflow__facts">
         <div>
           <dt>Last attempt</dt>
-          <dd><strong><%= workflow_status.attempt_label %></strong> · <time datetime="<%= workflow_status.latest_attempt.created_at.iso8601 %>"><%= l(workflow_status.latest_attempt.created_at.in_time_zone, format: :short) %></time></dd>
+          <dd><strong><%= website_status_hint(workflow_status.attempt_label, website_discovery_run_explanation(workflow_status.latest_attempt&.status)) %></strong> · <time datetime="<%= workflow_status.latest_attempt.created_at.iso8601 %>"><%= l(workflow_status.latest_attempt.created_at.in_time_zone, format: :short) %></time></dd>
         </div>
         <div>
           <dt>Last completed import</dt>
           <dd>
             <% if workflow_status.last_success %>
-              <%= workflow_status.last_success.status == "imported_with_issues" ? "Completed with holds" : "Completed" %>
+              <%= website_status_hint(workflow_status.last_success.status == "imported_with_issues" ? "Completed with holds" : "Completed", website_discovery_run_explanation(workflow_status.last_success.status)) %>
               · <time datetime="<%= workflow_status.last_success.completed_at&.iso8601 || workflow_status.last_success.created_at.iso8601 %>"><%= l((workflow_status.last_success.completed_at || workflow_status.last_success.created_at).in_time_zone, format: :short) %></time>
               <% if workflow_status.previous_success_retained? %> · retained after a newer incomplete/failed attempt<% end %>
             <% else %>
@@ -53,14 +53,14 @@
     <% end %>
 
     <div class="website-workflow__metrics" aria-label="Event discovery and import counts">
-      <div><span>Discovered URLs</span><strong><%= workflow_status.discovered_count.nil? ? "—" : workflow_status.discovered_count %></strong></div>
-      <div><span>Acquired pages</span><strong><%= workflow_status.acquired_count.nil? ? "—" : workflow_status.acquired_count %></strong></div>
-      <div><span>Refresh confirmed</span><strong><%= workflow_status.refreshed_count.nil? ? "—" : "#{workflow_status.refreshed_count} / #{workflow_status.acquired_count}" %></strong></div>
+      <div><span>Discovered URLs</span><strong><%= website_metric_hint(workflow_status.discovered_count.nil? ? "—" : workflow_status.discovered_count, "Candidate URL entries found in the latest captured ResourceList snapshot, before historical exclusion and other eligibility checks. Not unique current Events or a live publisher census.") %></strong></div>
+      <div><span>Acquired pages</span><strong><%= website_metric_hint(workflow_status.acquired_count.nil? ? "—" : workflow_status.acquired_count, "Distinct saved Event Webpage IDs acquired in the discovery progress run; this can include held or unresolved candidates, and does not mean extraction succeeded.") %></strong></div>
+      <div><span>Refresh confirmed</span><strong><%= website_metric_hint(workflow_status.refreshed_count.nil? ? "—" : "#{workflow_status.refreshed_count} / #{workflow_status.acquired_count}", "Numerator: acquired Event pages with a saved refresh timestamp at or after their requested refresh. Denominator: pages acquired in this progress run. Does not guarantee that extracted Statements are valid.") %></strong></div>
       <% if website.auto_pair_events? %>
-        <div><span>Resolved EN/FR identities</span><strong><%= workflow_status.resolved_pairs.nil? ? "—" : workflow_status.resolved_pairs %></strong></div>
-        <div><span>Pending identities (site)</span><strong><%= workflow_status.pending_count %></strong></div>
+        <div><span>Resolved EN/FR identities</span><strong><%= website_metric_hint(workflow_status.resolved_pairs.nil? ? "—" : workflow_status.resolved_pairs, "Distinct non-pending RDF identities with both EN and FR saved Webpages among acquired pages of this run. This does not prove independently matching Dates.") %></strong></div>
+        <div><span>Pending identities (site)</span><strong><%= website_metric_hint(workflow_status.pending_count, "All Event webpages in this Website marked as pending safe identity reconciliation, not only pages in this discovery run. Acquisition is independent of pairing decisions.") %></strong></div>
       <% end %>
-      <div><span>Held URLs (last run)</span><strong><%= workflow_status.held_count.nil? ? "—" : workflow_status.held_count %></strong></div>
+      <div><span>Held URLs (last run)</span><strong><%= website_metric_hint(workflow_status.held_count.nil? ? "—" : workflow_status.held_count, "URLs recorded as held in this run's pairing/reconciliation evidence. Held means further review is needed, not that acquisition was denied.") %></strong></div>
     </div>
     <% if workflow_status.progress_run %>
       <p class="website-workflow__muted">Counts refer to captured URLs in the <%= workflow_status.progress_run == workflow_status.latest_attempt ? "latest attempt" : "last completed import" %>, checked against saved Webpages now. A completed refresh does not guarantee valid extracted values. Reload to see updated progress; no background polling occurs here.</p>
@@ -80,11 +80,11 @@
         <p>Confirmed past URLs are excluded from imported lists; older stored webpages outside the current XML are checked in bounded batches after successful refreshes. No pages or Statements are deleted.</p>
         <% backlog = workflow_status.last_success&.details&.dig("historical_backlog") %>
         <% if backlog.present? %>
-          <p>Last backlog batch: <strong><%= backlog["examined"] %></strong> checked ·
-            <strong><%= backlog["archived"] %></strong> archived ·
-            <strong><%= backlog["unverified"] %></strong> retained as unverified ·
-            <strong><%= backlog["failed"] %></strong> unavailable ·
-            <strong><%= backlog["remaining"] %></strong> not yet examined in this batch.</p>
+          <p>Last backlog batch: <strong><%= website_metric_hint(backlog["examined"], "Historical backlog candidates examined in the last bounded batch; not all archived Event pages.") %></strong> checked ·
+            <strong><%= website_metric_hint(backlog["archived"], "Saved Event webpages archived by this backlog batch after positive publisher-past evidence; other cleanup is counted separately.") %></strong> archived ·
+            <strong><%= website_metric_hint(backlog["unverified"], "Examined historical candidates retained because positive past-event evidence was insufficient; missing Dates never authorize archiving.") %></strong> retained as unverified ·
+            <strong><%= website_metric_hint(backlog["failed"], "Backlog checks unable to obtain sufficient evidence in this batch; not automatically deleted or archived.") %></strong> unavailable ·
+            <strong><%= website_metric_hint(backlog["remaining"], "Remaining eligible backlog candidates after this batch, not the total unresolved historical inventory.") %></strong> not yet examined in this batch.</p>
         <% elsif workflow_status.last_success&.details&.key?("historical_backlog_queued_at") %>
           <p>Historical backlog check queued following the last import.</p>
         <% else %>
@@ -96,7 +96,7 @@
 
     <% if (exclusions = website.resource_list_exclusions.order(checked_at: :desc).limit(20)).any? %>
       <details class="website-workflow__details">
-        <summary>Confirmed past-event exclusions (<%= website.resource_list_exclusions.count %>)</summary>
+        <summary>Confirmed past-event exclusions (<%= website_metric_hint(website.resource_list_exclusions.count, "Saved exclusion receipts retained for positive past-event evidence. Includes earlier captures, not just the latest import. Receipts are rechecked independently.") %>)</summary>
         <table>
           <thead><tr><th>Page</th><th>Language</th><th>Next check</th><th></th></tr></thead>
           <tbody>
