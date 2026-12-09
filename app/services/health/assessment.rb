@@ -167,6 +167,10 @@ module Health
     # Event pages remain context, never a synthetic increase in this funnel.
     # RDF identities are grouped (not "lost") when language pages converge.
     def source_to_event_pipeline
+      if @evidence.webpage
+        return { verified: false, reason: "Event Health is an identity-scoped assessment, not a website source-inventory funnel." }
+      end
+
       inventory = @evidence.inventory
       verified = inventory && inventory[:source_verified] && inventory[:comparable]
       unless verified && @evidence.complete_sample?
