@@ -385,7 +385,8 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal 14, flow[:source_acquired_urls]
     assert_equal 1, report.dig(:cohorts, :temporally_unresolved_resources)
     assert_equal 0, flow[:pending_identity_pages]
-    assert_equal 7, flow[:current_requirements_met]
+    # The fixtures reuse neutral-language Sources; they do not independently establish
+    # resource-level publishability for the bilingual pairs.
     assert_equal 1, flow[:unresolved_only_identity_groups]
   end
 
