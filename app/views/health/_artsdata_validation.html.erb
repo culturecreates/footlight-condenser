@@ -1,0 +1,59 @@
+<section id="health-artsdata-report" class="health-artsdata-report" aria-label="Artsdata validation and import evidence">
+  <h2>Artsdata validation and import</h2>
+  <p>Read-only evidence from Artsdata webhook Messages for this website. SHACL conformance, import acceptance and post-import processing are independent outcomes. This does not independently certify the final knowledge graph.</p>
+  <% if report[:data_id].blank? %>
+    <div class="health-export-stage health-traffic--neutral">
+      <strong>No export attempt with a recorded DataID</strong>
+      <p>Artsdata validation and delivery are unverified. Absence of messages is not a failed export.</p>
+    </div>
+  <% else %>
+    <div class="health-export-stage health-traffic--<%= report[:status] == "good" ? "good" : report[:status] == "danger" ? "danger" : report[:status] == "caution" ? "caution" : "neutral" %>">
+      <strong>Latest recorded export attempt · <%= report[:registered_at] %></strong>
+      <p><span class="health-pipeline-label">DataID:</span> <code><%= report[:data_id] %></code>
+        · <%= link_to "Registration message", message_path(report[:registration_message_id]) %></p>
+      <% if report[:truncated] %><p class="health-hazard">Only the first 200 messages after dataset registration were inspected. Later outcomes may be missing; do not treat this as a completed validation.</p><% end %>
+    </div>
+    <ol class="health-export-flow">
+      <% { shacl: "SHACL validation", import: "Artsdata import", post_import: "Post-import processing" }.each do |key, name| %>
+        <% stage = report[:stages].fetch(key) %>
+        <% status = stage[:status] %>
+        <li class="health-export-stage health-traffic--<%= status == "passed" ? "good" : status == "failed" ? "danger" : "neutral" %>" data-export-stage="<%= key %>">
+          <div class="health-pipeline-stage-heading">
+            <strong><%= name %></strong>
+            <span class="health-export-status">
+              <span aria-hidden="true"><%= status == "passed" ? "✓" : status == "failed" ? "!" : "?" %></span>
+              <%= status == "passed" ? "Reported passed" : status == "failed" ? "Reported violations / failure" : "Unverified" %>
+            </span>
+          </div>
+          <% if key == :shacl && status == "failed" %>
+            <p><strong><%= stage[:violations] || "Unknown number of" %> violations</strong> in the recorded SHACL response. Violations are not necessarily distinct RDF resources.</p>
+            <% if stage[:shapes].present? %>
+              <p>Shapes: <% stage[:shapes].each_with_index do |shape, index| %><%= ", " if index.positive? %><code><%= shape.split("/").last %></code><% end %></p>
+            <% end %>
+            <% if stage[:nodes].present? %>
+              <details class="health-export-nodes">
+                <summary><%= stage[:node_count] %> distinct RDF nodes referenced in the message (first <%= stage[:nodes].size %> shown)</summary>
+                <ul>
+                  <% stage[:nodes].each do |node| %>
+                    <li><code><%= node %></code></li>
+                  <% end %>
+                </ul>
+              </details>
+            <% end %>
+            <p class="health-pipeline-note">The webhook summary lists shapes and nodes separately; it does not reliably map each node to a particular shape. Review the full validation report before attributing a root cause.</p>
+          <% elsif key == :shacl && status == "passed" %>
+            <p>Conformed to the SHACL constraints reported by Artsdata for this attempt; this is not proof of real-world accuracy.</p>
+          <% elsif key == :import && status == "passed" %>
+            <p>Artsdata reported HTTP 204 for the import operation. The downstream graph has not been independently queried here.</p>
+          <% elsif key == :post_import && status == "passed" %>
+            <p>Artsdata reported HTTP 204 with no failed post-import SPARQL steps.</p>
+          <% elsif status == "unverified" %>
+            <p>No complete result for this stage was found in the recorded attempt.</p>
+          <% end %>
+          <% if stage[:message_id] %><p><%= link_to "Inspect original Artsdata message", message_path(stage[:message_id]) %> · <time datetime="<%= stage[:at]&.iso8601 %>"><%= stage[:at] %></time></p><% end %>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+  <p><%= link_to "All Artsdata messages for #{website.seedurl}", messages_path(seedurl: website.seedurl) %></p>
+</section>
