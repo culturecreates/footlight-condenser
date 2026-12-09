@@ -174,12 +174,6 @@ module Health
       active_pages, archived_pages = pages.partition do |page|
         page.archive_date.nil? || page.archive_date > @evidence.as_of
       end
-      groups = active_pages.group_by do |page|
-        page.resource_list_identity_pending? ? "pending:#{page.id}" : ResourceLists::ReviewedImportManifest.identity(page.rdf_uri)
-      end
-      resolved_keys = groups.keys - @evidence.pending.keys
-      current_keys = resolved_keys & @evidence.current.keys
-      no_current_keys = groups.keys - current_keys
       ids = active_pages.map(&:id)
       extracted = if ids.any?
         Statement.joins(:source).where(webpage_id: ids, selected_individual: true,
@@ -187,6 +181,15 @@ module Health
       else
         Set.new
       end
+      # The grouping step can only contain pages that reached extraction.
+      # Unextracted pages branch off before identity reconciliation.
+      extracted_pages = active_pages.select { |page| extracted.include?(page.id) }
+      groups = extracted_pages.group_by do |page|
+        page.resource_list_identity_pending? ? "pending:#{page.id}" : ResourceLists::ReviewedImportManifest.identity(page.rdf_uri)
+      end
+      resolved_keys = groups.keys - @evidence.pending.keys
+      current_keys = resolved_keys & @evidence.current.keys
+      no_current_keys = groups.keys - current_keys
       current_ready = current_keys.count { |key| @evidence.issues_for(@evidence.groups.fetch(key)).empty? }
       expected = @dimensions.dig("coverage", :metrics, :expected_source_urls)
       acquired = @dimensions.dig("coverage", :metrics, :acquired_source_urls)
@@ -194,7 +197,7 @@ module Health
       { verified: true, total_saved_event_pages: pages.size,
         active_event_pages: active_pages.size, archived_event_pages: archived_pages.size,
         active_with_selected_extraction: extracted.size, active_without_selected_extraction: active_pages.size - extracted.size,
-        active_identity_groups: groups.size, identity_pending_pages: active_pages.count(&:resource_list_identity_pending?),
+        active_identity_groups: groups.size, identity_pending_pages: extracted_pages.count(&:resource_list_identity_pending?),
         resolved_active_identities: resolved_keys.size, current_resolved_events: current_keys.size,
         active_other_identity_groups: no_current_keys.size,
         current_requirements_met: current_ready, current_requirements_missing: current_keys.size - current_ready,
