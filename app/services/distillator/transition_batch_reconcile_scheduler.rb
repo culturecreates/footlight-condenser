@@ -13,7 +13,7 @@ module Distillator
 
     # Lost jobs must eventually be replaced. Long queue delays should not
     # create one duplicate per heartbeat; the lease is a safety backstop.
-    LEASE_SECONDS = 6.hours.to_i
+    LEASE_SECONDS = 1.hour.to_i
     RESERVATION_KEY = "distillator:#{Rails.env}:transition_batch_reconcile:outstanding:v1".freeze
     RELEASE_IF_OWNER = <<~LUA.freeze
       if redis.call("GET", KEYS[1]) == ARGV[1] then
