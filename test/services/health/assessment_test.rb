@@ -6,6 +6,45 @@ class Health::AssessmentTest < ActiveSupport::TestCase
   setup { build_health_site }
   def assess(**options) = Health::Assessment.call(website: @site, **options)
 
+  test "saved readiness alone does not establish overall health" do
+    health_event(1)
+    report = assess
+    assert_equal "neutral", Health::AssessmentSummary.call(report.merge(operational_issues: []))[:state]
+    refute report.dig(:summary, :overall_health_verified)
+    assert_equal [1, 1, 1.0], report.fetch(:measurements).fetch("events.saved_requirements").values_at(:numerator, :denominator, :ratio)
+  end
+
+  test "nonempty saved population with no usable Dates has zero temporal assessment coverage" do
+    health_event(1, dates: false)
+    health_event(2, dates: false)
+    health_event(3, dates: false, pending: true)
+    report = assess
+    measure = report.fetch(:measurements).fetch("events.temporal_resolution")
+    assert_equal [0, 2, 0.0, "observed"], measure.values_at(:numerator, :denominator, :ratio, :state)
+    assert_equal 2, measure.dig(:details, :unresolved_reasons, "no_usable_saved_dates")
+    assert_equal 1, measure.dig(:details, :pending_identity_groups)
+    assert_equal [0, 0, nil, "not_applicable"], report.fetch(:measurements).fetch("events.saved_requirements").values_at(:numerator, :denominator, :ratio, :state)
+    assert_equal 0, report.dig(:cohorts, :confirmed_historical_resources)
+  end
+
+  test "temporal coverage distinguishes classified history listed uncertainty and partial scope" do
+    health_event(1)
+    old = health_event(2, dates: false)
+    confirm_health_history(old)
+    uncertain = health_event(3, dates: false)
+    health_inventory([uncertain.url])
+    report = assess
+    assert_equal [2, 3, "observed"], report.fetch(:measurements).fetch("events.temporal_resolution").values_at(:numerator, :denominator, :state)
+    assert_equal 1, report.dig(:cohorts, :current_with_unresolved_time)
+    partial = assess(limit: 1).fetch(:measurements).fetch("events.temporal_resolution")
+    assert_equal [1, 1, "partial", false], partial.values_at(:numerator, :denominator, :state, :complete_scope)
+  end
+
+  test "empty inspected population is not an established temporal success" do
+    measure = assess.fetch(:measurements).fetch("events.temporal_resolution")
+    assert_equal [0, 0, nil, "not_applicable"], measure.values_at(:numerator, :denominator, :ratio, :state)
+  end
+
   test "historical configuration and interrupted operations are site issues without pretending Event evidence failed" do
     page = health_event(1)
     @site.update_columns(exclude_past_events: true)

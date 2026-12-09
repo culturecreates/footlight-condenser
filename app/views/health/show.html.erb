@@ -50,7 +50,7 @@
     <% if @assessment[:operational_issues].present? %>
       <p>No material saved Event-data failure was detected, but operational attention is required as detailed above. Unverified dimensions still need independent evidence.</p>
     <% else %>
-      <p>No material issue detected in inspected saved evidence. Unverified dimensions still need independent evidence.</p>
+      <p>Overall Health is not established by the inspected saved evidence. Unverified dimensions still need independent evidence.</p>
     <% end %>
   <% end %>
   <% @assessment[:findings].each do |finding| %>
@@ -63,7 +63,7 @@
   <% end %>
   <% if @assessment[:findings].empty? && @assessment[:operational_issues].blank? &&
         @assessment[:dimensions].values.any? { |dimension| dimension[:state] == "unverified" } %>
-    <p>No detected correction is required in inspected saved evidence. Independent verification remains incomplete.</p>
+    <p>No confirmed corrective action identified in inspected saved evidence. Independent verification remains incomplete.</p>
   <% else %>
     <p><%= @assessment[:next_diagnostic][:reason] %>
       <% unless @assessment[:next_diagnostic][:path] == health_path_for(@health_website, @health_webpage) %>

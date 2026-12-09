@@ -34,6 +34,27 @@ module Health
       classify
     end
 
+    # Preserve conservative lifecycle classification. Listed identities with
+    # unresolved Dates remain unassessed here; pending identities are separate.
+    def temporal_resolution
+      keys = groups.keys - pending.keys
+      classified = (keys & (current.keys | historical.keys)) - unresolved.keys
+      reasons = Hash.new(0)
+      (keys - classified).each do |key|
+        members = groups.fetch(key)
+        reason = if members.any? { |page| @uncertain_date_pages.include?(page.id) }
+          "ambiguous_or_unusable_date_evidence"
+        elsif performance_values(members).empty?
+          "no_usable_saved_dates"
+        else
+          "saved_dates_without_confirmed_temporal_status"
+        end
+        reasons[reason] += 1
+      end
+      { total: keys.size, resolved: classified.size, unresolved: keys.size - classified.size,
+        pending_identity_groups: pending.size, unresolved_reasons: reasons.to_h }
+    end
+
     def complete_sample? = pages.size == total_pages
     def qa? = website.test_copy_of_website_id.present?
     def target_seconds

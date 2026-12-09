@@ -66,20 +66,9 @@ module HealthHelper
     end
   end
 
-  # Traffic lights describe saved observations, not live publisher certification.
-  # Missing independent evidence never becomes a red failure.
+  # Older saved reports may not contain the additive summary field.
   def health_traffic_state(assessment)
-    operational = Array(assessment[:operational_issues])
-    signs = Array(assessment[:findings]).map { |finding| finding[:sign] }
-    # All confirmed red risks outrank any orange review request, regardless
-    # of whether they originate in operational triage or semantic integrity.
-    return "danger" if operational.any? { |issue| issue[:state] == "danger" } ||
-      signs.any? { |sign| %w[stop danger].include?(sign) }
-    return "caution" if operational.any? { |issue| issue[:state] == "caution" } || signs.include?("caution")
-    return "caution" if health_traffic_items(assessment).any? { |item| item[:title] == "Freshness / extraction" && item[:state] == "caution" }
-    correctness = assessment.dig(:dimensions, "correctness")
-    return "neutral" unless correctness && correctness[:state] == "observed"
-    "good"
+    assessment.dig(:summary, :state) || Health::AssessmentSummary.call(assessment).fetch(:state)
   end
 
   # Three independent risks: having the expected source records does not prove
@@ -122,6 +111,8 @@ module HealthHelper
         title: "Freshness / extraction",
         detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold#{changed_note}; source inventory currency is separate",
         metric: "#{outdated}/#{selected}", metric_explanation: health_metric_explanation("freshness") }
+    elsif changed.positive?
+      { state: "caution", title: "Freshness / extraction", detail: "#{changed} selected Statements predate Source changes; no applicable extraction-age target" }
     else
       { state: "neutral", title: "Freshness / extraction",
         detail: "No applicable extraction-age measurement; source inventory currency is a separate check" }

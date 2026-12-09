@@ -232,13 +232,12 @@ None of those missing proofs is represented as healthy in this implementation.
 
 ## Health v2 — prioritized TODO and acceptance plan (2026-12-09)
 
-**Status: proposed / not implemented.** This section is the forward work plan;
+**Status: H1 started; first focused implementation pending local validation.** This section is the forward work plan;
 the preceding sections describe the original saved-evidence slice and its historical
 verification. PR #67 (head `9827090f6c02ee3c1fe36ec05b826725c7b1163e` at review) is a draft stacked on #66.
 Its latest focused-run report was 62 tests / 349 assertions / 5 failures / 0 errors
 at `e2a1ed7`; follow-up fixes `15877a0` and `9827090` have not been locally
-rerun. Earlier green results do not qualify this head. Resolve existing regressions
-before claiming the overhaul is qualified. Use `bash script/run_local_tests.sh`
+rerun at the time of that report. The operator subsequently reported a green focused run on the pre-H1 checkpoint (84 tests / 486 assertions / 0 failures / 0 errors / 0 skips, 7.740841s; line 43.02%, branch 19.88% for the focused selection). Full regression remains pending; this is not qualification of subsequent H1 changes. Use `bash script/run_local_tests.sh`
 with the guarded disposable test DB; see [local runner](local_test_runner.md).
 Do not merge or deploy merely because a new Health check passes.
 
@@ -495,3 +494,20 @@ collection, H6 consolidates delivery and recovery, and H7 delivers the UI and
 later portfolio views. Capture reliable history early rather than wait for its
 UI. Keep each tranche reviewable, with source-bound test results and explicit
 remaining gaps; no release claim or automatic remediation.
+
+### H1 first implementation checkpoint
+
+Added an additive measurement contract for temporal assessment coverage and saved
+requirements (explicit population, RDF identity units, numerator/denominator,
+undefined ratio for zero denominator, partial scope, assessment time and evidence
+basis). Existing lifecycle and publication semantics remain unchanged. Pending
+identities are separate; current listed Events can still have unresolved time.
+A missing unified observation time stays null. The existing discovery fingerprint
+is named as such, not a complete Source revision identifier.
+
+The summary now reports attention rather than inferring overall Health from saved
+requirements; configuration changes remain actionable even without an extraction-age
+target. The existing report and controller API fields remain additive.
+This is a first slice of H1.2–H1.4; origin/transition adapters, exhaustive producer
+inventory, full measurement catalogue and reason-level drill-down remain TODO.
+New focused tests are committed but not executed by the repository editing session.

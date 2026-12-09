@@ -17,6 +17,7 @@ module Health
         as_of: Time.current.iso8601(6), basis: "saved_evidence", configuration_digest: nil,
         dimensions: DIMENSIONS.index_with { { state: "unverified", finding: "Saved evidence could not be assessed. Inspect the diagnostic status; operational data is unchanged.", metrics: {} } },
         cohorts: {}, confidence: { complete_sample: false }, findings: [], highest_hazard: nil,
+        measurements: {}, summary: { state: "neutral", basis: "saved_evidence", overall_health_verified: false },
         next_diagnostic: { label: "Inspect health diagnostic evidence", path: Rails.application.routes.url_helpers.website_health_path(website), reason: "Assessment evidence is unavailable." } }
     end
 
@@ -33,10 +34,11 @@ module Health
       freshness
       reliability
       ranked = @findings.sort_by { |finding| [-Risk::ORDER.fetch(finding[:sign]), -(finding[:priority] || 0), finding[:code]] }
-      { schema_version: VERSION, scope: @evidence.webpage ? "event" : "website", website_id: site.id,
+      report = { schema_version: VERSION, scope: @evidence.webpage ? "event" : "website", website_id: site.id,
         webpage_id: @evidence.webpage&.id, as_of: @evidence.as_of.iso8601(6), basis: "saved_evidence",
         configuration_digest: @evidence.configuration_digest, dimensions: @dimensions,
         pipeline: source_to_event_pipeline,
+        measurements: measurements,
         cohorts: { assessed_event_resources: @evidence.groups.size - @evidence.pending.size,
           current_resolved_events: current_resolved.size, confirmed_historical_resources: (@evidence.historical.keys - @evidence.pending.keys).size,
           confirmed_historical_candidate_pages: (@evidence.historical.keys & @evidence.pending.keys).size,
@@ -56,6 +58,8 @@ module Health
         limitations: ["Saved values do not prove agreement with the live publisher.",
           "Past-only Dates without independent past-event evidence remain temporally unresolved.",
           "No successful Artsdata delivery receipt is available to this assessment."] }
+      report[:summary] = AssessmentSummary.call(report)
+      report
     end
 
     private
@@ -228,6 +232,21 @@ module Health
         source_verified: !!@evidence.inventory&.values_at(:source_verified, :comparable)&.all?,
         source_expected_urls: expected, source_acquired_urls: acquired,
         source_snapshot_at: @evidence.inventory&.fetch(:observed_at) }
+    end
+
+    def measurements
+      temporal = @evidence.temporal_resolution
+      correctness = @dimensions.fetch("correctness").fetch(:metrics)
+      {
+        "events.temporal_resolution" => Measurement.count(key: "events.temporal_resolution", evidence: @evidence,
+          population: "inspected_identity_resolved_events", unit: "rdf_identities",
+          numerator: temporal.fetch(:resolved), denominator: temporal.fetch(:total),
+          basis: "saved_selected_dates_and_lifecycle_evidence", details: temporal),
+        "events.saved_requirements" => Measurement.count(key: "events.saved_requirements", evidence: @evidence,
+          population: "inspected_current_identity_resolved_events", unit: "rdf_identities",
+          numerator: correctness.fetch(:publishable_requirements_met), denominator: correctness.fetch(:assessed_current_resolved_events),
+          basis: "saved_publication_requirements")
+      }
     end
 
     def current_pending = @evidence.pending.slice(*@evidence.current.keys)

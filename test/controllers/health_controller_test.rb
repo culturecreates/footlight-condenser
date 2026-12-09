@@ -114,6 +114,27 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health .health-evidence-details:not([open]) [data-health-dimension]", count: 5
   end
 
+  test "valid saved Events do not produce a positive overall Website Health verdict" do
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-traffic-headline.health-traffic--neutral", text: /Overall Health not established/
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good", text: /1\/1 current Events/
+  end
+
+  test "Website Health displays temporal assessment coverage without inferring historical exclusions" do
+    @page.statements.find_by!(source: @sources.fetch(@date_property)).update_columns(status: "missing", cache: "")
+    health_event(2, dates: false)
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "[data-temporal-assessment-coverage]", text: /0\/2.*None can be temporally classified.*2 no usable saved Dates/m
+    assert_empty @site.resource_list_exclusions
+    get website_health_path(@site, format: :json)
+    assert_equal 0, response.parsed_body.dig("assessment", "measurements", "events.temporal_resolution", "numerator")
+    assert_equal 2, response.parsed_body.dig("assessment", "measurements", "events.temporal_resolution", "denominator")
+  end
+
   test "Health summary and detail explain numeric evidence scopes on hover" do
     list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
     @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
