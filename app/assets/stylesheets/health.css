@@ -91,11 +91,11 @@
 .health-funnel-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: .85rem; align-items: center; min-height: 5.5rem; }
 .health-funnel-track { display: flex; justify-content: center; min-width: 0; }
 .health-funnel-node { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .22rem; text-align: center;
-  width: clamp(13rem, var(--health-funnel-share, 100%), 100%); max-width: 100%; min-height: 5.2rem; padding: .6rem .8rem;
+  width: var(--health-funnel-share, 100%); min-width: 12rem; max-width: 100%; min-height: 5.2rem; padding: .6rem .8rem;
   box-sizing: border-box; border: 1px solid var(--border-color, #8888); border-inline-start: .3rem solid var(--operator-ready, #25845e);
   border-radius: .45rem; }
 .health-funnel-node--attention { border-inline-start-color: var(--operator-review, #bc7c20); }
-.health-funnel-node .health-funnel-value { font-size: clamp(1.5rem, 2.4vw, 2rem); font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.health-funnel-node .health-funnel-value { font-size: 1.8rem; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .health-funnel-node strong { font-size: .96rem; }
 .health-funnel-node small { font-size: .74rem; color: var(--operator-muted, inherit); }
 .health-funnel-row:not(:last-child) .health-funnel-node::after {
@@ -114,7 +114,8 @@
 .health-funnel-unverified p, .health-funnel-outside p { margin: .35rem 0; font-size: .87rem; line-height: 1.4; }
 @media (max-width: 620px) {
   .health-funnel-row { grid-template-columns: 1fr; gap: .35rem; }
-  .health-funnel-branches { margin: .12rem auto 0; width: min(100%, 22rem); }
+  .health-funnel-branches { margin: .12rem auto 0; width: 100%; max-width: 22rem; }
+  .health-funnel-node { min-width: 0; }
   .health-funnel-offshoot::before { display: none; }
   .health-funnel-row:not(:last-child) { padding-bottom: .65rem; }
 }
