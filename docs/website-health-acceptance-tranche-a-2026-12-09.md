@@ -1,0 +1,104 @@
+# Website Health acceptance — tranche A (2026-12-09)
+
+## Status
+
+PR #67 remains draft. Operator-provided saved-evidence views cover 12 Websites
+(2,032 webpages, 2,023 identity groups, 757 current non-pending identities,
+717 meeting saved requirements, 1,268 unresolved identities including two
+current overlaps). These are sums of site-local populations, not a global RDF
+deduplication or live publisher audit. Previous automated/migration acceptance
+does not certify the new diagnostic.
+
+Prioritize information reliability before UI changes. Do not alter selected
+Statement semantics, extraction/last-good policy, lifecycle, or export behavior.
+
+## Confirmed source-code distinctions at parent a253b375
+
+* Freshness: individually selected Statements in the inspected public Event
+  webpage sample; manual and foreign-owned Sources are not excluded.
+* Acquisition: same page scope and individual selection, manual=false,
+  Source belongs to the page Website. Source default selection is not required.
+* Operational problems: acquisition scope plus Source selected=true and
+  Statement status=problem.
+* Selected extraction in the funnel: Source selected=true plus individual
+  selection and a recorded cache_refreshed timestamp. Not a success test.
+* Existing Statement refresh rejects a blank DSL result before saving; abort
+  signals and save errors can also produce failed-attempt provenance.
+  record_failed_statement_attempt updates only the attempt subdocument, with
+  cache_refreshed and attempt-time guards. It does not set status=problem.
+  Absence of recorded failure does not prove success; failures before
+  observation starts and uninstrumented history are not necessarily captured.
+* Statement cache/cache_refreshed changes without replacement provenance clear
+  old provenance. Missing primary evidence does not imply missing cached HTML.
+* Current with unresolved time is permitted by Evidence#classify: current
+  calendar-day Dates or membership in a comparable verified inventory can
+  qualify an identity without a strictly future Date. Pending identity
+  groups remain separate. Inspect the actual overlap before changing wording.
+* Source.updated_at is a timestamp proxy, not a semantic DSL revision.
+
+## Read-only acceptance audit
+
+Health::StatementAudit uses the canonical Health::Evidence page and identity
+classification and projects scalar Statement fields. It reconciles the three
+existing populations; partitions by ownership/manual/default selection; groups
+affected rows by Source, Property, lifecycle, language, status, and attempt
+result; and reports retained nonblank cache (not proof of a usable value),
+primary evidence and current/unresolved overlap. No raw cache/DSL/HTML is
+printed. The audit is explicit, never run by routine Health rendering.
+No schema change, network request, refresh, diagnostic receipt or publication.
+
+From the repository in WSL, with its normal local dependencies available:
+
+~~~bash
+env -u DATABASE_URL -u PGHOSTADDR \
+  RAILS_ENV=development FOOTLIGHT_CONDENSER_DB_DEV=footlight_condenser_dansedanse_qa \
+  PGHOST=/var/run/postgresql PGPORT=5433 \
+  PGOPTIONS='-c default_transaction_read_only=on' \
+  bin/rails runner script/health_statement_audit.rb 5 140 171 134 15 246 141 251 135 114 249 252 \
+  > /tmp/health-statement-audit.jsonl
+~~~
+
+The runner checks its effective database, local socket, port and read-only
+state, and uses a repeatable-read read-only transaction. Do not run against
+staging/production. The audit is bounded by Evidence::MAX_PAGES; partial
+results are labeled. One JSON object per Website. For first review, share
+Danse Danse, Vieux Noranda, Marais, COGECO and the two overlap sites
+(Co-motion and Tourisme Trois-Rivières). The remaining sites help evaluate
+missing provenance and Source-change concentration.
+
+Expected reconciliation for the original UI observations (re-run times can
+change lifecycle; other data may have changed):
+
+| Website | Freshness selected | Acquisition selected | Failed attempts | Failed with saved primary | Operational problem status |
+|---|---:|---:|---:|---:|---:|
+| Danse Danse | 320 | 304 | 56 | 0 | 0 |
+| COGECO | 3201 | 1582 | 6 | 0 | 0 |
+| Marais | 3135 | 1657 | 82 | 3 | 0 |
+| Vieux Noranda | 315 | 189 | 50 | 0 | 0 |
+| Co-motion | not displayed | 3654 | not reported | not reported | 0 |
+| Culture 3R | not displayed | 3385 | not reported | not reported | 5 |
+| Minotaure | not displayed | 1059 | not reported | not reported | 21 |
+| CCAT | not displayed | 1960 | not reported | not reported | 16 |
+| Place des Arts | not displayed | 16575 | not reported | not reported | 1 |
+| Tourisme Trois-Rivières | not displayed | 1599 | not reported | not reported | 2 |
+
+Do not infer optional property absence from a failure receipt, or classify a
+nonblank cache as publishable. Audit actual results before changing traffic
+signals. Existing last-good tests need to remain passing; the audit test
+checks the observation of retained evidence, not a replay of real failures.
+
+## Remaining acceptance work
+
+* Tranche A: execute focused tests and QA audit, reconcile actual distributions,
+  inspect representative last-good cases and temporal overlaps; then decide
+  whether producer or measurement changes are justified.
+* Tranche B: exact affected population links, Source/Property grouping,
+  systemic Date-evidence visibility, archive disagreements, current exposure.
+* Tranche C: applicability, concise counts and prioritization; preserve five
+  dimensions and diagnostic detail. No additional score.
+* Tranche D: delivery-interval Journal projection; explicit successful-import
+  boundaries, ambiguous callback lineage retained, raw receipts available.
+* Still open: Maskinongé, QA-copy applicability, measured PdA performance,
+  visual/interactive acceptance, focused/full regression after new changes.
+
+No new persistence or automatic operation is authorized by this audit.
