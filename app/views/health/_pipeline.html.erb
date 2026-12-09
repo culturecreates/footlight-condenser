@@ -148,8 +148,18 @@
             <span><%= health_metric_hint(health_state_label(signal[:state] == "good" ? "observed" : signal[:state] == "neutral" ? "unverified" : signal[:state]), signal[:detail]) %></span>
           <% end %>
           <% if label == "Freshness" %>
+            <% freshness_metrics = assessment.dig(:dimensions, "freshness", :metrics) || {} %>
+            <% selected_statements = freshness_metrics[:selected_statements].to_i %>
+            <% stale_statements = freshness_metrics[:extraction_age_exceeded_or_missing] %>
+            <% source_changes = freshness_metrics[:source_changed_since_extraction].to_i %>
+            <% if selected_statements.positive? && !stale_statements.nil? %>
+              <small><strong><%= stale_statements %>/<%= selected_statements %></strong> selected Statements exceed the extraction-age limit or have no refresh timestamp.</small>
+            <% end %>
+            <% if source_changes.positive? %>
+              <small><strong><%= source_changes %></strong> selected Statements predate their Source configuration changes; this counts Statements, not distinct Sources.</small>
+            <% end %>
             <% observed_at = assessment.dig(:dimensions, "coverage", :metrics, :inventory_observed_at) %>
-            <% threshold = assessment.dig(:dimensions, "freshness", :metrics, :freshness_target_seconds) %>
+            <% threshold = freshness_metrics[:freshness_target_seconds] %>
             <% if observed_at.present? %><small>Configured inventory observed <time datetime="<%= observed_at %>"><%= observed_at.to_s.slice(0, 10) %></time><% if (age = health_observation_age_days(observed_at)) %> · <%= age %> days ago<% end %>.</small><% end %>
             <% if threshold.to_f.positive? %><small>Selected Statement age threshold: <%= (threshold.to_f / 86_400.0).round(1) %> days.</small><% end %>
           <% end %>
