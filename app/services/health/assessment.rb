@@ -162,60 +162,49 @@ module Health
       { code: code, priority: priority, state: state, summary: summary, path: path }
     end
 
-    # A real provenance cohort: only source URLs from the same verified,
-    # comparable ResourceList snapshot can enter the main flow. Other saved
-    # Event pages remain context, never a synthetic increase in this funnel.
-    # RDF identities are grouped (not "lost") when language pages converge.
+    # Event-type funnel. Every step refers to the same saved public Event
+    # webpages or to an explicitly grouped subset. No ResourceList URL
+    # denominator is silently converted into an Event webpage denominator.
     def source_to_event_pipeline
-      if @evidence.webpage
-        return { verified: false, reason: "Event Health is an identity-scoped assessment, not a website source-inventory funnel." }
+      return { verified: false, reason: "Event Health is identity scoped; use Website Health for the Event inventory." } if @evidence.webpage
+      pages = @evidence.pages
+      return { verified: false, reason: "Only #{pages.size}/#{@evidence.total_pages} saved public Event webpages were inspected.",
+        total_saved_event_pages: @evidence.total_pages, inspected_pages: pages.size } unless @evidence.complete_sample?
+
+      active_pages, archived_pages = pages.partition do |page|
+        page.archive_date.nil? || page.archive_date > @evidence.as_of
       end
-
-      inventory = @evidence.inventory
-      verified = inventory && inventory[:source_verified] && inventory[:comparable]
-      unless verified && @evidence.complete_sample?
-        reason = if !verified
-          "No verified, comparable configured ResourceList capture; a source-to-Event funnel cannot be inferred from saved Events."
-        else
-          "Only #{@evidence.pages.size} of #{@evidence.total_pages} saved Event webpages were sampled; complete identity reconciliation is unverified."
-        end
-        return { verified: false, reason: reason, inspected_pages: @evidence.pages.size,
-          total_saved_event_pages: @evidence.total_pages }
+      groups = active_pages.group_by do |page|
+        page.resource_list_identity_pending? ? "pending:#{page.id}" : ResourceLists::ReviewedImportManifest.identity(page.rdf_uri)
       end
+      resolved_keys = groups.keys - @evidence.pending.keys
+      current_keys = resolved_keys & @evidence.current.keys
+      no_current_keys = groups.keys - current_keys
+      ids = active_pages.map(&:id)
+      extracted = if ids.any?
+        Statement.joins(:source).where(webpage_id: ids, selected_individual: true,
+          sources: { selected: true }).where.not(cache_refreshed: nil).distinct.pluck(:webpage_id).to_set
+      else
+        Set.new
+      end
+      current_ready = current_keys.count { |key| @evidence.issues_for(@evidence.groups.fetch(key)).empty? }
+      expected = @dimensions.dig("coverage", :metrics, :expected_source_urls)
+      acquired = @dimensions.dig("coverage", :metrics, :acquired_source_urls)
 
-      eligible_urls = @evidence.expected_urls.to_set
-      acquired_urls = @evidence.acquired_expected_urls.to_set
-      captured_pages = @evidence.pages.select { |page| eligible_urls.include?(page.url) }
-      captured_ids = captured_pages.map(&:id).to_set
-      identities = @evidence.groups.select { |_key, members| members.any? { |page| captured_ids.include?(page.id) } }
-      pending_keys = identities.keys.select { |key| @evidence.pending.key?(key) }
-      resolved_keys = identities.keys - pending_keys
-      current_keys = resolved_keys.select { |key| @evidence.current.key?(key) }
-      historical_keys = resolved_keys.select { |key| @evidence.historical.key?(key) }
-      unresolved_only_keys = resolved_keys - current_keys - historical_keys
-      ready = current_keys.count { |key| @evidence.issues_for(@evidence.groups.fetch(key)).empty? }
-      outside_pages = @evidence.pages.reject { |page| eligible_urls.include?(page.url) }
-      excluded_urls = inventory[:urls].to_set - eligible_urls
-      outside_keys = @evidence.groups.keys - identities.keys
-
-      { verified: true, snapshot_at: inventory[:observed_at],
-        source_urls: inventory[:urls].size, eligible_urls: eligible_urls.size,
-        confirmed_past_excluded_urls: inventory[:urls].size - eligible_urls.size,
-        acquired_urls: acquired_urls.size, missing_urls: (eligible_urls - acquired_urls).size,
-        acquired_pages: captured_pages.size,
-        additional_pages_per_source_url: [captured_pages.size - acquired_urls.size, 0].max,
-        pending_identity_pages: captured_pages.count(&:resource_list_identity_pending?),
-        identified_events: resolved_keys.size,
-        current_events: current_keys.size, historical_events: historical_keys.size,
-        unresolved_only_events: unresolved_only_keys.size,
-        current_with_unresolved_time: (current_keys & @evidence.unresolved.keys).size,
-        requirements_met: ready, requirements_missing: current_keys.size - ready,
-        pages_without_extraction: @dimensions.dig("coverage", :metrics, :acquired_without_saved_extraction),
-        other_saved_event_pages: outside_pages.size,
-        excluded_past_saved_event_pages: outside_pages.count { |page| excluded_urls.include?(page.url) },
-        unlisted_saved_event_pages: outside_pages.count { |page| !inventory[:urls].include?(page.url) },
-        other_saved_event_identities: outside_keys.size,
-        other_temporally_unresolved_identities: (outside_keys & @evidence.unresolved.keys).size }
+      { verified: true, total_saved_event_pages: pages.size,
+        active_event_pages: active_pages.size, archived_event_pages: archived_pages.size,
+        active_with_selected_extraction: extracted.size, active_without_selected_extraction: active_pages.size - extracted.size,
+        active_identity_groups: groups.size, identity_pending_pages: active_pages.count(&:resource_list_identity_pending?),
+        resolved_active_identities: resolved_keys.size, current_resolved_events: current_keys.size,
+        active_other_identity_groups: no_current_keys.size,
+        current_requirements_met: current_ready, current_requirements_missing: current_keys.size - current_ready,
+        page_level_publishable: Webpage.where(id: ids).publishable.count,
+        current_time_uncertain: (current_keys & @evidence.unresolved.keys).size,
+        total_time_uncertain: @evidence.unresolved.size,
+        bilingual_paired: @dimensions.dig("consistency", :metrics, :bilingual_current_identities_paired),
+        source_verified: !!@evidence.inventory&.values_at(:source_verified, :comparable)&.all?,
+        source_expected_urls: expected, source_acquired_urls: acquired,
+        source_snapshot_at: @evidence.inventory&.fetch(:observed_at) }
     end
 
     def current_pending = @evidence.pending.slice(*@evidence.current.keys)
