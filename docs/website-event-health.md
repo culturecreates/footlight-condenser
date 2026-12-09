@@ -940,3 +940,46 @@ monitoring eligibility and the schedule-aware snapshot policy remain code TODOs.
 
 The proposed read-only adjacent discovery receipt comparison is still pending;
 no comparison implementation or schema change in this documentation checkpoint.
+
+### H5/H6 — proposed independent refresh and export suspension
+
+Operator design discussion: a website may need ongoing scheduled discovery and
+extraction while delivery to Artsdata is intentionally paused. Do not classify
+that site as inactive for acquisition or extraction. Prefer two independent
+controls (existing refresh schedule and a proposed export suspension policy)
+over an additional mutually exclusive lifecycle state. Derive operator-facing
+labels such as Inactive (unscheduled), Maintenance / Exports suspended
+(scheduled, suspended), and Operational (scheduled, exports enabled). No new
+obligation to schedule QA copies; their existing publication ban remains.
+Preserve current behavior for existing sites by default. Unscheduled currently
+means no automatic refresh/export chain, not an established prohibition on
+all manual exports; audit manual entry points separately before defining
+that combination. Incomplete schedules remain a configuration-readiness issue.
+
+Scheduled sites with suspended exports retain routine Health observations,
+local data and publication-readiness assessments. Artsdata delivery is
+intentionally suspended, not failed, healthy, or required for that interval.
+Retain prior delivery evidence and explicitly identify its age and suspension;
+pausing exports does not retract previously delivered RDF from downstream
+consumers. Record activation/suspension/resumption boundaries. Resumption
+should require normal successful refresh and export authorization rather than
+blindly sending a stale or partially refreshed graph. Do not change cadence,
+serving backend mode, lifecycle policy or Source selection as a side effect.
+
+Audit at `a4b35c13e3df23e416308d0d8c1879875d5ca918`: RefreshCycle.reconcile! queues ExportToArtsdataJob after
+all refresh tasks succeed; claim_export! changes ready to exporting, and a
+successful job sets exported/completed_at. ready is currently an OPEN state,
+so merely skipping job enqueue would block the next scheduled cycle. A
+future implementation must support a terminal refresh-complete/export-skipped
+outcome, distinguish refresh completion from actual delivery, and avoid
+reclassifying an intentional skip as failure or leaving a cycle open. Guard
+publication at execution as well as scheduling (including existing pending
+jobs and manual/direct export paths); define the treatment of an export
+already in flight, the authorization for any override, and concurrent
+suspension/resumption. Do not claim cancellation of an external submission
+already made. Verify scheduler progression, delivery suppression, old receipts,
+QA isolation, and resumption with focused and broader integration tests.
+
+This is a proposal recorded for design review, not a new serving control,
+migration or activation gate. Implement separately from read-only Health
+history unless explicitly authorized. Discovery comparison remains pending.
