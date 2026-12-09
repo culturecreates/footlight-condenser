@@ -4,7 +4,7 @@ module Distillator
   class TransitionBatchReconcileJob < ApplicationJob
     queue_as :default
 
-    def perform
+    def perform(reservation_token = nil)
       TransitionBatch.where(id: SiteTransition.active.select(:batch_id)).find_each do |batch|
         batch.reconcile!
       rescue StandardError => error
@@ -13,6 +13,9 @@ module Distillator
       end
       recover_interrupted_runs
       ResourceListTestRun.recover_interrupted!
+      # Keep the reservation on failure so Sidekiq retries do not compete with
+      # additional heartbeat enqueues. Expiry recovers genuinely lost jobs.
+      TransitionBatchReconcileScheduler.release!(reservation_token) if reservation_token
     end
 
     private
