@@ -1324,3 +1324,32 @@ explicitly disposable local database, then representative-site read-only
 performance and browser acceptance. No schema or runtime changes in this
 checkpoint; PR remains draft. Do not treat a schema-load test or the full
 suite as migration execution evidence. No feature expansion yet.
+
+### Consolidation migration acceptance — successful execution
+
+At `afe3ddbb603a31bf8ce95dc8fb3bd7f1db8a3b59`, operator initialized the dedicated local
+footlight_condenser_health_migration_test database on PostgreSQL 5433.
+Baseline/checkpoint persistence: 9 runs, 55 assertions, zero failures,
+errors or skips before and after actual migration execution. Both migrations
+(20261209220000, 20261209223000) reverted to 20261207210000, migrated forward,
+and produced identical pre/post Rails schema dumps. Both tables absent after
+rollback and present after forward migration. Committed-schema byte equality
+was not established by the disposable database script.
+
+Separately, cui db:migrate successfully applied both migrations to the local
+footlight_condenser_dansedanse_qa development database via Unix socket/5433.
+Reviewed the operator's complete git diff of the resulting schema: local
+pg_stat_statements extension placement versus Heroku heroku_ext, equivalent
+array casts in three existing check constraints, historical checks table and
+foreign key order, and Websites column/index declaration order. No difference
+in either new Health table, index or foreign key declaration, nor any other
+logical application-schema change shown. Preserve the committed Heroku schema;
+restore local generated schema changes, not database contents. This review
+is of the development dump, not an independently supplied disposable-schema
+diff. Migration execution, round-trip parity and persistence gates passed;
+exact cross-environment serialized schema equality is not claimed. No
+production/staging migration authorized or performed by this work.
+
+Next gate: read-only representative-site performance and browser acceptance
+using the migrated QA database. No new feature development, scheduled jobs,
+network acquisition or publication as part of acceptance.
