@@ -4,11 +4,12 @@
 <section class="website-show-section health-summary" id="<%= webpage ? 'event-health' : 'website-health' %>" aria-label="<%= webpage ? 'Event health' : 'Website health' %>">
   <h2><%= webpage ? "Event health" : "Website Health" %></h2>
   <% traffic = health_traffic_state(assessment) %>
+  <% traffic_label = {"good" => "No material problem detected in inspected saved data",
+    "neutral" => "Insufficient saved evidence for a health verdict",
+    "caution" => "Refresh or review recommended",
+    "danger" => "Recorded serious problems need attention"}.fetch(traffic) %>
   <p class="health-traffic-headline health-traffic--<%= traffic %>" role="status">
-    <strong><%= {"good" => "No material problem detected in inspected saved data",
-      "neutral" => "Insufficient saved evidence for a health verdict",
-      "caution" => "Refresh or review recommended",
-      "danger" => "Recorded serious problems need attention"}.fetch(traffic).then { |label| health_metric_hint(label, "Combined saved-evidence attention, not live publisher certification. Inspect acquisition, required fields, freshness, consistency and export separately; unknown evidence is not a failure.") } %></strong>
+    <strong><%= health_metric_hint(traffic_label, "Combined saved-evidence attention, not live publisher certification. Inspect acquisition, required fields, freshness, consistency and export separately; unknown evidence is not a failure.") %></strong>
     <span>Existence, validity and freshness are assessed separately. This does not certify the live publisher or Artsdata delivery.</span>
   </p>
   <% if webpage %><p>This Event and its known language representations; not a site-wide verdict.</p><% end %>
