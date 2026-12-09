@@ -16,11 +16,10 @@
               <% entry[:details].each do |key, value| %>
                 <% unless value.nil? %><div><%= key.to_s.humanize %>: <%= value %></div><% end %>
               <% end %>
-              <% case entry[:category] %>
-              <% when "transition_diagnostic" %><%= link_to "Comparison", distillator_shadow_report_site_path(website, run_id: entry[:receipt_id]) %>
-              <% when "saved_diagnostic" %><%= link_to "Diagnostic", website_health_path(website, run_id: entry[:receipt_id]) %>
-              <% when "incident" %><%= link_to "Monitoring", monitoring_path(seedurl: website.seedurl, status: "all") %>
-              <% when "delivery" %><%= link_to "Artsdata evidence", website_health_path(website, tab: "artsdata") %> (latest attempt)
+              <% if entry[:category] == "transition_diagnostic" %><%= link_to "Comparison", distillator_shadow_report_site_path(website, run_id: entry[:receipt_id]) %>
+              <% elsif entry[:category] == "saved_diagnostic" %><%= link_to "Diagnostic", website_health_path(website, run_id: entry[:receipt_id]) %>
+              <% elsif entry[:category] == "incident" %><%= link_to "Monitoring", monitoring_path(seedurl: website.seedurl, status: "all") %>
+              <% elsif entry[:category] == "delivery" %><%= link_to "Artsdata evidence", website_health_path(website, tab: "artsdata") %> (latest attempt)
               <% end %>
             </td>
           </tr>

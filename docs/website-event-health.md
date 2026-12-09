@@ -702,3 +702,14 @@ from updated_at. The next step is to audit persistent configuration revision
 and operation boundary gaps, and design minimal significant-change persistence
 plus daily snapshots. Five new focused tests pending local execution; no schema
 change, full regression or browser qualification claimed.
+
+### H3 journal validation checkpoint
+
+Operator local focused validation of `cf0094a8114ff85263a751a99375f021595d01f0`:
+114 tests / 616 assertions / 0 failures / 1 error / 0 skips, 8.500837s.
+The Journal controller test exposed an ERB compilation error: output emitted
+between Ruby's case expression and first when clause is syntactically invalid.
+Use if/elsif branches for receipt navigation. The four service tests and other
+focused tests did not report failures. No service behavior or schema change.
+The existing controller regression must pass on rerun before claiming Journal
+validation; full regression and browser acceptance remain pending.
