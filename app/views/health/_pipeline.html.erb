@@ -36,7 +36,8 @@
       ],
       "acquired" => [
         { count: pipeline[:missing_urls], label: "Source URLs not acquired", state: "caution" },
-        { count: pipeline[:pages_without_extraction], label: "Acquired webpages without saved extraction", state: "caution" }
+        { count: pipeline[:pages_without_extraction], label: "Acquired webpages without saved extraction", state: "caution" },
+        { count: pipeline[:additional_pages_per_source_url], label: "Additional webpage records for acquired URLs", state: "neutral" }
       ],
       "identified" => [
         { count: pipeline[:pending_identity_pages], label: "Acquired webpages awaiting identity", state: "caution" }
@@ -82,13 +83,15 @@
     </ol>
     <% if pipeline[:other_saved_event_pages].to_i.positive? %>
       <div class="health-funnel-outside health-traffic--neutral" data-funnel-outside>
-        <strong>Outside this verified capture</strong>
-        <p><%= pipeline[:other_saved_event_pages] %> additional saved Event webpages represent
-          <%= pipeline[:other_saved_event_identities] %> identities not represented by the eligible source URLs.
+        <strong>Saved Event webpages outside the eligible URL cohort</strong>
+        <p><%= pipeline[:other_saved_event_pages] %> other saved Event webpages:
+          <%= pipeline[:unlisted_saved_event_pages] %> absent from this ResourceList capture,
+          <%= pipeline[:excluded_past_saved_event_pages] %> associated with confirmed past URL exclusions.
+          <%= pipeline[:other_saved_event_identities] %> RDF identities occur only outside the eligible cohort.
           <% if pipeline[:other_temporally_unresolved_identities].to_i.positive? %>
             <%= pipeline[:other_temporally_unresolved_identities] %> of those identities have unresolved time evidence.
           <% end %>
-          They remain inspectable but are not added to the source cohort above.</p>
+          These records remain inspectable, but are not added to the main flow.</p>
       </div>
     <% end %>
   <% end %>
