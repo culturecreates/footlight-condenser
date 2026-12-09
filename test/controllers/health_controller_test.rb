@@ -472,6 +472,10 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
 
 
   test "overdue and stale saved extraction stays actionable even when coverage is unverified" do
+    # Ensure overdue scheduling is the top operational issue, not an unrelated
+    # missing-ResourceList-language warning in the default fixture.
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
     @site.update_columns(last_refresh: 3.days.ago)
     @page.statements.update_all(cache_refreshed: 3.days.ago)
 
