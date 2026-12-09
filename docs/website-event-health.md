@@ -260,6 +260,18 @@ export. Any later active diagnostic is a separate explicitly authorized operatio
 with disclosed cache effects. Never weaken fetch/cache, identity, selected
 Statement, historical exclusion, pacing, export or migration safety contracts.
 
+### Development gate — consolidate before expanding history (2026-12-09)
+
+The current H0–H7 sections are capability requirements, not a linear list
+of unfinished work. See the high-level checkpoint at the end of this document
+for tested, partial and deferred items. Freeze feature expansion of PR #67
+until its parent branch is synchronized, the integrated tests/migrations are
+validated, and the current Health UI and measurement contracts are accepted.
+Do not implement the full H4/H5/H6/H7 programme in this draft. Keep export
+suspension in a separate operational PR. Next release slice: useful current
+Health and a trustworthy retained baseline/journal; then small daily history
+and urgency slices, not parallel new engines.
+
 ### H1 — canonical measurement and evidence contract (first tranche)
 
 - [ ] **H1.1** Inventory current definitions and producers at the exact branch head:
@@ -1108,3 +1120,114 @@ chain; independent export suspension and manual export policy remain separate
 PR work. Seven new tests pending local validation; no migration needed.
 Next: daily observation persistence with active eligibility, explicit inactive
 gaps, bounded computation, and idempotent capture; no backdated measurements.
+
+### High-level development review — checkpoint `60e398b6682cf6ec97fe39b0429d32cfea2dd6d8`
+
+Operator focused validation: 144 tests / 823 assertions / 0 failures /
+0 errors / 0 skips, 9.979271s; line coverage 46.72%, branch 24.28%.
+Previous broader selections: 214/1629 discovery and 242/1383 shared DSL /
+Statement regressions passed at their respective earlier checkpoints.
+Last full-suite pass: `0168a0f`, 3571 tests / 22838 assertions / 0 failures /
+0 errors / 1 skip, 71 commits before this reviewed head. Current head's
+reported GitHub check-run list contains GitGuardian success only, not a
+verified full Rails run. PR #67 is draft, 89 commits, 52 changed files,
+4159 additions and 47 deletions relative to its reported base. Includes
+two new tables and additive shared DSL/discovery provenance, so no longer
+just a read-only UI PR. PR #66 is also draft; its head `b22373e` has two
+commits not in #67, reported compare diff limited to WebsitesController
+tests. Integrate and verify the parent before claiming stacked acceptance.
+No merge, deployment or database mutation in this review.
+
+#### Capability status (not release qualification)
+
+| Area | Status |
+| --- | --- |
+| H0 scope / type-specific current UI | Implemented, focused green; rendered and real-site acceptance partial |
+| H1 measurement definitions / summary | Five versioned measures, partial canonicalization; producer/Console and per-measure scope audit open |
+| H2 acquisition/transition observation | Implemented selected adapters; live origin, current serving attribution and recovery still unverified |
+| H3 baseline / Journal / configuration | Initial baseline, explicit Source checkpoints, bounded receipt projection, prepared/actual evaluation hashes and adjacent discovery comparisons implemented and tested in slices; operator capture UX, durable significant changes, complete execution lineage and retention open |
+| H4 temporal status / urgency | Identity/retention separation and temporal resolution implemented; forward occurrence horizon, proximity/exposure and reference impact open |
+| H5 history | Schedule eligibility implemented and focused green; no daily snapshot model, collection, trend or anomaly code |
+| H6 delivery | Latest-attempt projection implemented; callback/graph lineage, recovery and proposed independent export suspension open |
+| H7 portfolio | Current Website type tabs and Journal implemented; compact prioritized active portfolio and trend presentation open |
+
+#### Recenter on the operator decision, not a general-purpose telemetry system
+
+Keep independent applicability, observation, confidence and action priority.
+The operator's primary path: active/inactive obligation -> major current
+operational blockage -> affected current Event population -> urgency -> exact
+diagnostic/action -> evidence-backed recovery. Counts and provenance are
+support for that path, not competing dashboard headlines. Keep the existing
+five dimensions as detail, not another scoring system. Prioritize compact
+existing table conventions and exact denominators, and avoid creating more
+generic configuration/diagnostic history infrastructure.
+
+**P0 — acceptance and integration before new features.**
+- Sync the current PR #66 changes preserving both sides, inspect the integration
+  base, isolate unrelated heartbeat/test fixes if needed without losing them.
+  Refresh PR scope/validation summary; keep draft. Run the guarded full suite
+  on the resulting exact head and identify the skip. Verify actual forward
+  migrations and rollback/forward/schema parity on a disposable DB, not merely
+  schema-load tests. No staging/production writes.
+- Browser and saved-evidence acceptance on Danse Danse, PdA, Maskinongé, CCAT,
+  plus a normal active site and inactive/QA sites. Check actionable findings,
+  count scopes, narrow/compact layout, sorting/filtering, empty/unavailable
+  states, historic vs current delivery and identity/archival distinctions.
+  Use existing captures; no live fetch or modification without authorization.
+
+**P1 — measurement and performance consolidation before durable history.**
+- `Measurement.count` uses global Event sample completeness for every measure,
+  although configured URL acquisition can use full saved URL scope. Audit each
+  producer's actual numerator, denominator and completeness independently.
+  `HealthHelper#health_traffic_items` still interprets coverage/validity/
+  freshness separately from the measurement states (e.g. verified 0/0
+  acquisition or zero stale in a partial sample can render green). Ensure
+  applicability, complete scope and interpretation are canonical before
+  persisting trends. Align selected Statement filters and distinct affected
+  populations; distinguish observation timestamps from configuration proxies.
+  Retain explicit on-demand findings for inactive sites; future routine
+  portfolio/alerts must filter obligations rather than rewrite history.
+- `HealthController#show` evaluates the full routine assessment and loads
+  diagnostic payloads before tab selection, even for an HTML Journal read.
+  Bound/lazy-load per perspective, preserve documented JSON contract, and
+  measure SQL counts, elapsed time and allocations on representative site
+  sizes (especially PdA). No claim of measured bottleneck until profiled.
+  Avoid introducing recurring full Statement scans per dashboard.
+- Share compact snapshot projection with baseline payload rather than create
+  a second definition catalogue. Existing baseline version 1 has additive
+  fields; explicitly test backwards compatibility and retain metric-specific
+  version/scope/reference/currency. Source checkpoints are hash references,
+  not replayable programs or accepted serving configuration; retain current
+  explicit service and receipt manifests, defer automatic promotion/full
+  revision history until a demonstrated operator need. Do not add per-edit logs.
+- Audit actual receipt retention and cleanup interactions before relying on
+  their lifetime for longitudinal evidence. Baseline/checkpoint captures have
+  explicit service entry points but no operator UI/collection workflow; add
+  a minimal explicit capture workflow only if required for acceptance.
+
+**P2 — minimum useful longitudinal and urgency slice after the gate.**
+- Start with a small set of stable daily measures (saved Event population and
+  temporal resolution, current saved readiness, configured discovery coverage,
+  extraction age, actual operation and delivery evidence when available).
+  One observation per eligible site/day, current real capture time, idempotent
+  and no fictitious backfill. Preserve source/assessment time and comparable
+  populations; unavailable/partial not zero. Schedule state, missed work,
+  inactive gaps, reactivation and later publication suspension distinguishable.
+  Reuse bounded existing receipts for intraday investigation; durable summary
+  only for material gaps not covered by retention. Keep automatic collection
+  separately testable before activating a scheduler. Prove useful trend
+  display and footprint/cost on real data before adding extrema or learning.
+- Add Event occurrence proximity/horizon and required-data exposure to
+  prioritize intervention, not to learn arbitrary health scores. No automatic
+  anomaly conclusions from normal catalogue turnover, no causality inferred
+  from configuration coincidence, no daily snapshots for intentionally inactive
+  sites. Complete one operator-facing vertical slice before expanding.
+- Separate export suspension PR must own all authorization/cycle terminal/
+  direct export/race/Health policy integration and acceptance. Do not add a
+  half-working switch to #67. Defer Console/portfolio-wide unification,
+  advanced replay, full lineage and statistical detection until useful current
+  Health and minimum history are validated.
+
+This checkpoint changes documentation and PR metadata only. Runtime fixes
+and acceptance tests above are follow-up work, not claimed completed. Keep
+the earlier detailed requirements and validation history for traceability.
