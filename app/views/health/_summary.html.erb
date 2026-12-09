@@ -16,7 +16,7 @@
     <% health_traffic_items(assessment).each do |item| %>
       <div class="health-traffic-item health-traffic--<%= item[:state] %>" data-health-signal="<%= item[:title].split.first.downcase %>">
         <strong><%= item[:title] %></strong>
-        <span><%= item[:detail] %></span>
+        <span><% if item[:metric] %><%= health_metric_hint(item[:metric], item[:metric_explanation]) %><%= item[:detail].delete_prefix(item[:metric]) %><% else %><%= item[:detail] %><% end %></span>
       </div>
     <% end %>
   </div>
@@ -27,7 +27,7 @@
         <% assessment[:operational_issues].each do |issue| %>
           <li class="health-operational-issue health-traffic--<%= issue[:state] %>" data-health-issue="<%= issue[:code] %>">
             <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
-            <%= issue[:summary] %>
+            <%= health_operational_issue_text(issue) %>
             <%# The detail page already links to its next diagnostic below the summary. %>
             <% unless detail_view && issue[:path] == assessment.dig(:next_diagnostic, :path) %>
               <%= link_to "Inspect", issue[:path] %>
@@ -41,11 +41,11 @@
     <section class="health-traffic-item health-traffic--<%= cleanup[:state] %>" id="historical-cleanup-status" aria-label="Historical cleanup status">
       <strong>Historical cleanup · <%= cleanup[:headline] %></strong>
       <span><%= cleanup[:detail] %></span>
-      <span>Latest import excluded <strong><%= cleanup[:excluded_from_latest_import] %></strong> confirmed-past source URLs;
-        backlog checks archived <strong><%= cleanup[:archived_since_import] %></strong> pages since that import;
-        <strong><%= cleanup[:confirmed_receipts] %></strong> past-event exclusion receipts are retained.
+      <span>Latest import excluded <strong><%= health_metric_hint(cleanup[:excluded_from_latest_import], "Distinct source URLs excluded from the last completed ResourceList import using independent confirmed-past evidence. Not all retained historical Event webpages and not all saved exclusion receipts.") %></strong> confirmed-past source URLs;
+        backlog checks archived <strong><%= health_metric_hint(cleanup[:archived_since_import], "Webpages archived by historical backlog sweep batches since the last completed import. Stored Event history can archive other pages; this figure is not the total archived inventory.") %></strong> pages since that import;
+        <strong><%= health_metric_hint(cleanup[:confirmed_receipts], "Persisted positive past-event exclusion receipts across captures. Receipts may cover different URLs and periods than the latest import; not the count of archived Event webpages.") %></strong> past-event exclusion receipts are retained.
         <% unless cleanup[:remaining_eligible].nil? %>
-          <%= cleanup[:remaining_eligible] %> pages were still eligible after the last batch; this is not the total unresolved historical inventory.
+          <%= health_metric_hint(cleanup[:remaining_eligible], "Eligible historical backlog candidates remaining after the last batch, not all temporally unresolved or archived Event webpages.") %> pages were still eligible after the last batch; this is not the total unresolved historical inventory.
         <% end %>
       </span>
       <% if cleanup[:state] == "caution" %>
@@ -55,12 +55,12 @@
   <% end %>
   <% paired = assessment.dig(:dimensions, "consistency", :metrics, :bilingual_current_identities_paired) %>
   <% if paired.to_i.positive? %>
-    <p class="health-evidence">Saved EN/FR identities linked: <strong><%= paired %></strong> current pairs.
+    <p class="health-evidence">Saved EN/FR identities linked: <strong><%= health_metric_hint(paired, "Distinct current, resolved Event RDF identities with saved EN and FR webpages. A pair is not independently verified Date parity.") %></strong> current pairs.
       Independent Date parity is a separate verification.</p>
   <% end %>
   <% if !detail_view && (hazard = assessment[:findings].first) %>
     <p class="health-hazard health-hazard--<%= hazard[:sign] %>"><strong><%= health_state_label(hazard[:sign]) %>:</strong> <%= hazard[:reason] %>
-      <% if hazard[:denominator] %><span>(<%= hazard[:affected] %>/<%= hazard[:denominator] %> <%= hazard[:unit] %>)</span><% end %></p>
+      <% if hazard[:denominator] %><span>(<%= health_metric_hint("#{hazard[:affected]}/#{hazard[:denominator]}", health_metric_explanation(hazard[:dimension])) %> <%= hazard[:unit] %>)</span><% end %></p>
   <% end %>
   <details class="health-evidence-details">
     <summary>Five-dimensional evidence, uncertainty and diagnostic details</summary>
@@ -69,19 +69,19 @@
     <thead><tr><th>Dimension</th><th>Evidence state</th><th>Finding</th></tr></thead>
     <tbody>
       <% assessment[:dimensions].each do |name, item| %>
-        <tr data-health-dimension="<%= name %>"><th scope="row"><%= name.capitalize %></th><td><%= health_state_label(item[:state]) %></td><td><%= item[:finding] %></td></tr>
+        <tr data-health-dimension="<%= name %>"><th scope="row"><%= name.capitalize %></th><td><%= health_metric_hint(health_state_label(item[:state]), health_status_explanation(item[:state])) %></td><td><%= health_dimension_finding(name, item) %></td></tr>
       <% end %>
     </tbody>
   </table>
   </details>
   <% cohorts = assessment[:cohorts] %>
-  <p class="health-evidence"><%= cohorts[:current_resolved_events] || "Unknown" %> current resolved Events in the saved cohort ·
-    <%= cohorts[:pending_identity_pages] || "Unknown" %> pending identity pages.
+  <p class="health-evidence"><%= health_metric_hint(cohorts[:current_resolved_events] || "Unknown", "Distinct current Event RDF identities with safe, resolved identity in the saved cohort. Excludes confirmed historical identities and webpages awaiting pairing/identity reconciliation.") %> current resolved Events in the saved cohort ·
+    <%= health_metric_hint(cohorts[:pending_identity_pages] || "Unknown", "Saved Event webpages awaiting safe RDF identity reconciliation. Counts webpages, not distinct Event identities; pending pages remain acquired.") %> pending identity pages.
     <% if cohorts[:temporally_unresolved_resources].to_i.positive? %>
-      <%= cohorts[:temporally_unresolved_resources] %> additional or overlapping identities have unresolved time (not necessarily a current Event).
+      <%= health_metric_hint(cohorts[:temporally_unresolved_resources], "Distinct Event RDF identities whose saved Date evidence cannot prove current versus historical status; may overlap the current cohort. Missing Dates do not justify archival.") %> additional or overlapping identities have unresolved time (not necessarily a current Event).
     <% end %>
     <span class="health-detail-hint">Historical and cohort details are available in the evidence report.</span></p>
-  <p class="health-evidence">Saved scope inspected: <%= assessment.dig(:confidence, :inspected_webpages) || "Unknown" %>/<%= assessment.dig(:confidence, :scope_webpages) || "Unknown" %> webpages.
+  <p class="health-evidence">Saved scope inspected: <%= health_metric_hint("#{assessment.dig(:confidence, :inspected_webpages) || "Unknown"}/#{assessment.dig(:confidence, :scope_webpages) || "Unknown"}", "Saved Event webpages examined / eligible Event webpages in the saved assessment scope (public source URLs for Website Health, known identity siblings for Event Health). Not the independent publisher catalogue or verified XML URL count.") %> webpages.
     Assessment calculated <time datetime="<%= assessment[:as_of] %>"><%= assessment[:as_of] %></time>.
     These are saved webpage counts, not a source catalogue completeness percentage.</p>
   <% unless detail_view %>
