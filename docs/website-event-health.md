@@ -1013,3 +1013,49 @@ correct suspended versus failed versus unknown delivery semantics, confirmation,
 queued-job protection, and accessible text labels. This remains a design
 requirement for the separate export-suspension implementation; no runtime or
 schema changes in this documentation checkpoint.
+
+### Export suspension — Artsdata Health zone acceptance
+
+Use one shared publication-policy interpretation across Website overview,
+portfolio, Artsdata Health, assessment JSON, baseline and future daily
+snapshots. Keep publication policy (enabled/suspended/QA prohibited) separate
+from delivery obligation, current delivery evidence, and historical attempt
+outcomes. The prominent Artsdata Health headline for a suspended site must
+say **Exports suspended — Artsdata is not receiving new exports**. Do not
+show a green overall delivery headline based on the last successful attempt,
+or a failed/missing delivery alert merely because no new export is expected.
+Suspension is an explicit operational restriction, not a fourth outcome of
+SHACL validation. Keep local publication readiness and acquisition/extraction
+findings visible and unchanged.
+
+In the Artsdata validation perspective, show suspension start/reason, last
+recorded export/registration and reported import success when known (with
+separate timestamps and correct evidence scope), and explain that downstream
+content may age and existing RDF has not been withdrawn. Current dataset
+validation/import/post-import stages are not expected while suspended; do not
+invent stage results. Retain the latest recorded attempt under a clearly
+labelled historical-evidence heading, with its original pass/fail/unverified
+results, DataID, timestamps, lineage caveats and message links. Prefer collapsed
+historical detail when suspension is active. Do not relabel the old stage
+results as suspended or overwrite earlier failures. Already in-flight delivery
+and late callbacks remain attributable to their original attempts; distinguish
+an intentional skip from a real failed attempt. No-attempt history remains
+unknown, not zero or failed. On resumption show delivery awaiting fresh evidence
+until the normal submission and callback chain establishes the new outcomes;
+resumption itself does not certify delivery.
+
+Audit at `29267ee9937f152b652ef015d37d34509bb1a589`: Health::ArtsdataExportEvidence currently projects the most
+recent dataset registration and its bounded callback stages; its status
+summarizes that attempt, not publication policy. The Artsdata partial currently
+colors its registration and stage panels using that historical attempt status.
+Add policy and current obligation independently, rather than changing the
+meaning of those historical statuses. Health::Assessment operational findings,
+reliability and confidence, BaselinePayload delivery projection, Journal cycle
+outcomes, and future longitudinal denominators must use the same distinction.
+Do not count suspended intervals as delivery failures or successes; preserve
+real failed attempts and mark suspension/resumption boundaries. Acceptance:
+suspended with prior passing attempt, prior failed attempt, no registration,
+in-flight/late callback, local extraction failure while suspended, and resumed
+without/with new delivery evidence. Test prominent status and retained historical
+stage semantics in HTML and JSON. No runtime or schema change here; include
+these requirements in the separate export-suspension PR.
