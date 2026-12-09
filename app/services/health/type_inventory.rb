@@ -11,6 +11,7 @@ module Health
       "person" => ["People", "Person"],
       "place" => ["Places", "Place"],
       "organization" => ["Organizations", "Organization"],
+      "webpage" => ["WebPage class", "WebPage"],
       "other" => ["Other", nil]
     }.freeze
     KNOWN_CLASSES = TYPES.values.filter_map(&:last).freeze
