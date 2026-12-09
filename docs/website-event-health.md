@@ -232,7 +232,7 @@ None of those missing proofs is represented as healthy in this implementation.
 
 ## Health v2 — prioritized TODO and acceptance plan (2026-12-09)
 
-**Status: H1 in progress; first focused implementation validated, second slice validated; transition evidence slice pending local validation.** This section is the forward work plan;
+**Status: H1 in progress; first focused implementation validated, second slice validated; transition evidence slice validated; ordinary acquisition evidence slice pending local validation.** This section is the forward work plan;
 the preceding sections describe the original saved-evidence slice and its historical
 verification. PR #67 (head `9827090f6c02ee3c1fe36ec05b826725c7b1163e` at review) is a draft stacked on #66.
 Its latest focused-run report was 62 tests / 349 assertions / 5 failures / 0 errors
@@ -561,5 +561,36 @@ certify fresh retrieval. The Event tab surfaces recorded fresh retrieval problem
 when both result counts are available, with explicit historical context and
 comparison link. This is NOT a current serving-backend failure assessment or a
 change to migration qualification. Live ordinary origin observations, durable
-incidents and recovery attribution remain H2 work. Four new adapter tests are
-pending operator execution. No schema change.
+incidents and recovery attribution remain H2 work. Operator local validation of
+commit `cc0eacf8fc5fe185a0c4a34afb78c5790203b083`: 98 tests / 535 assertions /
+0 failures / 0 errors / 0 skips, 8.107652s; focused line coverage 43.67%, branch
+20.9%. Full regression pending. No schema change.
+
+### H2 first slice — ordinary acquisition evidence without a new journal
+
+`Statement.fetch_provenance` already preserves the saved value's primary document
+and the latest extraction attempt (including failed attempts that retain saved
+values). Reuse the persisted proof rather than infer origin activity from
+`cache_refreshed`. New read-only adapter projects scalar JSON fields, counts
+selected non-manual Statements and webpages with recorded primary evidence,
+reported source timestamps, backend labels and failed extraction attempts.
+Counts for Event webpages and configured ResourceLists are separate; a linked
+ResourceList is attributed through its target and source-owner match. Timestamp
+bounds describe retained reports, not independent proof of successful current
+origin observation; latest failed extraction is not necessarily failed HTTP.
+Dependencies, opaque fetches, static Sources and missing provenance remain
+unqualified. No new fetches or per-request history.
+
+`Monitoring::BlockedFetchRecorder` is already gated by the monitored refresh
+context and uses upstream Wringer headers or native result metadata; it groups
+403/challenge failures with first/last observations. Health reads the existing
+unresolved `blocked_fetch` records, presents their count and distinct recorded
+URLs, and links to Monitoring. It does not parse messages, resolve incidents,
+assert that an old incident is a current serving-backend outage, or assume zero
+issues proves health. Site attribution currently uses Monitoring's saved seedurl;
+backend, source ownership over time and complete request lineage remain gaps.
+The new observation is separate from the historical Transition adapter and from
+verified ResourceList capture evidence. Full origin timestamp and backend
+qualification, revision provenance and proximity exposure remain TODO.
+Four new focused tests require operator execution. No migration or operational
+writes; no full regression or browser acceptance claimed.

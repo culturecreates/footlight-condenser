@@ -29,6 +29,11 @@
     </div>
   <% end %>
 
+  <% if (blocked = assessment.dig(:acquisition_observation, :blocked_fetches)) && blocked[:open_incidents].positive? %>
+    <p class="health-pipeline-note" data-health-blocked-fetches><strong><%= blocked[:open_incidents] %> unresolved monitored fetch-block incidents</strong> ·
+      <%= blocked[:distinct_recorded_urls] %> distinct recorded URLs. Last observed <%= blocked[:last_seen_at].to_s.slice(0, 10) %>.
+      Current serving availability is not established. <%= link_to "Inspect monitoring", monitoring_path(seedurl: website.seedurl) %>.</p>
+  <% end %>
   <% if selected == "event" %>
     <% observation = assessment[:transition_observation] %>
     <% if observation && observation[:state] == "observed" && observation[:selected_webpages].positive? &&
@@ -182,6 +187,13 @@
     <p class="health-pipeline-note"><%= inventory[:with_selected_extraction] %>/<%= inventory[:total] %> saved records have a selected Statement refresh timestamp. Absence does not imply a Console failure; downstream publication and entity creation are unverified in this view.</p>
   <% end %>
 
+  <% if %w[event resource_list].include?(selected) && (provenance = assessment.dig(:acquisition_observation, selected == "event" ? :events : :resource_lists)) %>
+    <p class="health-pipeline-note" data-health-fetch-provenance>
+      <strong>Retained source evidence:</strong> <%= provenance[:saved_reported_source_timestamp_statements] %>/<%= provenance[:selected_statements] %> selected non-manual Statements have a saved primary document with a reported source timestamp.
+      <% if provenance[:latest_failed_extraction_statements].positive? %><%= provenance[:latest_failed_extraction_statements] %> have a recorded failed latest extraction attempt; <%= provenance[:latest_failed_with_saved_primary_statements] %> retain saved primary evidence.<% end %>
+      <% unless provenance[:complete_scope] %>Partial webpage scope.<% end %> Not a current origin availability check.
+    </p>
+  <% end %>
   <% if selected == "event" %>
     <% linked = consistency[:bilingual_current_identities_paired].to_i %>
     <% date_evidenced = consistency[:bilingual_identities_compared].to_i %>

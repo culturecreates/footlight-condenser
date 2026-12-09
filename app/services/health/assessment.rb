@@ -40,6 +40,7 @@ module Health
         pipeline: source_to_event_pipeline,
         measurements: measurements,
         transition_observation: @evidence.webpage ? nil : TransitionObservation.call(website: site, as_of: @evidence.as_of),
+        acquisition_observation: acquisition_observation,
         cohorts: { assessed_event_resources: @evidence.groups.size - @evidence.pending.size,
           current_resolved_events: current_resolved.size, confirmed_historical_resources: (@evidence.historical.keys - @evidence.pending.keys).size,
           confirmed_historical_candidate_pages: (@evidence.historical.keys & @evidence.pending.keys).size,
@@ -65,6 +66,10 @@ module Health
 
     private
 
+    def acquisition_observation
+      @acquisition_observation ||= AcquisitionObservation.call(evidence: @evidence)
+    end
+
     def site = @evidence.website
     def routes = Rails.application.routes.url_helpers
 
@@ -74,6 +79,12 @@ module Health
       return [] if @evidence.webpage
 
       issues = []
+      blocked = acquisition_observation.fetch(:blocked_fetches)
+      if blocked[:open_incidents].positive?
+        issues << operational_issue("recorded_blocked_fetches", 2, "caution",
+          "#{blocked[:open_incidents]} unresolved monitored fetch-block incidents; inspect recorded attempts and backend context. Current serving availability is not established.",
+          routes.monitoring_path(seedurl: site.seedurl))
+      end
       if site.exclude_past_events?
         readiness = EventLifecycle::Readiness.call(site)
         unless readiness[:ready]
