@@ -35,6 +35,19 @@ class StoredEventLifecycleJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "explicit resume never duplicates a reserved continuation" do
+    assert_enqueued_jobs 1, only: StoredEventLifecycleJob do
+      assert EventLifecycle::Delivery.enqueue!(@run)
+    end
+    reservation = @run.reload.job_id
+    @run.update!(status: "waiting", next_batch_at: Time.current + 120.seconds)
+    assert_no_enqueued_jobs do
+      assert EventLifecycle::Delivery.enqueue!(@run, resume: true)
+    end
+    assert_equal reservation, @run.reload.job_id
+    assert_equal "waiting", @run.status
+  end
+
   test "queue failure is visible and explicit resume recovers the same inputs" do
     original = @run.inputs.deep_dup
     StoredEventLifecycleJob.any_instance.stubs(:enqueue).raises(RuntimeError, "queue unavailable")
