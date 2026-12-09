@@ -38,7 +38,7 @@
       <div class="health-pipeline-branches">
         <div class="health-pipeline-branch health-traffic--<%= cohorts[:pending_identity_pages].to_i.positive? ? "caution" : "good" %>"><strong>Pending identity pages</strong><span><%= cohorts[:pending_identity_pages] || "Unverified" %></span></div>
         <div class="health-pipeline-branch health-pipeline-archived"><strong>Historical identities</strong><span><%= cohorts[:confirmed_historical_resources] || "Unverified" %></span></div>
-        <div class="health-pipeline-branch health-traffic--<%= cohorts[:temporally_unresolved_resources].to_i.positive? ? "caution" : "neutral" %>"><strong>Time unresolved</strong><span><%= cohorts[:temporally_unresolved_resources] || "Unverified" %></span><small>May overlap the current cohort</small></div>
+        <div class="health-pipeline-branch health-traffic--neutral"><strong>Time unresolved (not a defect)</strong><span><%= cohorts[:temporally_unresolved_resources] || "Unverified" %></span><small>May overlap the current cohort</small></div>
       </div>
       <% if consistency[:bilingual_current_identities_paired].to_i.positive? %>
         <p class="health-pipeline-note"><%= health_metric_hint(consistency[:bilingual_current_identities_paired], "Current resolved Event identities with EN and FR representations; this is not independent Date parity.") %> linked EN/FR identities · <%= health_metric_hint(consistency[:bilingual_identities_compared] || 0, "Bilingual identities having independently saved Dates on both representations; zero compared does not mean zero discrepancies.") %> independently Date-compared.</p>
@@ -60,11 +60,25 @@
       <% end %>
     </li>
   </ol>
-  <div class="health-pipeline-checks" aria-label="Independent existence, freshness and correctness checks">
-    <% [["▣", "Existence", signals[0]], ["◷", "Freshness", signals[2]], ["◇", "Required data", signals[1]]].each do |symbol, label, signal| %>
+  <% linked = consistency[:bilingual_current_identities_paired].to_i %>
+  <% date_evidenced = consistency[:bilingual_identities_compared].to_i %>
+  <% checks = [["▣", "Existence", signals[0]], ["◷", "Freshness", signals[2]], ["◇", "Required data", signals[1]]] %>
+  <% if linked.positive? %>
+    <% checks << ["⇄", "EN/FR Date consistency", { state: "neutral", detail: "#{date_evidenced}/#{linked} linked Event identities with independent Date evidence; matching Dates not certified" }] %>
+  <% end %>
+  <div class="health-pipeline-checks" aria-label="Independent existence, freshness, required data and Date consistency checks">
+    <% checks.each do |symbol, label, signal| %>
       <div class="health-pipeline-check health-traffic--<%= signal[:state] %>">
         <strong><span aria-hidden="true"><%= symbol %></span> <%= label %></strong>
         <span><%= health_metric_hint(health_state_label(signal[:state] == "good" ? "observed" : signal[:state] == "neutral" ? "unverified" : signal[:state]), signal[:detail]) %></span>
+        <% if label == "Freshness" %>
+          <% observed_at = assessment.dig(:dimensions, "coverage", :metrics, :inventory_observed_at) %>
+          <% threshold = assessment.dig(:dimensions, "freshness", :metrics, :freshness_target_seconds) %>
+          <% if observed_at.present? %>
+            <small>Configured inventory observed <time datetime="<%= observed_at %>"><%= observed_at.to_s.slice(0, 10) %></time><% if (age = health_observation_age_days(observed_at)) %> · <%= age %> days ago<% end %>.</small>
+          <% end %>
+          <% if threshold.to_f.positive? %><small>Selected Statement age threshold: <%= (threshold.to_f / 86_400.0).round(1) %> days.</small><% end %>
+        <% end %>
       </div>
     <% end %>
   </div>
