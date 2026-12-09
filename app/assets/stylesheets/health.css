@@ -35,3 +35,46 @@
 .health-traffic-item.health-traffic--caution strong::before { content: "! "; color: var(--operator-review, #bc7c20); }
 .health-traffic-item.health-traffic--danger strong::before { content: "! "; color: var(--operator-blocked, #be3645); }
 .health-traffic-item.health-traffic--neutral strong::before { content: "– "; color: var(--operator-muted, #7c858c); }
+
+
+/* Website Health perspectives and branching evidence map. No JavaScript needed. */
+.health-perspective-tabs { display: flex; flex-wrap: wrap; gap: .35rem; border-bottom: 1px solid var(--border-color, #8888); margin: 1rem 0; }
+.health-perspective-tab { display: inline-block; padding: .6rem .9rem; border: 1px solid transparent; border-radius: .35rem .35rem 0 0; text-decoration: none; }
+.health-perspective-tab.is-active { border-color: var(--border-color, #8888); border-bottom-color: transparent; font-weight: 700; }
+.health-perspective-tab:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.health-pipeline, .health-artsdata-report { max-width: 72rem; margin: 1rem 0; }
+.health-pipeline-note { font-size: .87rem; color: var(--operator-muted, inherit); }
+.health-pipeline-flow, .health-export-flow { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: 1.2rem; }
+.health-pipeline-stage, .health-export-stage { position: relative; border: 1px solid var(--border-color, #8888); border-inline-start: .3rem solid var(--operator-muted, #7c858c); border-radius: .45rem; padding: .8rem 1rem; min-width: 0; }
+.health-pipeline-stage:not(:last-child)::after, .health-export-stage:not(:last-child)::after {
+  content: "↓"; position: absolute; bottom: -1.18rem; left: 50%; transform: translateX(-50%); color: var(--operator-muted, #7c858c);
+}
+.health-pipeline-stage.health-traffic--good, .health-export-stage.health-traffic--good { border-inline-start-color: var(--operator-ready, #25845e); }
+.health-pipeline-stage.health-traffic--caution, .health-export-stage.health-traffic--caution { border-inline-start-color: var(--operator-review, #bc7c20); }
+.health-pipeline-stage.health-traffic--danger, .health-export-stage.health-traffic--danger { border-inline-start-color: var(--operator-blocked, #be3645); }
+.health-pipeline-stage-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .4rem 1rem; }
+.health-pipeline-stage-heading > strong { font-size: 1.05rem; }
+.health-pipeline-stage > p, .health-export-stage > p { font-size: .9rem; margin: .5rem 0; }
+.health-pipeline-branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .5rem; margin-top: .7rem; }
+.health-pipeline-branch { border: 1px solid var(--border-color, #8888); border-inline-start: .25rem solid var(--operator-muted, #7c858c); border-radius: .3rem; padding: .5rem .7rem; display: grid; gap: .15rem; }
+.health-pipeline-branch > span { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.health-pipeline-branch > small { font-size: .76rem; color: var(--operator-muted, inherit); }
+.health-pipeline-branch.health-traffic--good { border-inline-start-color: var(--operator-ready, #25845e); }
+.health-pipeline-branch.health-traffic--caution { border-inline-start-color: var(--operator-review, #bc7c20); }
+.health-pipeline-branch.health-traffic--danger { border-inline-start-color: var(--operator-blocked, #be3645); }
+.health-pipeline-archived { border-inline-start-color: var(--operator-muted, #7c858c); background: var(--operator-subtle, transparent); }
+.health-pipeline-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 1rem 0; }
+.health-pipeline-check { padding: .65rem .75rem; border: 1px solid var(--border-color, #8888); border-radius: .4rem; display: grid; gap: .2rem; border-inline-start: .3rem solid var(--operator-muted, #7c858c); }
+.health-pipeline-check.health-traffic--good { border-inline-start-color: var(--operator-ready, #25845e); }
+.health-pipeline-check.health-traffic--caution { border-inline-start-color: var(--operator-review, #bc7c20); }
+.health-pipeline-check.health-traffic--danger { border-inline-start-color: var(--operator-blocked, #be3645); }
+.health-pipeline-check > span { font-size: .9rem; }
+.health-existing-assessment { margin: 1rem 0; }
+.health-existing-assessment > summary { padding: .5rem 0; cursor: pointer; font-weight: 600; }
+.health-export-status { font-weight: 600; }
+.health-export-stage.health-traffic--danger .health-export-status { color: var(--operator-blocked, #be3645); }
+.health-export-stage.health-traffic--good .health-export-status { color: var(--operator-ready, #25845e); }
+.health-export-nodes code, .health-export-stage code { overflow-wrap: anywhere; }
+.health-export-nodes ul { max-height: 20rem; overflow: auto; }
+@media (max-width: 700px) { .health-pipeline-checks { grid-template-columns: 1fr; } }
