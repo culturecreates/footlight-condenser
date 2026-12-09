@@ -114,6 +114,26 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health .health-evidence-details:not([open]) [data-health-dimension]", count: 5
   end
 
+  test "Health summary and detail explain numeric evidence scopes on hover" do
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: list_class)
+    health_inventory([@page.url])
+
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-signal='existence'] .website-metric-hint[title*='eligible configured source URLs']", text: "1/1"
+    assert_select "#website-health [data-health-signal='validity'] .website-metric-hint[title*='current identity-resolved']", text: "1/1"
+    assert_select "#website-health .health-evidence .website-metric-hint[title*='pending']", minimum: 1
+    assert_select "#website-health [data-health-dimension='coverage'] .website-metric-hint[title*='ResourceList']", minimum: 1
+    assert_select "#website-health [data-health-dimension='correctness'] .website-metric-hint[title*='publisher certification']", count: 1
+
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#website-health [data-health-signal='validity'] .website-metric-hint[tabindex='0']", text: "1/1"
+    assert_select "#website-health .health-evidence .website-metric-hint[title*='Saved Event webpages examined']", minimum: 1
+  end
+
   test "confirmed RDF identity collision outranks missing ResourceList caution" do
     health_event(2, language: "fr", rdf_uri: @page.rdf_uri)
     report = Health::Assessment.call(website: @site)
