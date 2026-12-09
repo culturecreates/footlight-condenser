@@ -394,14 +394,22 @@ module Health
     end
 
     def next_diagnostic
-      # The highest-severity confirmed incident must outrank lower-priority
-      # incomplete requirements and optional inventory checks. Retain the
-      # existing consistency-first behavior for lower-severity findings.
-      critical = @findings.select { |item| %w[stop danger].include?(item[:sign]) }
-        .max_by { |item| [Risk::ORDER.fetch(item[:sign]), item[:priority].to_i] }
-      if critical && (link = critical[:links]&.first)
-        { label: link[:label], path: link[:path], reason: critical[:reason] }
-      elsif @findings.any? { |item| item[:dimension] == "consistency" } || @evidence.reconciliation_holds.any?
+      # Preserve the original domain-specific drill-downs: severity is a
+      # headline/triage signal, not permission to link arbitrary first examples.
+      # Integrity and reviewed pairing holds outrank collection diagnostics.
+      # A *confirmed failed collection* is the one severe operational failure
+      # that takes precedence over ordinary missing Event field remediation.
+      critical_collection = @findings.find do |item|
+        item[:dimension] == "reliability" && item[:sign] == "danger" &&
+          item[:code].in?(%w[latest_collection_failed latest_source_diagnostic_failed])
+      end
+      if @findings.any? { |item| item[:dimension] == "consistency" && item[:sign] == "stop" } ||
+          @evidence.reconciliation_holds.any?
+        { label: "Inspect pairing and identity evidence", path: routes.check_pairing_website_path(site),
+          reason: "Review recorded pairing or identity findings before optional checks." }
+      elsif critical_collection && (link = critical_collection[:links]&.first)
+        { label: link[:label], path: link[:path], reason: critical_collection[:reason] }
+      elsif @findings.any? { |item| item[:dimension] == "consistency" }
         { label: "Inspect pairing and identity evidence", path: routes.check_pairing_website_path(site),
           reason: "Review recorded pairing or identity findings before optional checks." }
       elsif @findings.any? { |item| item[:dimension] == "correctness" } ||
