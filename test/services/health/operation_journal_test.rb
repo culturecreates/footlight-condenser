@@ -48,6 +48,54 @@ class Health::OperationJournalTest < ActiveSupport::TestCase
     refute_includes rows.to_json, "private"
   end
 
+  test "combined filters find older failures before applying receipt limits" do
+    old = @site.resource_list_refresh_runs.create!(status: "failed", updated_at: 3.days.ago)
+    4.times { @site.resource_list_refresh_runs.create!(status: "imported", updated_at: 1.hour.ago) }
+    @site.rollout_events.create!(from_mode: "legacy", to_mode: "shadow")
+    filters = { category: "discovery", status: "attention", from: 3.days.ago.to_date.iso8601, to: 3.days.ago.to_date.iso8601 }
+    report = Health::OperationJournal.call(website: @site, limit: 1, filters: filters)
+    assert_equal [old.id], report[:entries].pluck(:receipt_id)
+    refute report[:truncated]
+    assert_empty report[:filter_errors]
+  end
+
+  test "state filtering respects incident state and recorded callback semantics" do
+    MonitoringIssue.create!(fingerprint: "open", seedurl: @site.seedurl, message: "blocked", first_seen_at: 2.days.ago, last_seen_at: 1.day.ago)
+    MonitoringIssue.create!(fingerprint: "resolved", seedurl: @site.seedurl, message: "blocked", first_seen_at: 2.days.ago,
+      last_seen_at: 1.day.ago, resolved_at: Time.current)
+    Message.create!(artifact: @site.seedurl, message: "Failed SHACL report")
+    report = Health::OperationJournal.call(website: @site, filters: { status: "attention" })
+    assert_equal ["open"], report[:entries].pluck(:status)
+    report = Health::OperationJournal.call(website: @site, filters: { category: "delivery", status: "recorded" })
+    assert_equal ["recorded"], report[:entries].pluck(:status)
+  end
+
+  test "sort and cursor traverse tied timestamps across producers in either direction" do
+    %w[failed imported failed].each { |state| @site.resource_list_refresh_runs.create!(status: state) }
+    @site.rollout_events.create!(from_mode: "legacy", to_mode: "shadow")
+    %w[at category status].product(%w[asc desc]).each do |sort, direction|
+      filters = { sort: sort, direction: direction }
+      expected = Health::OperationJournal.call(website: @site, filters: filters)[:entries]
+      first = Health::OperationJournal.call(website: @site, limit: 2, filters: filters)
+      second = Health::OperationJournal.call(website: @site, limit: 2, filters: filters.merge(before: first.fetch(:next_before)))
+      assert_equal expected, first[:entries] + second[:entries], "#{sort} #{direction}"
+      assert_nil second[:next_before]
+      assert_equal 4, expected.size
+      values = expected.pluck(sort.to_sym)
+      assert_equal(direction == "asc" ? values.sort : values.sort.reverse, values)
+    end
+  end
+
+  test "invalid filters do not silently broaden the scope" do
+    @site.resource_list_refresh_runs.create!(status: "failed")
+    [{ category: "invalid" }, { status: "invalid" }, { from: "2026-02-30" },
+      { from: "2026-12-02", to: "2026-12-01" }, { before: "bad" }, { category: ["discovery"] }].each do |filters|
+      report = Health::OperationJournal.call(website: @site, filters: filters)
+      assert_empty report[:entries]
+      assert report[:filter_errors].any?
+    end
+  end
+
   test "bounded merge retains most recent entries across categories with stable ordering" do
     3.times { |i| @site.resource_list_refresh_runs.create!(status: "failed", updated_at: (i + 1).hours.ago) }
     rollout = @site.rollout_events.create!(from_mode: "legacy", to_mode: "shadow")

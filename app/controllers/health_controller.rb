@@ -10,7 +10,10 @@ class HealthController < ApplicationController
     @selected_diagnostic = params[:run_id].present? ? runs.find(params[:run_id]) : @last_completed_diagnostic
     @diagnostic_comparable = @selected_diagnostic&.configuration_digest == @assessment[:configuration_digest]
     @health_tab = !@health_webpage && %w[artsdata journal].include?(params[:tab]) ? params[:tab] : "condenser"
-    @operation_journal = Health::OperationJournal.call(website: @health_website) if @health_tab == "journal"
+    if @health_tab == "journal"
+      filters = Health::JournalFilters::KEYS.index_with { |key| params[key] }
+      @operation_journal = Health::OperationJournal.call(website: @health_website, filters: filters)
+    end
     @artsdata_evidence = Health::ArtsdataExportEvidence.call(website: @health_website, assessment: @assessment) if @health_tab == "artsdata" && request.format.html?
     @type_inventory = Health::TypeInventory.call(website: @health_website, assessment: @assessment,
       selected: params[:type]) if @health_tab == "condenser" && !@health_webpage && request.format.html?

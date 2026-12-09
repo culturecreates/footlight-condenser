@@ -1,11 +1,47 @@
 <section id="health-operation-journal">
   <h2>Recent operations</h2>
   <p>Retained receipts, most recent first. Mutable receipts show their last recorded state, not every intermediate action. This is not a complete history.</p>
-  <% if journal[:entries].empty? %>
-    <p>No retained operation receipts in this scope.</p>
+  <% filters = journal.fetch(:filters) %>
+  <% navigation = filters.except(:before).merge(tab: "journal") %>
+  <section class="harmonized-table-toolbar">
+    <p class="cache-view-toggle"><strong>Layout:</strong>
+      <% %w[normal tight].each do |density| %>
+        <% if filters[:density] == density %><strong aria-current="true"><%= density.capitalize %></strong>
+        <% else %><%= link_to density.capitalize, website_health_path(website, **navigation.merge(density: density)) %><% end %>
+      <% end %>
+    </p>
+    <section class="cache-quick-filter-strip">
+      <%= link_to "Needs attention", website_health_path(website, **navigation.merge(status: "attention")), class: "cache-quick-filter" %>
+      <%= link_to "Clear filters", website_health_path(website, tab: "journal", density: filters[:density], sort: filters[:sort], direction: filters[:direction]), class: "cache-quick-filter" %>
+    </section>
+  </section>
+  <%= form_with url: website_health_path(website), method: :get, local: true, class: "harmonized-table-filters operator-filter-bar", id: "health-journal-filters" do %>
+    <% %i[tab sort direction density].each do |key| %><%= hidden_field_tag key, navigation[key] %><% end %>
+    <div>
+      <%= label_tag :category, "Operation" %>
+      <%= select_tag :category, options_for_select([["All operations", ""]] + Health::JournalFilters::TYPES.keys.map { |key| [key.humanize, key] }, filters[:category]) %>
+    </div>
+    <div>
+      <%= label_tag :status, "Recorded state" %>
+      <%= select_tag :status, options_for_select([["All states", ""], ["Needs attention", "attention"]] + (Health::JournalFilters::STATUSES - ["attention"]).sort.map { |key| [key.humanize, key] }, filters[:status]) %>
+    </div>
+    <div><%= label_tag :from, "From" %><%= date_field_tag :from, filters[:from] %></div>
+    <div><%= label_tag :to, "To" %><%= date_field_tag :to, filters[:to] %></div>
+    <%= submit_tag "Apply filters", name: nil, class: "operator-editor__button operator-editor__button--small" %>
+  <% end %>
+  <% if journal[:filter_errors].any? %>
+    <p role="alert"><%= journal[:filter_errors].join(" ") %></p>
+  <% elsif journal[:entries].empty? %>
+    <%= render "shared/tables/empty_state", message: "No matching retained operation receipts." %>
   <% else %>
-    <table class="table table-sm">
-      <thead><tr><th>Recorded time</th><th>Operation</th><th>Outcome / state</th><th>Details</th></tr></thead>
+    <div class="operator-table-scroll" tabindex="0" role="region" aria-label="Operation journal">
+    <table class="cache-table <%= 'cache-table-compact' if filters[:density] == 'tight' %>">
+      <thead><tr>
+        <% [["at", "Recorded time"], ["category", "Operation"], ["status", "Outcome / state"]].each do |column, label| %>
+          <th scope="col" aria-sort="<%= filters[:sort] == column ? (filters[:direction] == "asc" ? "ascending" : "descending") : "none" %>"><%= harmonized_sortable_header(column, label, filters: navigation, current_sort: filters[:sort], current_direction: filters[:direction]) %></th>
+        <% end %>
+        <th scope="col">Details</th>
+      </tr></thead>
       <tbody>
         <% journal[:entries].each do |entry| %>
           <tr data-journal-receipt="<%= entry[:receipt_type] %>" data-receipt-id="<%= entry[:receipt_id] %>">
@@ -26,6 +62,10 @@
         <% end %>
       </tbody>
     </table>
-    <% if journal[:truncated] %><p>Showing the latest <%= journal[:limit] %> retained receipts. Older records are not included in this view.</p><% end %>
+    </div>
+    <p><%= journal[:entries].size %> matching receipts shown.
+      <% if journal[:next_before] %><%= link_to "Next matching receipts", website_health_path(website, **navigation.merge(before: journal[:next_before])) %>.<% end %>
+      <% if filters[:before] %><%= link_to "First page", website_health_path(website, **navigation) %>.<% end %>
+    </p>
   <% end %>
 </section>

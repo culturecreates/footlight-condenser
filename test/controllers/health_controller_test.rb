@@ -101,6 +101,23 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "journal uses harmonized filters sortable headers and compact table styling" do
+    failed = @site.resource_list_refresh_runs.create!(status: "failed")
+    @site.resource_list_refresh_runs.create!(status: "imported")
+    filters = { tab: "journal", category: "discovery", status: "attention", from: Time.zone.today.iso8601, density: "tight", sort: "status", direction: "asc" }
+    get website_health_path(@site, **filters)
+    assert_response :success
+    assert_select "#health-journal-filters select[name='category'] option[selected][value='discovery']"
+    assert_select "#health-journal-filters select[name='status'] option[selected][value='attention']"
+    assert_select "#health-operation-journal table.cache-table.cache-table-compact tbody tr", count: 1
+    assert_select "#health-operation-journal th[aria-sort='ascending'] a.is-active-sort"
+    get website_health_path(@site, **filters, format: :json)
+    assert_equal [failed.id], response.parsed_body.dig("operation_journal", "entries").pluck("receipt_id")
+    get website_health_path(@site, tab: "journal", from: "bad")
+    assert_response :success
+    assert_select "#health-operation-journal [role='alert']", text: /Invalid from date/
+  end
+
   test "site and Event entry points expose the same five definitions with explicit scopes" do
     get website_path(@site)
     assert_response :success

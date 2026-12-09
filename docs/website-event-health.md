@@ -711,5 +711,18 @@ The Journal controller test exposed an ERB compilation error: output emitted
 between Ruby's case expression and first when clause is syntactically invalid.
 Use if/elsif branches for receipt navigation. The four service tests and other
 focused tests did not report failures. No service behavior or schema change.
-The existing controller regression must pass on rerun before claiming Journal
-validation; full regression and browser acceptance remain pending.
+Operator rerun at `53b7ebb75a3632c883c31151262a29cfa26aad95`: 114 tests / 626 assertions / 0 failures / 0 errors / 0 skips, 8.684761s. Journal focused validation passed; full regression and browser acceptance remain pending.
+
+### Journal table conventions
+
+Use the existing harmonized sortable-header helper, cache-table / cache-table-compact,
+operator filter bar, quick-filter strip, layout toggle and shared empty state.
+Website scope is fixed. Filter by operation category, recorded state (including a
+Needs attention shortcut for known adverse receipt states), and inclusive local
+calendar dates. Callback receipts are still recorded observations, not a derived
+success/failure verdict. Sort recorded time, operation or state in either direction;
+apply predicates and order before bounded producer queries, then merge by the
+same order and use a cursor across pages. Sort/filter changes reset the cursor;
+normal/tight density is a URL parameter. Mutable receipts can move between pages
+when operations update them; this is not a frozen historical snapshot. No schema
+change. Five new focused tests pending execution and visual density validation.

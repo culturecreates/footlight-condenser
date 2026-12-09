@@ -6,28 +6,71 @@ module Health
     DEFAULT_LIMIT = 50
     MAX_LIMIT = 100
 
-    def self.call(website:, limit: DEFAULT_LIMIT)
+    def self.call(website:, limit: DEFAULT_LIMIT, filters: {})
       raise ArgumentError, "Invalid journal limit" unless limit.is_a?(Integer) && limit.between?(1, MAX_LIMIT)
 
-      new(website, limit).call
+      new(website, limit, JournalFilters.new(filters)).call
     end
 
-    def initialize(website, limit)
-      @website, @limit = website, limit
+    def initialize(website, limit, filters)
+      @website, @limit, @filters = website, limit, filters
     end
 
     def call
-      rows = discovery + refresh_cycles + lifecycle + transitions + diagnostics + rollout + incidents + delivery + baseline
-      sorted = rows.sort_by { |row| [row.fetch(:at), row.fetch(:receipt_type), row.fetch(:receipt_id)] }.reverse
-      { basis: "retained_operation_receipts", complete_history: false, truncated: sorted.size > @limit,
-        limit: @limit, entries: sorted.first(@limit).map { |row| row.merge(at: row.fetch(:at).iso8601(6)) } }
+      rows = @filters.valid? ? discovery + refresh_cycles + lifecycle + transitions + diagnostics + rollout + incidents + delivery + baseline : []
+      sorted = rows.sort_by { |row| @filters.sort_key(row) }
+      sorted.reverse! if @filters.descending?
+      page = sorted.first(@limit)
+      more = sorted.size > @limit
+      { basis: "retained_operation_receipts", complete_history: false, truncated: more,
+        limit: @limit, filters: @filters.values, filter_errors: @filters.errors,
+        next_before: more ? @filters.cursor_for(page.last) : nil,
+        entries: page.map { |row| row.merge(at: row.fetch(:at).iso8601(6)) } }
     end
 
     private
 
-    def recent(scope, clock, *columns)
-      scope.order(Arel.sql("#{clock} DESC, id DESC")).limit(@limit + 1)
-        .pluck(:id, Arel.sql(clock), *columns)
+    # Filter and order each source before its limit; merge using the same
+    # deterministic order. Only internal expressions enter SQL; values bind.
+    def recent(scope, clock, *columns, category:, state_column: "status", fixed_state: nil)
+      return [] unless @filters.category?(category)
+
+      if (states = @filters.statuses)
+        if fixed_state
+          return [] unless states.include?(fixed_state)
+        else
+          scope = scope.where("(#{state_column}) IN (?)", states)
+        end
+      end
+      scope = scope.where("#{clock} >= ?", @filters.from_time) if @filters.from_time
+      scope = scope.where("#{clock} < ?", @filters.until_time) if @filters.until_time
+      status_sort = @filters.sort == "status" && !fixed_state
+      status_expr = "(#{state_column}) COLLATE \"C\""
+      if (cursor = @filters.cursor)
+        primary, stamp, type, id = cursor
+        constant = @filters.sort == "category" ? category : (@filters.sort == "status" ? fixed_state : nil)
+        comparison = constant && (constant <=> primary)
+        if comparison && comparison != 0
+          return [] unless @filters.descending? ? comparison.negative? : comparison.positive?
+        else
+          op = @filters.descending? ? "<" : ">"
+          type_comparison = JournalFilters::TYPES.fetch(category) <=> type
+          inclusive = @filters.descending? ? type_comparison.negative? : type_comparison.positive?
+          tail_sql, tail_args = if type_comparison.zero?
+            ["(#{clock} #{op} ? OR (#{clock} = ? AND id #{op} ?))", [stamp, stamp, id]]
+          else
+            ["#{clock} #{op}#{'=' if inclusive} ?", [stamp]]
+          end
+          scope = if status_sort
+            scope.where("(#{status_expr} #{op} ?) OR (#{status_expr} = ? AND (#{tail_sql}))", primary, primary, *tail_args)
+          else
+            scope.where(tail_sql, *tail_args)
+          end
+        end
+      end
+      direction = @filters.direction.upcase
+      order = [("#{status_expr} #{direction}" if status_sort), "#{clock} #{direction}", "id #{direction}"].compact.join(", ")
+      scope.order(Arel.sql(order)).limit(@limit + 1).pluck(:id, Arel.sql(clock), *columns)
     end
 
     def entry(type, id, at, category, status, timestamp_basis, details = {})
@@ -41,40 +84,40 @@ module Health
 
     def discovery
       recent(@website.resource_list_refresh_runs, "updated_at", :status, array_count("created_webpage_ids"),
-        array_count("acquired_webpage_ids"), array_count("excluded_urls")).map do |id, at, status, created, acquired, excluded|
+        array_count("acquired_webpage_ids"), array_count("excluded_urls"), category: "discovery").map do |id, at, status, created, acquired, excluded|
         entry("ResourceListRefreshRun", id, at, "discovery", status, "receipt_updated_at",
           { created_page_entries: created, acquired_page_entries: acquired, excluded_url_entries: excluded })
       end
     end
 
     def refresh_cycles
-      recent(@website.refresh_cycles, "updated_at", :status).map do |id, at, status|
+      recent(@website.refresh_cycles, "updated_at", :status, category: "refresh").map do |id, at, status|
         entry("Distillator::RefreshCycle", id, at, "refresh", status, "receipt_updated_at")
       end
     end
 
     def lifecycle
-      recent(@website.event_lifecycle_runs, "updated_at", :status, :kind, :mode).map do |id, at, status, kind, mode|
+      recent(@website.event_lifecycle_runs, "updated_at", :status, :kind, :mode, category: "lifecycle").map do |id, at, status, kind, mode|
         entry("EventLifecycleRun", id, at, "lifecycle", status, "receipt_updated_at", { kind: kind, mode: mode })
       end
     end
 
     def transitions
       recent(@website.transition_runs, "updated_at", :status,
-        Arel.sql("check_options ->> 'include_retired'")).map do |id, at, status, retired|
+        Arel.sql("check_options ->> 'include_retired'"), category: "transition_diagnostic").map do |id, at, status, retired|
         entry("Distillator::TransitionRun", id, at, "transition_diagnostic", status, "receipt_updated_at",
           { historical_audit: retired == "true" })
       end
     end
 
     def diagnostics
-      recent(HealthDiagnosticRun.for_scope(@website), "updated_at", :status).map do |id, at, status|
+      recent(HealthDiagnosticRun.for_scope(@website), "updated_at", :status, category: "saved_diagnostic").map do |id, at, status|
         entry("HealthDiagnosticRun", id, at, "saved_diagnostic", status, "receipt_updated_at")
       end
     end
 
     def rollout
-      recent(@website.rollout_events, "created_at", :from_mode, :to_mode).map do |id, at, from, to|
+      recent(@website.rollout_events, "created_at", :from_mode, :to_mode, category: "rollout", fixed_state: "recorded").map do |id, at, from, to|
         entry("Distillator::RolloutEvent", id, at, "rollout", "recorded", "recorded_at",
           { from_mode: from, to_mode: to })
       end
@@ -82,7 +125,8 @@ module Health
 
     def incidents
       scope = MonitoringIssue.where(seedurl: @website.seedurl)
-      recent(scope, "GREATEST(last_seen_at, resolved_at)", :kind, :occurrences, :first_seen_at, :last_seen_at, :resolved_at)
+      recent(scope, "GREATEST(last_seen_at, resolved_at)", :kind, :occurrences, :first_seen_at, :last_seen_at, :resolved_at,
+        category: "incident", state_column: "CASE WHEN resolved_at IS NULL THEN 'open' ELSE 'resolved' END")
         .map do |id, at, kind, occurrences, first, last, resolved|
         entry("MonitoringIssue", id, at, "incident", resolved ? "resolved" : "open", "last_observation_or_resolution",
           { kind: kind, occurrences: occurrences, first_seen_at: first.iso8601(6),
@@ -104,13 +148,13 @@ module Health
         END
       SQL
       scope = Message.where(artifact: @website.seedurl).where("(#{kind}) IS NOT NULL")
-      recent(scope, "created_at", Arel.sql(kind)).map do |id, at, stage|
+      recent(scope, "created_at", Arel.sql(kind), category: "delivery", fixed_state: "recorded").map do |id, at, stage|
         entry("Message", id, at, "delivery", "recorded", "recorded_at", { stage: stage })
       end
     end
 
     def baseline
-      recent(HealthBaseline.where(website_id: @website.id), "completed_at", :captured_at).map do |id, at, captured|
+      recent(HealthBaseline.where(website_id: @website.id), "completed_at", :captured_at, category: "baseline", fixed_state: "initial_observed").map do |id, at, captured|
         entry("HealthBaseline", id, at, "baseline", "initial_observed", "capture_completed_at",
           { captured_at: captured.iso8601(6), verified_healthy: false })
       end
