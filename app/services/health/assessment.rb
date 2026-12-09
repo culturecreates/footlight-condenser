@@ -1,3 +1,5 @@
+require "set"
+
 module Health
   class Assessment
     VERSION = 1
@@ -34,6 +36,7 @@ module Health
       { schema_version: VERSION, scope: @evidence.webpage ? "event" : "website", website_id: site.id,
         webpage_id: @evidence.webpage&.id, as_of: @evidence.as_of.iso8601(6), basis: "saved_evidence",
         configuration_digest: @evidence.configuration_digest, dimensions: @dimensions,
+        pipeline: source_to_event_pipeline,
         cohorts: { assessed_event_resources: @evidence.groups.size - @evidence.pending.size,
           current_resolved_events: current_resolved.size, confirmed_historical_resources: (@evidence.historical.keys - @evidence.pending.keys).size,
           confirmed_historical_candidate_pages: (@evidence.historical.keys & @evidence.pending.keys).size,
@@ -157,6 +160,54 @@ module Health
 
     def operational_issue(code, priority, state, summary, path)
       { code: code, priority: priority, state: state, summary: summary, path: path }
+    end
+
+    # A real provenance cohort: only source URLs from the same verified,
+    # comparable ResourceList snapshot can enter the main flow. Other saved
+    # Event pages remain context, never a synthetic increase in this funnel.
+    # RDF identities are grouped (not "lost") when language pages converge.
+    def source_to_event_pipeline
+      inventory = @evidence.inventory
+      verified = inventory && inventory[:source_verified] && inventory[:comparable]
+      unless verified && @evidence.complete_sample?
+        reason = if !verified
+          "No verified, comparable configured ResourceList capture; a source-to-Event funnel cannot be inferred from saved Events."
+        else
+          "Only #{@evidence.pages.size} of #{@evidence.total_pages} saved Event webpages were sampled; complete identity reconciliation is unverified."
+        end
+        return { verified: false, reason: reason, inspected_pages: @evidence.pages.size,
+          total_saved_event_pages: @evidence.total_pages }
+      end
+
+      eligible_urls = @evidence.expected_urls.to_set
+      acquired_urls = @evidence.acquired_expected_urls.to_set
+      captured_pages = @evidence.pages.select { |page| eligible_urls.include?(page.url) }
+      captured_ids = captured_pages.map(&:id).to_set
+      identities = @evidence.groups.select { |_key, members| members.any? { |page| captured_ids.include?(page.id) } }
+      pending_keys = identities.keys.select { |key| @evidence.pending.key?(key) }
+      resolved_keys = identities.keys - pending_keys
+      current_keys = resolved_keys.select { |key| @evidence.current.key?(key) }
+      historical_keys = resolved_keys.select { |key| @evidence.historical.key?(key) }
+      unresolved_only_keys = resolved_keys - current_keys - historical_keys
+      ready = current_keys.count { |key| @evidence.issues_for(@evidence.groups.fetch(key)).empty? }
+      outside_pages = @evidence.pages.reject { |page| eligible_urls.include?(page.url) }
+      outside_keys = @evidence.groups.keys - identities.keys
+
+      { verified: true, snapshot_at: inventory[:observed_at],
+        source_urls: inventory[:urls].size, eligible_urls: eligible_urls.size,
+        confirmed_past_excluded_urls: inventory[:urls].size - eligible_urls.size,
+        acquired_urls: acquired_urls.size, missing_urls: (eligible_urls - acquired_urls).size,
+        acquired_pages: captured_pages.size,
+        pending_identity_pages: captured_pages.count(&:resource_list_identity_pending?),
+        identified_events: resolved_keys.size,
+        current_events: current_keys.size, historical_events: historical_keys.size,
+        unresolved_only_events: unresolved_only_keys.size,
+        current_with_unresolved_time: (current_keys & @evidence.unresolved.keys).size,
+        requirements_met: ready, requirements_missing: current_keys.size - ready,
+        pages_without_extraction: @dimensions.dig("coverage", :metrics, :acquired_without_saved_extraction),
+        other_saved_event_pages: outside_pages.size,
+        other_saved_event_identities: outside_keys.size,
+        other_temporally_unresolved_identities: (outside_keys & @evidence.unresolved.keys).size }
     end
 
     def current_pending = @evidence.pending.slice(*@evidence.current.keys)
