@@ -379,12 +379,14 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal 14, flow[:active_event_pages]
     assert_equal 2, flow[:archived_event_pages]
     assert_equal 14, flow[:active_with_selected_extraction]
-    assert_equal 7, flow[:active_identity_groups]
+    assert_equal 8, flow[:identity_groups] # 7 current bilingual identities + 1 unresolved archived identity
     assert_equal 7, flow[:current_resolved_events]
     assert_equal 14, flow[:source_expected_urls]
     assert_equal 14, flow[:source_acquired_urls]
     assert_equal 1, report.dig(:cohorts, :temporally_unresolved_resources)
-    assert_equal 0, flow[:identity_pending_pages]
+    assert_equal 0, flow[:pending_identity_pages]
+    assert_equal 7, flow[:current_requirements_met]
+    assert_equal 1, flow[:unresolved_only_identity_groups]
   end
 
 end
