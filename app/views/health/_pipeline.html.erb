@@ -139,8 +139,8 @@
           <% if label == "Freshness" %>
             <% observed_at = assessment.dig(:dimensions, "coverage", :metrics, :inventory_observed_at) %>
             <% threshold = assessment.dig(:dimensions, "freshness", :metrics, :freshness_target_seconds) %>
-            <% if observed_at.present? %><small>Configured capture observed <time datetime="<%= observed_at %>"><%= observed_at.to_s.slice(0, 10) %></time><% if (age = health_observation_age_days(observed_at)) %> · <%= age %> days ago<% end %>.</small><% end %>
-            <% if threshold.to_f.positive? %><small>Selected Statement-age threshold: <%= (threshold.to_f / 86_400.0).round(1) %> days.</small><% end %>
+            <% if observed_at.present? %><small>Configured inventory observed <time datetime="<%= observed_at %>"><%= observed_at.to_s.slice(0, 10) %></time><% if (age = health_observation_age_days(observed_at)) %> · <%= age %> days ago<% end %>.</small><% end %>
+            <% if threshold.to_f.positive? %><small>Selected Statement age threshold: <%= (threshold.to_f / 86_400.0).round(1) %> days.</small><% end %>
           <% end %>
         </div>
       <% end %>
