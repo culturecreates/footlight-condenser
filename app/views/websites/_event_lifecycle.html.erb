@@ -21,8 +21,17 @@
       <p><%= run.mode == "dry_run" ? "Proposed exclusions" : "Confirmed past" %>: <%= run.counts["excluded"].to_i %> · Retained: <%= run.counts["retained"].to_i %> · Held: <%= run.counts["held"].to_i %> · Unavailable: <%= run.counts["unavailable"].to_i %> · Changes applied: <%= run.counts["applied"].to_i %> · Reopened: <%= run.counts["reopened"].to_i %>.</p>
       <% if run.next_batch_at %><p>Next batch eligible: <%= l(run.next_batch_at.in_time_zone, format: :short) %>.</p><% end %>
       <% if run.error_code.present? %><p role="alert">Operation issue: <%= run.error_code %>.</p><% end %>
-      <% unless run.finished? %>
+      <% if run.status == "enqueue_failed" || (run.status.in?(%w[queued waiting]) && run.job_id.blank?) %>
+        <p>Automatic delivery needs attention; resume from the recorded progress.</p>
         <%= button_to "Resume saved-page operation", resume_event_lifecycle_website_path(website), method: :post, params: { run_id: run.id } %>
+      <% elsif run.status == "queued" %>
+        <p>Queued for automatic processing; no action needed.</p>
+      <% elsif run.status == "running" %>
+        <p>Processing automatically; no action needed.</p>
+      <% elsif run.status == "waiting" %>
+        <p>Next batch scheduled automatically; no action needed.</p>
+      <% elsif run.status.in?(%w[no_progress batch_limit failed stale]) %>
+        <p>Operation stopped. Review the status and decisions before starting another run.</p>
       <% end %>
       <p><%= link_to "Download decisions (CSV)", event_lifecycle_report_website_path(website, run_id: run.id, format: :csv) %> · <%= link_to "Full private evidence (JSON)", event_lifecycle_report_website_path(website, run_id: run.id, format: :json) %></p>
     <% else %>
