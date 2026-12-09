@@ -14,7 +14,9 @@ module EventLifecycle
       job = nil
       run.with_lock(requires_new: true) do
         return false if run.finished?
-        return true if run.job_id.present? && !resume
+        # A reserved delivery is already queued or executing. Resume must not
+        # publish a duplicate; failed delivery clears its token for recovery.
+        return true if run.job_id.present?
         previous = pending_task(run) if resume
         job = previous ? ActiveJob::Base.deserialize(previous.job_payload) : StoredEventLifecycleJob.new(run.id, run.batch + 1)
         job.refresh_cycle_id = run.inputs["refresh_cycle_id"]
