@@ -101,6 +101,25 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "discovery comparison is an explicit scoped journal drill-down" do
+    first = health_inventory([@page.url])
+    last = health_inventory([])
+    assert_no_enqueued_jobs do
+      get website_health_path(@site, tab: "journal")
+      assert_response :success
+      assert_select "#health-operation-journal a", text: "Compare with previous run", count: 2
+      get website_health_path(@site, tab: "journal", compare_discovery: last.id, density: "tight")
+      assert_response :success
+      assert_select "#health-discovery-comparison table.cache-table-compact"
+      assert_select "#health-discovery-comparison", text: /Membership differences unverified/
+      get website_health_path(@site, tab: "journal", compare_discovery: last.id, format: :json)
+      assert_equal first.id, response.parsed_body.dig("discovery_comparison", "before", "run_id")
+      assert_equal 0, response.parsed_body.dig("discovery_comparison", "after", "captured_candidate_entries")
+      get webpage_health_path(@page, tab: "journal", compare_discovery: last.id, format: :json)
+      assert_nil response.parsed_body["discovery_comparison"]
+    end
+  end
+
   test "journal uses harmonized filters sortable headers and compact table styling" do
     failed = @site.resource_list_refresh_runs.create!(status: "failed")
     @site.resource_list_refresh_runs.create!(status: "imported")

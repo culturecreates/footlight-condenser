@@ -22,6 +22,7 @@
   </p>
 <% end %>
 <% if @health_tab == "journal" && !@health_webpage %>
+  <% if @discovery_comparison %><%= render "discovery_comparison", comparison: @discovery_comparison, website: @health_website, filters: @operation_journal[:filters] %><% end %>
   <%= render "operation_journal", journal: @operation_journal, website: @health_website %>
 <% elsif @health_tab == "artsdata" && !@health_webpage %>
   <%= render "artsdata_validation", report: @artsdata_evidence, website: @health_website %>

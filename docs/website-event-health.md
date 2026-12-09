@@ -1059,3 +1059,28 @@ in-flight/late callback, local extraction failure while suspended, and resumed
 without/with new delivery evidence. Test prominent status and retained historical
 stage semantics in HTML and JSON. No runtime or schema change here; include
 these requirements in the separate export-suspension PR.
+
+### H3 — read-only adjacent discovery comparison
+
+An explicit Journal drill-down compares the selected ordinary ResourceList
+refresh receipt to the immediately preceding retained receipt by creation ID,
+not last successful capture, current webpage inventory, diagnostic or QA run
+from another website. Validate existing snapshot digests; compare candidate
+membership as distinct (language, discovered URL) pairs only for complete or
+complete-empty captures with the same recorded list IDs, owners and languages.
+Observed differences: counts, net, newly/no longer observed, retained pairs
+and changed proposed identities. No claims of publisher deletions, cancellations,
+actual RDF identity reassignment, or causality. Capture counts remain separate
+from comparable membership. Incomplete, unavailable, oversized, incompatible
+or malformed evidence yields explicit unverified comparison, not zero delta.
+Compare valid prepared Source manifests by list/owner/role independently of
+capture success; report changed field names, Source IDs and counts without
+copying programs, URLs or manifest payloads. No extra fetching, write, new
+schema or automatic journal calculation. Bounded two receipt loads only on
+explicit drill-down; normal Journal retains scalar projection. Tight density
+and filters preserved. Older snapshots without manifests may support membership
+comparison but not prepared Source comparison. Same list scope does not prove
+unchanged publisher documents or identical traversal configuration. Full causal
+replay, durable significant-change summaries and ordinary Event attribution
+remain pending. Eight new tests await local validation. Export suspension is
+separate proposed operational PR; no publication changes in this tranche.

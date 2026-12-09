@@ -65,7 +65,8 @@
                 <div><%= configuration[:kind].humanize %>:
                   <%= link_to configuration[:digest].first(12), website_health_path(website, **navigation.except(:category, :status).merge(configuration: reference)), title: "Find receipts with this recorded fingerprint: #{reference}" %></div>
               <% end %>
-              <% if entry[:category] == "transition_diagnostic" %><%= link_to "Comparison", distillator_shadow_report_site_path(website, run_id: entry[:receipt_id]) %>
+              <% if entry[:category] == "discovery" && entry[:details][:capture_state].present? %><%= link_to "Compare with previous run", website_health_path(website, **filters.merge(tab: "journal", compare_discovery: entry[:receipt_id])) %>
+              <% elsif entry[:category] == "transition_diagnostic" %><%= link_to "Comparison", distillator_shadow_report_site_path(website, run_id: entry[:receipt_id]) %>
               <% elsif entry[:category] == "saved_diagnostic" %><%= link_to "Diagnostic", website_health_path(website, run_id: entry[:receipt_id]) %>
               <% elsif entry[:category] == "incident" %><%= link_to "Monitoring", monitoring_path(seedurl: website.seedurl, status: "all") %>
               <% elsif entry[:category] == "delivery" %><%= link_to "Artsdata evidence", website_health_path(website, tab: "artsdata") %> (latest attempt)

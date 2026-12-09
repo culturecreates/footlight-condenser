@@ -13,6 +13,9 @@ class HealthController < ApplicationController
     if @health_tab == "journal"
       filters = Health::JournalFilters::KEYS.index_with { |key| params[key] }
       @operation_journal = Health::OperationJournal.call(website: @health_website, filters: filters)
+      if params[:compare_discovery].present?
+        @discovery_comparison = Health::DiscoveryComparison.call(website: @health_website, run_id: params[:compare_discovery])
+      end
     end
     @artsdata_evidence = Health::ArtsdataExportEvidence.call(website: @health_website, assessment: @assessment) if @health_tab == "artsdata" && request.format.html?
     @type_inventory = Health::TypeInventory.call(website: @health_website, assessment: @assessment,
@@ -21,7 +24,7 @@ class HealthController < ApplicationController
       format.html
       format.json { render json: { assessment: @assessment, latest_diagnostic: receipt(@latest_diagnostic),
         last_completed_diagnostic: receipt(@last_completed_diagnostic), selected_diagnostic: receipt(@selected_diagnostic),
-        initial_baseline: baseline_receipt, operation_journal: @operation_journal } }
+        initial_baseline: baseline_receipt, operation_journal: @operation_journal, discovery_comparison: @discovery_comparison } }
     end
   end
 
