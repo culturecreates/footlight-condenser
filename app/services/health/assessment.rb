@@ -187,8 +187,11 @@ module Health
       groups = extracted_pages.group_by do |page|
         page.resource_list_identity_pending? ? "pending:#{page.id}" : ResourceLists::ReviewedImportManifest.identity(page.rdf_uri)
       end
-      resolved_keys = groups.keys - @evidence.pending.keys
+      pending_keys = groups.keys & @evidence.pending.keys
+      resolved_keys = groups.keys - pending_keys
       current_keys = resolved_keys & @evidence.current.keys
+      historical_keys = (resolved_keys - current_keys) & @evidence.historical.keys
+      unresolved_keys = resolved_keys - current_keys - historical_keys
       no_current_keys = groups.keys - current_keys
       current_ready = current_keys.count { |key| @evidence.issues_for(@evidence.groups.fetch(key)).empty? }
       expected = @dimensions.dig("coverage", :metrics, :expected_source_urls)
@@ -198,6 +201,8 @@ module Health
         active_event_pages: active_pages.size, archived_event_pages: archived_pages.size,
         active_with_selected_extraction: extracted.size, active_without_selected_extraction: active_pages.size - extracted.size,
         active_identity_groups: groups.size, identity_pending_pages: extracted_pages.count(&:resource_list_identity_pending?),
+        pending_identity_groups: pending_keys.size, active_historical_identity_groups: historical_keys.size,
+        active_unresolved_only_identity_groups: unresolved_keys.size,
         resolved_active_identities: resolved_keys.size, current_resolved_events: current_keys.size,
         active_other_identity_groups: no_current_keys.size,
         current_requirements_met: current_ready, current_requirements_missing: current_keys.size - current_ready,
