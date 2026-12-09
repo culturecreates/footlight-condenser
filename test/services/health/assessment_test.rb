@@ -358,4 +358,33 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal "observed", scoped.dig(:dimensions, "consistency", :state)
   end
 
+
+  test "Event funnel explains fourteen active bilingual webpages and two archived pages without adding ResourceList URL counts" do
+    urls = []
+    7.times do |n|
+      fr = health_event(n + 1, language: "fr")
+      en = health_event(n + 1, language: "en", rdf_uri: fr.rdf_uri)
+      urls.concat([fr.url, en.url])
+    end
+    2.times do |n|
+      page = @site.webpages.create!(url: "https://example.org/fr/past-#{n}",
+        language: "fr", rdf_uri: "footlight:archive-event", rdfs_class: @event_class)
+      page.update_columns(archive_date: 1.day.ago)
+    end
+    health_inventory(urls)
+    report = assess
+    flow = report.fetch(:pipeline)
+    assert flow[:verified]
+    assert_equal 16, flow[:total_saved_event_pages]
+    assert_equal 14, flow[:active_event_pages]
+    assert_equal 2, flow[:archived_event_pages]
+    assert_equal 14, flow[:active_with_selected_extraction]
+    assert_equal 7, flow[:active_identity_groups]
+    assert_equal 7, flow[:current_resolved_events]
+    assert_equal 14, flow[:source_expected_urls]
+    assert_equal 14, flow[:source_acquired_urls]
+    assert_equal 1, report.dig(:cohorts, :temporally_unresolved_resources)
+    assert_equal 0, flow[:identity_pending_pages]
+  end
+
 end
