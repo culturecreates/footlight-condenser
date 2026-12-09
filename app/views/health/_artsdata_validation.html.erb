@@ -7,11 +7,21 @@
       <p>Artsdata validation and delivery are unverified. Absence of messages is not a failed export.</p>
     </div>
   <% else %>
-    <div class="health-export-stage health-traffic--<%= report[:status] == "good" ? "good" : report[:status] == "danger" ? "danger" : report[:status] == "caution" ? "caution" : "neutral" %>">
-      <strong>Latest recorded export attempt · <%= report[:registered_at] %></strong>
+    <div class="health-export-stage health-traffic--<%= report[:evidence_relation] == "predates_inventory" ? "neutral" : report[:status] == "good" ? "good" : report[:status] == "danger" ? "danger" : report[:status] == "caution" ? "caution" : "neutral" %>">
+      <strong>Latest recorded dataset registration · <%= report[:registered_at] %></strong>
       <p><span class="health-pipeline-label">DataID:</span> <code><%= report[:data_id] %></code>
         · <%= link_to "Registration message", message_path(report[:registration_message_id]) %></p>
       <% if report[:truncated] %><p class="health-hazard">Only the first 200 messages after dataset registration were inspected. Later outcomes may be missing; do not treat this as a completed validation.</p><% end %>
+    </div>
+    <div class="health-export-currency health-traffic--neutral" data-export-currency="<%= report[:evidence_relation] %>">
+      <strong>Validation of current Condenser evidence · Unverified</strong>
+      <% if report[:evidence_relation] == "predates_inventory" %>
+        <p>The latest recorded export result (<time datetime="<%= report[:last_stage_at].iso8601 %>"><%= report[:last_stage_at] %></time>) predates the verified configured ResourceList capture
+          (<time datetime="<%= report[:inventory_observed_at].iso8601 %>"><%= report[:inventory_observed_at] %></time>).
+          The stage results below describe the earlier exported dataset, not validated current saved data.</p>
+      <% else %>
+        <p>No recorded dataset-to-current-snapshot identity is available. The stage results below describe a specific registered dataset and cannot certify current saved data.</p>
+      <% end %>
     </div>
     <ol class="health-export-flow">
       <% { shacl: "SHACL validation", import: "Artsdata import", post_import: "Post-import processing" }.each do |key, name| %>
