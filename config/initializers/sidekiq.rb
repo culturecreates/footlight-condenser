@@ -12,8 +12,10 @@ Sidekiq.configure_server do |config|
     if !quiet && Rails.application.config.active_job.queue_adapter == :sidekiq && now >= next_sweep_at
       begin
         Rails.application.executor.wrap do
-          scheduled = Distillator::TransitionBatchReconcileScheduler.enqueue_once!
-          next_sweep_at = now + Distillator::TransitionBatchReconcileScheduler.interval_seconds if scheduled
+          Distillator::TransitionBatchReconcileScheduler.enqueue_once!
+          # A legitimate outstanding Redis reservation is throttled; an enqueue
+          # exception leaves the timer unchanged so the next beat can retry.
+          next_sweep_at = now + Distillator::TransitionBatchReconcileScheduler.interval_seconds
         end
       rescue StandardError => error
         Rails.logger.warn(event: "distillator.reconcile_heartbeat_enqueue_failed", error_class: error.class.name)
