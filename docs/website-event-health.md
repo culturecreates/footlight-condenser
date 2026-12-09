@@ -229,3 +229,269 @@ baseline-drop calibration; richer progress for slower live diagnostics; Console
 adapter and browser accessibility/visual QA. Existing fetch helpers can write
 cache records, so a future live diagnostic must disclose and test that exception.
 None of those missing proofs is represented as healthy in this implementation.
+
+## Health v2 — prioritized TODO and acceptance plan (2026-12-09)
+
+**Status: proposed / not implemented.** This section is the forward work plan;
+the preceding sections describe the original saved-evidence slice and its historical
+verification. PR #67 (head `9827090f6c02ee3c1fe36ec05b826725c7b1163e` at review) is a draft stacked on #66.
+Its latest focused-run report was 62 tests / 349 assertions / 5 failures / 0 errors
+at `e2a1ed7`; follow-up fixes `15877a0` and `9827090` have not been locally
+rerun. Earlier green results do not qualify this head. Resolve existing regressions
+before claiming the overhaul is qualified. Use `bash script/run_local_tests.sh`
+with the guarded disposable test DB; see [local runner](local_test_runner.md).
+Do not merge or deploy merely because a new Health check passes.
+
+### H0 — purpose and non-goals
+
+Health is a shared, read-only interpretation of evidence about the pipeline, not a
+second pipeline. Start with per-Website definitions; later aggregate them into
+all-sites **Operations**, **Health** and temporary **Transition** perspectives.
+These views consume the same definitions rather than maintain separate scoring
+engines. Console will eventually be subsumed; preserve its review workflow and
+useful Event diagnostic traces, not its independent renewal-based health score.
+
+Approximately 15 principal and 20 secondary websites need monitoring. Importance
+affects triage, scheduling and notifications, not definitions of valid data.
+Preserve existing user/website scope, QA-copy exclusions from scheduled and
+publication obligations, and explicit no-schedule states. Keep Health GET and
+saved diagnostics free of publisher requests, refresh/enqueue side effects
+(other than explicit diagnostic dispatch), reconciliation, repair, archival and
+export. Any later active diagnostic is a separate explicitly authorized operation
+with disclosed cache effects. Never weaken fetch/cache, identity, selected
+Statement, historical exclusion, pacing, export or migration safety contracts.
+
+### H1 — canonical measurement and evidence contract (first tranche)
+
+- [ ] **H1.1** Inventory current definitions and producers at the exact branch head:
+  `Health::Evidence`, `Assessment`, `Risk`, `TypeInventory`, `HealthHelper`,
+  `Events::ResourcePublishability`, `SavedEventDates`, ResourceList receipts,
+  CacheHealth/CacheHealthMaterializer, Wringer cache evidence, MonitoringIssue,
+  TransitionRun/TransitionEvidence, refresh cycles, lifecycle runs and Artsdata
+  Messages. Audit Console `dashboard-monitoring` DashboardBuilder,
+  MetricsInterpreter, PipelineBuilder/PipelineEvaluator and Condenser API producers.
+  Mark each retain/redefine/consolidate/missing; verify source timestamp semantics,
+  scope, ownership and existing tests rather than treating API names as definitions.
+- [ ] **H1.2** Introduce small versioned measurement/evidence contracts behind
+  `Health::Assessment` without replacing its existing consumers in one change.
+  Each measurement has a stable key, website/resource scope, population/filter,
+  unit (URL, webpage, RDF identity, occurrence, Source, Statement, attempt),
+  value/numerator/denominator, observation time or interval, assessment time,
+  evidence references, applicability, completeness, configuration compatibility
+  and definition version. Preserve unknown as null and distinguish zero, partial,
+  stale, not applicable and unavailable. Distinguish observation from finding
+  and recommendation. No percentages across incompatible populations.
+- [ ] **H1.3** Correct positive overall Health wording/state: saved required-field
+  success alone cannot establish overall Health. Keep positive saved completeness
+  visible, but source coverage/currency/reliability/delivery remain independent.
+  An absent observation is not a failure; an evidenced applicable failure must
+  remain visible. A successful transport is not proof of intended-resource
+  retrieval. Move status interpretation toward the assessment layer, preserving
+  existing semantic safety and navigation contracts.
+- [ ] **H1.4** Expose temporal assessment coverage and why a population is not
+  assessable (including zero current resolved from nonempty saved scope).
+  Do not infer a broken site from a legitimate empty/off-season catalogue.
+  Never represent 0/0 as 100%; a bounded 2,000-page sample cannot certify
+  whole-site quality. Preserve existing historical proof rules.
+- [ ] **H1.5** Add focused contract, controller/API, read-only and acceptance
+  regressions. Establish legacy/new metric parity where definitions are unchanged;
+  document intentional definition changes. Do not add tables, schedulers or
+  a dashboard rewrite in tranche one unless an independently justified need arises.
+
+### H2 — shared observation, discovery and operational evidence
+
+- [ ] Read existing backend-aware origin evidence through scoped adapters: last
+  attempted and last valid successful origin observation, result classification,
+  destination/content suitability, actual serving/tested backend, preserved
+  last-good source timestamp and applicable exposure. Cache reads/extraction
+  dates are not origin observation dates. Unknown age is not zero.
+- [ ] Measure ResourceList discovery and Event-detail observation independently.
+  For each applicable RL capture record attempted/succeeded/partial/failed,
+  distinct URLs, observed time, configuration revision, additions/removals,
+  exclusions, acquisition progress and overlap with other lists. Coverage of a
+  configured capture is not independent publisher-wide completeness.
+- [ ] Surface applicable unresolved acquisition incidents even if subsequent work
+  was not attempted or last-good data meets requirements. Distinguish a serving
+  failure from a shadow-only discrepancy; historical run evidence is not current
+  transition certification. Reuse classified retrieval outcomes; avoid scraping
+  or inferring a Cloudflare/redirect cause from Health alone.
+- [ ] Reuse MonitoringIssue's persistent first/last/occurrence/resolution
+  semantics where suitable. Transition diagnostics may inform Health but must
+  not masquerade as production operations or silently resolve ordinary incidents.
+  Preserve failed attempts alongside previous complete evidence. Review storage
+  and resolution contracts before adding a parallel incident model.
+
+### H3 — initial baseline and operational journal
+
+- [ ] Establish an initial, explicitly time-stamped and evidence-scoped baseline
+  for each operational website; record current configuration, measured resource
+  populations, discovery/retrieval/processing/delivery observations, limitations
+  and publisher programming profile if known. Initial baseline may be impaired;
+  it is not a verified healthy reference. Keep latest verified reference and
+  significant structural-change boundaries distinct from routine revisions.
+- [ ] Build a chronological projection of existing ResourceList, refresh cycle,
+  lifecycle, Monitoring, Transition, Health diagnostic and Artsdata receipts;
+  include configuration changes, successful operations and meaningful outcomes
+  as well as failures. Audit existing revision/history and retention first.
+- [ ] Persist only missing significant evidence: configuration revision/diff or
+  safe reference, timestamp, affected component/sites, actor when available,
+  actual execution revision, run/correlation identifiers and meaningful
+  before/after counts. No credentials, full HTML, RDF graphs, individual
+  Statement value history or per-request event-sourcing log. Capture execution
+  revision, not simply the configuration at queue time.
+- [ ] Consolidate repeated equivalent failures into incident counts and time
+  bounds; routine successes into summaries/last-success observations. Preserve
+  open incidents until evidence-backed resolution. Do not claim exact historical
+  membership or distinct counts where the underlying receipt has been purged.
+- [ ] Introduce only the minimum additional persistence needed after schema
+  audit (candidate baseline, compact snapshot, significant journal entry).
+  Keep existing receipts authoritative; do not duplicate their payloads.
+  Add idempotency, concurrency, scoped access and retention tests.
+
+### H4 — Event lifecycle, data quality and informational exposure
+
+- [ ] Separate four axes: temporal status from usable saved occurrence Dates
+  (future/ongoing, past-dated, unknown), identity ownership/reconciliation,
+  archive/retention state and independently confirmed historical exclusion
+  eligibility. Past-only Dates do not authorize exclusion or deletion. Preserve
+  reviewed Statements and established RDF identities.
+- [ ] Report actual distinct populations, pending representations, current Events
+  outside archive horizon, unresolved-Date reasons, assessment coverage and
+  population movements (new, archived, reactivated, purged, merged/split).
+  Bilingual joining is not loss; missing/uncertain Dates never deny acquisition.
+- [ ] Compute forward Event horizon and distribution from usable occurrence Dates
+  (not archive dates), including current known and publication-ready populations.
+  Distinguish distinct Events and occurrences; report undated/unassessed groups.
+- [ ] Separate origin, discovery, extraction and configuration currency. Audit
+  selected Statements predating relevant Source revisions; show affected distinct
+  Sources, webpages, properties and Events. Reuse current publication contract,
+  distinguish required-data usability from semantic publisher accuracy, and
+  preserve human review workload separately from observed defects.
+- [ ] Quantify known stale-source exposure by Event proximity (initial policy:
+  next 7 days, 8–30, 31–90, beyond 90; ongoing and unknown Dates explicit).
+  Distinguish potential missing Events from potentially changed known Events.
+  An inaccessible calendar cannot establish the number or proximity of missing
+  Events. An approaching Event can become urgent without a new failed job.
+  Severity, exposure, urgency and confidence remain independent; no opaque score.
+- [ ] Measure People/Places/Organizations by reference integrity and affected
+  current Events, not uniform refresh-age targets for static resources. Keep
+  required reference completeness distinct from optional data.
+
+### H5 — historical measurements, trendlines and change impact
+
+- [ ] Collect compact daily snapshots as soon as definitions stabilize for all
+  ~35 relevant sites. Preserve absolute counts and ratio denominators; distinguish
+  failed, unavailable, unmeasured and unchanged observations. Use source times
+  and assessment times separately. Retain daily history through DB cleanup.
+- [ ] Capture material operation boundaries and significant changes in the journal
+  (a two-hour RL regression can disappear from daily closing values). For suitable
+  gauges preserve daily opening/minimum/maximum/closing, observation count and
+  observed incident duration with timestamps; counters retain sums, rates retain
+  compatible numerator/denominator, missing data remains missing. Never infer
+  continuous outage duration from sparse observations alone.
+- [ ] Initial retention proposal: five years of compact daily summaries and
+  significant changes, verified baselines and unresolved incidents retained
+  independently; detailed operation receipts follow existing policies. At this
+  scale defer monthly compaction until actual measured storage warrants it.
+  Measure DB footprint and calculation time; bounded queries and materialized
+  latest state should avoid full Statement scans on every dashboard request.
+  Detect failure of the Health measurement process itself.
+- [ ] Show compact sparklines and detailed selectable windows with annotated
+  configuration revisions, structural changes, significant operations and
+  recovery. Unknown observations appear as gaps, not zero. Annotate incompatible
+  metric definitions/cohorts/revisions; do not splice incompatible baselines.
+- [ ] Detect state transitions, abrupt changes, sustained deterioration,
+  instability and correlated changes using transparent rules before complex
+  statistical learning. Learn programming expectations only from sufficiently
+  reliable comparable evidence; a normal annual/seasonal decline or a small
+  verified redesigned catalogue is not deterioration. Do not learn outages as
+  normal behaviour.
+- [ ] Compare material before/after changes using comparable cohorts and record
+  potential versus observed downstream impact. Preserve operation lineage across
+  asynchronous discovery, acquisition, extraction, identity and delivery.
+  Temporal proximity is correlation, not causation; same-document replay with
+  pinned DSL revisions can establish controlled causal evidence. Later optionally
+  provide advisory pre-save regression comparisons using existing replay safety.
+  Avoid automatic blocking of legitimate configuration changes.
+
+### H6 — delivery, findings and recovery
+
+- [ ] Preserve independent DataID, SHACL, import and post-import results in
+  `Health::ArtsdataExportEvidence`; scope to the applicable attempt and exact
+  artifact. Add export/import cohort lineage and RDF identity reconciliation
+  where evidence supports it; queueing/export creation is not delivery.
+  Successful import can coexist with SHACL failure.
+- [ ] Normalize findings and operational issues without changing underlying
+  publication safety. Integrity Stop is scoped to the affected resource; it
+  need not outrank a site-wide outage for remediation. Group common causes only
+  where evidence supports them and deduplicate affected populations.
+- [ ] Keep operator-confirmed structural changes and blockers visible through
+  remediation, recovery verification and post-recovery reconciliation. A new
+  configuration or quiet period does not automatically resolve an incident.
+  A successful fresh observation alone does not prove all missed/new/changed
+  Events were reconciled and delivered.
+
+### H7 — presentation and portfolio aggregation (after measures)
+
+- [ ] Replace generic mixed-unit funnel with explicit URL acquisition, identity
+  grouping, temporal classification and readiness views. Compact priority
+  findings, current population, observation currency, future programming and
+  delivery; detailed property/reference/ResourceList views on demand.
+- [ ] Coordinate Current Health, Trends, Journal and Baselines through one
+  measurement layer. Tooltips carry definitions; show material evidence gaps
+  but avoid clutter. Drill down to exact affected records, not a general list
+  or arbitrary examples. Validate keyboard/accessibility, compact desktop and
+  smaller viewports with actual rendered browser output.
+- [ ] Later aggregate portfolio into distinct Operations (running/failed/overdue),
+  Health (quality/coverage/urgency/trends) and Transition (migration qualification)
+  views. Share filters and evidence, retain separate backend qualification.
+  Use compatible denominators and distinguish website counts, affected resource
+  counts and open root findings. Preserve Console review and scoped diagnostics;
+  remove duplicate metric interpretation only after parity verification.
+
+### Real-world acceptance scenarios (supplied staging observations, not synchronized live measurements)
+
+| Case | Evidence at review | Required interpretation |
+| --- | --- | --- |
+| Danse Danse | Annual season release; normal declining horizon; prior 14 active EN/FR representations = 7 identities | No unsupported warning solely from renewal decline; joining languages is not Event loss. |
+| Place des Arts #114 | 975 saved webpages/identities; 190 current resolved, 153 meet requirements, 37 lack usable Location; 785 temporally unresolved; latest collection failed | Independent discovery, lifecycle and required-data findings; distinguish archive from Dates; preserve exclusions/holds and existing reviewed identity rules. Do not conflate with isolated QA #588. |
+| Tourisme Maskinongé #418 | 98 saved, 37 current resolved / 37 ready, 61 unresolved; transition #137 Nov 23 fresh fetch 0/18 on both backends; operator reports ~2 months of Cloudflare blocking and publisher requires API | No positive overall Health based on saved readiness; distinguish inaccessible calendar and unverified known Events, unknown number of missing Events; proximity-based known exposure; no parity or recovery inferred. |
+| CCAT #135 | 98 webpages / 97 identities, 0 current resolved, 97 unresolved; 0/56 active webpages publishable; 194 selected Statements predate Source changes, 16 extraction problems, same-language ownership conflict; historical #82 Condenser 0/21 redirect_to_listing despite HTTP 200, Wringer 21/21; #84 latest not inspected; operator confirms redesign and fewer than 20 live Events | Distinguish historical shadow discrepancy from serving failure; identify assessment blindness and structural discontinuity; smaller verified catalogue can be healthy; dynamic RL may help but redesigned DSL must be verified. Do not infer the causal relationship between all observations. |
+
+### Regression checklist
+
+- [ ] Annual programming decline vs failed observation; true empty off-season vs
+  failed/partial/unknown capture; repeated successful unchanged observations.
+- [ ] Calendar stale / Event fresh and calendar fresh / Event stale, both stale;
+  blocked origin with last-good cache and 100% saved requirements; imminent vs
+  distant Events and unknown Dates.
+- [ ] HTTP 200 wrong destination; one normal historical redirect vs correlated
+  redirects; shadow fails/serving succeeds; both fail; superseded historical
+  check; no silent recovery on configuration change.
+- [ ] Nonempty saved population with no current assessed identities; pending
+  identity, bilingual join, current archive-expired page, past-only Dates without
+  exclusion proof, normal purge and retained baseline/history.
+- [ ] Source revision reduces RL output to zero, then corrected revision two
+  hours later discovers 100 additional URLs; preserve short-lived interruption,
+  actual execution revision, distinct URL delta, pending downstream effects,
+  verified recovery vs apparent improvement; retries do not double-count.
+- [ ] Stale configuration versus stale source content; missing daily observation,
+  out-of-order receipt, duplicate snapshot, incompatible definition/revision,
+  failure of snapshot collector; no fabricated zero or stale certification.
+- [ ] SHACL failure with successful import, stale callback, different export
+  cohort, unavailable delivery; scoped website/Event evidence and read-only GET.
+- [ ] Baseline/receipt/snapshot retention and performance at realistic site sizes;
+  focused Rails plus full guarded runner, relevant JS/assets and browser QA.
+  Actual PdA/CCAT/Maskinongé source and delivery acceptance requires separate
+  authorization and applicable evidence. Never report synthetic tests as live
+  certification.
+
+### Implementation sequencing and status
+
+Tranche 1 is H1 only: stabilize definitions and truthful interpretation before
+building persistence or a new UI. Next H2 and H3 establish shared evidence and
+baseline/journal; then H4 and H5 add Event-specific measures and longitudinal
+collection, H6 consolidates delivery and recovery, and H7 delivers the UI and
+later portfolio views. Capture reliable history early rather than wait for its
+UI. Keep each tranche reviewable, with source-bound test results and explicit
+remaining gaps; no release claim or automatic remediation.
