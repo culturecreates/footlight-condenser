@@ -7,7 +7,7 @@
       <p>Artsdata validation and delivery are unverified. Absence of messages is not a failed export.</p>
     </div>
   <% else %>
-    <div class="health-export-stage health-traffic--<%= report[:evidence_relation] == "predates_inventory" ? "neutral" : report[:status] == "good" ? "good" : report[:status] == "danger" ? "danger" : report[:status] == "caution" ? "caution" : "neutral" %>">
+    <div class="health-export-stage health-traffic--<%= report[:status] == "good" ? "good" : report[:status] == "danger" ? "danger" : report[:status] == "caution" ? "caution" : "neutral" %>">
       <strong>Latest recorded dataset registration · <%= report[:registered_at] %></strong>
       <p><span class="health-pipeline-label">DataID:</span> <code><%= report[:data_id] %></code>
         · <%= link_to "Registration message", message_path(report[:registration_message_id]) %></p>
