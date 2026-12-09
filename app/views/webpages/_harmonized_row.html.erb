@@ -4,9 +4,9 @@
   <td><%= webpage.rdfs_class&.name %></td>
   <td><%= webpage.language %></td>
   <td><%= webpage_url_link(webpage.url) %></td>
-  <td><%= @publishable[webpage.id] %></td>
+  <td><%= website_status_hint(@publishable[webpage.id], "Webpage-level publishability: this Event webpage has usable selected Title, Dates and Location Statements, and a resolved identity. This is not the same as resource-level publishability across language siblings or current Event Health.") %></td>
   <td><%= webpage.rdf_uri %></td>
-  <td><%= webpage.archive_date %></td>
+  <td><%= webpage.archive_date.present? ? website_status_hint(webpage.archive_date, "Archive boundary for this webpage. Past-dated Event pages are retained for history and excluded from routine refresh. Archive state is separate from extraction validity and pairing status.") : "—" %></td>
   <td><%= l(webpage.updated_at, format: :short) %></td>
   <% operations = @operation_evidence.fetch(webpage.id) %>
   <td><%= render "shared/operation_timestamp", stamp: operations.dig(:fetch, :last_success_at) %></td>
