@@ -177,7 +177,7 @@ class ResourceLists::DynamicDiscoveryTest < ActiveSupport::TestCase
   test "prepared Source fingerprints survive library edits and failed collection without per-edit checkpoints" do
     library = DslLibraryEntry.create!(name: "DISCOVERY_PROOF_URLS", body: "xpath=//article/a/@href")
     source = @sources.fetch("Webpage URL List")
-    source.update!(algorithm_value: "$DISCOVERY_PROOF_URLS$")
+    source.update!(algorithm_value: "$$DISCOVERY_PROOF_URLS$$")
     expect_pages(@page.url => html("en", ["a"], terminal: true))
     first = collect
     assert_equal "complete_capture", first.status, first.errors.inspect

@@ -882,3 +882,15 @@ logic. Automatic checkpoint promotion and actual execution linkage for ordinary
 Event extraction remain open. Two new tests plus assertions in existing
 discovery tests require local validation. Run Health, dynamic discovery,
 discovery snapshot and coordinated refresh regression before advancing.
+
+### H3 prepared Source manifest validation checkpoint
+
+Operator broader regression of `11c34237178cfeda72eb2a712adad600bb486631`: 214 tests / 1615 assertions /
+1 failure / 0 errors / 0 skips, 21.434189s. The new library-edit fixture used
+single-dollar delimiters rather than the required double-dollar library token.
+Consequently LibraryExpander did not expand it and the numbered-discovery
+snapshot step allowlist correctly rejected the unknown instruction. Correct
+only the fixture token; retain the multi-document and POST restrictions and
+all production behavior. The intended test must still exercise successful
+expansion, a subsequent library edit, incomplete capture and retained original
+manifest without checkpoints. Broader rerun pending.
