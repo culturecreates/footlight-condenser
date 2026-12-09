@@ -191,6 +191,7 @@ module Health
       unresolved_only_keys = resolved_keys - current_keys - historical_keys
       ready = current_keys.count { |key| @evidence.issues_for(@evidence.groups.fetch(key)).empty? }
       outside_pages = @evidence.pages.reject { |page| eligible_urls.include?(page.url) }
+      excluded_urls = inventory[:urls].to_set - eligible_urls
       outside_keys = @evidence.groups.keys - identities.keys
 
       { verified: true, snapshot_at: inventory[:observed_at],
@@ -198,6 +199,7 @@ module Health
         confirmed_past_excluded_urls: inventory[:urls].size - eligible_urls.size,
         acquired_urls: acquired_urls.size, missing_urls: (eligible_urls - acquired_urls).size,
         acquired_pages: captured_pages.size,
+        additional_pages_per_source_url: [captured_pages.size - acquired_urls.size, 0].max,
         pending_identity_pages: captured_pages.count(&:resource_list_identity_pending?),
         identified_events: resolved_keys.size,
         current_events: current_keys.size, historical_events: historical_keys.size,
@@ -206,6 +208,8 @@ module Health
         requirements_met: ready, requirements_missing: current_keys.size - ready,
         pages_without_extraction: @dimensions.dig("coverage", :metrics, :acquired_without_saved_extraction),
         other_saved_event_pages: outside_pages.size,
+        excluded_past_saved_event_pages: outside_pages.count { |page| excluded_urls.include?(page.url) },
+        unlisted_saved_event_pages: outside_pages.count { |page| !inventory[:urls].include?(page.url) },
         other_saved_event_identities: outside_keys.size,
         other_temporally_unresolved_identities: (outside_keys & @evidence.unresolved.keys).size }
     end
