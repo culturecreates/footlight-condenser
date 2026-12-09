@@ -39,6 +39,7 @@ module Health
         configuration_digest: @evidence.configuration_digest, dimensions: @dimensions,
         pipeline: source_to_event_pipeline,
         measurements: measurements,
+        transition_observation: @evidence.webpage ? nil : TransitionObservation.call(website: site, as_of: @evidence.as_of),
         cohorts: { assessed_event_resources: @evidence.groups.size - @evidence.pending.size,
           current_resolved_events: current_resolved.size, confirmed_historical_resources: (@evidence.historical.keys - @evidence.pending.keys).size,
           confirmed_historical_candidate_pages: (@evidence.historical.keys & @evidence.pending.keys).size,

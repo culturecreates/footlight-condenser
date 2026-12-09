@@ -232,7 +232,7 @@ None of those missing proofs is represented as healthy in this implementation.
 
 ## Health v2 — prioritized TODO and acceptance plan (2026-12-09)
 
-**Status: H1 in progress; first focused implementation validated, second slice pending local validation.** This section is the forward work plan;
+**Status: H1 in progress; first focused implementation validated, second slice validated; transition evidence slice pending local validation.** This section is the forward work plan;
 the preceding sections describe the original saved-evidence slice and its historical
 verification. PR #67 (head `9827090f6c02ee3c1fe36ec05b826725c7b1163e` at review) is a draft stacked on #66.
 Its latest focused-run report was 62 tests / 349 assertions / 5 failures / 0 errors
@@ -535,6 +535,31 @@ publisher's complete catalogue; a verified but stale capture remains historical
 evidence even when the latest collection fails. The new metric does not imply
 successful current observation. No schema changes or new persistent history yet.
 Four added regression tests cover missing/incompatible/stale/partial capture
-and independent extraction denominators. New tests not yet run locally.
+and independent extraction denominators. Operator local validation of commit `f92379cf13955f17885a49fc6e22b46907ff982b`: 94 tests / 523 assertions / 0 failures / 0 errors / 0 skips, 7.806276s; focused line coverage 43.26%, branch 20.46%. Full regression pending.
 H1 remains open: full producer audit, observation and revision provenance across
 both backends, and broader catalogue coverage still need work.
+
+### H1/H2 boundary — producer audit and historical retrieval observations
+
+The exact-head audit confirms:
+
+| Producer | Disposition and qualification |
+| --- | --- |
+| DashboardMetricsController | Legacy API uses hardcoded Event class ID for several counts; publishability counts property labels and ok/updated statuses without selected-Statement or identity semantics, and returns zero for empty denominator. Archive horizon uses max archive_date. Do not reuse as canonical Event readiness or forward horizon. Preserve API until Console migration. |
+| Statement.cache_refreshed / cache_changed | Retain processing activity; not origin freshness. Source.updated_at is only a revision proxy. |
+| Distillator::FetchCache / FetchCacheStore / CacheHealthMaterializer | Retain latest attempt scrape_date separately from successful_refresh and preserved-last-good signals. Shared cache rows can result from multiple execution contexts; never infer serving-site outage from a native cache row alone. Further attribution audit required. |
+| WringerEvidenceClient | HTTP fallback may fetch or force refresh; prohibited in ordinary saved Health. Read-only stored Wringer evidence adapter still needed. |
+| TransitionRun / TransitionEvidence / TransitionFetchSummary | Reuse completed run-scoped recorded fresh-result counts and classified issues; distinguish selected sample from actual attempted requests. Exclude retired audits from current-check view. |
+| TransitionFingerprint | Full digest includes pages, configuration and exclusions; use existing comparison for run scope compatibility, not as Source revision history. |
+| Console MetricsInterpreter / DashboardBuilder | Preserve inventory renewal and scheduling information; retire independent pipeline health score only after canonical replacements validated. PipelineEvaluator rules remain to audit. |
+
+Added a read-only Website-only transition observation adapter (no network or
+write). It binds evidence to one completed run, preserves newer attempt status,
+records typed receipt reference, timestamp, sample counts, classified issue
+counts and run scope comparability. Old cached results or incomplete rows do not
+certify fresh retrieval. The Event tab surfaces recorded fresh retrieval problems
+when both result counts are available, with explicit historical context and
+comparison link. This is NOT a current serving-backend failure assessment or a
+change to migration qualification. Live ordinary origin observations, durable
+incidents and recovery attribution remain H2 work. Four new adapter tests are
+pending operator execution. No schema change.

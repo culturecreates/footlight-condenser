@@ -30,6 +30,18 @@
   <% end %>
 
   <% if selected == "event" %>
+    <% observation = assessment[:transition_observation] %>
+    <% if observation && observation[:state] == "observed" && observation[:selected_webpages].positive? &&
+        [observation[:condenser_results_available], observation[:wringer_results_available]].any? { |count| count < observation[:selected_webpages] } %>
+      <p class="health-pipeline-note" data-health-transition-observation><strong>Recorded transition retrieval problems:</strong>
+        Condenser <%= observation[:condenser_results_available] %>/<%= observation[:selected_webpages] %>, Wringer <%= observation[:wringer_results_available] %>/<%= observation[:selected_webpages] %> fresh results in run #<%= observation[:completed_run_id] %>.
+        <%= observation[:completed_at].to_s.slice(0, 10) %>.
+        <% unless observation[:run_scope_comparable] %>Run scope/configuration has changed.<% end %>
+        <% if observation[:latest_run_id] != observation[:completed_run_id] %>A newer check exists.<% end %>
+        Historical diagnostic evidence; current serving health is not established.
+        <%= link_to "Inspect comparison", distillator_shadow_report_site_path(website, run_id: observation[:completed_run_id]) %>.
+      </p>
+    <% end %>
     <p class="health-pipeline-note">Saved public Event webpages are grouped into RDF identities and classified by saved Date and discovery evidence.
       Archive-date horizon and extraction recency are independent observations: neither removes an Event from identity reconciliation.
       Counts change units at the identity grouping step; ResourceList URLs are a separate input.</p>
