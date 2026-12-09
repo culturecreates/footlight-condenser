@@ -620,6 +620,25 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#health-pipeline [data-event-archive-horizon]", text: /1.*in horizon.*1.*outside/m
   end
 
+  test "failed attempt breakdown links webpage and Source examples without adding warning severity" do
+    title = @page.statements.find_by!(source: @sources.fetch(@title_property))
+    dates = @page.statements.find_by!(source: @sources.fetch(@date_property))
+    location = @page.statements.find_by!(source: @sources.fetch(@location_property))
+    [[title, "abort"], [dates, "ok"], [location, nil]].each do |statement, primary|
+      attempt = { "result" => "failed", "recorded_at" => Time.current.iso8601(6) }
+      attempt["primary"] = { "result" => primary } if primary
+      statement.update_columns(fetch_provenance: { "attempt" => attempt })
+    end
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline details[data-health-attempt-breakdown]:not([open])", count: 1
+    assert_select "[data-health-attempt-breakdown] summary", text: /1 primary retrieval aborted.*1 primary result OK.*1 other \/ unknown primary result/m
+    assert_select "[data-health-attempt-breakdown] a[href='#{webpage_path(@page)}']", count: 1
+    assert_select "[data-health-attempt-breakdown] a[href='#{source_path(dates.source_id)}']", count: 1
+    assert_select "[data-health-attempt-breakdown] a[href='#{source_path(location.source_id)}']", count: 1
+    assert_select "#health-pipeline .health-pipeline-check.health-traffic--good", text: /Required data/
+  end
+
   test "protected manual age is not a freshness warning and is shown separately" do
     @page.statements.find_by!(source: @sources.fetch(@title_property)).update_columns(manual: true, cache_refreshed: 4.days.ago)
     get website_health_path(@site)
