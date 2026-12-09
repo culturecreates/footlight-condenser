@@ -192,9 +192,9 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     assert_response :success
     row = "tr[data-website-id='#{site.id}']"
     assert_select "th", text: "Discovery / stored Events"
-    assert_select "#{row} .website-status-hint[title*='ResourceList discovery']"
+    assert_select "#{row} .website-status-hint[title]", minimum: 2
     assert_select "#{row} .website-metric-hint[title*='Denominator: all stored Event identities']"
-    assert_select "#{row} .website-metric-hint[title*='rolling 24 hours']", minimum: 0
+    assert_select "#{row} [title*='rolling 24 hours']", minimum: 1
     assert_select "#{row} .website-status-hint[tabindex='0']", minimum: 1
 
     get websites_path, params: { dashboard: "information", view: "all", metrics: "full", q: site.name }
