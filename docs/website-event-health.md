@@ -102,7 +102,15 @@ colors are unchanged.
 
 Capture time comes from the actual source fetch, never record `updated_at` or the
 moment Health was viewed. Selected Statement extraction time and Source changes
-are separately reported. With a configured schedule, the initial currency target
+are separately reported. Since definition version 2, extraction age and Source-update
+comparison use selected non-manual Statements from Website-owned Sources,
+regardless of Source default selection, within the inspected saved Event scope.
+Manual Statements remain authoritative for saved data, but their age and Source
+updates are not automatic refresh obligations. Manual Source-update comparisons
+are retained separately as observations. Other excluded selected Statements are
+counted explicitly. This is not a census of all runnable Sources or webpages.
+Version 1 counts included manual Statements; do not compare the versions as a
+trend. With a configured schedule, the initial currency target
 is one refresh interval plus **25% grace**, exposed with its basis. This needs
 operator calibration; age beyond that target is uncertainty, not proof of bad
 values. Without a schedule there is no invented global freshness deadline.

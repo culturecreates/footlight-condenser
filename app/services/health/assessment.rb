@@ -220,11 +220,9 @@ module Health
         .where(webpage_id: pages.map(&:id), selected_individual: true, sources: { selected: true })
         .where.not(cache_refreshed: nil).distinct.pluck(:webpage_id).to_set
       active_ids = active_pages.map(&:id)
-      active_selected_rows = Statement.joins(:source).where(webpage_id: active_ids, selected_individual: true)
-        .pluck(:cache_refreshed, "sources.updated_at")
-      age_target = @evidence.target_seconds
-      active_stale = age_target && active_selected_rows.count { |stamp, _| stamp.nil? || stamp < @evidence.as_of - age_target }
-      active_config_changed = active_selected_rows.count { |stamp, updated| stamp && updated && updated > stamp }
+      active_ids_set = active_ids.to_set
+      active_currency = StatementCurrency.summarize(currency_rows.select { |row| active_ids_set.include?(row[0]) },
+        website_id: site.id, as_of: @evidence.as_of, target: @evidence.target_seconds)
       expected = @dimensions.dig("coverage", :metrics, :expected_source_urls)
       acquired = @dimensions.dig("coverage", :metrics, :acquired_source_urls)
 
@@ -246,8 +244,13 @@ module Health
         current_time_uncertain: (current_keys & @evidence.unresolved.keys).size,
         total_time_uncertain: @evidence.unresolved.size,
         bilingual_paired: @dimensions.dig("consistency", :metrics, :bilingual_current_identities_paired),
-        active_selected_statements: active_selected_rows.size, active_stale_statements: active_stale,
-        active_source_changes_since_extraction: active_config_changed,
+        statement_population_version: StatementCurrency::VERSION,
+        active_selected_statements: active_currency[:selected_statements],
+        active_stale_statements: active_currency[:extraction_age_exceeded_or_missing],
+        active_source_changes_since_extraction: active_currency[:source_changed_since_extraction],
+        active_all_selected_statements: active_currency[:all_selected_statements],
+        active_manual_selected_statements: active_currency[:manual_selected_statements],
+        active_manual_predates_source_update: active_currency[:manual_predates_source_update],
         source_verified: !!@evidence.inventory&.values_at(:source_verified, :comparable)&.all?,
         source_expected_urls: expected, source_acquired_urls: acquired,
         source_snapshot_at: @evidence.inventory&.fetch(:observed_at) }
@@ -291,11 +294,16 @@ module Health
         numerator: freshness[:extraction_age_exceeded_or_missing], denominator: freshness[:selected_statements],
         applicable: !freshness[:freshness_target_seconds].nil?,
         details: { target_seconds: freshness[:freshness_target_seconds], target_basis: freshness[:target_basis],
-          oldest_selected_extraction_at: freshness[:oldest_selected_extraction_at] })
+          oldest_selected_extraction_at: freshness[:oldest_selected_extraction_at],
+          all_selected_statements: freshness[:all_selected_statements],
+          manual_selected_statements: freshness[:manual_selected_statements],
+          other_excluded_selected_statements: freshness[:other_excluded_selected_statements] })
       add_measure.call("extraction.predates_source_update", numerator: freshness[:source_changed_since_extraction],
         denominator: freshness[:source_update_comparable_statements],
         details: { selected_statements: freshness[:selected_statements],
           missing_comparison_timestamps: freshness[:selected_statements] - freshness[:source_update_comparable_statements],
+          manual_predates_source_update: freshness[:manual_predates_source_update],
+          manual_source_update_comparable_statements: freshness[:manual_source_update_comparable_statements],
           limitation: "Source.updated_at is a proxy for configuration change, not an executed revision identifier." })
       data
     end
@@ -409,30 +417,33 @@ module Health
         known: assessed.positive? && holds.empty? && @evidence.complete_sample?)
     end
 
+    def currency_rows
+      @currency_rows ||= StatementCurrency.rows(@evidence.pages.map(&:id))
+    end
+
     def freshness
-      scope = Statement.joins(:source).where(webpage_id: @evidence.pages.map(&:id), selected_individual: true)
-      stamps = scope.pluck(:id, :cache_refreshed, "sources.updated_at")
-      comparable_stamps = stamps.select { |_id, refreshed, source_updated| refreshed && source_updated }
-      changed = comparable_stamps.select { |_id, refreshed, source_updated| source_updated > refreshed }
-      oldest = stamps.filter_map { |_id, stamp, _source| stamp }.min
       target = @evidence.target_seconds
-      stale = target ? stamps.count { |_id, stamp, _source| stamp.nil? || stamp < @evidence.as_of - target } : nil
+      currency = StatementCurrency.summarize(currency_rows, website_id: site.id, as_of: @evidence.as_of, target: target)
+      changed = currency[:source_changed_since_extraction]
+      stale = currency[:extraction_age_exceeded_or_missing]
       comparable = @evidence.inventory&.fetch(:comparable)
-      reason = if changed.any? || comparable == false
-        "Configuration changed since saved evidence; earlier results remain available but are not comparable."
+      reason = if comparable == false
+        "Configuration changed since the saved source capture; earlier results remain available but are not comparable."
+      elsif changed.positive?
+        "Selected non-manual extraction predates Source updates; timestamp evidence does not establish a changed DSL revision."
       elsif target.nil?
         "Observation ages are shown; no scheduled freshness target applies#{@evidence.qa? ? ' to this QA copy' : ''}."
+      elsif currency[:selected_statements].zero?
+        "No selected non-manual Statements in the Website-owned Source scope; there is no applicable extraction-age population."
       elsif !@evidence.fresh_inventory?
         "A current complete source capture has not been established within the configured refresh cycle."
       else
         "Source capture is within the configured refresh cycle; extraction currency is tracked separately."
       end
       dimension("freshness", reason,
-        { freshness_target_seconds: target, target_basis: target ? "configured_interval_plus_25_percent_grace" : "no_schedule_target",
-          inventory_observed_at: @evidence.inventory&.fetch(:observed_at), oldest_selected_extraction_at: oldest,
-          selected_statements: stamps.size, extraction_age_exceeded_or_missing: stale, source_changed_since_extraction: changed.size,
-          source_update_comparable_statements: comparable_stamps.size },
-        known: @evidence.fresh_inventory? && changed.empty? && stale == 0)
+        currency.merge(freshness_target_seconds: target, target_basis: target ? "configured_interval_plus_25_percent_grace" : "no_schedule_target",
+          inventory_observed_at: @evidence.inventory&.fetch(:observed_at)),
+        known: @evidence.fresh_inventory? && currency[:selected_statements].positive? && changed.zero? && stale == 0)
     end
 
     def reliability

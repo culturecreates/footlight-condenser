@@ -18,15 +18,17 @@ module Health
 
     def call
       rows = selected_rows
-      acquisition = rows.select { |row| row[:own_source] && row[:manual] == false }
+      acquisition = rows.select { |row| StatementCurrency.automatic?(own_source: row[:own_source], manual: row[:manual]) }
       operational = acquisition.select { |row| row[:source_selected] == true }
       affected = rows.select { |row| row[:failed_attempt] || row[:problem] || row[:predates_source_update] }
       { website_id: @evidence.website.id, seedurl: @evidence.website.seedurl,
         as_of: @evidence.as_of.iso8601(6), configuration_digest: @evidence.configuration_digest,
         inspected_webpages: @evidence.pages.size, scope_webpages: @evidence.total_pages,
         complete_scope: @evidence.complete_sample?, freshness_target_seconds: @evidence.target_seconds,
+        statement_population_version: StatementCurrency::VERSION,
         populations: {
-          freshness: summarize(rows), acquisition: summarize(acquisition), operational: summarize(operational),
+          all_selected: summarize(rows), freshness: summarize(acquisition),
+          acquisition: summarize(acquisition), operational: summarize(operational),
           excluded_from_acquisition: summarize(rows - acquisition),
           excluded_from_operational: summarize(acquisition - operational)
         },

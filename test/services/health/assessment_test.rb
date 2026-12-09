@@ -131,6 +131,39 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal 1, report.fetch("extraction.predates_source_update")[:numerator]
   end
 
+  test "protected manual values are excluded from automatic freshness but not saved requirements" do
+    page = health_event(1)
+    title = page.statements.find_by!(source: @sources.fetch(@title_property))
+    dates = page.statements.find_by!(source: @sources.fetch(@date_property))
+    title.update_columns(manual: true, cache_refreshed: 3.days.ago)
+    dates.source.update_columns(selected: false)
+    report = assess
+    freshness = report.dig(:dimensions, "freshness", :metrics)
+    assert_equal [2, 3, 1, 0, 0, 1], freshness.values_at(:selected_statements, :all_selected_statements,
+      :manual_selected_statements, :extraction_age_exceeded_or_missing, :source_changed_since_extraction, :manual_predates_source_update)
+    assert_equal [0, 2, 2], report.dig(:measurements, "extraction.outside_age_target").values_at(:numerator, :denominator, :definition_version)
+    assert_equal [0, 2, 2], report.dig(:measurements, "extraction.predates_source_update").values_at(:numerator, :denominator, :definition_version)
+    assert_equal "good", report.dig(:traffic_signals, :freshness)
+    assert_equal 1, report.dig(:dimensions, "correctness", :metrics, :publishable_requirements_met)
+    assert_equal [2, 3, 1, 0], report[:pipeline].values_at(:active_selected_statements, :active_all_selected_statements,
+      :active_manual_selected_statements, :active_stale_statements)
+  end
+
+  test "all manual or foreign Source values do not manufacture a positive age observation" do
+    page = health_event(1)
+    page.statements.update_all(manual: true, cache_refreshed: 3.days.ago)
+    foreign = Website.create!(name: "Other source owner", seedurl: "foreign-health")
+    location = page.statements.find_by!(source: @sources.fetch(@location_property))
+    location.source.update_columns(website_id: foreign.id)
+    location.update_columns(manual: false)
+    report = assess
+    freshness = report.dig(:dimensions, "freshness", :metrics)
+    assert_equal [0, 3, 2, 1], freshness.values_at(:selected_statements, :all_selected_statements,
+      :manual_selected_statements, :other_excluded_selected_statements)
+    assert_equal [0, 0, "not_applicable"], report.dig(:measurements, "extraction.outside_age_target").values_at(:numerator, :denominator, :state)
+    assert_equal "neutral", report.dig(:traffic_signals, :freshness)
+  end
+
   test "historical configuration and interrupted operations are site issues without pretending Event evidence failed" do
     page = health_event(1)
     @site.update_columns(exclude_past_events: true)

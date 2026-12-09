@@ -21,7 +21,7 @@ class Health::StatementAuditTest < ActiveSupport::TestCase
     audit = Health::StatementAudit.call(website: @site)
     assessment = Health::Assessment.call(website: @site)
     populations = audit.fetch(:populations)
-    assert_equal [3, 2, 1, 1, 1], populations.values_at(:freshness, :acquisition, :operational,
+    assert_equal [3, 2, 2, 1, 1, 1], populations.values_at(:all_selected, :freshness, :acquisition, :operational,
       :excluded_from_acquisition, :excluded_from_operational).map { |p| p[:statements] }
     assert_equal assessment.dig(:dimensions, "freshness", :metrics, :selected_statements), populations.dig(:freshness, :statements)
     assert_equal assessment.dig(:dimensions, "freshness", :metrics, :source_changed_since_extraction), populations.dig(:freshness, :predates_source_update)

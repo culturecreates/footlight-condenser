@@ -23,14 +23,18 @@ module HealthHelper
     }.fetch(state.to_s, "Status applies only to this evidence dimension, not to the entire Website.")
   end
 
-  def health_metric_explanation(dimension)
+  def health_metric_explanation(dimension, population_version: 2)
     case dimension.to_s
     when "coverage"
       "Numerator: distinct eligible configured source URLs with saved Event webpages. Denominator: eligible URLs in the verified complete ResourceList capture, excluding independently confirmed past URLs. Not a census of all live publisher Events."
     when "correctness"
       "Numerator: current identity-resolved Event RDF identities with usable saved Title, Dates and Location or VirtualLocation. Denominator: assessed current resolved Event identities. Archived, temporally unresolved-only and pending-identity pages are not counted as current resolved Events."
     when "freshness"
-      "Numerator: selected saved Statements whose extraction age is missing or exceeds the configured threshold. Denominator: selected Statements inspected for this saved evidence scope. Historical records may contribute; this is not a count of Events."
+      if population_version == 2
+        "Numerator: selected non-manual Statements from Website-owned Sources whose extraction age is missing or exceeds the threshold. Denominator: that same inspected population, regardless of Source default selection. Protected manual values are excluded. Historical records may contribute; this is not a count of Events."
+      else
+        "Historical definition: all individually selected Statements in the inspected scope, including manual values. Not comparable to the newer non-manual population."
+      end
     when "consistency"
       "Counts relate to saved Event RDF identities and their language representations, not independent proof of matching publisher Dates."
     else
@@ -47,7 +51,8 @@ module HealthHelper
   end
 
   def health_dimension_finding(name, dimension)
-    health_hint_first_fraction(dimension[:finding], health_metric_explanation(name))
+    health_hint_first_fraction(dimension[:finding], health_metric_explanation(name,
+      population_version: dimension.dig(:metrics, :statement_population_version) || 1))
   end
 
   def health_operational_issue_text(issue)
@@ -105,19 +110,30 @@ module HealthHelper
     selected = freshness_metrics[:selected_statements].to_i
     outdated = freshness_metrics[:extraction_age_exceeded_or_missing]
     changed = freshness_metrics[:source_changed_since_extraction].to_i
+    population_version = freshness_metrics[:statement_population_version] || 1
+    population_label = population_version == 2 ? "selected non-manual Statements" : "selected Statements"
     freshness = if selected.positive? && !outdated.nil?
-      changed_note = changed.positive? ? "; #{changed} selected Statements were extracted before their Source was last changed" : ""
+      changed_note = changed.positive? ? "; #{changed} #{population_label} predate their Source update" : ""
       { state: states.fetch(:freshness),
         title: "Freshness / extraction",
-        detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold#{changed_note}; source inventory currency is separate",
-        metric: "#{outdated}/#{selected}", metric_explanation: health_metric_explanation("freshness") }
+        detail: "#{outdated}/#{selected} #{population_label} outside the configured age threshold#{changed_note}; source inventory currency is separate",
+        metric: "#{outdated}/#{selected}", metric_explanation: health_metric_explanation("freshness", population_version: population_version) }
     elsif changed.positive?
-      { state: states.fetch(:freshness), title: "Freshness / extraction", detail: "#{changed} selected Statements predate Source changes; no applicable extraction-age target" }
+      { state: states.fetch(:freshness), title: "Freshness / extraction", detail: "#{changed} #{population_label} predate Source updates; no applicable extraction-age target" }
     else
       { state: states.fetch(:freshness), title: "Freshness / extraction",
         detail: "No applicable extraction-age measurement; source inventory currency is a separate check" }
     end
 
+    if population_version == 2 && freshness_metrics[:manual_selected_statements].to_i.positive?
+      freshness[:detail] += "; #{freshness_metrics[:manual_selected_statements]} protected manual Statements excluded"
+      if freshness_metrics[:manual_predates_source_update].to_i.positive?
+        freshness[:detail] += " (#{freshness_metrics[:manual_predates_source_update]} predate Source updates; no automatic refresh required)"
+      end
+    end
+    if population_version == 2 && freshness_metrics[:other_excluded_selected_statements].to_i.positive?
+      freshness[:detail] += "; #{freshness_metrics[:other_excluded_selected_statements]} other selected Statements outside the acquisition scope"
+    end
     missing_list = Array(assessment[:operational_issues]).find { |issue| issue[:code].in?(%w[missing_resource_list_language no_resource_list]) }
     if missing_list
       existence[:detail] = missing_list[:summary]

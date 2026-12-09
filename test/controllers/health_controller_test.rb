@@ -320,7 +320,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_path(@site)
     assert_response :success
     assert_select "#website-health .health-traffic-headline.health-traffic--caution"
-    assert_select "#website-health [data-health-signal='freshness'].health-traffic--caution", text: /1\/3 selected Statements/
+    assert_select "#website-health [data-health-signal='freshness'].health-traffic--caution", text: /1\/3 selected non-manual Statements/
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
     assert_select "#website-health [data-health-signal='existence'].health-traffic--caution"
   end
@@ -620,6 +620,15 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#health-pipeline [data-event-archive-horizon]", text: /1.*in horizon.*1.*outside/m
   end
 
+  test "protected manual age is not a freshness warning and is shown separately" do
+    @page.statements.find_by!(source: @sources.fetch(@title_property)).update_columns(manual: true, cache_refreshed: 4.days.ago)
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline .health-pipeline-check.health-traffic--good", text: /0\/2.*selected non-manual Statements/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /1 protected manual Statements excluded.*1 predate Source updates/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /1\/3.*exceed the extraction-age limit/m, count: 0
+  end
+
   test "overdue and stale saved extraction stays actionable even when coverage is unverified" do
     # Ensure overdue scheduling is the top operational issue, not an unrelated
     # missing-ResourceList-language warning in the default fixture.
@@ -637,7 +646,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_health_path(@site)
     assert_response :success
     assert_select "#health-pipeline .health-pipeline-check", text: /3\/3.*exceed the extraction-age limit/m
-    assert_select "#health-pipeline .health-pipeline-check", text: /3.*predate their Source configuration changes/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /3.*predate their Source updates/m
     assert_select "#health-findings", text: /operational attention is required/
     assert_select "#health-findings", text: /last recorded refresh scheduling is overdue/
     assert_select "#health-findings a[href='#{website_path(@site)}']", text: "Inspect operational issue"

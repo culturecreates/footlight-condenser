@@ -207,19 +207,24 @@
           <% if label == "EN/FR Date consistency" %>
             <span><%= health_metric_hint("Unverified (#{date_evidenced}/#{linked} compared)", signal[:detail]) %></span>
           <% else %>
-            <span><%= health_metric_hint(health_state_label(signal[:state] == "good" ? "observed" : signal[:state] == "neutral" ? "unverified" : signal[:state]), signal[:detail]) %></span>
+            <span><%= health_metric_hint(health_state_label(signal[:state] == "good" ? "observed" : signal[:state] == "neutral" ? (label == "Freshness" && assessment.dig(:measurements, "extraction.outside_age_target", :state) == "not_applicable" ? "not_applicable" : "unverified") : signal[:state]), signal[:detail]) %></span>
           <% end %>
           <% if label == "Freshness" %>
             <% freshness_metrics = assessment.dig(:dimensions, "freshness", :metrics) || {} %>
             <% selected_statements = freshness_metrics[:selected_statements].to_i %>
+            <% population_label = freshness_metrics[:statement_population_version] == 2 ? "selected non-manual Statements" : "selected Statements" %>
             <% stale_statements = freshness_metrics[:extraction_age_exceeded_or_missing] %>
             <% source_changes = freshness_metrics[:source_changed_since_extraction].to_i %>
             <% if selected_statements.positive? && !stale_statements.nil? %>
-              <small><strong><%= stale_statements %>/<%= selected_statements %></strong> selected Statements exceed the extraction-age limit or have no refresh timestamp.</small>
+              <small><strong><%= stale_statements %>/<%= selected_statements %></strong> <%= population_label %> exceed the extraction-age limit or have no refresh timestamp.</small>
             <% end %>
             <% if source_changes.positive? %>
-              <small><strong><%= source_changes %></strong> selected Statements predate their Source configuration changes; this counts Statements, not distinct Sources.</small>
+              <small><strong><%= source_changes %></strong> <%= population_label %> predate their Source updates; timestamp evidence does not prove a changed DSL revision.</small>
             <% end %>
+            <% if freshness_metrics[:manual_selected_statements].to_i.positive? %>
+              <small><%= freshness_metrics[:manual_selected_statements] %> protected manual Statements excluded from extraction age<% if freshness_metrics[:manual_predates_source_update].to_i.positive? %>; <%= freshness_metrics[:manual_predates_source_update] %> predate Source updates (no automatic refresh required)<% end %>.</small>
+            <% end %>
+            <% if freshness_metrics[:other_excluded_selected_statements].to_i.positive? %><small><%= freshness_metrics[:other_excluded_selected_statements] %> other selected Statements outside the acquisition scope.</small><% end %>
             <% observed_at = assessment.dig(:dimensions, "coverage", :metrics, :inventory_observed_at) %>
             <% threshold = freshness_metrics[:freshness_target_seconds] %>
             <% if observed_at.present? %><small>Configured inventory observed <time datetime="<%= observed_at %>"><%= observed_at.to_s.slice(0, 10) %></time><% if (age = health_observation_age_days(observed_at)) %> · <%= age %> days ago<% end %>.</small><% end %>

@@ -20,18 +20,19 @@ module Health
         evidence_sources: %w[ResourceListCapture Webpage ResourceListExclusion Statement]
       },
       "extraction.outside_age_target" => {
-        population: "selected_statements_on_inspected_event_webpages", unit: "statements",
+        population: "selected_nonmanual_own_source_statements_on_inspected_event_webpages", unit: "statements",
         basis: "saved_extraction_timestamp_and_configured_age_target",
         evidence_sources: %w[Statement Source Website]
       },
       "extraction.predates_source_update" => {
-        population: "selected_statements_on_inspected_event_webpages_with_both_timestamps", unit: "statements",
+        population: "selected_nonmanual_own_source_statements_on_inspected_event_webpages_with_both_timestamps", unit: "statements",
         basis: "saved_extraction_and_source_updated_at_comparison",
         evidence_sources: %w[Statement Source]
       }
     }.transform_values { |definition| definition.merge(definition_version: 1).freeze }.tap do |definitions|
-      key = "discovery.configured_urls_acquired"
-      definitions[key] = definitions.fetch(key).merge(definition_version: 2).freeze
+      %w[discovery.configured_urls_acquired extraction.outside_age_target extraction.predates_source_update].each do |key|
+        definitions[key] = definitions.fetch(key).merge(definition_version: 2).freeze
+      end
     end.freeze
 
     def self.count(key:, evidence:, numerator:, denominator:, details: {}, observed_at: nil,
