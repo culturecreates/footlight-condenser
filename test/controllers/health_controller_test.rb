@@ -85,6 +85,22 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#health-findings a[href='#{statements}']", count: 1
   end
 
+  test "journal is an explicit read-only Website perspective" do
+    run = @site.resource_list_refresh_runs.create!(status: "failed", error_message: "private detail")
+    assert_no_difference("HealthBaseline.count") do
+      assert_no_enqueued_jobs do
+        get website_health_path(@site, tab: "journal")
+        assert_response :success
+        assert_select "#health-operation-journal tr[data-journal-receipt='ResourceListRefreshRun'][data-receipt-id='#{run.id}']", text: /Failed/
+        refute_includes response.body, "private detail"
+        get website_health_path(@site, tab: "journal", format: :json)
+        assert_equal run.id, response.parsed_body.dig("operation_journal", "entries", 0, "receipt_id")
+        get webpage_health_path(@page, tab: "journal", format: :json)
+        assert_nil response.parsed_body["operation_journal"]
+      end
+    end
+  end
+
   test "site and Event entry points expose the same five definitions with explicit scopes" do
     get website_path(@site)
     assert_response :success

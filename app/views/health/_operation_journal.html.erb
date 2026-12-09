@@ -1,0 +1,32 @@
+<section id="health-operation-journal">
+  <h2>Recent operations</h2>
+  <p>Retained receipts, most recent first. Mutable receipts show their last recorded state, not every intermediate action. This is not a complete history.</p>
+  <% if journal[:entries].empty? %>
+    <p>No retained operation receipts in this scope.</p>
+  <% else %>
+    <table class="table table-sm">
+      <thead><tr><th>Recorded time</th><th>Operation</th><th>Outcome / state</th><th>Details</th></tr></thead>
+      <tbody>
+        <% journal[:entries].each do |entry| %>
+          <tr data-journal-receipt="<%= entry[:receipt_type] %>" data-receipt-id="<%= entry[:receipt_id] %>">
+            <td><time datetime="<%= entry[:at] %>" title="<%= entry[:timestamp_basis].humanize %>"><%= l(Time.iso8601(entry[:at]).in_time_zone, format: :short) %></time></td>
+            <td><%= entry[:category].humanize %> #<%= entry[:receipt_id] %></td>
+            <td><%= entry[:status].humanize %></td>
+            <td>
+              <% entry[:details].each do |key, value| %>
+                <% unless value.nil? %><div><%= key.to_s.humanize %>: <%= value %></div><% end %>
+              <% end %>
+              <% case entry[:category] %>
+              <% when "transition_diagnostic" %><%= link_to "Comparison", distillator_shadow_report_site_path(website, run_id: entry[:receipt_id]) %>
+              <% when "saved_diagnostic" %><%= link_to "Diagnostic", website_health_path(website, run_id: entry[:receipt_id]) %>
+              <% when "incident" %><%= link_to "Monitoring", monitoring_path(seedurl: website.seedurl, status: "all") %>
+              <% when "delivery" %><%= link_to "Artsdata evidence", website_health_path(website, tab: "artsdata") %> (latest attempt)
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% if journal[:truncated] %><p>Showing the latest <%= journal[:limit] %> retained receipts. Older records are not included in this view.</p><% end %>
+  <% end %>
+</section>

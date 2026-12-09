@@ -677,4 +677,28 @@ empty hash, which fails the presence validation before ActiveRecord reaches
 its read-only persistence guard. Use a nonempty changed payload instead and
 verify the stored payload remains identical after the rejected write. No
 production code or schema change is needed for this test correction. Rerun
-pending; migration rollback/forward and full regression not yet verified.
+completed on `1668f6d17f3a63c88c69d185c04198ebad7a1674`: 109 tests / 593 assertions / 0 failures / 0 errors / 0 skips, 8.589438s. Migration rollback/forward and full regression not yet verified.
+
+### H3 second slice — retained operation journal projection
+
+An explicit Website Health Journal tab and JSON perspective merge up to 50
+(default, hard maximum 100) retained receipts, with bounded scalar queries per
+producer. No new table, writes, requests or jobs. Discovery, refresh cycles,
+lifecycle (including dry runs), transition (including historical audits),
+Website saved diagnostics, rollout changes, consolidated Monitoring incidents,
+Artsdata callback categories and initial baseline are distinct entry types.
+Mutable receipts show latest recorded state at receipt updated_at; incidents
+use last observation/resolution, immutable observations use recorded times.
+These are not reconstructed exact operation completion times or an append-only
+journal. Count fields are array entry counts from the recorded discovery receipt
+(not unique live Events); missing fields remain null. Delivery entries indicate
+recorded callback categories, not independent import success or inferred lineage.
+Raw messages, Source DSL, URL lists, and full JSON documents are not projected.
+No old records are deleted by this bounded view. Website/Event scope is preserved;
+QA copies do not receive Artsdata callback entries. Monitoring and Messages use
+existing seedurl/artifact attribution, with the known historical rename/reuse
+limitation. No generic Source revision history yet: do not reconstruct edits
+from updated_at. The next step is to audit persistent configuration revision
+and operation boundary gaps, and design minimal significant-change persistence
+plus daily snapshots. Five new focused tests pending local execution; no schema
+change, full regression or browser qualification claimed.

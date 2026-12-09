@@ -4,12 +4,12 @@
 </p>
 <% unless @health_webpage %>
   <nav class="health-perspective-tabs" aria-label="Website Health perspectives">
-    <% if @health_tab == "condenser" %>
-      <span class="health-perspective-tab is-active" aria-current="page">Condenser operations</span>
-      <%= link_to "Artsdata validation", website_health_path(@health_website, tab: "artsdata"), class: "health-perspective-tab" %>
-    <% else %>
-      <%= link_to "Condenser operations", website_health_path(@health_website), class: "health-perspective-tab" %>
-      <span class="health-perspective-tab is-active" aria-current="page">Artsdata validation</span>
+    <% { "condenser" => "Condenser operations", "artsdata" => "Artsdata validation", "journal" => "Journal" }.each do |tab, label| %>
+      <% if @health_tab == tab %>
+        <span class="health-perspective-tab is-active" aria-current="page"><%= label %></span>
+      <% else %>
+        <%= link_to label, website_health_path(@health_website, **(tab == "condenser" ? {} : { tab: tab })), class: "health-perspective-tab" %>
+      <% end %>
     <% end %>
   </nav>
 <% end %>
@@ -21,7 +21,9 @@
     <% unless @initial_baseline.configuration_digest == @assessment[:configuration_digest] %>Discovery configuration differs from the baseline.<% end %>
   </p>
 <% end %>
-<% if @health_tab == "artsdata" && !@health_webpage %>
+<% if @health_tab == "journal" && !@health_webpage %>
+  <%= render "operation_journal", journal: @operation_journal, website: @health_website %>
+<% elsif @health_tab == "artsdata" && !@health_webpage %>
   <%= render "artsdata_validation", report: @artsdata_evidence, website: @health_website %>
 <% else %>
   <% unless @health_webpage %>
