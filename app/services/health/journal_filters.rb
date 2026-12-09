@@ -13,7 +13,8 @@ module Health
     STATUSES = %w[attention recorded initial_observed running awaiting_dates imported imported_with_issues
       failed building blocked ready exporting exported queued waiting completed stale batch_limit no_progress
       enqueue_failed open resolved].freeze
-    KEYS = %i[category status from to before sort direction density].freeze
+    CONFIGURATION_KINDS = %w[discovery_configuration lifecycle_configuration transition_scope].freeze
+    KEYS = %i[category status from to configuration before sort direction density].freeze
     SORTS = %w[at category status].freeze
 
     attr_reader :values, :errors, :from_time, :until_time, :cursor
@@ -31,6 +32,10 @@ module Health
       end
       @errors << "Unknown operation type." if values[:category] && !TYPES.key?(values[:category])
       @errors << "Unknown recorded state." if values[:status] && !STATUSES.include?(values[:status])
+      if values[:configuration]
+        kind, digest, extra = values[:configuration].split(":", -1)
+        @errors << "Invalid configuration reference." unless !extra && CONFIGURATION_KINDS.include?(kind) && digest.to_s.match?(/\A[0-9a-f]{64}\z/)
+      end
       @values[:sort] = values[:sort].presence_in(SORTS) || "at"
       @values[:direction] = values[:direction].presence_in(%w[asc desc]) || "desc"
       @values[:density] = values[:density].presence_in(%w[normal tight]) || "normal"

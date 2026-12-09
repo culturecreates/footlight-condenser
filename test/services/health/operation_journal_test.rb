@@ -48,6 +48,41 @@ class Health::OperationJournalTest < ActiveSupport::TestCase
     refute_includes rows.to_json, "private"
   end
 
+  test "recorded discovery counts distinguish empty capture from missing evidence" do
+    digest = "a" * 64
+    empty = @site.resource_list_refresh_runs.create!(status: "imported",
+      details: { snapshot: { configuration_digest: digest, status: "no_event_discovery", candidates: [] } })
+    missing = @site.resource_list_refresh_runs.create!(status: "failed")
+    report = Health::OperationJournal.call(website: @site)
+    first = report[:entries].find { |row| row[:receipt_id] == empty.id }
+    second = report[:entries].find { |row| row[:receipt_id] == missing.id }
+    assert_equal ["no_event_discovery", 0], first[:details].values_at(:capture_state, :captured_candidate_entries)
+    assert_equal({ kind: "discovery_configuration", digest: digest }, first[:configuration])
+    assert_nil second[:details][:captured_candidate_entries]
+    assert_nil second[:configuration]
+  end
+
+  test "configuration filtering joins only receipts with the same fingerprint kind before pagination" do
+    digest = "b" * 64
+    discovery = @site.resource_list_refresh_runs.create!(status: "imported", updated_at: 3.days.ago,
+      details: { snapshot: { configuration_digest: digest, candidates: [{ discovered_url: "private" }] } })
+    diagnostic = HealthDiagnosticRun.create!(website: @site, configuration_digest: digest, status: "completed")
+    @site.transition_runs.create!(requested_at: Time.current, status: "completed", configuration_digest: digest)
+    @site.event_lifecycle_runs.create!(mode: "apply", status: "completed", configuration_digest: digest, reference_time: Time.current)
+    3.times { @site.resource_list_refresh_runs.create!(status: "failed") }
+    filters = { configuration: "discovery_configuration:#{digest}" }
+    first = Health::OperationJournal.call(website: @site, limit: 1, filters: filters)
+    second = Health::OperationJournal.call(website: @site, limit: 1, filters: filters.merge(before: first[:next_before]))
+    assert_equal [["HealthDiagnosticRun", diagnostic.id]], first[:entries].map { |row| row.values_at(:receipt_type, :receipt_id) }
+    assert_equal [["ResourceListRefreshRun", discovery.id]], second[:entries].map { |row| row.values_at(:receipt_type, :receipt_id) }
+    assert_equal 1, second[:entries].first.dig(:details, :captured_candidate_entries)
+    refute_includes second.to_json, "private"
+    assert_nil second[:next_before]
+    invalid = Health::OperationJournal.call(website: @site, filters: { configuration: "transition_scope:invalid" })
+    assert_empty invalid[:entries]
+    assert invalid[:filter_errors].any?
+  end
+
   test "combined filters find older failures before applying receipt limits" do
     old = @site.resource_list_refresh_runs.create!(status: "failed", updated_at: 3.days.ago)
     4.times { @site.resource_list_refresh_runs.create!(status: "imported", updated_at: 1.hour.ago) }

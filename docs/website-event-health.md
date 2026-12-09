@@ -725,4 +725,29 @@ apply predicates and order before bounded producer queries, then merge by the
 same order and use a cursor across pages. Sort/filter changes reset the cursor;
 normal/tight density is a URL parameter. Mutable receipts can move between pages
 when operations update them; this is not a frozen historical snapshot. No schema
-change. Five new focused tests pending execution and visual density validation.
+change. Operator focused validation of `40ab23c79e956466b7d464890eeb4379028ccac4`: 119 tests / 682 assertions / 0 failures / 0 errors / 0 skips, 9.037251s; line coverage 45.48%, branch 22.98% for the selected run. Visual density validation remains pending.
+
+### H3 — recorded configuration attribution before adding revision storage
+
+Audit: Source has no revision history or model audit callback. DslLibraryEntry
+already records name/body revisions in DslLibraryVersion, including rename
+rewrites; do not duplicate those bodies. DiscoveryConfiguration.digest includes
+linked list owners, Source/Property and library configuration, reviewed list
+values and policy; it is a broad input fingerprint, not an executed Source
+revision ID. TransitionFingerprint includes saved page scope/exclusions as well
+as configuration; EventLifecycle::Configuration hashes its own policy and Dates
+dependencies. These fingerprint domains are distinct.
+
+The existing journal now projects typed SHA-256 references from retained
+receipts, and exposes the recorded discovery snapshot state and candidate
+entry count (including zero versus absent), separately from acquired/created
+and excluded entries. These are claims in retained receipts, not new verification
+of snapshot validity or live origin. The shortened fingerprint links filter all
+retained receipts within the same website and fingerprint domain, before limits;
+existing date filters remain in force, category/state filters are cleared for
+cross-operation correlation. The full digest remains in the JSON and tooltip.
+Invalid references do not broaden the query. No comparison across fingerprint
+kinds and no causal claim from coincident fingerprints. Missing digests remain
+unattributed; no fabricated revision history. No schema or execution changes.
+Two new focused service tests pending. Next: actual Source edit boundaries and
+execution revision lineage, then significant-change persistence/daily snapshots.

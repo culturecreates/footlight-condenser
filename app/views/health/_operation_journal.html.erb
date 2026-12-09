@@ -27,7 +27,12 @@
     </div>
     <div><%= label_tag :from, "From" %><%= date_field_tag :from, filters[:from] %></div>
     <div><%= label_tag :to, "To" %><%= date_field_tag :to, filters[:to] %></div>
+    <%= hidden_field_tag :configuration, filters[:configuration] if filters[:configuration] %>
     <%= submit_tag "Apply filters", name: nil, class: "operator-editor__button operator-editor__button--small" %>
+  <% end %>
+  <% if filters[:configuration] %>
+    <p>Recorded configuration: <code title="<%= filters[:configuration] %>"><%= filters[:configuration].truncate(40) %></code>
+      · <%= link_to "Remove configuration filter", website_health_path(website, **navigation.except(:configuration)) %></p>
   <% end %>
   <% if journal[:filter_errors].any? %>
     <p role="alert"><%= journal[:filter_errors].join(" ") %></p>
@@ -51,6 +56,11 @@
             <td>
               <% entry[:details].each do |key, value| %>
                 <% unless value.nil? %><div><%= key.to_s.humanize %>: <%= value %></div><% end %>
+              <% end %>
+              <% if (configuration = entry[:configuration]) %>
+                <% reference = "#{configuration[:kind]}:#{configuration[:digest]}" %>
+                <div><%= configuration[:kind].humanize %>:
+                  <%= link_to configuration[:digest].first(12), website_health_path(website, **navigation.except(:category, :status).merge(configuration: reference)), title: "Find receipts with this recorded fingerprint: #{reference}" %></div>
               <% end %>
               <% if entry[:category] == "transition_diagnostic" %><%= link_to "Comparison", distillator_shadow_report_site_path(website, run_id: entry[:receipt_id]) %>
               <% elsif entry[:category] == "saved_diagnostic" %><%= link_to "Diagnostic", website_health_path(website, run_id: entry[:receipt_id]) %>

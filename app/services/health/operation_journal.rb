@@ -35,6 +35,13 @@ module Health
     def recent(scope, clock, *columns, category:, state_column: "status", fixed_state: nil)
       return [] unless @filters.category?(category)
 
+      if (configuration = @filters.values[:configuration])
+        kind, digest = configuration.split(":")
+        spec = configuration_spec(category)
+        return [] unless spec && spec.first == kind
+        scope = scope.where("(#{spec.last}) = ?", digest)
+      end
+
       if (states = @filters.statuses)
         if fixed_state
           return [] unless states.include?(fixed_state)
@@ -82,11 +89,33 @@ module Health
       Arel.sql("CASE WHEN jsonb_typeof(details -> '#{key}') = 'array' THEN jsonb_array_length(details -> '#{key}') END")
     end
 
+    # These identifiers describe different input scopes. Never compare them
+    # as though they were a single Source revision or proof of execution.
+    def configuration_spec(category)
+      case category
+      when "discovery" then ["discovery_configuration", "details #>> '{snapshot,configuration_digest}'"]
+      when "saved_diagnostic", "baseline" then ["discovery_configuration", "configuration_digest"]
+      when "lifecycle" then ["lifecycle_configuration", "configuration_digest"]
+      when "transition_diagnostic" then ["transition_scope", "configuration_digest"]
+      end
+    end
+
+    def configuration_reference(category, digest)
+      return unless digest.to_s.match?(/\A[0-9a-f]{64}\z/)
+
+      { kind: configuration_spec(category).first, digest: digest }
+    end
+
     def discovery
+      candidate_count = Arel.sql("CASE WHEN jsonb_typeof(details #> '{snapshot,candidates}') = 'array' THEN jsonb_array_length(details #> '{snapshot,candidates}') END")
       recent(@website.resource_list_refresh_runs, "updated_at", :status, array_count("created_webpage_ids"),
-        array_count("acquired_webpage_ids"), array_count("excluded_urls"), category: "discovery").map do |id, at, status, created, acquired, excluded|
+        array_count("acquired_webpage_ids"), array_count("excluded_urls"),
+        Arel.sql(configuration_spec("discovery").last), Arel.sql("details #>> '{snapshot,status}'"),
+        candidate_count, category: "discovery").map do |id, at, status, created, acquired, excluded, digest, capture_state, candidates|
         entry("ResourceListRefreshRun", id, at, "discovery", status, "receipt_updated_at",
-          { created_page_entries: created, acquired_page_entries: acquired, excluded_url_entries: excluded })
+          { capture_state: capture_state.presence_in(%w[complete_capture no_event_discovery incomplete]),
+            captured_candidate_entries: candidates, created_page_entries: created, acquired_page_entries: acquired,
+            excluded_url_entries: excluded }).merge(configuration: configuration_reference("discovery", digest))
       end
     end
 
@@ -97,22 +126,24 @@ module Health
     end
 
     def lifecycle
-      recent(@website.event_lifecycle_runs, "updated_at", :status, :kind, :mode, category: "lifecycle").map do |id, at, status, kind, mode|
+      recent(@website.event_lifecycle_runs, "updated_at", :status, :kind, :mode, :configuration_digest, category: "lifecycle").map do |id, at, status, kind, mode, digest|
         entry("EventLifecycleRun", id, at, "lifecycle", status, "receipt_updated_at", { kind: kind, mode: mode })
+          .merge(configuration: configuration_reference("lifecycle", digest))
       end
     end
 
     def transitions
       recent(@website.transition_runs, "updated_at", :status,
-        Arel.sql("check_options ->> 'include_retired'"), category: "transition_diagnostic").map do |id, at, status, retired|
+        Arel.sql("check_options ->> 'include_retired'"), :configuration_digest, category: "transition_diagnostic").map do |id, at, status, retired, digest|
         entry("Distillator::TransitionRun", id, at, "transition_diagnostic", status, "receipt_updated_at",
-          { historical_audit: retired == "true" })
+          { historical_audit: retired == "true" }).merge(configuration: configuration_reference("transition_diagnostic", digest))
       end
     end
 
     def diagnostics
-      recent(HealthDiagnosticRun.for_scope(@website), "updated_at", :status, category: "saved_diagnostic").map do |id, at, status|
+      recent(HealthDiagnosticRun.for_scope(@website), "updated_at", :status, :configuration_digest, category: "saved_diagnostic").map do |id, at, status, digest|
         entry("HealthDiagnosticRun", id, at, "saved_diagnostic", status, "receipt_updated_at")
+          .merge(configuration: configuration_reference("saved_diagnostic", digest))
       end
     end
 
@@ -154,9 +185,9 @@ module Health
     end
 
     def baseline
-      recent(HealthBaseline.where(website_id: @website.id), "completed_at", :captured_at, category: "baseline", fixed_state: "initial_observed").map do |id, at, captured|
+      recent(HealthBaseline.where(website_id: @website.id), "completed_at", :captured_at, :configuration_digest, category: "baseline", fixed_state: "initial_observed").map do |id, at, captured, digest|
         entry("HealthBaseline", id, at, "baseline", "initial_observed", "capture_completed_at",
-          { captured_at: captured.iso8601(6), verified_healthy: false })
+          { captured_at: captured.iso8601(6), verified_healthy: false }).merge(configuration: configuration_reference("baseline", digest))
       end
     end
   end
