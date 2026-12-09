@@ -23,6 +23,7 @@ module Health
       @website = website
       @selected = TYPES.key?(selected.to_s) ? selected.to_s : "event"
       @assessment = assessment
+      @event = assessment[:pipeline] || {}
     end
 
     def call
@@ -38,7 +39,6 @@ module Health
       if @selected == "event"
         # Saved public Event inventory includes archived records; the default
         # Webpages screen hides these, hence its smaller visible Event count.
-        @event = @assessment[:pipeline] || {}
         tab_counts["event"] = @event[:total_saved_event_pages] || totals.fetch("Event", 0)
       end
 
