@@ -4,7 +4,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
   test "inventory freshness is present on the Websites dashboard and opt-in JSON" do
     get websites_url
     assert_response :success
-    assert_select "th", text: "Data health"
+    assert_select "th", text: "Discovery / stored Events"
     assert_select "[data-inventory-status]", text: "No event lists"
 
     get websites_url(format: :json)
@@ -66,7 +66,8 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
       assert_select "a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", event_state: "archived"),
         text: "Inspect archived pages", count: 1
     end
-    assert_match(/2 retained, outside the normal operating horizon/, response.body)
+    assert_select "#website-archived-event-inventory .website-metric-hint", text: "2"
+    assert_select "#website-archived-event-inventory", text: /retained, outside the normal operating horizon/
     assert Webpage.exists?(old.id)
     assert Webpage.exists?(recent.id)
     assert_select "form[action*='delete_archived_event_webpages']", count: 0
@@ -519,8 +520,8 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "thead a[href*='sort=event_pages_count']", text: /Event pages/
     assert_select "thead a[href*='sort=publishable_event_percentage']", text: /% Publishable/
-    assert_select "tr.website-index-row a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", rdfs_class: "Event"), text: "2"
-    assert_select "tr.website-index-row span[title='1 of 2 event resources publishable']", text: "50%"
+    assert_select "tr.website-index-row a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", rdfs_class: "Event", archive_state: "active"), text: "2"
+    assert_select "tr.website-index-row .website-metric-hint[title*='publishable stored Event identities']", text: "50%"
     assert_select "tr.website-index-detail-row a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", publishable: true), text: "1/2 publishable"
     assert_includes @response.body, "7 total"
     assert_includes @response.body, "4 public"
@@ -558,7 +559,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
 
     get websites_url, params: { q: website.name, metrics: "full" }
     assert_response :success
-    assert_select "tr.website-index-row span[title='1 of 1 event resources publishable']", text: "100%"
+    assert_select "tr.website-index-row .website-metric-hint[title*='publishable stored Event identities']", text: "100%"
     assert_select "tr.website-index-detail-row dt", text: "Bilingual coverage"
     assert_select "tr.website-index-detail-row dd", text: /100%.*1\/1 events with pages in EN \+ FR/m
     assert_select "tr.website-index-detail-row dd", text: "1/1 events without a usable EN title"
@@ -598,7 +599,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
       rows = Nokogiri::HTML(response.body).css("tr.website-index-row")
       assert_equal expected.map(&:id), rows.map { |row| row["data-website-id"].to_i }
       assert_select "tr.website-index-row[data-website-id='#{person_only.id}'] span[title='No event resources']", text: "—"
-      assert_select "tr.website-index-row[data-website-id='#{blocked.id}'] span[title='0 of 2 event resources publishable']", text: "0%"
+      assert_select "tr.website-index-row[data-website-id='#{blocked.id}'] .website-metric-hint[title*='publishable stored Event identities']", text: "0%"
     end
   end
 
