@@ -10,13 +10,13 @@ module EventLifecycle
         .where("job_payload -> 'arguments' = ?::jsonb", JSON.generate([run.id, run.batch + 1])).order(:id).last
     end
 
-    def self.enqueue!(run, resume: false)
+    def self.enqueue!(run, resume: false, force: false)
       job = nil
       run.with_lock(requires_new: true) do
         return false if run.finished?
-        # A reserved delivery is already queued or executing. Resume must not
-        # publish a duplicate; failed delivery clears its token for recovery.
-        return true if run.job_id.present?
+        # Do not duplicate scheduled/executing jobs on a normal resume.
+        # Force is reserved for deliberate recovery after verifying a lost reservation.
+        return true if run.job_id.present? && !force
         previous = pending_task(run) if resume
         job = previous ? ActiveJob::Base.deserialize(previous.job_payload) : StoredEventLifecycleJob.new(run.id, run.batch + 1)
         job.refresh_cycle_id = run.inputs["refresh_cycle_id"]
