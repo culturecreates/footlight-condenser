@@ -1,17 +1,22 @@
 Sidekiq.configure_server do |config|
   config.redis = { ssl_params: { verify_mode: OpenSSL::SSL::VERIFY_NONE } }
 
-  # Sidekiq's recurring heartbeat restarts this sweep after worker restarts and
-  # queue outages. Do not depend on a job scheduling its own successor.
+  # Heartbeat checks are configurable; Redis coalescing prevents a buildup
+  # when the single worker is busy. A lost job becomes eligible again after
+  # the reservation lease expires, including across process restarts.
   next_sweep_at = 0
   quiet = false
   config.on(:quiet) { quiet = true }
   config.on(:beat) do
     now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    if !quiet && now >= next_sweep_at
-      Rails.application.executor.wrap do
-        job = Distillator::TransitionBatchReconcileJob.perform_later
-        next_sweep_at = now + 60 if job
+    if !quiet && Rails.application.config.active_job.queue_adapter == :sidekiq && now >= next_sweep_at
+      next_sweep_at = now + Distillator::TransitionBatchReconcileScheduler.interval_seconds
+      begin
+        Rails.application.executor.wrap do
+          Distillator::TransitionBatchReconcileScheduler.enqueue_once!
+        end
+      rescue StandardError => error
+        Rails.logger.warn(event: "distillator.reconcile_heartbeat_enqueue_failed", error_class: error.class.name)
       end
     end
   end

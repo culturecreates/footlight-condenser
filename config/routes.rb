@@ -19,6 +19,9 @@ Rails.application.routes.draw do
     # API: get /websites 
     member do
       post :copy_for_qa
+      post :run_event_lifecycle
+      post :resume_event_lifecycle
+      get :event_lifecycle_report
       post :preview_multilingual_pairing
       get :check_pairing
       post :run_strict_pairing

@@ -47,6 +47,7 @@ module Health
           publisher_catalogue_completeness: "unverified", reviewed_statement_history: "unverified",
           inventory_scope: "configured_resource_list_capture",
           inventory_evidence: @evidence.inventory&.slice(:run_id, :kind, :observed_at, :completed_at, :comparable) },
+        operational_issues: operational_issues,
         findings: ranked, highest_hazard: ranked.first&.fetch(:sign),
         next_diagnostic: next_diagnostic,
         limitations: ["Saved values do not prove agreement with the live publisher.",
@@ -58,6 +59,106 @@ module Health
 
     def site = @evidence.website
     def routes = Rails.application.routes.url_helpers
+
+    # A separate site-impact triage queue. Keep five-dimensional evidence and
+    # Risk findings unchanged: a missing receipt is not a confirmed failure.
+    def operational_issues
+      return [] if @evidence.webpage
+
+      issues = []
+      if site.exclude_past_events?
+        readiness = EventLifecycle::Readiness.call(site)
+        unless readiness[:ready]
+          issues << operational_issue("historical_policy_not_ready", 2, "caution",
+            "Confirmed-past handling is enabled but its policy, Dates DSL or saved-document isolation needs attention.",
+            routes.website_path(site, anchor: "saved-event-lifecycle"))
+        end
+        operation = site.event_lifecycle_runs.order(id: :desc).first
+        if operation && (operation.status.in?(%w[failed stale enqueue_failed batch_limit no_progress]) ||
+            operation.counts.values_at("held", "unavailable").sum(&:to_i).positive?)
+          issues << operational_issue("historical_operation_needs_review", 4, "caution",
+            "The latest saved-page operation has unresolved evidence or requires recovery; inspect its recorded decisions.",
+            routes.website_path(site, anchor: "saved-event-lifecycle"))
+        end
+      end
+      cycle = site.refresh_cycles.order(id: :desc).first
+      if cycle&.status == "failed" && cycle.error_message.to_s.start_with?("Export requires review")
+        issues << operational_issue("artsdata_export_failed", 1, "danger",
+          "The latest scheduled Artsdata export failed; delivery needs investigation.",
+          routes.website_path(site, anchor: "website-transition-workflow"))
+      end
+
+      # A ResourceList may be owned by another Website and target this one.
+      # Absence is an orange configuration risk, never proof of a failed fetch.
+      lists = Distillator::TransitionEventInventory.list_pages(site.id)
+      languages = lists.distinct.pluck(:language).compact.map(&:downcase).uniq
+      expected_languages = case site.resource_list_language_mode
+      when "bilingual" then %w[en fr]
+      when "single" then [site.default_language.to_s.downcase]
+      else
+        observed_languages = site.webpages.event_pages.distinct.pluck(:language).compact.map(&:downcase)
+        (observed_languages + [site.default_language.to_s.downcase]).uniq
+      end
+      missing_languages = expected_languages.reject(&:blank?) - languages
+      if missing_languages.any?
+        issues << operational_issue("missing_resource_list_language", 2, "caution",
+          "No ResourceList is configured for #{missing_languages.map(&:upcase).join(', ')}; check discovery settings before new Events are missed.",
+          routes.webpages_path(seedurl: site.seedurl))
+      elsif languages.empty?
+        issues << operational_issue("no_resource_list", 2, "caution",
+          "No ResourceList is configured; confirm whether this Website intentionally uses another discovery method.",
+          routes.webpages_path(seedurl: site.seedurl))
+      end
+
+      # A website-wide required-property failure can prevent any current Event
+      # from being publishable. Location OR VirtualLocation satisfies location.
+      if current_resolved.any?
+        requirements = current_resolved.transform_values { |members| @evidence.issues_for(members) }
+        %w[Title Dates Location].each do |label|
+          next unless requirements.values.all? { |missing| missing.any? { |item| item[:field] == label } }
+          issues << operational_issue("all_current_events_missing_#{label.downcase}", 3, "danger",
+            "All #{requirements.size} current Events lack usable #{label == 'Location' ? 'Location or VirtualLocation' : label} data; this blocks the publication requirement.",
+            routes.statements_path(seedurl: site.seedurl))
+        end
+      end
+
+      if cycle&.status == "blocked"
+        issues << operational_issue("refresh_cycle_blocked", 4, "danger",
+          "The latest refresh cycle is blocked; inspect failed or suspended jobs.",
+          routes.website_path(site, anchor: "website-transition-workflow"))
+      elsif site.refresh_scheduled? && site.last_refresh < @evidence.as_of - site.schedule_every_days.days * 1.25
+        issues << operational_issue("refresh_overdue", 4, "caution",
+          "The last recorded refresh scheduling is overdue; this timestamp does not prove successful execution.",
+          routes.website_path(site))
+      end
+
+      if current_resolved.any?
+        affected = current_resolved.count { |_key, members| @evidence.issues_for(members).any? }
+        if affected.positive? && affected < current_resolved.size
+          issues << operational_issue("individual_event_requirements", 5, "caution",
+            "#{affected}/#{current_resolved.size} current Events lack usable publication requirements.",
+            routes.webpages_path(seedurl: site.seedurl))
+        end
+      end
+
+      # Optional missing values and manually protected overrides are not
+      # website-level Statement errors.
+      problems = Statement.joins(:source).where(webpage_id: @evidence.pages.map(&:id),
+        status: "problem", selected_individual: true, manual: false,
+        sources: { website_id: site.id, selected: true }).count
+      if problems.positive?
+        issues << operational_issue("selected_extraction_problems", 6, "caution",
+          "#{problems} selected non-manual Statements have extraction problems.",
+          routes.statements_path(seedurl: site.seedurl))
+      end
+
+      issues.sort_by { |issue| [issue[:priority], issue[:code]] }
+    end
+
+    def operational_issue(code, priority, state, summary, path)
+      { code: code, priority: priority, state: state, summary: summary, path: path }
+    end
+
     def current_pending = @evidence.pending.slice(*@evidence.current.keys)
     def current_resolved = @evidence.current.reject { |key, _members| @evidence.pending.key?(key) }
     def page_links(members)
@@ -132,6 +233,7 @@ module Health
 
     def consistency
       assessed = 0
+      paired_current = 0
       @evidence.groups.each do |key, members|
         next if @evidence.historical.key?(key) || @evidence.pending.key?(key)
         if members.group_by(&:language).values.any? { |rows| rows.size > 1 }
@@ -139,6 +241,7 @@ module Health
             impact: 5, affected: 1, denominator: current_resolved.size, integrity: true, links: page_links(members))
         end
         next unless members.map(&:language).uniq.sort == %w[en fr]
+        paired_current += 1 if current_resolved.key?(key)
         values = @evidence.selected_dates(members)
         next unless values.size == members.size
         assessed += 1
@@ -160,7 +263,8 @@ module Health
           links: [{ label: "Review identity conflicts", path: routes.check_pairing_website_path(site) }])
       end
       dimension("consistency", "#{assessed} bilingual Event identities have independently saved Date evidence. #{holds.size} recorded reconciliation holds need review; holds do not deny acquisition.",
-        { bilingual_identities_compared: assessed, pending_identity_pages: @evidence.pending.size, recorded_reconciliation_holds: holds.size },
+        { bilingual_identities_compared: assessed, bilingual_current_identities_paired: paired_current,
+          pending_identity_pages: @evidence.pending.size, recorded_reconciliation_holds: holds.size },
         known: assessed.positive? && holds.empty? && @evidence.complete_sample?)
     end
 
@@ -219,14 +323,23 @@ module Health
     end
 
     def next_diagnostic
-      if !@evidence.inventory || !@evidence.inventory[:comparable] || !@evidence.inventory[:source_verified]
-        { label: "Inspect or explicitly test ResourceList evidence", path: routes.resource_list_test_website_path(site),
-          reason: "Establish the expected source population before interpreting coverage. Live testing is a separate explicit operation." }
-      elsif @findings.any? { |item| item[:dimension] == "consistency" } || @evidence.reconciliation_holds.any?
-        { label: "Inspect pairing and identity evidence", path: routes.check_pairing_website_path(site), reason: "Resolve the highest-risk correspondence uncertainty." }
+      # Recommend work on a confirmed problem before optional independent checks.
+      # An unknown inventory must not distract from missing required Event data.
+      if @findings.any? { |item| item[:dimension] == "consistency" } || @evidence.reconciliation_holds.any?
+        { label: "Inspect pairing and identity evidence", path: routes.check_pairing_website_path(site),
+          reason: "Review recorded pairing or identity findings before optional checks." }
+      elsif @findings.any? { |item| item[:dimension] == "correctness" } ||
+          current_resolved.any? { |_key, members| @evidence.issues_for(members).any? }
+        { label: "Inspect affected Event Statements", path: routes.statements_path(seedurl: site.seedurl),
+          reason: "Some current Events lack usable publication requirements; inspect their selected Statements." }
+      elsif (issue = operational_issues.first)
+        { label: "Inspect operational issue", path: issue[:path], reason: issue[:summary] }
+      elsif !@evidence.inventory || !@evidence.inventory[:comparable] || !@evidence.inventory[:source_verified]
+        { label: "Optional: verify ResourceList inventory", path: routes.resource_list_test_website_path(site),
+          reason: "No missing Events have been established. Independent source completeness remains an optional verification." }
       else
-        { label: "Inspect selected Event Statements", path: routes.statements_path(seedurl: site.seedurl),
-          reason: "Review the affected values and their extraction evidence; this audit does not verify the live publisher." }
+        { label: "No corrective action required", path: routes.website_path(site),
+          reason: "No corrective action is indicated by inspected saved evidence." }
       end
     end
   end

@@ -29,7 +29,7 @@ source_id = local_assigns[:source_id]
         </div>
         <div>
           <%= label_tag :url_kind, "URL kind" %>
-          <%= select_tag :url_kind, options_for_select([["Any", ""], ["Public source URLs", "public"], ["Internal URIs", "internal"]], filters[:url_kind]) %>
+          <%= select_tag :url_kind, options_for_select([["Any", ""], ["HTTP(S) URLs", "public"], ["Non-HTTP URIs", "internal"]], filters[:url_kind]) %>
         </div>
         <div>
           <%= label_tag :rdfs_class_id, "Class" %>
@@ -43,6 +43,8 @@ source_id = local_assigns[:source_id]
           <%= label_tag :archive_state, "Archive state" %>
           <%= select_tag :archive_state, options_for_select([["Any", ""], ["Active", "active"], ["Archived", "archived"]], filters[:archive_state]) %>
         </div>
+        <%# History is opened through the dedicated shortcut, not a routine multi-mode control. %>
+        <%= hidden_field_tag :event_state, filters[:event_state] if filters[:event_state].present? %>
       </div>
       <p class="cache-filter-actions">
         <%= submit_tag "Apply filters" %>
@@ -120,6 +122,9 @@ source_id = local_assigns[:source_id]
           <%= label_tag :status, "Status" %>
           <%= select_tag :status, options_for_select([["Any", ""], ["initial", "initial"], ["missing", "missing"], ["ok", "ok"], ["problem", "problem"], ["updated", "updated"]], filters[:status]) %>
         </div>
+        <%# Historic Event Statements remain accessible through direct RDF URI links,
+            not the routine filter UI; preserve explicit forensic history parameters. %>
+        <%= hidden_field_tag :event_state, filters[:event_state] if filters[:event_state].in?(%w[all archived]) %>
         <div>
           <%= label_tag :manual, "Manual" %>
           <%= select_tag :manual, options_for_select([["Any", ""], ["true", "true"], ["false", "false"]], filters[:manual]) %>

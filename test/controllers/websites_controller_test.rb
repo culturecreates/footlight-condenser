@@ -43,6 +43,35 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     ENV["HEROKU_APP_NAME"] = @old_heroku_app_name
   end
 
+  test "Website shows one retained archived Event Webpage count and inspection link" do
+    website = Website.create!(name: "Website archive inventory", seedurl: "website-archive-inventory",
+      graph_name: "https://example.org/website-archive-inventory", default_language: "en")
+    old = Webpage.create!(website: website, url: "https://example.org/archive/old",
+      rdf_uri: "footlight:website-archive-old", language: "en",
+      rdfs_class: rdfs_classes(:one), archive_date: 2.days.ago)
+    recent = Webpage.create!(website: website, url: "https://example.org/archive/recent",
+      rdf_uri: "footlight:website-archive-recent", language: "fr",
+      rdfs_class: rdfs_classes(:one), archive_date: 12.hours.ago)
+    Webpage.create!(website: website, url: "https://example.org/archive/place",
+      rdf_uri: "footlight:website-archive-place", language: "en",
+      rdfs_class: rdfs_classes(:place), archive_date: 3.days.ago)
+    Webpage.create!(website: website, url: "https://example.org/archive/current",
+      rdf_uri: "footlight:website-archive-current", language: "en",
+      rdfs_class: rdfs_classes(:one), archive_date: 4.days.from_now)
+
+    get website_path(website)
+    assert_response :success
+    assert_select "#website-archived-event-inventory", count: 1 do
+      assert_select "strong", text: "Archived Event webpages:"
+      assert_select "a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", event_state: "archived"),
+        text: "Inspect archived pages", count: 1
+    end
+    assert_match(/2 retained, outside the normal operating horizon/, response.body)
+    assert Webpage.exists?(old.id)
+    assert Webpage.exists?(recent.id)
+    assert_select "form[action*='delete_archived_event_webpages']", count: 0
+  end
+
   test "Website page exposes QA copy on original sites and hides it on QA copies" do
     get website_path(@website)
     assert_response :success
@@ -916,6 +945,28 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes @response.body, "Back"
     assert_not_includes @response.body, "new cache"
     assert_not_includes @response.body, ">internal<"
+  end
+
+  test "Website editor groups settings with advanced disclosure while keeping all persisted fields editable" do
+    get edit_website_url(@website)
+    assert_response :success
+    assert_select "main#website-settings.website-settings", 1
+    assert_select "nav.website-settings__nav[aria-label='Settings sections']", 1
+    assert_select "#website-settings-general", 1
+    assert_select "#website-settings-operations", 1
+    assert_select "#website-resource-list-refresh", 1
+    assert_select "details#website-settings-advanced", 1
+    assert_select "details#website-settings-advanced[open]", 0
+    assert_select "#website-historical-exclusion input[name='website[exclude_past_events]']", 2
+    assert_select "input[name='website[auto_pair_events]']", 2
+    assert_select "select[name='website[resource_list_language_mode]']", 1
+    assert_select "#website-pairing-verification select[name='website[resource_list_pairing_mode]']", 1
+    assert_select "#website-pairing-verification select[name='website[pairing_verification_mode]']", 1
+    assert_select "details#website-settings-advanced input[name='website[graph_name]']", 1
+    assert_select "details#website-settings-advanced select[name='website[distillator_mode]']", 1
+    assert_select "details#website-settings-advanced textarea[name='website[resource_list_refresh_plan]']", 1
+    assert_select "details#website-settings-advanced select[name='website[fetch_pacing_mode]']", 1
+    assert_select ".website-settings__actions input[type=submit][value='Save settings']", 1
   end
 
   test "should update website" do

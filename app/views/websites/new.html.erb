@@ -1,5 +1,12 @@
-<h1>New Website</h1>
+<% content_for :compact_operator_context, "1" %>
 
-<%= render 'form', website: @website %>
-
-<%= link_to 'Back', websites_path %>
+<main class="website-settings" id="website-settings">
+  <header class="website-settings__header">
+    <div>
+      <h1>New Website</h1>
+      <p>Configure the website and its discovery workflow.</p>
+    </div>
+    <%= link_to "Back", websites_path, class: "website-settings__back" %>
+  </header>
+  <%= render "form", website: @website %>
+</main>

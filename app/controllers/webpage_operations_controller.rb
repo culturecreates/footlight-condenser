@@ -1,5 +1,6 @@
 class WebpageOperationsController < ApplicationController
   before_action :set_webpage
+  before_action :reject_archived_event_refresh, only: [:refetch_source, :refresh_statements]
 
   def refetch_source
     result = refetch
@@ -60,6 +61,12 @@ class WebpageOperationsController < ApplicationController
   end
 
   private
+
+  def reject_archived_event_refresh
+    return unless @webpage.archived_event?
+
+    finish(alert: "Archived Event Webpage retained for inspection; refresh is disabled.")
+  end
 
   def set_webpage
     @webpage = Webpage.find(params[:id])

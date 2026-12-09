@@ -9,8 +9,10 @@
   <div class="operator-editor__actions">
     <% if @filters[:rdf_uri].present? %>
       <% uri = @filters[:rdf_uri] %>
-      <%= link_to "Refresh URI", refresh_rdf_uri_statements_path(rdf_uri: uri), method: :patch, class: "operator-editor__button" %>
-      <%= link_to "Crawl URI (1 hr cache)", refresh_rdf_uri_statements_path(rdf_uri: uri, force_scrape_every_hrs: 1), method: :patch, class: "operator-editor__button" %>
+      <% if Webpage.where(rdf_uri: uri).without_old_event_pages.exists? %>
+        <%= link_to "Refresh URI", refresh_rdf_uri_statements_path(rdf_uri: uri), method: :patch, class: "operator-editor__button" %>
+        <%= link_to "Crawl URI (1 hr cache)", refresh_rdf_uri_statements_path(rdf_uri: uri, force_scrape_every_hrs: 1), method: :patch, class: "operator-editor__button" %>
+      <% end %>
       <% console_url = uri.start_with?("adr:") ? "#{get_console_url_per_environment}/events/#{uri}" : "#{get_console_url_per_environment}/resource?uri=#{CGI.escape(uri)}" %>
       <%= link_to "Open in Console", console_url, class: "operator-editor__button" %>
     <% elsif @filters[:seedurl].present? && @filters[:seedurl] != "all" %>
@@ -25,6 +27,7 @@
 
 <%= will_paginate @statements %>
 
+<% if @filters[:event_state] != "archived" %>
 <details class="statements-batch-actions harmonized-operator-section">
   <summary>Batch actions</summary>
 
@@ -53,6 +56,9 @@
     </div>
   <% end -%>
 </details>
+<% else %>
+  <p class="operator-note">Archived Event Statements are retained for inspection; bulk operations are disabled.</p>
+<% end %>
 
 <%= render "shared/tables/table_shell",
            table_key: :statements,
@@ -70,5 +76,4 @@
            empty_message: "No statements match the current filters." %>
 
 <%= will_paginate @statements %>
-<%= render "shared/source_page_preview" %>
 </main>

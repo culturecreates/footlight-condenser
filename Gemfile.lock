@@ -645,6 +645,7 @@ DEPENDENCIES
   capybara (~> 3.40)
   chronic_duration
   derailed_benchmarks
+  ffi (~> 1.17)
   get_process_mem
   httparty
   jbuilder (~> 2.11)

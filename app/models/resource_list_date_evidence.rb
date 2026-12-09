@@ -9,7 +9,8 @@ class ResourceListDateEvidence < ApplicationRecord
   validates :status, inclusion: { in: %w[dated undated unavailable] }
 
   def current?(digest, at: Time.current)
-    configuration_digest == digest && checked_at >= at - MAX_AGE && checked_at <= at + 1.second
+    configuration_digest == digest && checked_at >= at - MAX_AGE && checked_at <= at + 1.second &&
+      EventLifecycle::Evidence.current?(evidence, at: at)
   end
 
   def result

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "source_sha": "b630b8906d6e702862abd990f732043afc9c5008",
+  "source_tree": "ea8d1140291af239b1851c67a1d1f2c2be99f419",
+  "source_dirty_during_full_run": false,
+  "date": "2026-12-07",
+  "assessment": "NO_GO_REMAINING_LIFECYCLE_IMPLEMENTATION_AND_CI",
+  "environment": {
+    "ruby": "3.4.12", "postgresql": "17.12", "node": "26.14.0", "yarn": "1.22.22",
+    "database": "footlight_condenser_lifecycle_baseline_test", "host": "127.0.0.1", "port": 55448,
+    "schema_version": "20261203090000", "existing_application_databases_used": false
+  },
+  "full_rails": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55448 --db footlight_condenser_lifecycle_baseline_test -- --seed 20261207",
+    "tests": 3480, "assertions": 22187, "failures": 0, "errors": 0, "skips": 1,
+    "seconds": 242.489235, "exit_status": 0, "selection": "authoritative_full_native_discovery",
+    "log_sha256": "ec40ea2a9fcc2c903468887a1afdd9fe0bf3253248050ada2717e4516617a605",
+    "existing_explicit_skip": "test/services/dsl_contract_test.rb:135: Known issue sentinel: extraction drift (kept for regression visibility)"
+  },
+  "focused_save_contract": {"tests": 124, "assertions": 1103, "failures": 0, "errors": 0, "skips": 0},
+  "stabilization": {
+    "input_source": "90de6b02707681533091d2406cf06ab7d440ae9c plus compatible rgba CSS patch",
+    "css_sha256": "8a99090783d691b05add34d9534801dfac3626ff8abd29aaeb126bb529993917",
+    "controller_tests": 304, "controller_assertions": 2546, "javascript_tests": 42,
+    "asset_precompile": "PASS",
+    "responsive_layout": {
+      "status": "PASS_STATIC_CONTROLLER_HTML", "browser_package": "@sparticuz/chromium@158.0.1",
+      "pages": ["new", "edit"], "viewports": [[1366, 1000], [390, 844]],
+      "desktop_columns": 2, "mobile_columns": 1, "horizontal_overflow": false,
+      "http_https_blocked": true, "scripts_removed": true, "interactive_workflow_qualified": false
+    }
+  },
+  "github_actions": {
+    "url": "https://github.com/culturecreates/footlight-condenser/actions/runs/47910791889",
+    "source_sha": "b630b8906d6e702862abd990f732043afc9c5008",
+    "conclusion": "startup_failure", "jobs": 0, "actual_test_execution": false,
+    "annotation": "actions/checkout@v7 and ruby/setup-ruby@v1 are not allowed because all actions must be from a repository owned by culturecreates",
+    "policy_changed": false
+  },
+  "pda_saved_evidence_acceptance": "NOT_RUN",
+  "no_fetch_contract": "NOT_YET_ENFORCED",
+  "unanswered_policy_questions": 6
+}

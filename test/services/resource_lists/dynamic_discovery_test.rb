@@ -73,7 +73,11 @@ class ResourceLists::DynamicDiscoveryTest < ActiveSupport::TestCase
     assert_no_difference ["Webpage.count", "Statement.count", "Distillator::TransitionRun.count"] do
       snapshot = collect
     end
-    assert_equal "complete_capture", snapshot.status, snapshot.errors.inspect
+    # On intermittent full-suite failures, preserve the actual first-page
+    # provenance rather than only the generic freshness rejection message.
+    first_page_evidence = snapshot.to_h.fetch("pages").first&.slice("url", "status", "fetch", "errors")
+    assert_equal "complete_capture", snapshot.status,
+      { errors: snapshot.errors, first_page: first_page_evidence }.inspect
     assert_equal 3, snapshot.candidates.size
     assert_equal 2, snapshot.candidates.find { |row| row.proposed_rdf_uri.end_with?("_b") }.observations.size
     assert snapshot.candidates.all? { |row| row.identity_url.nil? && row.fetch_url == row.discovered_url }

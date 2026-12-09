@@ -6,7 +6,6 @@ module ResourceLists
   # publish URL/URI Statements, exclusions and missing Webpages in one transaction.
   class CoordinatedRefresh
     Invalid = Class.new(StandardError)
-    EXCLUSION_RETRY = 7.days
     MAX_PROBES_PER_JOB = 100
     PROBE_TIME_BUDGET = 3.minutes
     DatesPending = Class.new(StandardError)
@@ -16,10 +15,38 @@ module ResourceLists
         raise Invalid, "Paced QA refresh is restricted to an unscheduled website copy"
       end
       result = new(website: website, probe: probe, scheduled_at: scheduled_at, qa_pacer: qa_pacer, reconcile_run_id: reconcile_run_id).call
-      # A paced QA run never spawns an unpaced follow-up worker. The operator
-      # or a future checkpointed QA orchestrator must explicitly resume it.
+      if result && %w[imported imported_with_issues].include?(result.status) &&
+          website.exclude_past_events? && HistoricalBacklogSweep.supported?(website) &&
+          qa_pacer.nil? && probe.nil? && !result.details.key?("historical_backlog_queued_at")
+        # Historical backlog processing is independent of pairing/import. It
+        # must never roll back an already committed successful ResourceList run.
+        begin
+          # Record intent before enqueue: a synchronous queue adapter could
+          # finish the sweep before this method returns. Never overwrite its
+          # completed progress with a stale pre-sweep details hash.
+          result.with_lock do
+            result.update!(details: result.details.merge("historical_backlog_queued_at" => Time.current.iso8601(6)))
+          end
+          job = HistoricalBacklogSweepJob.perform_later(website.id, result.id)
+          unless job
+            result.with_lock { result.update!(details: result.details.except("historical_backlog_queued_at")) }
+          end
+        rescue StandardError => error
+          Rails.logger.warn(event: "resource_lists.historical_backlog_enqueue_failed",
+            website_id: website.id, run_id: result.id, error_class: error.class.name)
+          begin
+            result.with_lock { result.update!(details: result.details.except("historical_backlog_queued_at")) }
+          rescue StandardError
+            # The original import remains successful; a future refresh can retry.
+          end
+        end
+      end
+      # Continue the same immutable XML capture. Starting a new discovery on
+      # every probe batch would repeatedly fetch XML and could change the
+      # population midway through a historical decision.
       if result&.status == "awaiting_dates" && qa_pacer.nil?
-        CoordinatedResourceListRefreshJob.set(wait: 5.seconds).perform_later(website.id, scheduled_at&.iso8601(6))
+        CoordinatedResourceListRefreshJob.set(wait: 5.seconds).perform_later(
+          website.id, scheduled_at&.iso8601(6), result.id)
       end
       result
     end
@@ -30,6 +57,7 @@ module ResourceLists
       @probes, @excluded, @created, @held, @pairing_warnings = {}, {}, [], {}, {}
       @fresh_probe_count = 0
       @reviewed_date_holds = []
+      @identity_protection_holds = []
     end
 
     def call
@@ -55,6 +83,10 @@ module ResourceLists
       if @reconcile_run_id
         @run = @website.resource_list_refresh_runs.find(@reconcile_run_id)
         return @run unless @website.resource_list_refresh_runs.order(id: :desc).pick(:id) == @run.id
+        # The historical decision was already committed. Completion of ordinary
+        # Event refreshes must not restart lifecycle classification.
+        return @run if @run.details["historical_classification_complete"] &&
+          @run.status.in?(%w[imported imported_with_issues])
         @snapshot = DiscoverySnapshot.from_h(@run.details.fetch("snapshot"))
       else
         @website.resource_list_refresh_runs.where(status: "running").update_all(status: "failed",
@@ -65,16 +97,38 @@ module ResourceLists
       @probe_started_at = Time.current
       @digest = @snapshot.to_h.fetch("configuration_digest")
       raise Invalid, "ResourceList configuration changed" unless DiscoveryConfiguration.digest(@website) == @digest
-      acquire_webpages unless @reconcile_run_id
       unless %w[complete_capture no_event_discovery].include?(@snapshot.status)
+        # Keep the existing independent acquisition guarantee on partial XML
+        # captures. Never use an incomplete inventory to authorize exclusion.
+        acquire_webpages unless @reconcile_run_id
         @held.merge!(Array(@acquired_urls).index_with { "Incomplete inventory; webpage acquisition continues independently" })
         raise Invalid, "Incomplete ResourceList collection: #{@snapshot.errors.join(', ')}"
       end
+      # Save the verified capture *before* the first bounded probe batch.
+      # Historical classification is independent of Event Statement refresh,
+      # KG reconciliation and bilingual identity association.
+      @run.update!(details: @run.details.merge("snapshot" => @snapshot.to_h)) unless @reconcile_run_id
       candidates = vet_candidates
-      @audit = StoredPairingAudit.from_snapshot(website: @website, snapshot: @snapshot.to_h, date_evidence: @probes)
-      @comparison = PairingComparison.for_audit(website: @website, audit: @audit)
-      raise Invalid, "Invalid reconciliation inputs: #{@comparison.errors.join(', ')}" if @comparison&.status == "invalid_records"
+      protect_established_identities
+      if @website.exclude_past_events?
+        @run.update!(details: @run.details.merge("historical_classification_complete" => true))
+      end
+      # Only after classification is complete do ordinary Event refreshes enter
+      # the queue. A resumed run must acquire its pages once, without XML reads.
+      acquire_webpages unless @run.details.key?("acquired_webpage_ids")
+      # Pairing audits must not veto an exclusion-only refresh. Both features
+      # share discovery evidence, but are separately enabled concerns.
+      if @website.auto_pair_events?
+        @audit = StoredPairingAudit.from_snapshot(website: @website, snapshot: @snapshot.to_h, date_evidence: @probes)
+        @comparison = PairingComparison.for_audit(website: @website, audit: @audit)
+        raise Invalid, "Invalid reconciliation inputs: #{@comparison.errors.join(', ')}" if @comparison&.status == "invalid_records"
+      end
+      initially_excluded = @excluded.keys
       validate_date_presence
+      # A bilingual conflict can revoke an earlier per-language historical
+      # exclusion. The released URL must still enter normal extraction even
+      # though its full refresh was intentionally skipped in the first pass.
+      acquire_webpages if @website.exclude_past_events? && (initially_excluded - @excluded.keys).any?
       groups = import_groups(candidates)
       annotate_reconciliation
       # All network/DSL work precedes the database transaction. No partially
@@ -136,7 +190,8 @@ module ResourceLists
           Array(result["values"]).each do |url|
             receipt = @website.resource_list_exclusions.find_by(url: url)
             next if @website.exclude_past_events? && receipt&.current?(@digest) &&
-              !reviewed_date_rows.joins(:webpage).where(webpages: { url: url }).exists?
+              !reviewed_date_rows.joins(:webpage).where(webpages: { url: url }).exists? &&
+              HistoricalExclusion.protection_reason(website: @website, url: url).nil?
             page = @website.webpages.find_by(url: url)
             if page && (page.rdfs_class.name != "Event" || page.language != capture["language"])
               @held[url] = "Existing URL class or language conflicts with discovery"
@@ -151,7 +206,9 @@ module ResourceLists
             extraction_digest = DiscoveryConfiguration.event_extraction_digest(page)
             fresh = page.resource_list_extraction_digest == extraction_digest && page.resource_list_refreshed_at && page.resource_list_refreshed_at >= 48.hours.ago
             inflight = page.resource_list_extraction_digest == extraction_digest && page.resource_list_refresh_requested_at && (!page.resource_list_refreshed_at || page.resource_list_refresh_requested_at > page.resource_list_refreshed_at) && page.resource_list_refresh_requested_at >= 30.minutes.ago
-            unless fresh || inflight || @qa_pacer
+            # A confirmed-past page receives an archival receipt and never
+            # needs a full Statement extraction just to decide its lifecycle.
+            unless fresh || inflight || @qa_pacer || @excluded.key?(url)
               page.update!(resource_list_refresh_requested_at: Time.current, resource_list_extraction_digest: extraction_digest)
               queued << page.id
             end
@@ -170,27 +227,17 @@ module ResourceLists
       end
     end
 
-    def extracted_dates(candidate)
-      page = @website.webpages.find_by!(url: candidate.discovered_url)
-      raise Invalid, "Event extraction pending" unless page.resource_list_refresh_requested_at && page.resource_list_refreshed_at &&
-        page.resource_list_extraction_digest == DiscoveryConfiguration.event_extraction_digest(page) &&
-        (!page.resource_list_refresh_requested_at || page.resource_list_refreshed_at >= page.resource_list_refresh_requested_at)
-      sources = StrictPairingVerification.date_sources(@website)
-      exact = sources.select { |source| source.language == candidate.language }
-      eligible = exact.any? ? exact : sources.select { |source| source.language.blank? }
-      raise Invalid, "Dates Source is ambiguous" unless eligible.one?
-      evidence = page.resource_list_fetch_evidence.deep_symbolize_keys
-      statement = page.statements.find_by(source_id: eligible.first.id)
-      if evidence[:past_event].present? && (!statement || statement.status == "missing")
-        return EventDatesProbe::Result.new(status: "undated", dates: [], evidence: evidence)
+    # Uses the independent Dates DSL and PdA publisher marker. This creates no
+    # Event Statement, makes no KG request for unrelated properties, and never
+    # assigns an RDF identity. Errors remain unverified instead of "undated".
+    def probe_historical_dates(candidate)
+      if @probe
+        @probe.call(website: @website, candidate: candidate,
+          **(@qa_pacer ? { qa_pacer: @qa_pacer } : {}))
+      else
+        CachedEventDatesProbe.call(website: @website, candidate: candidate,
+          **(@qa_pacer ? { qa_pacer: @qa_pacer } : {}))
       end
-      raise Invalid, "Current Dates extraction unavailable" unless statement && statement.status.in?(%w[ok updated]) &&
-        statement.cache_refreshed && statement.cache_refreshed >= page.resource_list_refresh_requested_at
-      parsed = SavedEventDates.parse(statement.cache)
-      raise Invalid, "Dates missing or invalid" unless parsed
-      EventDatesProbe::Result.new(status: "dated", dates: parsed.fetch(:date_values),
-        evidence: evidence.merge({ source_id: statement.source_id, statement_id: statement.id, statement_refreshed_at: statement.cache_refreshed.iso8601(6),
-          fetch: statement.fetch_provenance["saved"], normal_webpage_extraction: true }))
     end
 
     def record_monitoring_success
@@ -206,8 +253,37 @@ module ResourceLists
       rows = @website.resource_list_date_evidences.lock.to_a.index_by(&:url)
       @probes.each do |url, result|
         row = rows[url]
-        raise Invalid, "Candidate Date evidence changed or expired" unless row&.current?(@digest) &&
-          JSON.parse(JSON.generate(row.result.to_h)) == JSON.parse(JSON.generate(result.to_h))
+        # Fail closed, but distinguish a stale row from a persisted probe
+        # mismatch. URLs may contain private query parameters: log only a hash.
+        persisted = JSON.parse(JSON.generate(row.result.to_h)) if row
+        observed = JSON.parse(JSON.generate(result.to_h))
+        checked_at = row&.checked_at
+        now = Time.current
+        reason = if row.nil?
+          "missing"
+        elsif row.configuration_digest != @digest
+          "configuration_changed"
+        elsif !row.current?(@digest, at: now)
+          if checked_at.nil?
+            "missing_timestamp"
+          elsif checked_at > now + 1.second
+            "future_timestamp"
+          elsif checked_at < now - ResourceListDateEvidence::MAX_AGE
+            "expired_timestamp"
+          else
+            "expired_or_invalid_timestamp"
+          end
+        elsif persisted["status"] != observed["status"]
+          "status_changed"
+        elsif persisted["dates"] != observed["dates"]
+          "dates_changed"
+        elsif persisted != observed
+          "evidence_changed"
+        end
+        if reason
+          skew = checked_at && (checked_at - now).round(3)
+          raise Invalid, "Candidate Date evidence changed or expired (#{reason}; checked_at_minus_now_s=#{skew}; url_sha256=#{Digest::SHA256.hexdigest(url).first(12)})"
+        end
       end
       @excluded.each do |_url, entry|
         next unless entry[:receipt]
@@ -232,29 +308,40 @@ module ResourceLists
         end
         next false unless require_dates
         saved = saved_dates[[candidate.discovered_url, candidate.language]]
-        if @probe && saved&.current?(@digest) && @reviewed_dates_by_url.fetch(candidate.discovered_url, []).none? { |row| row.updated_at > saved.checked_at } && !(receipt && receipt.retry_at <= Time.current && saved.checked_at <= receipt.checked_at)
+        # Reuse known positive evidence across captures while its configuration
+        # is current. A failed probe only counts as checked in its own run:
+        # an old "Event extraction pending" receipt must not block this new
+        # independent classification for another 48 hours.
+        usable_saved = saved&.current?(@digest) &&
+          (saved.status != "unavailable" || saved.evidence.to_h["classification_run_id"] == @run.id) &&
+          @reviewed_dates_by_url.fetch(candidate.discovered_url, []).none? { |row| row.updated_at > saved.checked_at } &&
+          !(receipt && receipt.retry_at <= Time.current && saved.checked_at <= receipt.checked_at)
+        if usable_saved
           evidence = saved.result
         else
-          raise DatesPending if @probe && probe_budget_exhausted?
+          raise DatesPending if probe_budget_exhausted?
           begin
-            evidence = @probe ? @probe.call(website: @website, candidate: candidate, **(@qa_pacer ? { qa_pacer: @qa_pacer } : {})) : extracted_dates(candidate)
-          rescue QaFetchPacer::Stopped => error
-            # A rate limit, denied access or QA request cap stops the entire
-            # acceptance refresh before the ResourceList import transaction.
+            evidence = probe_historical_dates(candidate)
+          rescue QaFetchPacer::Stopped, EventDatesProbe::Blocked => error
+            # A rate limit, publisher denial or QA request cap stops the
+            # entire acceptance refresh before any ResourceList publication.
             raise Invalid, error.message
           rescue StandardError => error
             @held[candidate.discovered_url] = error.is_a?(Invalid) ? error.message : "Dates extraction unavailable (#{error.class.name})"
             @website.resource_list_date_evidences.find_or_initialize_by(url: candidate.discovered_url, language: candidate.language)
               .update!(configuration_digest: @digest, status: "unavailable", dates: [], checked_at: Time.current,
-                evidence: { issue: @held.fetch(candidate.discovered_url) })
+                evidence: { issue: @held.fetch(candidate.discovered_url), classification_run_id: @run.id })
             @fresh_probe_count += 1
             next false
           end
           @fresh_probe_count += 1
           raise Invalid, "Unconfirmed Event Dates" unless %w[dated undated].include?(evidence.status)
-          @website.resource_list_date_evidences.find_or_initialize_by(url: candidate.discovered_url, language: candidate.language)
-            .update!(configuration_digest: @digest, status: evidence.status, dates: evidence.dates,
-              evidence: evidence.evidence, checked_at: Time.current)
+          row = @website.resource_list_date_evidences.find_or_initialize_by(
+            url: candidate.discovered_url, language: candidate.language)
+          row.update!(configuration_digest: @digest, status: evidence.status, dates: evidence.dates,
+            evidence: evidence.evidence.to_h.merge(classification_run_id: @run.id), checked_at: Time.current)
+          # Transactional validation compares exactly what was persisted.
+          evidence = row.result
         end
         if evidence.status == "unavailable"
           @held[candidate.discovered_url] = evidence.evidence.with_indifferent_access[:issue] || "Dates extraction unavailable"
@@ -273,8 +360,7 @@ module ResourceLists
             next false
           end
         end
-        if @website.exclude_past_events? && past.present? && (evidence.dates.empty? ||
-            evidence.dates.all? { |value| Date.iso8601(value[0, 10]) < Time.zone.today })
+        if @website.exclude_past_events? && HistoricalExclusion.confirmed_past?(evidence)
           @excluded[candidate.discovered_url] = { candidate: candidate, evidence: evidence }
           true
         else
@@ -314,6 +400,17 @@ module ResourceLists
       end
     end
 
+    def protect_established_identities
+      @excluded.keys.each do |url|
+        reason = HistoricalExclusion.protection_reason(website: @website, url: url)
+        next unless reason
+
+        @excluded.delete(url)
+        @held[url] = reason
+        @identity_protection_holds << url
+      end
+    end
+
     def reconciliation_groups
       return @snapshot.candidates.map { |candidate| [candidate] } unless @comparison
       by_url = @snapshot.candidates.index_by(&:discovered_url)
@@ -324,7 +421,6 @@ module ResourceLists
       raise Invalid, "Unsupported Event language" unless candidates.all? { |candidate| %w[en fr].include?(candidate.language) }
       @resolved_identities = {}
       groups = if !@website.auto_pair_events? || @plan.pages.map(&:language).uniq.one?
-        raise Invalid, "Strict bilingual import requires automatic pairing" if !@website.auto_pair_events? && @website.strict_pairing_verification? && @plan.pages.map(&:language).uniq.size > 1
         candidates.map { |candidate| [candidate] }
       else
         raise Invalid, "Bilingual reconciliation unavailable" unless @comparison
@@ -458,22 +554,17 @@ module ResourceLists
     end
 
     def apply_exclusions
-      @website.resource_list_exclusions.where(url: @held.keys - @reviewed_date_holds).delete_all
+      protected_holds = @reviewed_date_holds | @identity_protection_holds
+      @website.resource_list_exclusions.where(url: @held.keys - protected_holds).delete_all
       # Keep an expired provenance receipt so a later verified recovery can
       # reverse policy archival without treating a review hold as suppression.
-      @website.resource_list_exclusions.where(url: @reviewed_date_holds).update_all(retry_at: Time.current)
+      @website.resource_list_exclusions.where(url: protected_holds).update_all(retry_at: Time.current)
       @excluded.each do |url, entry|
         candidate = entry.fetch(:candidate)
-        unless entry[:receipt]
-          @website.resource_list_exclusions.find_or_initialize_by(url: url).update!(
-            language: candidate.language, reason: "past_event", configuration_digest: @digest,
-            checked_at: Time.current, retry_at: Time.current + EXCLUSION_RETRY,
-            evidence: entry.fetch(:evidence).evidence)
-        end
-        # Historical Statements remain available; no absence-based deletion.
-        @website.webpages.event_pages.where(url: url).active.each do |page|
-          page.update!(archive_date: Time.current - 1.second)
-        end
+        # The lifecycle decision is independent of pairing. Keep receipts,
+        # archive dates and statements intact under the existing transaction.
+        HistoricalExclusion.archive!(website: @website, url: url, language: candidate.language,
+          digest: @digest, probe: entry[:evidence], receipt: entry[:receipt])
       end
     end
 

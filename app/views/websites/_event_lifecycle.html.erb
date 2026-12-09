@@ -1,0 +1,32 @@
+<% if website.exclude_past_events? || readiness[:configured] || run %>
+  <section class="website-show-section website-workflow" id="saved-event-lifecycle">
+    <h2>Stored Event history</h2>
+    <p>Assess Event pages independently of discovery and pairing. Distillator cache is preferred; Wringer may fetch missing or stale publisher HTML. Dry-run records proposals without archiving. Missing Dates or unknown inventory membership never establish expiration.</p>
+    <% if readiness[:policy] %>
+      <p>Policy: <strong><%= readiness[:policy].profile.humanize %></strong> · Evidence limit: <%= readiness[:policy].configuration.fetch("max_evidence_age_days") %> days<%= " · inherited by QA copy" if readiness[:policy].inherited %>.</p>
+    <% end %>
+    <% readiness[:errors].each do |error| %><p role="alert"><%= error %></p><% end %>
+    <div class="website-workflow__actions">
+      <% if readiness[:ready] && (!run || run.finished?) %>
+        <%= button_to "Dry-run saved Events", run_event_lifecycle_website_path(website), method: :post, params: { mode: "dry_run" } %>
+        <% if website.exclude_past_events? %>
+          <%= button_to "Apply saved-evidence policy", run_event_lifecycle_website_path(website), method: :post, params: { mode: "apply" } %>
+        <% end %>
+      <% end %>
+      <%= link_to "Historical settings", edit_website_path(website, anchor: "website-historical-exclusion") %>
+    </div>
+    <% if run %>
+      <p data-lifecycle-state="<%= run.status %>"><strong><%= run.mode.humanize %> · <%= run.status.humanize %></strong> · <%= run.cursor %> / <%= run.total %> processed.
+        <% if run.counts["held"].to_i.positive? || run.counts["unavailable"].to_i.positive? %>Evidence remains inconclusive for some Events.<% end %></p>
+      <p><%= run.mode == "dry_run" ? "Proposed exclusions" : "Confirmed past" %>: <%= run.counts["excluded"].to_i %> · Retained: <%= run.counts["retained"].to_i %> · Held: <%= run.counts["held"].to_i %> · Unavailable: <%= run.counts["unavailable"].to_i %> · Changes applied: <%= run.counts["applied"].to_i %> · Reopened: <%= run.counts["reopened"].to_i %>.</p>
+      <% if run.next_batch_at %><p>Next batch eligible: <%= l(run.next_batch_at.in_time_zone, format: :short) %>.</p><% end %>
+      <% if run.error_code.present? %><p role="alert">Operation issue: <%= run.error_code %>.</p><% end %>
+      <% unless run.finished? %>
+        <%= button_to "Resume saved-page operation", resume_event_lifecycle_website_path(website), method: :post, params: { run_id: run.id } %>
+      <% end %>
+      <p><%= link_to "Download decisions (CSV)", event_lifecycle_report_website_path(website, run_id: run.id, format: :csv) %> · <%= link_to "Full private evidence (JSON)", event_lifecycle_report_website_path(website, run_id: run.id, format: :json) %></p>
+    <% else %>
+      <p>No independent saved-page operation has run. Saving settings does not execute it.</p>
+    <% end %>
+  </section>
+<% end %>
