@@ -2,14 +2,18 @@ class HealthController < ApplicationController
   before_action :set_scope
 
   def show
-    @assessment = Health::Assessment.routine(website: @health_website, webpage: @health_webpage)
-    @initial_baseline = HealthBaseline.find_by(website_id: @health_website.id) unless @health_webpage
-    runs = HealthDiagnosticRun.for_scope(@health_website, @health_webpage)
-    @latest_diagnostic = runs.order(id: :desc).first
-    @last_completed_diagnostic = runs.where(status: "completed").order(id: :desc).first
-    @selected_diagnostic = params[:run_id].present? ? runs.find(params[:run_id]) : @last_completed_diagnostic
-    @diagnostic_comparable = @selected_diagnostic&.configuration_digest == @assessment[:configuration_digest]
     @health_tab = !@health_webpage && %w[artsdata journal].include?(params[:tab]) ? params[:tab] : "condenser"
+    # The HTML Journal needs only retained receipts and current schedule
+    # settings. Keep full assessment/diagnostic JSON compatibility.
+    journal_only = @health_tab == "journal" && request.format.html?
+    unless journal_only
+      @assessment = Health::Assessment.routine(website: @health_website, webpage: @health_webpage)
+      @initial_baseline = HealthBaseline.find_by(website_id: @health_website.id) unless @health_webpage
+    end
+    @schedule_observation = @assessment&.dig(:schedule_observation) || Health::ScheduleObservation.call(website: @health_website) unless @health_webpage
+    if @health_tab == "condenser" || !request.format.html?
+      load_diagnostics
+    end
     if @health_tab == "journal"
       filters = Health::JournalFilters::KEYS.index_with { |key| params[key] }
       @operation_journal = Health::OperationJournal.call(website: @health_website, filters: filters)
@@ -38,6 +42,14 @@ class HealthController < ApplicationController
   end
 
   private
+
+  def load_diagnostics
+    runs = HealthDiagnosticRun.for_scope(@health_website, @health_webpage)
+    @latest_diagnostic = runs.order(id: :desc).first
+    @last_completed_diagnostic = runs.where(status: "completed").order(id: :desc).first
+    @selected_diagnostic = params[:run_id].present? ? runs.find(params[:run_id]) : @last_completed_diagnostic
+    @diagnostic_comparable = @selected_diagnostic&.configuration_digest == @assessment[:configuration_digest]
+  end
 
   def set_scope
     if params[:webpage_id]

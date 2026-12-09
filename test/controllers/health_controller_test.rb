@@ -101,6 +101,28 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "HTML journal and discovery comparison do not evaluate current Health or load diagnostic payloads" do
+    health_inventory([@page.url])
+    run = health_inventory([])
+    Health::Assessment.expects(:routine).never
+    HealthDiagnosticRun.expects(:for_scope).never
+    HealthBaseline.expects(:find_by).never
+    get website_health_path(@site, tab: "journal")
+    assert_response :success
+    assert_select "#health-operation-journal"
+    assert_select "[data-health-schedule-state='active']"
+    get website_health_path(@site, tab: "journal", compare_discovery: run.id)
+    assert_response :success
+    assert_select "#health-discovery-comparison"
+  end
+
+  test "Artsdata HTML retains inventory assessment but does not load unused diagnostic payloads" do
+    HealthDiagnosticRun.expects(:for_scope).never
+    get website_health_path(@site, tab: "artsdata")
+    assert_response :success
+    assert_select "#health-artsdata-report"
+  end
+
   test "schedule status remains visible across Health perspectives without new operations" do
     @site.update_columns(schedule_every_days: 0)
     assert_no_enqueued_jobs do

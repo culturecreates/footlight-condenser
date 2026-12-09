@@ -1258,3 +1258,21 @@ Older reports missing measures are conservatively neutral unless findings
 support attention. Current extraction signal remains limited to extraction
 age and Source-update proxy, not publisher currency. Two additional tests and
 one changed contract test await validation. No schema changes.
+
+### Consolidation tranche 1 — perspective-specific assessment loading
+
+Select Health perspective before invoking assessment. HTML Journal and its
+comparison drill-down now use existing receipt projections and cheap current
+schedule observation only; no routine Event assessment, diagnostic payload
+query or initial baseline payload fetch. Initial baseline remains a Journal
+receipt and is visible in Condenser/Artsdata views. Artsdata HTML still uses
+routine assessment for the existing inventory currency comparison but does not
+load unused diagnostics. Condenser and Event detail retain diagnostics; JSON
+retains its full existing assessment/diagnostic/baseline contract regardless
+of perspective. Explicit run selection belongs to Condenser detail (HTML
+Journal/Artsdata do not interpret run_id); Journal comparison is separately
+website-scoped. Two controller regressions assert no calls to the omitted
+services. This establishes avoided work by code path, not measured latency
+improvement. Actual SQL/time/allocations and further Artsdata read optimization
+remain acceptance work. No migration, scheduler, serving or delivery changes.
+Focused validation pending for both consolidation commits, then full suite.
