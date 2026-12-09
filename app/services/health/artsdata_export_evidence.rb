@@ -54,7 +54,7 @@ module Health
         end
       end
 
-      status = if stages.values.any? { |stage| stage[:status] == "failed" && stage != stages[:shacl] }
+      status = if %i[import post_import].any? { |key| stages[key][:status] == "failed" }
         "danger"
       elsif stages[:shacl][:status] == "failed"
         "caution"
