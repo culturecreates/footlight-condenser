@@ -30,7 +30,10 @@ class Health::BaselineCaptureTest < ActiveSupport::TestCase
     assert_equal original.id, again.id
     assert_equal 1, again.payload.dig("resource_counts", "event")
     assert_equal 1, HealthBaseline.where(website: @site).count
-    assert_raises(ActiveRecord::ReadOnlyRecord) { again.update!(payload: {}) }
+    original_payload = again.payload.deep_dup
+    replacement = original_payload.merge("attention_state" => "changed-for-test")
+    assert_raises(ActiveRecord::ReadOnlyRecord) { again.update!(payload: replacement) }
+    assert_equal original_payload, again.reload.payload
   end
 
   test "strict assessment failure leaves no initial baseline" do

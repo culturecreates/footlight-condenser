@@ -667,3 +667,14 @@ Use a new disposable test DB through the guarded runner, e.g.
 `bash script/run_local_tests.sh --db footlight_condenser_health_baseline_test --pgport 5433 --reset -- test/controllers/health_controller_test.rb test/services/health`.
 The reset targets only that named test database; preserve existing QA evidence DBs.
 H2 qualification gaps remain explicit; H3 journal projection is next.
+
+### H3 initial baseline validation checkpoint
+
+Operator local focused validation of `5b9e4004fd67f2750b85670b949d9299e0e5b84b`:
+109 tests / 592 assertions / 1 failure / 0 errors / 0 skips, 8.551282s.
+The failing immutability assertion attempted to replace the payload with an
+empty hash, which fails the presence validation before ActiveRecord reaches
+its read-only persistence guard. Use a nonempty changed payload instead and
+verify the stored payload remains identical after the rejected write. No
+production code or schema change is needed for this test correction. Rerun
+pending; migration rollback/forward and full regression not yet verified.
