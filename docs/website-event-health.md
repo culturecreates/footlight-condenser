@@ -390,10 +390,27 @@ Statement, historical exclusion, pacing, export or migration safety contracts.
 
 ### H5 — historical measurements, trendlines and change impact
 
-- [ ] Collect compact daily snapshots as soon as definitions stabilize for all
-  ~35 relevant sites. Preserve absolute counts and ratio denominators; distinguish
-  failed, unavailable, unmeasured and unchanged observations. Use source times
-  and assessment times separately. Retain daily history through DB cleanup.
+- [ ] Collect compact daily snapshots as soon as definitions stabilize for
+  actively scheduled operational websites (up to ~35 sites). Unscheduled
+  websites are inactive for routine deterioration monitoring; QA copies
+  have no serving schedule obligation. Preserve existing history and support
+  explicit on-demand assessment. Do not create daily deterioration alerts,
+  freshness failures or routine snapshot work for intentionally inactive sites.
+  Distinguish an absent schedule from a partially configured schedule that
+  cannot run. Preserve absolute counts and ratio denominators; distinguish
+  failed, unavailable, unmeasured, inactive and unchanged observations. Use
+  source times and assessment times separately. Retain daily history through
+  DB cleanup.
+- [ ] Relate observations to the expected operational refresh schedule and
+  actual run receipts. Capture significant completion/failure boundaries;
+  keep a daily independent observation for active sites even when scheduled
+  work fails to start. No extra publisher fetch for Health sampling.
+  Store schedule settings/time basis and distinguish due, not due, queued,
+  running, blocked, completed and independently unverified outcomes.
+  Reuse the scheduler's actual calendar and time-of-day rules; do not infer
+  successful execution from last_refresh. Preserve schedule changes and
+  inactive intervals as annotated gaps; on reactivation establish a new
+  observation boundary rather than treating the inactive gap as an outage.
 - [ ] Capture material operation boundaries and significant changes in the journal
   (a two-hour RL regression can disappear from daily closing values). For suitable
   gauges preserve daily opening/minimum/maximum/closing, observation count and
@@ -893,4 +910,33 @@ snapshot step allowlist correctly rejected the unknown instruction. Correct
 only the fixture token; retain the multi-document and POST restrictions and
 all production behavior. The intended test must still exercise successful
 expansion, a subsequent library edit, incomplete capture and retained original
-manifest without checkpoints. Broader rerun pending.
+manifest without checkpoints. Operator broader rerun at `ec65ba1df2d77a5d61a3459ca0ea3804abcd926f`: 214 tests / 1629 assertions / 0 failures / 0 errors / 0 skips, 20.786216s; line coverage 57.35%, branch 34.46%. Full regression remains pending.
+
+### H5 — schedule-dependent monitoring eligibility (operator decision)
+
+No schedule means inactive for routine operational Health and deterioration
+monitoring. Do not penalize deliberately suspended/new-development websites
+for old Dates, stale Statements, absence of refreshes or gaps in longitudinal
+history. Retain their last baseline, receipts, open incident history and
+explicit saved-data assessment; inactivity is neither failure nor recovery.
+Existing queued work and its real outcomes remain recorded. No change to
+scheduler execution or publication authorization follows from Health status.
+
+Audit at `ec65ba1df2d77a5d61a3459ca0ea3804abcd926f`: `Website#refresh_scheduled?` excludes QA copies and
+requires a positive interval, scheduled time and last_refresh. An intentionally
+absent schedule differs from a partially configured schedule (e.g. interval
+and time but missing last_refresh); the latter warrants configuration-readiness
+attention, not fabricated overdue history. `ExportGraphToDatabus.check_schedule`
+uses elapsed calendar-day boundaries and the UTC scheduled time comparison;
+`Distillator::RefreshCycle.schedule!` advances last_refresh before queueing.
+Thus last_refresh is a scheduling marker, not proof of successful refresh,
+export, import or publisher observation. Match the existing scheduler's due
+semantics before adding longitudinal measurements. A daily observation of an
+active site remains independent of refresh success so missed work is visible.
+Inactive days are not zero-valued metrics or failed observations. Preserve
+activation/deactivation and cadence boundaries for historical interpretation;
+do not reconstruct past schedules from today's configuration. Active-site
+monitoring eligibility and the schedule-aware snapshot policy remain code TODOs.
+
+The proposed read-only adjacent discovery receipt comparison is still pending;
+no comparison implementation or schema change in this documentation checkpoint.
