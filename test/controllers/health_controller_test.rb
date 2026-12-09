@@ -470,6 +470,27 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+
+  test "overdue and stale saved extraction stays actionable even when coverage is unverified" do
+    @site.update_columns(last_refresh: 3.days.ago)
+    @page.statements.update_all(cache_refreshed: 3.days.ago)
+
+    report = Health::Assessment.call(website: @site)
+    assert_equal "unverified", report.dig(:dimensions, "coverage", :state)
+    assert_equal 3, report.dig(:dimensions, "freshness", :metrics, :extraction_age_exceeded_or_missing)
+    assert_equal 3, report.dig(:dimensions, "freshness", :metrics, :source_changed_since_extraction)
+    assert report[:operational_issues].any? { |issue| issue[:code] == "refresh_overdue" }
+
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline .health-pipeline-check", text: /3\/3.*exceed the extraction-age limit/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /3.*predate their Source configuration changes/m
+    assert_select "#health-findings", text: /operational attention is required/
+    assert_select "#health-findings", text: /last recorded refresh scheduling is overdue/
+    assert_select "#health-findings a[href='#{website_path(@site)}']", text: "Inspect operational issue"
+    assert_select "#health-findings", text: /No detected correction is required/, count: 0
+  end
+
   def assert_health_action(label)
     controls = css_select("#website-health form input[type=submit], #website-health form button")
     assert_equal 1, controls.size
