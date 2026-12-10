@@ -82,7 +82,12 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-source-test-response][data-cached-token=pinned-cache][data-fresh-token=pinned-fresh]", 1
     assert_select "#cached-test-final-result", 1
-    assert_select "form, textarea, html", 0
+    # Rails' HTML assertion parser may synthesize html/body around a fragment.
+    assert_select "form, textarea", 0
+    refute_match(/<!doctype\s+html|<html(?:\s|>)|<body(?:\s|>)/i, response.body)
+    fragment = Nokogiri::HTML.fragment(response.body)
+    assert_equal 1, fragment.element_children.size
+    assert fragment.element_children.first.key?("data-source-test-response")
     assert_equal before, @source.reload.attributes
 
     post source_cached_test_path(@source), params: { webpage_id: @webpage.id, inline: "1", draft_algorithm: { code: "ruby=1" } }
