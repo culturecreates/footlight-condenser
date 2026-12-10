@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createColorizer, tokenizeBody, sourceSlotAt } from "../../app/javascript/dsl_preview.js";
+import { createColorizer, tokenizeBody, sourceSlotAt, alignmentGap } from "../../app/javascript/dsl_preview.js";
 
 const kinds = { xpath: "extraction", api: "navigation" };
 test("initial and on-demand coloring preserves every character", () => {
@@ -64,4 +64,11 @@ test("source slots match literal segments including blanks and multiline Ruby", 
   assert.equal(sourceSlotAt(text, 3), 0);
   assert.equal(sourceSlotAt(text, text.indexOf("$array")), 2);
   assert.equal(sourceSlotAt(text, text.lastIndexOf("$$A$$") + 2), 4);
+});
+
+test("alignment spaces outputs towards visible instruction ends without moving earlier results backwards", () => {
+  assert.equal(alignmentGap(435, 300, 100, 600), 135);
+  assert.equal(alignmentGap(250, 300, 100, 600), 0);
+  assert.equal(alignmentGap(700, 300, 100, 600), 0);
+  assert.equal(alignmentGap(80, 300, 100, 600), 0);
 });

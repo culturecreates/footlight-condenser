@@ -339,3 +339,25 @@
   }
   .source-inline-diagnostic [data-diagnostic-result]:not(:empty) { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; }
 }
+
+/* Explicit correspondence in the gutter; no lines over editable text.
+   The right-side blocks can spread vertically to match source endpoints. */
+.source-algorithm-card[data-dsl-editor] { position: relative; }
+.source-result-connectors {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+.source-result-connectors path { fill: none; stroke: var(--operator-muted); stroke-width: 1; opacity: .55; }
+.source-result-connectors path.is-linked { stroke: var(--operator-ink); stroke-width: 1.8; opacity: 1; }
+@media (min-width: 1050px) {
+  .source-result-connectors { display: block; }
+  .source-inline-diagnostic [data-diagnostic-result] { overflow-anchor: none; }
+  .source-inline-diagnostic .cached-test-step-group[data-result-slot] { display: flow-root; }
+  .source-inline-diagnostic .cached-test-step-group[data-result-slot] > .cached-test-instruction { margin-top: 0; }
+}

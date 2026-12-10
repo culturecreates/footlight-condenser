@@ -110,7 +110,101 @@ export function sourceSlotAt(text, caret) {
   return index < 0 ? null : index;
 }
 
-export function setupSourceLinks(editor, output, result) {
+// Space output blocks towards the end of their source instruction. Earlier
+// expanded results have priority; never overlap or reorder execution records.
+export function alignmentGap(sourceEnd, outputTop, visibleTop, visibleBottom) {
+  if (sourceEnd < visibleTop || sourceEnd > visibleBottom) return 0;
+  return Math.max(0, Math.round(sourceEnd - outputTop));
+}
+
+export function setupResultAlignment(workspace, editor, output, result) {
+  const document = editor.ownerDocument;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "source-result-connectors");
+  svg.setAttribute("aria-hidden", "true");
+  workspace.append(svg);
+  let enabled = false, frame = null;
+
+  function update() {
+    frame = null;
+    const groups = [...result.querySelectorAll("[data-result-slot]")];
+    for (const group of groups) group.style.removeProperty("margin-top");
+    svg.replaceChildren();
+    if (!enabled || !workspace.isConnected || output.parentElement.hidden ||
+        !document.defaultView.matchMedia("(min-width: 1050px)").matches) return;
+    const editorBox = editor.getBoundingClientRect();
+    const resultBox = result.getBoundingClientRect();
+    const workspaceBox = workspace.getBoundingClientRect();
+    if (editorBox.width <= 0 || resultBox.width <= 0 || resultBox.height <= 0) return;
+    const sources = new Map([...output.querySelectorAll("[data-source-slot]")].map(node => [node.dataset.sourceSlot, node]));
+    const anchors = [];
+    for (const group of groups) {
+      const source = sources.get(group.dataset.resultSlot);
+      if (!source) continue;
+      const rects = [...source.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+      if (!rects.length) continue;
+      const last = rects.at(-1);
+      const y = last.top + last.height / 2;
+      // The final result has its own linked block. Other blocks target the
+      // actual output disclosure, not the duplicated instruction heading.
+      const target = group.querySelector(":scope > .cached-test-state > summary") ||
+        group.querySelector(".cached-test-linked-line") || group;
+      const targetBox = target.getBoundingClientRect();
+      const targetY = targetBox.top + Math.min(targetBox.height / 2, 10);
+      const gap = alignmentGap(y, targetY, editorBox.top, editorBox.bottom);
+      // Limit added spacing to the visible result viewport. Off-screen or
+      // expanded outputs remain accessible in the normal scrolling flow.
+      if (gap && targetY >= resultBox.top && y <= resultBox.bottom) {
+        const margin = parseFloat(document.defaultView.getComputedStyle(group).marginTop) || 0;
+        group.style.marginTop = (margin + gap) + "px";
+      }
+      anchors.push({ source, target, y, slot: group.dataset.resultSlot });
+    }
+    // Render in the gutter, never over the editor text. Clip both endpoints
+    // to their actual viewports; scrolling does not imply a new association.
+    const finalSlots = new Set(groups.filter(g => g.id === "cached-test-final-result").map(g => g.dataset.resultSlot));
+    const visible = anchors.filter(anchor => {
+      const group = anchor.target.closest("[data-result-slot]");
+      return !finalSlots.has(anchor.slot) || group?.id === "cached-test-final-result" ||
+        Boolean(group?.querySelector(":scope > .cached-test-state"));
+    });
+    const x1 = editorBox.right - workspaceBox.left;
+    const x2 = resultBox.left - workspaceBox.left;
+    if (x2 <= x1) return;
+    svg.setAttribute("viewBox", "0 0 " + workspace.clientWidth + " " + workspace.clientHeight);
+    for (const { source, target, y } of visible) {
+      const box = target.getBoundingClientRect();
+      const targetY = box.top + Math.min(box.height / 2, 10);
+      if (y < editorBox.top || y > editorBox.bottom || targetY < resultBox.top || targetY > resultBox.bottom) continue;
+      const path = document.createElementNS(ns, "path");
+      const a = y - workspaceBox.top, b = targetY - workspaceBox.top;
+      const middle = (x1 + x2) / 2;
+      path.setAttribute("d", "M" + x1 + " " + a + " C" + middle + " " + a + " " + middle + " " + b + " " + x2 + " " + b);
+      path.setAttribute("class", source.classList.contains("is-linked") ? "is-linked" : "");
+      svg.append(path);
+      const tip = document.createElementNS(ns, "path");
+      tip.setAttribute("d", "M" + (x2 - 4) + " " + (b - 3) + " L" + x2 + " " + b + " L" + (x2 - 4) + " " + (b + 3));
+      tip.setAttribute("class", source.classList.contains("is-linked") ? "is-linked" : "");
+      svg.append(tip);
+    }
+  }
+  function schedule() {
+    if (frame === null) frame = document.defaultView.requestAnimationFrame(update);
+  }
+  editor.addEventListener("scroll", schedule);
+  result.addEventListener("scroll", schedule);
+  result.addEventListener("toggle", schedule, true);
+  document.defaultView.addEventListener("resize", schedule);
+  if (typeof ResizeObserver !== "undefined") {
+    const observer = new ResizeObserver(schedule);
+    observer.observe(editor);
+    observer.observe(result);
+  }
+  return { schedule, setEnabled(value) { enabled = value; schedule(); } };
+}
+
+export function setupSourceLinks(editor, output, result, alignment = null) {
   let enabled = false;
   let hoverSlot = null;
   let lastSlot = null;
@@ -132,9 +226,11 @@ export function setupSourceLinks(editor, output, result) {
       }
     }
     lastSlot = slot;
+    alignment?.schedule();
   }
   function setEnabled(value) {
     enabled = Boolean(value);
+    alignment?.setEnabled(enabled);
     hoverSlot = null;
     for (const button of result.querySelectorAll("[data-jump-slot]")) button.disabled = !enabled;
     refresh();
@@ -294,7 +390,10 @@ export function setupDslEditor(workspace) {
   });
   button.addEventListener("click", () => update(true));
   const result = workspace.querySelector("[data-diagnostic-result]");
-  if (result) links = setupSourceLinks(editor, output, result);
+  if (result) {
+    const alignment = setupResultAlignment(workspace, editor, output, result);
+    links = setupSourceLinks(editor, output, result, alignment);
+  }
   setupInlineSourceTest(workspace, editor, () => update(true), fetch, links);
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncScroll).observe(editor);
   update(true);
