@@ -474,3 +474,11 @@
   .source-code-block { grid-template-columns: minmax(0, 1fr); }
   .source-block-columns { display: none; }
 }
+
+/* Source saving is independent of the diagnostic execution state. */
+.source-editor-mode-actions { flex-wrap: wrap; }
+.source-save-state[hidden], .source-toolbar-save[hidden] { display: none !important; }
+.source-save-state { color: var(--operator-muted); font-size: .8125rem; white-space: nowrap; }
+.source-save-state[data-dirty="true"] { color: var(--operator-ink); font-weight: 650; }
+.source-save-state[data-dirty="true"]::before { content: "* "; }
+.source-dirty .source-toolbar-save { outline: 2px solid currentColor; outline-offset: 2px; }

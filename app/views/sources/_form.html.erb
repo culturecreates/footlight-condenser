@@ -1,4 +1,4 @@
-<%= form_with(model: source, local: true) do |form| %>
+<%= form_with(model: source, local: true, data: { source_save_state: source.errors.any? ? "failed" : (source.new_record? ? "new" : "saved") }) do |form| %>
   <% if source.errors.any? %>
     <div id="error_explanation">
       <h2><%= pluralize(source.errors.count, "error") %> prohibited this source from being saved:</h2>
@@ -23,6 +23,8 @@
         <h2>Extraction algorithm</h2>
         <%= form.label :algorithm_value, "Raw extraction DSL", class: "source-dsl-label" %>
         <div class="source-editor-mode-actions">
+          <span class="source-save-state" data-source-dirty-status role="status" hidden></span>
+          <%= form.submit(source.persisted? ? "Save Source" : "Create Source", class: "operator-editor__button operator-editor__button--primary source-toolbar-save", data: { source_toolbar_save: true }, hidden: true) %>
           <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
             <span data-dsl-mode-controls hidden>
               <button type="button" class="operator-editor__button operator-editor__button--small" data-dsl-mode="raw" aria-pressed="true">Raw DSL</button>
