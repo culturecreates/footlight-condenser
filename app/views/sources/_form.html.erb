@@ -71,6 +71,9 @@
         </div>
         <div class="source-block-columns" aria-hidden="true"><strong>Instructions</strong><strong>Results</strong></div>
         <div class="source-block-list" data-block-list role="region" aria-label="Editable DSL instruction and result blocks"></div>
+        <% if Array(@comparison_pages).any? %>
+          <div class="source-comparison-final source-code-block" data-comparison-final aria-label="Final results across selected webpages"></div>
+        <% end %>
       </section>
     <% end %>
     <div class="source-editor-footer">

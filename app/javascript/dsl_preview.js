@@ -284,6 +284,7 @@ export function setupBlockEditor(workspace, editor, result, onModeChange) {
     }
     list.replaceChildren(fragment);
     refreshHeaders(); select(selected); syncResults();
+    workspace.dispatchEvent(new Event("source-block-layout"));
   }
   function setMode(next) {
     if (next === active) return;
@@ -296,6 +297,7 @@ export function setupBlockEditor(workspace, editor, result, onModeChange) {
     if (active) renderBlocks();
     else syncResults();
     onModeChange();
+    workspace.dispatchEvent(new Event("source-block-layout"));
   }
   for (const mode of modes) mode.addEventListener("click", () => setMode(mode.dataset.dslMode === "blocks"));
   panel.querySelector("[data-block-add]").addEventListener("click", () => apply("insert", selected, template.value));

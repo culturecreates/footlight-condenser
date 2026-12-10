@@ -47,8 +47,21 @@ export function comparisonSlots(results,draft) {
     if(Number.isInteger(step.source_slot)&&step.source_slot>=0)slots.add(step.source_slot);
   return [...slots].sort((a,b)=>a-b);
 }
+// Source slots, not execution step indices, identify each owning block.
+// An edited or mixed-revision trace must not be attached to current code.
+export function comparisonBlockResults(results, lastDraft, currentDraft) {
+  return results && lastDraft === currentDraft && !comparisonRevisionMismatch(results) ? results : null;
+}
+export function comparisonStepsForSlot(payload, slot) {
+  return (payload?.receipt?.steps || []).filter(step => step.source_slot === slot);
+}
 export function setupSourceComparison(panel) {
-  const document = panel.ownerDocument, editor = panel.closest("[data-dsl-editor]").querySelector(".source-algorithm-editor");
+  const document = panel.ownerDocument, workspace = panel.closest("[data-dsl-editor]");
+  const editor = workspace.querySelector(".source-algorithm-editor");
+  const columns = workspace.querySelector(".source-block-columns");
+  const list = workspace.querySelector("[data-block-list]");
+  const final = workspace.querySelector("[data-comparison-final]");
+  const pageHeaders = [...panel.querySelectorAll("[data-compare-page]")];
   const pages = [...panel.querySelectorAll("[data-compare-page]")].map(n=>n.dataset.comparePage);
   const body = panel.querySelector("[data-comparison-results]"), status = panel.querySelector("[data-comparison-status]");
   const buttons = [...panel.querySelectorAll("[data-compare-mode]")], snapshots = new Map();
@@ -69,13 +82,7 @@ export function setupSourceComparison(panel) {
     const text=captured.complete?JSON.stringify(captured.value,null,2):captured.preview;
     if(text!==undefined)cell.append(element("pre",text));
   }
-  function render(results,draft) {
-    const rows=[];
-    function row(label,fill) {
-      const tr=element("tr"), th=element("th",label);th.scope="row";tr.append(th);
-      for(const page of pages){const td=element("td");fill(td,results.get(page));tr.append(td);}rows.push(tr);
-    }
-    row("Final result",(cell,payload)=>{
+  function fillFinal(cell,payload) {
       const receipt=payload?.receipt;
       if(!receipt){cell.append(element("span",payload?.error||"Unavailable"));return;}
       cell.append(element("strong",receipt.outcome.replaceAll("_"," ")));
@@ -85,13 +92,10 @@ export function setupSourceComparison(panel) {
       evidence.append(element("pre",JSON.stringify({document:receipt.document_fingerprint,revision:receipt.source_updated_at,algorithm:receipt.algorithm_digest,expanded:receipt.expanded_digest},null,2)));
       if(receipt.dependency){evidence.append(element("strong","URL dependency · "+receipt.dependency.outcome));value(evidence,receipt.dependency.result);}
       cell.append(evidence);
-    });
-    const parts=draft.split(";");
-    for(const slot of comparisonSlots(results,draft)){
-      const raw=(parts[slot]||"").trim();
-      row((slot+1)+" · "+(raw.split("=")[0].slice(0,40)||"Instruction"),(cell,payload)=>{
-        const steps=(payload?.receipt?.steps||[]).filter(step=>step.source_slot===slot);
-        if(!steps.length){cell.append(element("span","Not reached","comparison-note"));return;}
+  }
+  function fillStep(cell,payload,slot) {
+        const steps=comparisonStepsForSlot(payload,slot);
+        if(!steps.length){cell.append(element("span",payload?.error||"Not reached","comparison-note"));return;}
         for(const step of steps){
           if(steps.length>1)cell.append(element("strong",step.step+" · "+step.type));
           value(cell,step.output);
@@ -101,13 +105,42 @@ export function setupSourceComparison(panel) {
           if(step.probe){detail.append(element("strong","Assertion / absence"));value(detail,step.probe);}
           cell.append(detail);
         }
-      });
+  }
+  function renderBlocks() {
+    if(!list||!columns||!final||!workspace.classList.contains("source-block-mode"))return;
+    const current = comparisonBlockResults(lastResults,lastDraft,editor.value);
+    const empty = busy?"Running…":lastResults?"Run again":"Not executed";
+    function cell(page,fill) {
+      const node=element("div",undefined,"source-block-result source-comparison-cell");
+      node.dataset.comparisonCell=page;
+      node.setAttribute("aria-label","Webpage #"+page);
+      if(current)fill(node,lastResults.get(page));else node.append(element("span",empty,"comparison-note"));
+      return node;
+    }
+    for(const block of list.querySelectorAll(".source-code-block[data-source-slot]")){
+      for(const node of block.querySelectorAll("[data-comparison-cell]"))node.remove();
+      const slot=Number(block.dataset.sourceSlot);
+      for(const page of pages)block.append(cell(page,(node,payload)=>fillStep(node,payload,slot)));
+    }
+    final.replaceChildren(element("strong","Final result"),...pages.map(page=>cell(page,fillFinal)));
+  }
+  function render(results,draft) {
+    const rows=[];
+    function row(label,fill) {
+      const tr=element("tr"), th=element("th",label);th.scope="row";tr.append(th);
+      for(const page of pages){const td=element("td");fill(td,results.get(page));tr.append(td);}rows.push(tr);
+    }
+    row("Final result",fillFinal);
+    const parts=draft.split(";");
+    for(const slot of comparisonSlots(results,draft)){
+      const raw=(parts[slot]||"").trim();
+      row((slot+1)+" · "+(raw.split("=")[0].slice(0,40)||"Instruction"),(cell,payload)=>fillStep(cell,payload,slot));
     }
     body.replaceChildren(...rows);
   }
   async function run(mode){
     if(busy||pages.length<2||pages.length>5)return;
-    busy=true;const draft=editor.value;lastDraft=null;lastResults=null;body.replaceChildren();refresh();
+    busy=true;const draft=editor.value;lastDraft=null;lastResults=null;body.replaceChildren();refresh();renderBlocks();
     const csrf=document.querySelector('meta[name="csrf-token"]');
     try{
       const results=await compareWebpages({pages,draft,mode,snapshots,onProgress:(done,total)=>{status.textContent="Running "+done+"/"+total+" webpages…";},
@@ -120,12 +153,32 @@ export function setupSourceComparison(panel) {
           if(!response.ok&&response.status!==422)throw Error("HTTP "+response.status);
           return response.json();
         }});
-      render(results,draft);lastDraft=draft;lastResults=results;
+      lastDraft=draft;lastResults=results;
+      if(draft===editor.value)render(results,draft);
     }catch{status.textContent="Comparison could not be displayed.";}
-    finally{busy=false;refresh();}
+    finally{busy=false;refresh();renderBlocks();}
   }
   for(const button of buttons)button.addEventListener("click",()=>run(button.dataset.compareMode));
-  editor.addEventListener("input",refresh);panel.hidden=false;refresh();
+  editor.addEventListener("input",()=>{
+    refresh();
+    if(lastResults && lastDraft===editor.value)render(lastResults,lastDraft);
+    else body.replaceChildren();
+    renderBlocks();
+  });
+  if(list&&columns&&final){
+    workspace.classList.add("source-comparison-mode");
+    workspace.style.setProperty("--comparison-columns",String(pages.length));
+    workspace.style.setProperty("--comparison-min-width",(17 + pages.length * 12) + "rem");
+    columns.removeAttribute("aria-hidden");
+    columns.replaceChildren(element("strong","Instruction"),...pageHeaders.map(header=>{
+      const node=element("div",undefined,"source-comparison-column-heading");
+      for(const child of header.children)node.append(child.cloneNode(true));
+      return node;
+    }));
+    workspace.addEventListener("source-block-layout",renderBlocks);
+    workspace.querySelector('[data-dsl-mode="blocks"]')?.click();
+  }
+  panel.hidden=false;refresh();renderBlocks();
 }
 if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",()=>{
   document.querySelectorAll("[data-source-comparison-selection]").forEach(setupComparisonSelection);

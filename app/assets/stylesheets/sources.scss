@@ -495,3 +495,46 @@
 .source-comparison-table pre { white-space: pre-wrap; overflow: auto; max-height: 9rem; margin: .2rem 0; font-size: .8rem; }
 .source-comparison-table details summary { cursor: pointer; font-size: .8rem; }
 .source-comparison-table .comparison-note { font-size: .75rem; color: var(--operator-muted); }
+
+/* Multi-webpage mode uses the existing editable block rows, not a second
+   full-sized editor. All columns share one scrollable grid width. */
+.source-comparison-mode .source-test-toolbar > .field,
+.source-comparison-mode .source-test-toolbar > .operator-editor__actions,
+.source-comparison-mode .source-test-toolbar > [data-diagnostic-status],
+.source-comparison-mode .source-test-toolbar > [data-diagnostic-overview],
+.source-comparison-mode .source-results-pane,
+.source-comparison-mode .source-result-connectors,
+.source-comparison-mode.source-block-mode .source-comparison-scroll,
+.source-comparison-mode .source-block-result[data-block-result-slot] { display: none !important; }
+.source-comparison-mode .source-block-editor { overflow-x: auto; }
+.source-comparison-mode .source-block-columns,
+.source-comparison-mode .source-code-block {
+  display: grid;
+  grid-template-columns: minmax(16rem, 2fr) repeat(var(--comparison-columns), minmax(11rem, 1fr));
+  gap: .5rem;
+}
+.source-comparison-mode .source-block-columns,
+.source-comparison-mode .source-block-list,
+.source-comparison-mode .source-comparison-final { min-width: var(--comparison-min-width); }
+.source-comparison-mode .source-block-columns { padding: .3rem .5rem; }
+.source-comparison-column-heading { min-width: 0; overflow-wrap: anywhere; }
+.source-comparison-column-heading small { display: block; font-size: .75rem; font-weight: normal; }
+.source-comparison-cell { overflow-wrap: anywhere; }
+.source-comparison-cell pre { margin: .15rem 0; white-space: pre-wrap; overflow: auto; max-height: 12rem; font-size: .875rem; }
+.source-comparison-cell .comparison-note { color: var(--operator-muted); font-size: .75rem; }
+.source-comparison-cell details summary { cursor: pointer; font-size: .75rem; }
+.source-comparison-final { margin-top: .5rem; }
+.source-comparison-mode .source-comparison { padding: .15rem 0; border: 0; }
+@media (min-width: 1050px) {
+  .source-edit-workspace .source-algorithm-card.source-comparison-mode:has(> .source-inline-diagnostic:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr); row-gap: .5rem;
+  }
+  .source-edit-workspace .source-algorithm-card.source-comparison-mode:has(> .source-inline-diagnostic:not([hidden])) > .source-editor-pane {
+    grid-column: 1 / -1; grid-row: 2; height: auto; min-height: 0; overflow: visible;
+  }
+  .source-edit-workspace .source-algorithm-card.source-comparison-mode:has(> .source-inline-diagnostic:not([hidden])) .source-editor-code-field .source-algorithm-editor {
+    height: 12rem; min-height: 5rem;
+  }
+  .source-comparison-mode .source-editor-code-field { flex: none; min-height: 0; }
+  .source-comparison-mode:not(.source-block-mode) .source-editor-footer { grid-column: 1 / -1; grid-row: 3; }
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {comparisonSelection,compareWebpages,comparisonSlots,comparisonRevisionMismatch} from "../../app/javascript/source_comparison.js";
+import {comparisonSelection,compareWebpages,comparisonSlots,comparisonRevisionMismatch,comparisonBlockResults,comparisonStepsForSlot} from "../../app/javascript/source_comparison.js";
 test("two to five distinct webpages, one Source",()=>{
  const c=(page,source="12")=>({webpageId:String(page),sourceId:source,editorPath:"/sources/"+source+"/edit"});
  assert.equal(comparisonSelection([c(1)]).valid,false);
@@ -24,4 +24,19 @@ test("one draft, separate pins, independent failures and missing steps",async()=
    assert.equal(args.tokens.cached,"pin-"+args.page);return {receipt:{webpage_id:Number(args.page),source_updated_at:args.page}};
  }});
  assert.equal(comparisonRevisionMismatch(next),true);
+});
+
+test("block columns use webpage identity and original source slot, including library expansions",()=>{
+ const a={receipt:{webpage_id:1,source_updated_at:"r1",steps:[{step:1,source_slot:0,output:"A1"},{step:2,source_slot:0,output:"A2"},{step:3,source_slot:2,output:"A3"}]}};
+ const b={receipt:{webpage_id:2,source_updated_at:"r1",steps:[{step:1,source_slot:0,output:"B1"}]}};
+ const results=new Map([["1",a],["2",b],["3",{error:"Unavailable"}]]);
+ const draft="$$LIBRARY$$;;ruby=$array";
+ assert.equal(comparisonBlockResults(results,draft,draft),results);
+ assert.deepEqual(comparisonStepsForSlot(results.get("1"),0).map(s=>s.output),["A1","A2"]);
+ assert.deepEqual(comparisonStepsForSlot(results.get("2"),0).map(s=>s.output),["B1"]);
+ assert.deepEqual(comparisonStepsForSlot(results.get("2"),2),[]);
+ assert.deepEqual(comparisonStepsForSlot(results.get("3"),0),[]);
+ assert.equal(comparisonBlockResults(results,draft,"ruby=$array;$$LIBRARY$$"),null);
+ b.receipt.source_updated_at="r2";
+ assert.equal(comparisonBlockResults(results,draft,draft),null);
 });
