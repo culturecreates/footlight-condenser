@@ -30,7 +30,8 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     get source_cached_test_path(@source)
     assert_response :success
     assert_select "select[name=webpage_id] option[value=?][selected]", @webpage.id.to_s
-    assert_select 'input[type=submit][value="Run cached test"]:not([disabled])'
+    assert_select 'button[name=document_mode][value=cached]:not([disabled])'
+    assert_select 'button[name=document_mode][value=fresh]:not([disabled])'
     get source_cached_test_path(@source, webpage_id: @webpage.id)
     assert_response :success
     assert_select "select[name=webpage_id] option[value=?][selected]", @webpage.id.to_s
@@ -64,7 +65,7 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "POST displays receipt and repeat pins fingerprint without a session trace" do
-    SourceTests::CachedRun.expects(:call).with(source: @source, webpage: @webpage, expected_fingerprint: nil).returns(
+    SourceTests::CachedRun.expects(:call).with(source: @source, webpage: @webpage, expected_fingerprint: nil, document_mode: "cached", snapshot_token: nil, retain_document: true).returns(
       { "outcome" => "completed", "result" => { "complete" => true, "value" => ["Title"] }, "steps" => [],
         "document_id" => 42, "document_observed_at" => "2026-12-10T00:00:00Z", "document_namespace" => "shared_read_only",
         "document_fingerprint" => "fixture-fingerprint", "planned_steps" => 1 })

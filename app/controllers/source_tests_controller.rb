@@ -13,7 +13,23 @@ class SourceTestsController < ApplicationController
   def create
     load_samples
     @webpage = @sample_scope.find(params[:webpage_id])
-    @receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage, expected_fingerprint: params[:document_fingerprint])
+    mode = params[:document_mode].presence || "cached"
+    @cached_snapshot_token = params[:cached_snapshot_token].presence
+    @fresh_snapshot_token = params[:fresh_snapshot_token].presence
+    token = case mode
+    when "repeat" then params[:snapshot_token].presence
+    when "repeat_cached" then @cached_snapshot_token
+    when "repeat_fresh" then @fresh_snapshot_token
+    end
+    raise SourceTests::CachedRun::Unavailable, "No retained diagnostic snapshot" if mode.start_with?("repeat") && token.blank?
+    @receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage,
+      expected_fingerprint: (params[:document_fingerprint] if mode == "repeat"),
+      document_mode: mode, snapshot_token: token, retain_document: true)
+    if @receipt["document_mode"] == "cached"
+      @cached_snapshot_token = @receipt["snapshot_token"]
+    elsif @receipt["document_mode"] == "fresh"
+      @fresh_snapshot_token = @receipt["snapshot_token"]
+    end
     @saved_statement = @source.statements.find_by(webpage_id: @webpage.id)
     render :show
   rescue SourceTests::CachedRun::Unavailable => error

@@ -81,7 +81,7 @@ module SourceTests
       [raw, receipt]
     end
 
-    def self.call(source:, webpage:, expected_fingerprint: nil)
+    def self.call(source:, webpage:, expected_fingerprint: nil, document_mode: "cached", snapshot_token: nil, retain_document: false)
       unless source.persisted? && !source.changed? && webpage.persisted? && !webpage.changed? &&
           source.website_id == webpage.website_id && sample_scope(source).exists?(id: webpage.id)
         raise Unavailable, "Choose a saved webpage of this Source's Website with a compatible resource class"
@@ -108,15 +108,21 @@ module SourceTests
           raise Unavailable, "Combined ResourceList algorithms exceed the cached-test limit"
         end
       end
-      document = Distillator::CachedDocumentResolver.call(website: webpage.website, url: webpage.url, wringer: nil, local_only: true)
-      unless document && document.http_response_code.to_i.between?(200, 299) && document.successful_refresh &&
-          document.content.is_a?(String) && document.content.present? && document.content.bytesize <= MAX_HTML_BYTES
-        raise Unavailable, "No eligible successful local cached document (or document exceeds the test limit)"
+      observation = if snapshot_token.present?
+        DocumentSnapshots.load(snapshot_token, source: source, webpage: webpage)
+      else
+        render_js_required = document_mode == "fresh" && ResourceLists::DiagnosticExtraction.page_fetch(webpage, source: source).render_js
+        observation = DocumentProvider.call(webpage: webpage, source: source, mode: document_mode,
+          render_js: render_js_required || dependency&.source&.render_js?)
+        observation
       end
+      document = observation.document
       fingerprint = document.fingerprint
       if expected_fingerprint.present? && expected_fingerprint != fingerprint
         raise Unavailable, "Cached input changed. Reopen the test to accept the new document"
       end
+
+      snapshot_token ||= DocumentSnapshots.store(observation, source: source, webpage: webpage) if retain_document
 
       # Resolve classes before fork. The exact library snapshot is expanded in
       # the parent, not looked up inside a network-isolated child.
@@ -153,11 +159,12 @@ module SourceTests
         "algorithm_digest" => Digest::SHA256.hexdigest(algorithm),
         "expanded_digest" => Digest::SHA256.hexdigest(JSON.generate(steps)),
         "document_fingerprint" => fingerprint, "document_id" => document.id,
+        "document_mode" => observation.mode, "snapshot_token" => snapshot_token, "document_final_url" => document.final_url,
         "document_observed_at" => document.successful_refresh.iso8601,
         "document_namespace" => document.provenance.fetch(:namespace),
         "planned_steps" => steps.size, "recorded_at" => Time.current.iso8601)
     rescue Dsl::LibraryExpander::Error, EventLifecycle::NoFetchSandbox::Unavailable,
-           Distillator::CachedDocumentResolver::Unavailable => error
+           DocumentProvider::Unavailable, DocumentSnapshots::Unavailable, Distillator::CachedDocumentResolver::Unavailable => error
       raise Unavailable, error.message
     end
   end

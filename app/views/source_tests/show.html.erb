@@ -3,7 +3,7 @@
 <main class="operator-workspace statement-workspace statement-workspace--trace">
   <header class="operator-editor__header">
     <div>
-      <h1>Cached Source test — <%= @source.property.label %></h1>
+      <h1>Source test — <%= @source.property.label %></h1>
       <p class="operator-editor__context"><%= @source.website.name %> · Source #<%= @source.id %></p>
     </div>
     <div class="operator-editor__actions">
@@ -14,18 +14,29 @@
   </header>
 
   <section class="statement-show-section">
-    <p>Local cached HTML only. Runs the saved DSL, not Statement formatting or reconciliation.
+    <p>Cached or fresh direct-GET evidence. Runs the saved DSL, not Statement formatting or reconciliation.
       No Statement refresh, Source save or publication is performed. Trusted saved Ruby is isolated from network and process creation, not the filesystem.</p>
     <%= form_with url: source_cached_test_path(@source), method: :post, local: true, data: { turbo: false } do |form| %>
-      <% if @receipt || (@test_error && params[:document_fingerprint].present?) %>
+      <% if @receipt || (@test_error && (params[:snapshot_token].present? || @cached_snapshot_token.present? || @fresh_snapshot_token.present?)) %>
         <%= form.hidden_field :webpage_id, value: @webpage.id %>
         <%= form.hidden_field :document_fingerprint, value: (@receipt ? @receipt.fetch("document_fingerprint") : params[:document_fingerprint]) %>
+        <%= form.hidden_field :snapshot_token, value: (@receipt ? @receipt["snapshot_token"] : params[:snapshot_token]) %>
+        <%= form.hidden_field :cached_snapshot_token, value: @cached_snapshot_token %>
+        <%= form.hidden_field :fresh_snapshot_token, value: @fresh_snapshot_token %>
         <p><strong>Webpage:</strong> <%= @webpage.url %> (#<%= @webpage.id %>)</p>
-        <%= form.submit "Run again on same cached input", class: "operator-editor__button operator-editor__button--primary" %>
+        <% if @cached_snapshot_token.present? %>
+          <%= button_tag "Run pinned cache", name: "document_mode", value: "repeat_cached", type: "submit", class: "operator-editor__button operator-editor__button--primary" %>
+        <% end %>
+        <% if @fresh_snapshot_token.present? %>
+          <%= button_tag "Run pinned fresh", name: "document_mode", value: "repeat_fresh", type: "submit", class: "operator-editor__button operator-editor__button--primary" %>
+        <% end %>
+        <%= button_tag "Read current cache & run", name: "document_mode", value: "cached", type: "submit", class: "operator-editor__button" %>
+        <%= button_tag "Fetch fresh & run", name: "document_mode", value: "fresh", type: "submit", class: "operator-editor__button" %>
       <% else %>
         <%= form.label :webpage_id, "Test webpage (recent samples)" %>
         <%= form.select :webpage_id, @samples.map { |page| ["##{page.id} · #{page.url}", page.id] }, selected: @webpage&.id %>
-        <%= form.submit "Run cached test", disabled: @samples.empty?, class: "operator-editor__button operator-editor__button--primary" %>
+        <%= button_tag "Run cached test", name: "document_mode", value: "cached", type: "submit", disabled: @samples.empty?, class: "operator-editor__button operator-editor__button--primary" %>
+        <%= button_tag "Fetch fresh & run", name: "document_mode", value: "fresh", type: "submit", disabled: @samples.empty?, class: "operator-editor__button" %>
         <% if @samples.empty? %>
           <p role="status">No webpages of a compatible resource class exist for this Source's Website.</p>
         <% end %>
@@ -37,7 +48,9 @@
   <% if @receipt %>
     <section class="statement-show-section">
       <h2>Extraction result — <%= @receipt.fetch("outcome").humanize %></h2>
-      <p>Cached document #<%= @receipt.fetch("document_id") %> · <%= @receipt.fetch("document_observed_at") %> · <%= @receipt.fetch("document_namespace") %></p>
+      <p><%= @receipt["document_mode"] == "fresh" ? "Fresh diagnostic observation" : "Cached document ##{@receipt.fetch("document_id")}" %> · <%= @receipt.fetch("document_observed_at") %> · <%= @receipt.fetch("document_namespace") %></p>
+      <% if @receipt["document_final_url"].present? %><p>Final URL: <%= @receipt["document_final_url"] %></p><% end %>
+      <p>Repeat uses the retained document (30-minute expiry; bounded local storage), not the current operational cache.</p>
       <details><summary>Input and execution fingerprints</summary>
         <pre><%= JSON.pretty_generate(@receipt.slice("document_fingerprint", "algorithm_digest", "expanded_digest")) %></pre>
       </details>
