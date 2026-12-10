@@ -42,13 +42,21 @@ class SourceTestsController < ApplicationController
       @fresh_snapshot_token = @receipt["snapshot_token"]
     end
     @saved_statement = @source.statements.find_by(webpage_id: @webpage.id)
-    render :show
+    render_test_result
   rescue SourceTests::CachedRun::Unavailable => error
     @test_error = error.message
-    render :show, status: :unprocessable_entity
+    render_test_result(status: :unprocessable_entity)
   end
 
   private
+
+  def render_test_result(status: :ok)
+    if params[:inline] == "1"
+      render partial: "source_tests/inline_result", status: status
+    else
+      render :show, status: status
+    end
+  end
 
   # Do not expose the fork-based trusted-Ruby pilot in staging/production.
   # Keep ApplicationController's authentication and CSRF protection intact.

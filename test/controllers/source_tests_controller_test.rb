@@ -68,6 +68,29 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_equal before, @source.reload.attributes
   end
 
+  test "inline test returns only trace and snapshot handles, never another editor or save form" do
+    draft = "xpath=//h2"
+    before = @source.reload.attributes
+    SourceTests::CachedRun.expects(:call).with(source: @source, webpage: @webpage, expected_fingerprint: nil,
+      document_mode: "cached", snapshot_token: nil, retain_document: true, draft_algorithm: draft).returns(
+      { "outcome" => "completed", "result" => { "complete" => true, "value" => ["Draft"] }, "steps" => [],
+        "planned_steps" => 1, "document_id" => 42, "document_observed_at" => "2026-12-10T00:00:00Z",
+        "document_namespace" => "shared_read_only", "document_fingerprint" => "fixture",
+        "document_mode" => "cached", "snapshot_token" => "pinned-cache", "algorithm_mode" => "draft" })
+    post source_cached_test_path(@source), params: { webpage_id: @webpage.id, draft_algorithm: draft,
+      inline: "1", document_mode: "cached", fresh_snapshot_token: "pinned-fresh" }
+    assert_response :success
+    assert_select "[data-source-test-response][data-cached-token=pinned-cache][data-fresh-token=pinned-fresh]", 1
+    assert_select "#cached-test-final-result", 1
+    assert_select "form, textarea, html", 0
+    assert_equal before, @source.reload.attributes
+
+    post source_cached_test_path(@source), params: { webpage_id: @webpage.id, inline: "1", draft_algorithm: { code: "ruby=1" } }
+    assert_response :unprocessable_entity
+    assert_select "[data-source-test-response] [role=alert]", 1
+    assert_select "form, textarea", 0
+  end
+
   test "invalid draft requests do not execute DSL" do
     SourceTests::CachedRun.expects(:call).never
     post source_cached_test_path(@source), params: { webpage_id: @webpage.id, draft_algorithm: { code: "ruby=1" } }

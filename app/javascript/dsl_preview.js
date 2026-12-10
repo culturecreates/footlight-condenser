@@ -102,6 +102,81 @@ function render(output, steps) {
   output.replaceChildren(fragment);
 }
 
+// Use the existing CSRF-protected diagnostic endpoint, never the Source
+// save form. Retain evidence tokens per sample and keep the textarea intact.
+export function setupInlineSourceTest(workspace, editor, settle, request = fetch) {
+  const panel = workspace.querySelector("[data-inline-source-test]");
+  if (!panel) return;
+  const sample = panel.querySelector("[data-diagnostic-sample]");
+  const status = panel.querySelector("[data-diagnostic-status]");
+  const result = panel.querySelector("[data-diagnostic-result]");
+  const buttons = [...panel.querySelectorAll("[data-diagnostic-mode]")];
+  const snapshots = new Map();
+  let busy = false;
+  let lastRun = null;
+
+  function refreshButtons() {
+    const pinned = snapshots.get(sample.value) || {};
+    for (const button of buttons) {
+      const mode = button.dataset.diagnosticMode;
+      if (mode === "repeat_cached") button.hidden = !pinned.cached;
+      if (mode === "repeat_fresh") button.hidden = !pinned.fresh;
+      button.disabled = busy || !sample.value;
+    }
+    sample.disabled = busy || !sample.value;
+  }
+  function markStale() {
+    if (busy || !lastRun) return;
+    status.textContent = lastRun.draft !== editor.value || lastRun.sample !== sample.value ?
+      "Displayed trace is from a previous draft or webpage. Run again to verify current input." : lastRun.message;
+  }
+  sample.addEventListener("change", () => { refreshButtons(); markStale(); });
+  editor.addEventListener("input", markStale);
+
+  async function run(mode) {
+    if (busy || !sample.value) return;
+    settle();
+    const document = editor.ownerDocument;
+    const selected = sample.value;
+    const draft = editor.value;
+    const pinned = snapshots.get(selected) || {};
+    const fields = new URLSearchParams({ inline: "1", webpage_id: selected, draft_algorithm: draft, document_mode: mode });
+    if (pinned.cached) fields.set("cached_snapshot_token", pinned.cached);
+    if (pinned.fresh) fields.set("fresh_snapshot_token", pinned.fresh);
+    const csrf = document.querySelector('meta[name="csrf-token"]');
+    busy = true;
+    lastRun = null;
+    result.replaceChildren();
+    result.setAttribute("aria-busy", "true");
+    status.textContent = mode === "fresh" ? "Fetching and testing current DSL…" : "Testing current DSL…";
+    refreshButtons();
+    try {
+      const response = await request(panel.dataset.inlineSourceTest, {
+        method: "POST", credentials: "same-origin", redirect: "error",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": csrf?.content || "" },
+        body: fields
+      });
+      if (!response.ok && response.status !== 422) throw new Error("HTTP " + response.status);
+      const html = new DOMParser().parseFromString(await response.text(), "text/html");
+      const receipt = html.querySelector("[data-source-test-response]");
+      if (!receipt) throw new Error("Unexpected diagnostic response");
+      snapshots.set(selected, { cached: receipt.dataset.cachedToken, fresh: receipt.dataset.freshToken });
+      result.replaceChildren(receipt);
+      lastRun = { draft, sample: selected, message: response.ok ? "Test finished." : "Test unavailable; see details below." };
+    } catch {
+      status.textContent = "Diagnostic request failed. Draft preserved; no save was requested.";
+    } finally {
+      busy = false;
+      result.removeAttribute("aria-busy");
+      refreshButtons();
+      markStale();
+    }
+  }
+  for (const button of buttons) button.addEventListener("click", () => run(button.dataset.diagnosticMode));
+  refreshButtons();
+  panel.hidden = false;
+}
+
 export function setupDslEditor(workspace) {
   const editor = workspace.querySelector(".source-algorithm-editor");
   const panel = workspace.querySelector("[data-dsl-editor-layer]");
@@ -147,34 +222,7 @@ export function setupDslEditor(workspace) {
     update();
   });
   button.addEventListener("click", () => update(true));
-  const launch = workspace.querySelector("[data-draft-test-url]");
-  if (launch) {
-    launch.addEventListener("click", () => {
-      update(true);
-      const document = editor.ownerDocument;
-      const form = document.createElement("form");
-      form.method = "post";
-      form.action = launch.dataset.draftTestUrl;
-      form.target = "_blank";
-      form.rel = "noopener";
-      form.dataset.turbo = "false";
-      form.hidden = true;
-      const fields = { prepare_draft: "1", draft_algorithm: editor.value };
-      if (launch.dataset.draftTestWebpage) fields.webpage_id = launch.dataset.draftTestWebpage;
-      const csrf = document.querySelector('meta[name="csrf-token"]');
-      if (csrf) fields.authenticity_token = csrf.content;
-      for (const [name, value] of Object.entries(fields)) {
-        const input = document.createElement("input");
-        input.type = "hidden";
-        input.name = name;
-        input.value = value;
-        form.append(input);
-      }
-      document.body.append(form);
-      try { form.submit(); } finally { form.remove(); }
-    });
-    launch.hidden = false;
-  }
+  setupInlineSourceTest(workspace, editor, () => update(true));
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncScroll).observe(editor);
   update(true);
   button.hidden = false;

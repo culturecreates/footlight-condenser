@@ -19,14 +19,6 @@
            data-dsl-editor data-dsl-editor-kinds="<%= dsl_highlight_kinds.to_json %>">
     <div class="operator-form__panel-heading">
       <h2>Extraction algorithm</h2>
-      <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
-        <%= link_to "Test saved DSL ↗", source_cached_test_path(source, webpage_id: params[:webpage_id].presence),
-              target: "_blank", rel: "noopener", data: { turbo: false }, class: "operator-editor__button",
-              title: "Open independent test of saved DSL" %>
-        <%= button_tag "Test current DSL ↗", type: "button", hidden: true, class: "operator-editor__button",
-              data: { draft_test_url: source_cached_test_path(source), draft_test_webpage: params[:webpage_id].presence },
-              title: "Open a test workspace with a copy of the editor text, without saving" %>
-      <% end %>
     </div>
 
     <div class="field">
@@ -66,10 +58,13 @@
     <div class="operator-editor__actions source-editor-save">
       <%= form.submit (source.persisted? ? "Save Source" : "Create Source"), class: "operator-editor__button operator-editor__button--primary" %>
       <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
-        <%= button_tag "Save & open cached test", name: "after_save", value: "cached_test", type: "submit", class: "operator-editor__button" %>
-        <span class="operator-editor__muted">Test current DSL does not save changes. Tests use the saved Source configuration.</span>
+        <%= link_to "Standalone test", source_cached_test_path(source, webpage_id: params[:webpage_id].presence),
+              target: "_blank", rel: "noopener", class: "operator-editor__button", title: "Independent test workspace (saved DSL)" %>
       <% end %>
     </div>
+    <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
+      <%= render "diagnostic_controls", source: source %>
+    <% end %>
   </section>
 
   <details class="source-editor-configuration" <%= "open" if source.new_record? || source.errors.any? %>>

@@ -1,0 +1,23 @@
+<% scope = SourceTests::CachedRun.sample_scope(source) %>
+<% samples = scope.order(updated_at: :desc, id: :desc).limit(25).to_a %>
+<% selected = scope.find_by(id: params[:webpage_id]) if params[:webpage_id].present? %>
+<% selected ||= scope.where(id: source.statements.select(:webpage_id)).order(updated_at: :desc, id: :desc).first || samples.first %>
+<% samples.unshift(selected) if selected && samples.none? { |page| page.id == selected.id } %>
+<section class="source-inline-diagnostic statement-workspace--trace" data-inline-source-test="<%= source_cached_test_path(source) %>" hidden>
+  <h3>Test extraction</h3>
+  <div class="field">
+    <%= label_tag :diagnostic_webpage_id, "Test webpage (recent samples)" %>
+    <%= select_tag :diagnostic_webpage_id, options_for_select(samples.map { |page| ["##{page.id} · #{page.url}", page.id] }, selected&.id),
+          data: { diagnostic_sample: true }, disabled: samples.empty? %>
+  </div>
+  <div class="operator-editor__actions">
+    <button type="button" class="operator-editor__button operator-editor__button--primary" data-diagnostic-mode="cached" <%= "disabled" if samples.empty? %>>Run cached</button>
+    <button type="button" class="operator-editor__button" data-diagnostic-mode="fresh" <%= "disabled" if samples.empty? %>>Fetch fresh &amp; run</button>
+    <button type="button" class="operator-editor__button" data-diagnostic-mode="repeat_cached" hidden>Run pinned cache</button>
+    <button type="button" class="operator-editor__button" data-diagnostic-mode="repeat_fresh" hidden>Run pinned fresh</button>
+  </div>
+  <p class="operator-editor__muted">Tests use the current editor DSL and saved Source configuration. No Source save or Statement refresh. Fresh acquisition uses pacing; pinned inputs expire after 30 minutes.</p>
+  <% if samples.empty? %><p>No compatible sample webpages.</p><% end %>
+  <p role="status" data-diagnostic-status></p>
+  <div data-diagnostic-result></div>
+</section>

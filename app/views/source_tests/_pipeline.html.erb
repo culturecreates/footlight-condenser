@@ -2,7 +2,7 @@
 <% previous_output = nil %>
 <% steps.each_with_index do |step, index| %>
   <% if step["input"] && !source_test_same_value?(previous_output, step["input"]) %>
-    <%= render "state", state: step["input"], label: (index.zero? ? "Initial accumulator" : "Input to step #{step.fetch("step")} (differs or not verifiable)") %>
+    <%= render "source_tests/state", state: step["input"], label: (index.zero? ? "Initial accumulator" : "Input to step #{step.fetch("step")} (differs or not verifiable)") %>
   <% end %>
   <div class="cached-test-instruction" data-step="<%= step.fetch("step") %>">
     <h3>↓ Step <%= step.fetch("step") %> — <%= step.fetch("type") %><%= " — error" if step["error"] %></h3>
@@ -10,7 +10,7 @@
     <pre class="dsl-highlight"><%= highlighted_dsl(step.fetch("type") == "%%RL-URL%%" ? "%%RL-URL%%" : "#{step.fetch("type")}=#{step.fetch("code")}") %></pre>
     <% %w[probe error].each do |field| %>
       <% if step[field] %>
-        <%= render "state", state: step[field], label: field.humanize, force_open: true %>
+        <%= render "source_tests/state", state: step[field], label: field.humanize, force_open: true %>
       <% end %>
     <% end %>
   </div>
@@ -18,9 +18,9 @@
   <% final_step = index == steps.size - 1 && !step["error"] &&
     source_test_same_value?(previous_output, receipt.fetch("result")) %>
   <% if previous_output && !final_step %>
-    <%= render "state", state: previous_output, label: "After step #{step.fetch("step")}" %>
+    <%= render "source_tests/state", state: previous_output, label: "After step #{step.fetch("step")}" %>
   <% end %>
 <% end %>
 <div id="<%= local_assigns[:dependency] ? "cached-test-dependency-result" : "cached-test-final-result" %>">
-  <%= render "state", state: receipt.fetch("result"), label: (local_assigns[:dependency] ? "URL dependency result" : "Final extraction result"), force_open: true %>
+  <%= render "source_tests/state", state: receipt.fetch("result"), label: (local_assigns[:dependency] ? "URL dependency result" : "Final extraction result"), force_open: true %>
 </div>
