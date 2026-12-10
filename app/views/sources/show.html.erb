@@ -33,6 +33,9 @@
     <%= source_inline_trace_action(@source) %> |
     <%= source_show_test_action(@source) %> |
     <%= link_to "Edit source", edit_source_path(@source) %> |
+    <% if (validation_path = source_validation_statements_path(@source)) %>
+      <%= link_to "Statements", validation_path, title: "Active non-manual Statements for this website and property" %> |
+    <% end %>
     <%= link_to "Report", source_reports_path(source_id: @source.id) %> |
     <%= link_to "Back", source_show_back_path(@source) %>
   </p>

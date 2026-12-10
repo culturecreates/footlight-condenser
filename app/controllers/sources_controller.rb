@@ -142,7 +142,9 @@ class SourcesController < ApplicationController
       if @source.update(source_params)
         format.html do
           destination = @source
-          if params[:after_save] == "cached_test" && (Rails.env.test? || (Rails.env.development? && request.local?))
+          if params[:after_save] == "statements"
+            destination = helpers.source_validation_statements_path(@source) || @source
+          elsif params[:after_save] == "cached_test" && (Rails.env.test? || (Rails.env.development? && request.local?))
             sample = SourceTests::CachedRun.sample_scope(@source).find_by(id: params[:webpage_id]) if params[:webpage_id].present?
             destination = source_cached_test_path(@source, webpage_id: sample&.id)
           end

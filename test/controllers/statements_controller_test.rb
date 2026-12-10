@@ -266,6 +266,33 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".harmonized-table-empty-state", 1
   end
 
+  test "Statement validation rows link to the exact Source and webpage and refresh only nonmanual active rows" do
+    stat = statements(:one)
+    stat.update!(manual: false)
+    filters = { seedurl: stat.webpage.website.seedurl, prop: stat.source.property_id.to_s, manual: "false", event_state: "active" }
+    get statements_url, params: filters
+    follow_redirect! if response.redirect?
+    assert_response :success
+    assert_select ".statement-list-actions a[href=?]", edit_source_path(stat.source, webpage_id: stat.webpage_id), text: "Debug Source", minimum: 1
+    assert_select ".statement-list-actions form[action^=?]", refresh_statement_path(stat) + "?", minimum: 1
+    stat.update!(manual: true)
+    get statements_url, params: filters.merge(manual: "true")
+    follow_redirect! if response.redirect?
+    assert_response :success
+    assert_select ".statement-list-actions a[href=?]", edit_source_path(stat.source, webpage_id: stat.webpage_id), text: "Debug Source", minimum: 1
+    assert_select ".statement-list-actions form[action^=?]", refresh_statement_path(stat) + "?", count: 0
+  end
+
+  test "individual list refresh returns to the same filters and pagination" do
+    @statement.update!(manual: false)
+    @statement.source.update!(algorithm_value: "manual=Traceable value")
+    filters = { seedurl: @statement.webpage.website.seedurl, prop: @statement.source.property_id.to_s,
+      manual: "false", event_state: "active", page: "1", per_page: "10", sort: "updated_at", direction: "desc" }
+    patch refresh_statement_path(@statement), params: filters.merge(return_to_list: "1")
+    assert_redirected_to statements_path(filters)
+    assert_match(/successfully refreshed/, flash[:notice].to_s)
+  end
+
   test "statements index does not fetch" do
     assert_read_only_page_does_not_fetch
 
@@ -541,7 +568,7 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
       assert_select 'input[type="submit"][value="Refresh & trace"]'
     end
     assert_select "#statement-trace a[href=?]", options_path(tab: "trace"), count: 0
-    assert_select ".statement-show-primary-actions a[href=?]", edit_source_path(@statement.source), text: "Edit Source"
+    assert_select ".statement-show-primary-actions a[href=?]", edit_source_path(@statement.source, webpage_id: @statement.webpage_id), text: "Edit Source"
     assert_equal "hidden", cookies[:trace_visibility]
     assert_equal "1", cookies[:trace_view_mode]
     assert_nil session[:dsl_trace]

@@ -575,6 +575,21 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_equal before, statements(:one).reload.attributes
   end
 
+  test "Source validation navigation uses website property and excludes manual and archived Statements" do
+    assert_read_only_page_does_not_fetch
+    SourceTests::CachedRun.expects(:call).never
+    expected = statements_path(seedurl: @source.website.seedurl, prop: @source.property_id, manual: "false", event_state: "active")
+    get edit_source_url(@source)
+    assert_response :success
+    assert_select ".source-algorithm-toolbar a[href=?]", expected, text: "Statements"
+    assert_select "button[name=after_save][value=statements][type=submit]", 1
+    before = statements(:one).reload.attributes
+    patch source_url(@source), params: { source: { algorithm_value: "xpath=//h2" }, after_save: "statements" }
+    assert_redirected_to expected
+    assert_equal "xpath=//h2", @source.reload.algorithm_value
+    assert_equal before, statements(:one).reload.attributes
+  end
+
   test "should update source" do
     draft = "xpath=//h1;\nruby=\n  $array.map { |item| item.strip }\n;\n$$META_TITLE$$"
     patch source_url(@source), params: { source: { algorithm_value: draft, property_id: @source.property_id, render_js: @source.render_js, selected: @source.selected, selected_by: @source.selected_by, website_id: @source.website_id } }

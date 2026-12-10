@@ -304,6 +304,14 @@ module SourcesHelper
     statement&.cache.presence || "No statement cache/value yet."
   end
 
+  # A property-wide validation view, deliberately not limited to a single
+  # Source: alternatives and different language Sources may need inspection.
+  def source_validation_statements_path(source)
+    return unless source.website&.seedurl.present? && source.property_id.present?
+
+    statements_path(seedurl: source.website.seedurl, prop: source.property_id, manual: "false", event_state: "active")
+  end
+
   def source_show_test_action(source)
     statement = source_latest_statement(source)
     if statement

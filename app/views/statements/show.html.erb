@@ -53,13 +53,14 @@
     <% end %>
     <% if @trace_workspace %>
       <%= link_to "Source", source_path(@statement.source), class: "operator-editor__button" %>
-      <%= link_to "Edit Source", edit_source_path(@statement.source), class: "operator-editor__button" %>
+      <%= link_to "Edit Source", edit_source_path(@statement.source, webpage_id: @statement.webpage_id), class: "operator-editor__button" %>
       <% if Rails.env.development? || Rails.env.test? %>
         <%= link_to "Cached test", source_cached_test_path(@statement.source, webpage_id: @statement.webpage_id), class: "operator-editor__button" %>
       <% end %>
       <%= link_to "Statement view", statement_path(@statement), class: "operator-editor__button" %>
     <% else %>
       <%= link_to "Trace workspace", statement_path(@statement, trace: "1", anchor: "statement-trace"), class: "operator-editor__button" %>
+      <%= link_to ((Rails.env.test? || (Rails.env.development? && request.local?)) ? "Debug Source" : "Edit Source"), edit_source_path(@statement.source, webpage_id: @statement.webpage_id), class: "operator-editor__button" %>
     <% end %>
     <%= link_to "Edit statement", edit_statement_path(@statement), class: "operator-editor__button operator-editor__button--primary" %>
   </div>

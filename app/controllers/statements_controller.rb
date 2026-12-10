@@ -86,7 +86,13 @@ class StatementsController < ApplicationController
     explicit_trace = explicit_trace_refresh?
     result = statement_refresh_helper_proxy.refresh_statement_helper(@statement)
     trace_enabled = explicit_trace || cookies[:dsl_trace] == "true"
-    refresh_destination = explicit_trace ? statement_path(@statement, trace: "1", anchor: "statement-trace") : @statement
+    refresh_destination = if explicit_trace
+      statement_path(@statement, trace: "1", anchor: "statement-trace")
+    elsif params[:return_to_list] == "1"
+      statements_path(batch_redirect_params)
+    else
+      @statement
+    end
     data = result[:data]
     abort_payload = extract_abort_payload(data)
 

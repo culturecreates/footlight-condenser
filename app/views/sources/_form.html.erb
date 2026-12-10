@@ -25,6 +25,13 @@
         <div class="source-editor-mode-actions">
           <span class="source-save-state" data-source-dirty-status role="status" hidden></span>
           <%= form.submit(source.persisted? ? "Save Source" : "Create Source", class: "operator-editor__button operator-editor__button--primary source-toolbar-save", data: { source_toolbar_save: true }, hidden: true) %>
+          <% if source.persisted? %>
+            <%= button_tag "Save & view Statements", type: "submit", name: "after_save", value: "statements", class: "operator-editor__button",
+                  title: "Save Source, then open active non-manual Statements for its website and property. Does not refresh." %>
+            <% if (validation_path = source_validation_statements_path(source)) %>
+              <%= link_to "Statements", validation_path, class: "operator-editor__button", title: "Inspect active non-manual Statements for this property (all Sources); does not save or refresh" %>
+            <% end %>
+          <% end %>
           <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
             <span data-dsl-mode-controls hidden>
               <button type="button" class="operator-editor__button operator-editor__button--small" data-dsl-mode="raw" aria-pressed="true">Raw DSL</button>
