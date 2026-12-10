@@ -14,20 +14,20 @@ module Health
     end
 
     def initialize(website, selected, before)
-      @website, @selected, @before = website, selected.presence || "open", before.presence
+      @website, @selected, @before = website, selected.presence, before.presence
       @successes = DeliveryReceipt.successful_imports(website)
     end
 
     def call
-      return invalid("Invalid delivery interval.") unless @selected == "open" || valid_id?(@selected)
+      return invalid("Invalid delivery interval.") unless @selected.nil? || @selected == "open" || valid_id?(@selected)
       return invalid("Invalid older-interval cursor.") if @before && !valid_id?(@before)
 
       latest = latest_boundary(@successes)
       cursor = boundary_for(@before) if @before
       return invalid("Older-interval boundary is not a recorded successful import for this Website.") if @before && !cursor
 
-      selected = @selected == "open" ? nil : boundary_for(@selected)
-      return invalid("Selected interval is not a recorded successful import for this Website.") if @selected != "open" && !selected
+      selected = boundary_for(@selected) if @selected && @selected != "open"
+      return invalid("Selected interval is not a recorded successful import for this Website.") if @selected && @selected != "open" && !selected
 
       scope = cursor ? @successes.where("created_at < ?", cursor[:at]) : @successes
       stamps = scope.distinct.order(created_at: :desc).limit(PAGE_SIZE + 1).pluck(:created_at)
@@ -38,6 +38,8 @@ module Health
       open_interval = { key: "open", state: "open", after: latest&.dig(:at), through: nil }
       chosen = if selected
         closed_interval(selected, latest_boundary(@successes.where("created_at < ?", selected[:at])))
+      elsif @selected.nil? && cursor && intervals.any?
+        intervals.first
       else
         open_interval
       end

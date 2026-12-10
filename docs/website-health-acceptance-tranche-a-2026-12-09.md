@@ -215,3 +215,8 @@ Historical boundaries use recorded timestamps, not RefreshCycle identity.
 No new storage or producer changes; new focused tests pending. The interval
 index lists boundaries/durations; exact operation counts by category and
 provable per-dataset stage association are not supplied by this slice.
+
+Older interval navigation selects the first older boundary by default. Open
+intervals with a known prior boundary show elapsed time (not overdue status).
+Import callback details display the parsed recorded outcome independently of
+the raw receipt status/filter contract. No dataset association is asserted.

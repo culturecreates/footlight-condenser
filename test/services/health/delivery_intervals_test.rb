@@ -31,7 +31,9 @@ class Health::DeliveryIntervalsTest < ActiveSupport::TestCase
     closed = Health::DeliveryIntervals.call(website: @site, selected: second.id.to_s)
     assert_equal [first.created_at, second.created_at], closed[:window].values_at(:after, :through)
     rows = Health::OperationJournal.call(website: @site, window: closed[:window])[:entries]
-    assert_equal [second.id, failed.id], rows.select { |row| row[:category] == "delivery" }.pluck(:receipt_id)
+    callbacks = rows.select { |row| row[:category] == "delivery" }
+    assert_equal [second.id, failed.id], callbacks.pluck(:receipt_id)
+    assert_equal %w[passed failed], callbacks.map { |row| row.dig(:details, :import_outcome) }
     assert_equal [older.id], rows.select { |row| row[:category] == "discovery" }.pluck(:receipt_id)
     assert Health::DeliveryIntervals.call(website: @site, selected: failed.id.to_s)[:errors].any?
   end
@@ -46,6 +48,7 @@ class Health::DeliveryIntervalsTest < ActiveSupport::TestCase
     assert_equal successes[4].id.to_s, report[:next_before]
     older = Health::DeliveryIntervals.call(website: @site, before: report[:next_before])
     assert_equal successes.last(2).map { |row| row.id.to_s }, older[:intervals].pluck(:key)
+    assert_equal successes[5].id.to_s, older.dig(:selected, :key)
     assert_nil older[:next_before]
     assert_nil older[:intervals].last[:after]
     assert Health::DeliveryIntervals.call(website: @site, before: "bad")[:errors].any?

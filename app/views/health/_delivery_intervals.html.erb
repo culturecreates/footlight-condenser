@@ -28,14 +28,14 @@
                   <%= safe_join(interval[:import_message_ids].map { |id| link_to "##{id}", message_path(id) }, ", ") %><% if interval[:import_message_count] > interval[:import_message_ids].size %> …<% end %>
                 <% end %>
               </td>
-              <td><%= distance_of_time_in_words(interval[:after], interval[:through]) if interval[:after] && interval[:through] %><%= "Unknown" unless interval[:after] && interval[:through] %></td>
+              <td><% if interval[:after] %><%= distance_of_time_in_words(interval[:after], interval[:through] || Time.current) %><% if interval[:state] == "open" %> elapsed<% end %><% else %>Unknown<% end %></td>
             </tr>
           <% end %>
         </tbody>
       </table>
     </div>
     <p>
-      <% if report[:next_before] %><%= link_to "Older delivery intervals", website_health_path(website, tab: "journal", interval_before: report[:next_before], delivery_interval: report[:next_before]) %> · <% end %>
+      <% if report[:next_before] %><%= link_to "Older delivery intervals", website_health_path(website, tab: "journal", interval_before: report[:next_before]) %> · <% end %>
       <% if report[:before] %><%= link_to "Latest intervals", website_health_path(website, tab: "journal") %> · <% end %>
       Import receipts sharing the same timestamp use one boundary. Retained history may be incomplete.
     </p>

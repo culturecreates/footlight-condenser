@@ -178,8 +178,9 @@ module Health
     def delivery
       return [] if @website.test_copy_of_website_id.present?
 
-      # Record callback categories only. Do not reproduce Artsdata outcome
-      # parsing or attach messages to an unproven export cohort.
+      # Keep the recorded receipt status/filter contract. Import outcome is
+      # a separate observation using the same pattern as the delivery boundary.
+      # Do not attach messages to an unproven dataset cohort.
       kind = <<~SQL.squish
         CASE
           WHEN message LIKE 'DataID created:%' THEN 'dataset_registration'
@@ -189,8 +190,10 @@ module Health
         END
       SQL
       scope = Message.where(artifact: @website.seedurl).where("(#{kind}) IS NOT NULL")
-      recent(scope, "created_at", Arel.sql(kind), category: "delivery", fixed_state: "recorded").map do |id, at, stage|
-        entry("Message", id, at, "delivery", "recorded", "recorded_at", { stage: stage })
+      success_pattern = Message.connection.quote(DeliveryReceipt::SUCCESS_PATTERN)
+      outcome = "CASE WHEN message ILIKE 'Artsdata import result:%' THEN CASE WHEN message ~ #{success_pattern} THEN 'passed' ELSE 'failed' END END"
+      recent(scope, "created_at", Arel.sql(kind), Arel.sql(outcome), category: "delivery", fixed_state: "recorded").map do |id, at, stage, import_outcome|
+        entry("Message", id, at, "delivery", "recorded", "recorded_at", { stage: stage, import_outcome: import_outcome }.compact)
       end
     end
 
