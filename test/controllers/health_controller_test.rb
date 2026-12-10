@@ -52,8 +52,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "a[href='#{website_health_path(@site)}']", count: 0
     assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
-    assert_select "#website-health a[href='#{statements}']", count: 0
-    assert_select "#health-findings a[href='#{statements}']", count: 1
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location'] a[href='#{statements}']", count: 1
+    assert_select "#health-findings a[href='#{statements}']", count: 0
     assert_select "#website-health .health-hazard", count: 0
     assert_select "#health-findings details.health-hazard", minimum: 1
 
@@ -70,7 +70,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#event-health a[href='#{webpage_health_path(@page)}']", count: 1
   end
 
-  test "operational Statement drill-down remains on the website overview only" do
+  test "operational drill-down is visible once in the detail attention queue" do
     @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
     statements = website_health_path(@site, population: "current_requirements")
 
@@ -81,8 +81,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_health_path(@site)
     assert_response :success
     assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
-    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 0
-    assert_select "#health-findings a[href='#{statements}']", count: 1
+    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 1
+    assert_select "#health-findings a[href='#{statements}']", count: 0
   end
 
   test "journal is an explicit read-only Website perspective" do
@@ -256,7 +256,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
 
     get website_health_path(@site)
     assert_response :success
-    assert_select "#website-health [data-health-signal='validity'] .website-metric-hint[tabindex='0']", text: "1/1"
+    assert_select "#health-pipeline .health-pipeline-check .website-metric-hint[tabindex='0']", text: "1/1 current Events ready"
+    assert_select "#website-health [data-health-signal='validity']", count: 0
     assert_select "#website-health .health-evidence .website-metric-hint[title*='Saved Event webpages examined']", minimum: 1
   end
 
@@ -613,6 +614,23 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "primary Health shows operational attention and measured counts before lifecycle details" do
+    @site.update_columns(schedule_every_days: nil)
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    health_inventory([@page.url])
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#website-health > .health-operational-issues", count: 1
+    assert_select "#website-health .health-existing-assessment:not([open]) [data-health-dimension]", count: 5
+    assert_select "#website-health .health-traffic-items", count: 0
+    assert_select "#website-health .health-traffic-headline", text: /Recorded serious problems need attention/
+    assert_select "#health-pipeline .health-pipeline-check", text: /Required data.*0\/1 current Events ready/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /Freshness.*No extraction-age target/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /Existence.*1\/1 URLs acquired/m, count: 0
+    assert_operator response.body.index('id="website-health"'), :<, response.body.index('id="health-funnel"')
+    assert_operator response.body.index('class="health-pipeline-checks"'), :<, response.body.index('id="health-funnel"')
+  end
+
   test "Condenser pipeline highlights independent Date uncertainty and freshness evidence" do
     health_event(2, language: "en", rdf_uri: @page.rdf_uri)
     @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
@@ -765,7 +783,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#health-pipeline .health-pipeline-check", text: /3.*predate their Source updates/m
     assert_select "#health-findings", text: /operational attention is required/
     assert_select "#health-findings", text: /last recorded refresh scheduling is overdue/
-    assert_select "#health-findings a[href='#{website_path(@site)}']", text: "Inspect operational issue"
+    assert_select "#website-health [data-health-issue='refresh_overdue'] a[href='#{website_path(@site)}']", text: "Inspect"
+    assert_select "#health-findings a[href='#{website_path(@site)}']", text: "Inspect operational issue", count: 0
     assert_select "#health-findings", text: /No detected correction is required/, count: 0
   end
 

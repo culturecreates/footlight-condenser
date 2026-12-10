@@ -178,3 +178,20 @@ incompatible capture produces no count, not a zero. URLs are text, not new fetch
 requests; saved page links are local. The separate acquired-without-extraction
 finding counts webpages rather than URLs and is not included in these URL lists.
 No producer, persistence, lifecycle or severity change. New tests pending.
+
+## Presentation consolidation
+
+Operator focused suite at `2b2149ca`: 168 runs, 990 assertions, zero failures,
+errors or skips, 12.833273s. Line 48.95% (6129/12522), branch 26.31% (1887/7173).
+
+Website detail now places operational attention above lifecycle evidence. The
+same assessment summary retains its five dimensions, historical cleanup and
+manual diagnostic controls under disclosure. Overview and Event-specific entry
+points keep their existing layout. Detail uses one primary set of three risk
+indicators with counts visible, separate extraction-age applicability, and
+scope/currency notes on demand. Direct operational links are visible once in
+the attention queue; repeated next-diagnostic links are suppressed there.
+Current Event wording distinguishes identity resolution from Date certainty;
+zero pairing/uncertainty side notes are reduced. No measurement or severity
+changes. Browser layout and actual data acceptance remain necessary. New
+focused tests pending; Journal delivery intervals remain separate.

@@ -29,17 +29,13 @@
   <%= render "artsdata_validation", report: @artsdata_evidence, website: @health_website %>
 <% else %>
   <% unless @health_webpage %>
+    <%= render "summary", assessment: @assessment, website: @health_website, webpage: nil, detail_view: true, compact_detail: true %>
     <%= render "pipeline", assessment: @assessment, website: @health_website, inventory: @type_inventory %>
   <% end %>
   <% if @health_webpage %>
     <%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
     <% if @assessment[:date_evidence_findings] %><%= render "health/date_evidence_findings", report: @assessment[:date_evidence_findings], website: @health_website, webpage: @health_webpage %><% end %>
     <% if @assessment[:statement_findings] %><%= render "health/statement_findings", findings: @assessment[:statement_findings], website: @health_website, webpage: @health_webpage %><% end %>
-  <% else %>
-    <details class="health-existing-assessment">
-      <summary>Existing five-dimensional assessment and diagnostic controls</summary>
-      <%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
-    </details>
   <% end %>
 <% if @selected_diagnostic %>
   <section id="health-diagnostic-result">
@@ -80,7 +76,8 @@
     <p>No confirmed corrective action identified in inspected saved evidence. Independent verification remains incomplete.</p>
   <% else %>
     <p><%= @assessment[:next_diagnostic][:reason] %>
-      <% unless @assessment[:next_diagnostic][:path] == health_path_for(@health_website, @health_webpage) %>
+      <% unless @assessment[:next_diagnostic][:path] == health_path_for(@health_website, @health_webpage) ||
+          (!@health_webpage && Array(@assessment[:operational_issues]).any? { |issue| issue[:path] == @assessment[:next_diagnostic][:path] }) %>
         <%= link_to @assessment[:next_diagnostic][:label], @assessment[:next_diagnostic][:path] %>
       <% end %></p>
   <% end %>

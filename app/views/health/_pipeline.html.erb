@@ -47,12 +47,69 @@
         <%= link_to "Inspect comparison", distillator_shadow_report_site_path(website, run_id: observation[:completed_run_id]) %>.
       </p>
     <% end %>
+  <% if selected == "event" %>
+    <% linked = consistency[:bilingual_current_identities_paired].to_i %>
+    <% date_evidenced = consistency[:bilingual_identities_compared].to_i %>
+    <% checks = [["▣", "Existence", signals[0]], ["◷", "Freshness", signals[2]], ["◇", "Required data", signals[1]]] %>
+    <% if linked.positive? %><% checks << ["⇄", "EN/FR Date consistency", { state: "neutral", detail: "#{date_evidenced}/#{linked} linked Event identities with independently saved Dates; Date agreement not certified" }] %><% end %>
+    <div class="health-pipeline-checks" aria-label="Independent existence freshness and correctness checks">
+      <% checks.each do |symbol, label, signal| %>
+        <div class="health-pipeline-check health-traffic--<%= signal[:state] %>">
+          <strong><span aria-hidden="true"><%= symbol %></span> <%= label %></strong>
+          <% if label == "EN/FR Date consistency" %>
+            <span><%= health_metric_hint("Unverified (#{date_evidenced}/#{linked} compared)", signal[:detail]) %></span>
+          <% elsif label == "Existence" && signal[:metric] %>
+            <span><%= health_metric_hint("#{signal[:metric]} URLs acquired", signal[:detail]) %></span>
+          <% elsif label == "Required data" && signal[:metric] %>
+            <span><%= health_metric_hint("#{signal[:metric]} current Events ready", signal[:detail]) %></span>
+          <% elsif label == "Freshness" %>
+            <% age = assessment.dig(:measurements, "extraction.outside_age_target") || {} %>
+            <% if age[:state] == "not_applicable" %><span><%= health_metric_hint("No extraction-age target", signal[:detail]) %></span>
+            <% elsif !signal[:metric] %><span><%= health_metric_hint("Extraction age unverified", signal[:detail]) %></span><% end %>
+          <% else %>
+            <span><%= health_metric_hint(health_state_label(signal[:state] == "good" ? "observed" : signal[:state] == "neutral" ? "unverified" : signal[:state]), signal[:detail]) %></span>
+          <% end %>
+          <% measure_key = {"Existence" => "discovery.configured_urls_acquired", "Required data" => "events.saved_requirements", "Freshness" => "extraction.outside_age_target"}[label] %>
+          <% measure = measure_key && assessment.dig(:measurements, measure_key) %>
+          <% if measure&.dig(:state) == "partial" %><small>Partial scope</small><% end %>
+          <% if measure&.dig(:currency) == "stale" %><small>Capture is stale</small><% end %>
+          <% if label == "Freshness" %>
+            <% freshness_metrics = assessment.dig(:dimensions, "freshness", :metrics) || {} %>
+            <% selected_statements = freshness_metrics[:selected_statements].to_i %>
+            <% population_label = freshness_metrics[:statement_population_version] == 2 ? "selected non-manual Statements" : "selected Statements" %>
+            <% stale_statements = freshness_metrics[:extraction_age_exceeded_or_missing] %>
+            <% source_changes = freshness_metrics[:source_changed_since_extraction].to_i %>
+            <% if selected_statements.positive? && !stale_statements.nil? %>
+              <span><%= health_metric_hint("#{stale_statements}/#{selected_statements}", signal[:detail]) %> <%= population_label %> exceed the extraction-age limit or have no refresh timestamp.</span>
+            <% end %>
+            <% if source_changes.positive? %>
+              <small><%= link_to source_changes, website_health_path(website, population: "source_update") %> <%= population_label %> predate their Source updates.</small>
+            <% end %>
+            <% if freshness_metrics[:manual_selected_statements].to_i.positive? || freshness_metrics[:other_excluded_selected_statements].to_i.positive? || assessment.dig(:dimensions, "coverage", :metrics, :inventory_observed_at).present? || freshness_metrics[:freshness_target_seconds].to_f.positive? %>
+            <details class="health-evidence-details"><summary>Scope and currency</summary>
+            <% if freshness_metrics[:manual_selected_statements].to_i.positive? %>
+              <small><%= freshness_metrics[:manual_selected_statements] %> protected manual Statements excluded from extraction age<% if freshness_metrics[:manual_predates_source_update].to_i.positive? %>; <%= freshness_metrics[:manual_predates_source_update] %> predate Source updates (no automatic refresh required)<% end %>.</small>
+            <% end %>
+            <% if freshness_metrics[:other_excluded_selected_statements].to_i.positive? %><small><%= freshness_metrics[:other_excluded_selected_statements] %> other selected Statements outside the acquisition scope.</small><% end %>
+            <% observed_at = assessment.dig(:dimensions, "coverage", :metrics, :inventory_observed_at) %>
+            <% threshold = freshness_metrics[:freshness_target_seconds] %>
+            <% if observed_at.present? %><small>Configured inventory observed <time datetime="<%= observed_at %>"><%= observed_at.to_s.slice(0, 10) %></time><% if (age = health_observation_age_days(observed_at)) %> · <%= age %> days ago<% end %>.</small><% end %>
+            <% if threshold.to_f.positive? %><small>Selected Statement age threshold: <%= (threshold.to_f / 86_400.0).round(1) %> days.</small><% end %>
+            </details>
+            <% end %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
     <% if assessment[:date_evidence_findings] %>
       <%= render "health/date_evidence_findings", report: assessment[:date_evidence_findings], website: website, webpage: nil %>
     <% end %>
-    <p class="health-pipeline-note">Saved public Event webpages are grouped into RDF identities and classified by saved Date and discovery evidence.
+    <details class="health-evidence-details"><summary>How the lifecycle counts are defined</summary>
+      <p>Saved public Event webpages are grouped into RDF identities and classified by saved Date and discovery evidence.
       Archive-date horizon and extraction recency are independent observations: neither removes an Event from identity reconciliation.
       Counts change units at the identity grouping step; ResourceList URLs are a separate input.</p>
+    </details>
     <% if !pipeline[:verified] %>
       <div class="health-funnel-unverified health-traffic--neutral" data-funnel-unverified>
         <strong>Complete Event funnel unverified</strong>
@@ -66,7 +123,7 @@
         { key: "identity", count: pipeline[:identity_groups], label: "RDF Event identity groups",
           hint: "All saved public Event webpages grouped by RDF identity. EN/FR representations can map to the same Event. No archive-date filter is applied.",
           side: { count: nil } },
-        { key: "current", count: pipeline[:current_resolved_events], label: "Current resolved Event identities",
+        { key: "current", count: pipeline[:current_resolved_events], label: "Current Events (identity resolved)",
           hint: "Current identity classification from saved Dates and verified ResourceList evidence. An expired archive date is not proof that an Event is historical.",
           side: { count: nil } },
         { key: "ready", count: pipeline[:current_requirements_met], label: "Meet saved publication requirements",
@@ -100,7 +157,7 @@
                 </div>
                 <div class="health-funnel-note" data-event-extraction-observed>
                   Selected extraction recorded: <strong><%= pipeline[:with_selected_extraction] %>/<%= pipeline[:total_saved_event_pages] %></strong> Event webpages;
-                  <%= pipeline[:without_selected_extraction] %> have no selected refresh timestamp.
+                  <% if pipeline[:without_selected_extraction].positive? %><%= pipeline[:without_selected_extraction] %> have no selected refresh timestamp.<% end %>
                 </div>
               <% elsif stage[:key] == "identity" %>
                 <% if pipeline[:pending_identity_groups].to_i.positive? %>
@@ -108,7 +165,7 @@
                     <strong><%= pipeline[:pending_identity_groups] %></strong><span>Pending identity groups (<%= pipeline[:pending_identity_pages] %> webpages)</span>
                   </div>
                 <% end %>
-                <small class="health-funnel-note"><%= pipeline[:bilingual_paired] || 0 %> current EN/FR identities are linked; joining language webpages is not a loss.</small>
+                <% if pipeline[:bilingual_paired].to_i.positive? %><small class="health-funnel-note"><%= pipeline[:bilingual_paired] %> current EN/FR identities linked.</small><% end %>
               <% elsif stage[:key] == "current" %>
                 <% [
                   { count: pipeline[:historical_identity_groups], label: "Independently confirmed historical identities", kind: "history" },
@@ -131,11 +188,11 @@
       </ol>
       <p class="health-pipeline-note" data-event-page-publishability>
         Page-level publishability: <strong><%= pipeline[:page_level_publishable] %>/<%= pipeline[:active_event_pages] %> active Event webpages</strong>.
-        Resource-level readiness above may be higher because selected fields from language representations contribute to one RDF Event.
+        <%= health_metric_hint("Different population", "Page-level publishability uses saved webpages within the archive horizon; identity-level readiness combines language representations and includes current Events outside that horizon.") %>.
       </p>
       <% if pipeline[:total_time_uncertain].to_i.positive? %>
         <p class="health-pipeline-note" data-event-time-uncertainty><%= pipeline[:total_time_uncertain] %> Event identities have unresolved time evidence across the complete saved cohort;
-          <%= pipeline[:current_time_uncertain] %> also appear in the current resolved cohort. Unresolved does not mean incorrect or permanently historical.</p>
+          <% if pipeline[:current_time_uncertain].positive? %><%= pipeline[:current_time_uncertain] %> also qualify as current.<% end %> Unresolved does not mean incorrect or permanently historical.</p>
       <% end %>
       <% if pipeline[:source_verified] %>
         <p class="health-funnel-context" data-event-source-handoff>
@@ -193,45 +250,6 @@
     <% if provenance[:latest_failed_extraction_statements].positive? && (breakdown = provenance[:failed_attempt_breakdown]) %>
       <%= render "health/attempt_breakdown", breakdown: breakdown, event_scope: selected == "event", website: website, population_type: selected %>
     <% end %>
-  <% end %>
-  <% if selected == "event" %>
-    <% linked = consistency[:bilingual_current_identities_paired].to_i %>
-    <% date_evidenced = consistency[:bilingual_identities_compared].to_i %>
-    <% checks = [["▣", "Existence", signals[0]], ["◷", "Freshness", signals[2]], ["◇", "Required data", signals[1]]] %>
-    <% if linked.positive? %><% checks << ["⇄", "EN/FR Date consistency", { state: "neutral", detail: "#{date_evidenced}/#{linked} linked Event identities with independently saved Dates; Date agreement not certified" }] %><% end %>
-    <div class="health-pipeline-checks" aria-label="Independent existence freshness and correctness checks">
-      <% checks.each do |symbol, label, signal| %>
-        <div class="health-pipeline-check health-traffic--<%= signal[:state] %>">
-          <strong><span aria-hidden="true"><%= symbol %></span> <%= label %></strong>
-          <% if label == "EN/FR Date consistency" %>
-            <span><%= health_metric_hint("Unverified (#{date_evidenced}/#{linked} compared)", signal[:detail]) %></span>
-          <% else %>
-            <span><%= health_metric_hint(health_state_label(signal[:state] == "good" ? "observed" : signal[:state] == "neutral" ? (label == "Freshness" && assessment.dig(:measurements, "extraction.outside_age_target", :state) == "not_applicable" ? "not_applicable" : "unverified") : signal[:state]), signal[:detail]) %></span>
-          <% end %>
-          <% if label == "Freshness" %>
-            <% freshness_metrics = assessment.dig(:dimensions, "freshness", :metrics) || {} %>
-            <% selected_statements = freshness_metrics[:selected_statements].to_i %>
-            <% population_label = freshness_metrics[:statement_population_version] == 2 ? "selected non-manual Statements" : "selected Statements" %>
-            <% stale_statements = freshness_metrics[:extraction_age_exceeded_or_missing] %>
-            <% source_changes = freshness_metrics[:source_changed_since_extraction].to_i %>
-            <% if selected_statements.positive? && !stale_statements.nil? %>
-              <small><strong><%= stale_statements %>/<%= selected_statements %></strong> <%= population_label %> exceed the extraction-age limit or have no refresh timestamp.</small>
-            <% end %>
-            <% if source_changes.positive? %>
-              <small><strong><%= source_changes %></strong> <%= population_label %> predate their Source updates; timestamp evidence does not prove a changed DSL revision.</small>
-            <% end %>
-            <% if freshness_metrics[:manual_selected_statements].to_i.positive? %>
-              <small><%= freshness_metrics[:manual_selected_statements] %> protected manual Statements excluded from extraction age<% if freshness_metrics[:manual_predates_source_update].to_i.positive? %>; <%= freshness_metrics[:manual_predates_source_update] %> predate Source updates (no automatic refresh required)<% end %>.</small>
-            <% end %>
-            <% if freshness_metrics[:other_excluded_selected_statements].to_i.positive? %><small><%= freshness_metrics[:other_excluded_selected_statements] %> other selected Statements outside the acquisition scope.</small><% end %>
-            <% observed_at = assessment.dig(:dimensions, "coverage", :metrics, :inventory_observed_at) %>
-            <% threshold = freshness_metrics[:freshness_target_seconds] %>
-            <% if observed_at.present? %><small>Configured inventory observed <time datetime="<%= observed_at %>"><%= observed_at.to_s.slice(0, 10) %></time><% if (age = health_observation_age_days(observed_at)) %> · <%= age %> days ago<% end %>.</small><% end %>
-            <% if threshold.to_f.positive? %><small>Selected Statement age threshold: <%= (threshold.to_f / 86_400.0).round(1) %> days.</small><% end %>
-          <% end %>
-        </div>
-      <% end %>
-    </div>
   <% end %>
   <% if selected == "event" && assessment[:statement_findings] %>
     <%= render "health/statement_findings", findings: assessment[:statement_findings], website: website, webpage: nil %>

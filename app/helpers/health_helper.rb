@@ -28,7 +28,7 @@ module HealthHelper
     when "coverage"
       "Numerator: distinct eligible configured source URLs with saved Event webpages. Denominator: eligible URLs in the verified complete ResourceList capture, excluding independently confirmed past URLs. Not a census of all live publisher Events."
     when "correctness"
-      "Numerator: current identity-resolved Event RDF identities with usable saved Title, Dates and Location or VirtualLocation. Denominator: assessed current resolved Event identities. Archived, temporally unresolved-only and pending-identity pages are not counted as current resolved Events."
+      "Numerator: current identity-resolved Event RDF identities with usable saved Title, Dates and Location or VirtualLocation. Denominator: assessed current resolved Event identities. Confirmed historical, temporally unresolved-only and pending identities are excluded; an expired archive date alone does not exclude a current Event."
     when "freshness"
       if population_version == 2
         "Numerator: selected non-manual Statements from Website-owned Sources whose extraction age is missing or exceeds the threshold. Denominator: that same inspected population, regardless of Source default selection. Protected manual values are excluded. Historical records may contribute; this is not a count of Events."
@@ -59,7 +59,7 @@ module HealthHelper
     message = issue[:summary].to_s
     case issue[:code]
     when "individual_event_requirements"
-      health_hint_first_fraction(message, "Numerator: current resolved Event identities missing at least one usable required publication field. Denominator: all assessed current resolved Event identities. Archived and pending identities are excluded; different missing fields can overlap.")
+      health_hint_first_fraction(message, "Numerator: current resolved Event identities missing at least one usable required publication field. Denominator: all assessed current resolved Event identities. Confirmed historical and pending identities are excluded; an expired archive date alone does not exclude a current Event. Different missing fields can overlap.")
     when "selected_extraction_problems"
       match = message.match(/\A\d+/)
       return message unless match
