@@ -117,3 +117,18 @@ grouping, including distinct current non-pending Event identities. No inference
 of HTTP request count, optional-field legitimacy, live failure or causal
 relationship. Baselines omit example detail. No automatic change to severity.
 New focused tests must run after this correction.
+
+## Source-level actionability
+
+Operator focused suite at `b29fff5c`: 156 runs, 893 assertions, zero failures,
+errors or skips, 10.322042s. Line 47.68% (5832/12232), branch 25.10% (1763/7025).
+
+The next correction reuses the currency projection to group Source-update
+comparisons and actual saved problem statuses. Preserve the two existing
+predicates (automatic selected own-source for currency; additionally selected
+Source default for operational problem). Count affected distinct current
+identity-resolved Events and unresolved-only identities separately, not by
+summing Source rows. Rank examples by current exposure and then Statement
+count; maximum ten Sources, three Statement links per Source. No severity,
+selection, extraction, history or baseline payload change. These are examples,
+not yet a complete affected-population filter. New focused tests pending.

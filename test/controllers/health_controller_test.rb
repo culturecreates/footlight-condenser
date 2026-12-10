@@ -639,6 +639,19 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#health-pipeline .health-pipeline-check.health-traffic--good", text: /Required data/
   end
 
+  test "Source timestamp and saved problem findings show bounded direct diagnostic links" do
+    title = @page.statements.find_by!(source: @sources.fetch(@title_property))
+    title.update_columns(cache_refreshed: 3.days.ago, status: "problem")
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline [data-health-statement-group='source_update'] summary", text: /1 · 1 Sources · 1 current Event identities/
+    assert_select "#health-statement-problems summary", text: /1 · 1 Sources · 1 current Event identities/
+    assert_select "#health-statement-problems a[href='#{source_path(title.source_id)}']", count: 1
+    assert_select "#health-statement-problems a[href='#{statement_path(title)}']", count: 1
+    assert_select "#health-statement-problems[open]", count: 0
+    assert_select "#website-health [data-health-issue='selected_extraction_problems']", text: /1 selected non-manual Statements.*1 current Event identities/m
+  end
+
   test "protected manual age is not a freshness warning and is shown separately" do
     @page.statements.find_by!(source: @sources.fetch(@title_property)).update_columns(manual: true, cache_refreshed: 4.days.ago)
     get website_health_path(@site)

@@ -237,5 +237,8 @@
       <% end %>
     </div>
   <% end %>
+  <% if selected == "event" && assessment[:statement_findings] %>
+    <%= render "health/statement_findings", findings: assessment[:statement_findings] %>
+  <% end %>
   <p class="health-pipeline-note">Artsdata import is assessed separately. <%= link_to "Open Artsdata validation", website_health_path(website, tab: "artsdata") %>.</p>
 </section>

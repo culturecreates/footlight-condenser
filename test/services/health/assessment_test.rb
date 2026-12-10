@@ -164,6 +164,33 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal "neutral", report.dig(:traffic_signals, :freshness)
   end
 
+  test "Source finding groups preserve selection scope and deduplicate current Event exposure" do
+    first = health_event(1)
+    second = health_event(2, language: "en", rdf_uri: first.rdf_uri)
+    old = health_event(3, dates: false)
+    title = @sources.fetch(@title_property)
+    dates = @sources.fetch(@date_property)
+    first.statements.find_by!(source: title).update_columns(cache_refreshed: 3.days.ago, status: "problem")
+    second.statements.find_by!(source: title).update_columns(cache_refreshed: 3.days.ago, status: "problem")
+    old.statements.find_by!(source: title).update_columns(cache_refreshed: 3.days.ago, status: "problem")
+    first.statements.find_by!(source: dates).update_columns(cache_refreshed: 3.days.ago, status: "problem")
+    dates.update_columns(selected: false)
+    first.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(manual: true, cache_refreshed: 3.days.ago, status: "problem")
+    report = assess
+    groups = report.fetch(:statement_findings)
+    changed = groups.fetch(:source_update)
+    problems = groups.fetch(:problem_status)
+    assert_equal [4, 3, 2, 1, 1], changed.values_at(:statements, :webpages, :sources, :current_event_identities, :unresolved_only_event_identities)
+    assert_equal report.dig(:dimensions, "freshness", :metrics, :source_changed_since_extraction), changed[:statements]
+    assert_equal [3, 3, 1, 1, 1], problems.values_at(:statements, :webpages, :sources, :current_event_identities, :unresolved_only_event_identities)
+    assert_equal [title.id, dates.id], changed[:source_examples].map { |group| group[:source_id] }
+    assert_equal [title.id], problems[:source_examples].map { |group| group[:source_id] }
+    assert_equal 3, problems[:source_examples].first[:statement_examples].size
+    assert_match(/3 selected non-manual Statements.*1 Sources.*1 current Event identities/,
+      report[:operational_issues].find { |issue| issue[:code] == "selected_extraction_problems" }.fetch(:summary))
+    refute assess(limit: 1).dig(:statement_findings, :complete_scope)
+  end
+
   test "historical configuration and interrupted operations are site issues without pretending Event evidence failed" do
     page = health_event(1)
     @site.update_columns(exclude_past_events: true)

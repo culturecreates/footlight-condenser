@@ -33,6 +33,7 @@
   <% end %>
   <% if @health_webpage %>
     <%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
+    <% if @assessment[:statement_findings] %><%= render "health/statement_findings", findings: @assessment[:statement_findings] %><% end %>
   <% else %>
     <details class="health-existing-assessment">
       <summary>Existing five-dimensional assessment and diagnostic controls</summary>

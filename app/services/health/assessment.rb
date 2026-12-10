@@ -42,6 +42,7 @@ module Health
         measurements: measurements,
         transition_observation: @evidence.webpage ? nil : TransitionObservation.call(website: site, as_of: @evidence.as_of),
         acquisition_observation: acquisition_observation,
+        statement_findings: statement_findings,
         cohorts: { assessed_event_resources: @evidence.groups.size - @evidence.pending.size,
           current_resolved_events: current_resolved.size, confirmed_historical_resources: (@evidence.historical.keys - @evidence.pending.keys).size,
           confirmed_historical_candidate_pages: (@evidence.historical.keys & @evidence.pending.keys).size,
@@ -169,13 +170,11 @@ module Health
 
       # Optional missing values and manually protected overrides are not
       # website-level Statement errors.
-      problems = Statement.joins(:source).where(webpage_id: @evidence.pages.map(&:id),
-        status: "problem", selected_individual: true, manual: false,
-        sources: { website_id: site.id, selected: true }).count
-      if problems.positive?
+      problems = statement_findings.fetch(:problem_status)
+      if problems[:statements].positive?
         issues << operational_issue("selected_extraction_problems", 6, "caution",
-          "#{problems} selected non-manual Statements have extraction problems.",
-          routes.statements_path(seedurl: site.seedurl))
+          "#{problems[:statements]} selected non-manual Statements have extraction problems across #{problems[:sources]} Sources; #{problems[:current_event_identities]} current Event identities affected.",
+          routes.website_health_path(site, anchor: "health-statement-problems"))
       end
 
       issues.sort_by { |issue| [issue[:priority], issue[:code]] }
@@ -419,6 +418,10 @@ module Health
 
     def currency_rows
       @currency_rows ||= StatementCurrency.rows(@evidence.pages.map(&:id))
+    end
+
+    def statement_findings
+      @statement_findings ||= StatementFindings.call(rows: currency_rows, evidence: @evidence)
     end
 
     def freshness
