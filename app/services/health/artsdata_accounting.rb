@@ -31,6 +31,7 @@ module Health
         previous = row[:latest][stage]
         if !previous || ([message.created_at, message.id] <=> [previous[:at], previous[:id]]) > 0
           row[:latest][stage] = evidence.except(:nodes, :shapes, :signatures).merge(id: message.id, at: message.created_at)
+          row[:latest][stage][:referenced_nodes] = evidence[:nodes].size if stage == "shacl_callback"
         end
         if stage == "shacl_callback" && outcome == "failed"
           row[:violations] += evidence[:violations].to_i
@@ -51,7 +52,8 @@ module Health
         latest = row[:latest]
         urgent = latest.dig("import_callback", :outcome) == "not_confirmed" || latest.dig("post_import_callback", :outcome) == "failed"
         review = latest.dig("shacl_callback", :outcome) == "failed" || row[:counts]["invalid_triples"].positive?
-        [row[:client] ? 0 : 1, urgent ? 0 : review ? 1 : row[:messages].zero? ? 2 : 3, -row[:distinct_referenced_nodes], -row[:violations], row[:name], row[:artifact]]
+        [row[:client] ? 0 : 1, urgent ? 0 : review ? 1 : row[:messages].zero? ? 3 : 2,
+          -latest.dig("shacl_callback", :referenced_nodes).to_i, -row[:distinct_referenced_nodes], -row[:violations], row[:name], row[:artifact]]
       end
       counts = Hash.new(0)
       outcomes = Hash.new(0)

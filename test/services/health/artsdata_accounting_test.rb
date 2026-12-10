@@ -48,6 +48,8 @@ class Health::ArtsdataAccountingTest < ActiveSupport::TestCase
     assert_equal 7, report[:counts].values.sum
     assert_equal 7, report[:outcomes].values.sum
     assert_equal 4, row[:violations]
+    assert_equal 2, row[:latest]["shacl_callback"][:violations]
+    assert_equal 1, row[:latest]["shacl_callback"][:referenced_nodes]
     assert_equal 1, row[:distinct_referenced_nodes]
     assert_equal 1, row[:distinct_parsed_triples]
     assert_equal 0, row[:incomplete_triple_messages]

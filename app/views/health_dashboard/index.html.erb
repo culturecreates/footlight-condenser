@@ -9,5 +9,5 @@
     <%= select_tag :days, options_for_select(Health::ArtsdataAccounting::DAYS.map { |n| ["#{n} days", n] }, @accounting[:days]) %>
     <%= submit_tag "Apply", name: nil %>
   <% end %>
-  <%= render "health/artsdata_accounting", accounting: @accounting %>
+  <%= render "health/artsdata_accounting", accounting: @accounting, cohort: @cohort %>
 </main>

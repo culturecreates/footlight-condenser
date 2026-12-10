@@ -40,7 +40,12 @@ class HealthController < ApplicationController
     end
     if @health_tab == "artsdata" && request.format.html?
       @artsdata_evidence = Health::ArtsdataExportEvidence.call(website: @health_website, assessment: @assessment)
-      @artsdata_accounting = Health::ArtsdataAccounting.call(websites: [@health_website])
+      raw_days = params[:days].presence || "30"
+      return head :bad_request unless %w[7 30 90].include?(raw_days)
+      @artsdata_cohort = params[:cohort].presence
+      return head :bad_request if @artsdata_cohort && (!@artsdata_cohort.is_a?(String) ||
+        (@artsdata_cohort != "all" && !Distillator::Cohorts::Registry.keys.include?(@artsdata_cohort)))
+      @artsdata_accounting = Health::ArtsdataAccounting.call(websites: [@health_website], days: raw_days.to_i)
     end
     @type_inventory = Health::TypeInventory.call(website: @health_website, assessment: @assessment,
       selected: params[:type]) if @health_tab == "condenser" && !@health_webpage && request.format.html?
