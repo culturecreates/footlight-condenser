@@ -83,6 +83,15 @@ module Health
       return [] if @evidence.webpage
 
       issues = []
+      # Surface already-assessed collection failures in the primary queue.
+      # Reuse the reliability evidence and its scoped investigation link.
+      @findings.each do |finding|
+        next unless finding[:sign] == "danger" && finding[:code].in?(%w[latest_collection_failed latest_source_diagnostic_failed])
+        link = finding[:links]&.first
+        next unless link
+
+        issues << operational_issue(finding[:code], 1, "danger", finding[:reason], link[:path])
+      end
       blocked = acquisition_observation.fetch(:blocked_fetches)
       if blocked[:open_incidents].positive?
         issues << operational_issue("recorded_blocked_fetches", 2, "caution",

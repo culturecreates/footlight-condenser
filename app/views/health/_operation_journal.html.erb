@@ -1,7 +1,7 @@
 <section id="health-operation-journal">
   <% context = local_assigns.fetch(:journal_context, {}) %>
   <h2><%= context[:delivery_interval] ? "Operations in selected interval" : "Retained operation receipts" %></h2>
-  <p>Mutable receipts show their last recorded state, not every intermediate action. This is not a complete history.</p>
+  <p>Mutable receipts show their last recorded state, not every intermediate action. This is not a complete history. Delivery receipts here cover dataset registration, SHACL, import and post-import callbacks; other Artsdata Messages are not included. <%= link_to "All Artsdata Messages", messages_path(seedurl: website.seedurl) unless website.test_copy_of_website_id.present? %></p>
   <% filters = journal.fetch(:filters) %>
   <% navigation = filters.except(:before).merge(tab: "journal").merge(context) %>
   <section class="harmonized-table-toolbar">

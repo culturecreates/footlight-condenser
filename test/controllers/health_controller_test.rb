@@ -85,6 +85,35 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#health-findings a[href='#{statements}']", count: 0
   end
 
+  test "Health navigation follows the requested Website rather than sticky selection" do
+    other = Website.create!(name: "Other Health source", seedurl: "other-health-source", default_language: "fr")
+    cookies[:seedurl] = other.seedurl
+    [website_health_path(@site), website_health_path(@site, tab: "artsdata"),
+      website_health_path(@site, tab: "journal"), webpage_health_path(@page),
+      website_health_path(@site, population: "current_requirements")].each do |path|
+      get path
+      assert_response :success
+      assert_select ".condenser-header__website .condenser-header__site-name[href='#{website_path(@site)}']", text: @site.name
+      assert_select ".condenser-header__website a[href='#{webpages_path(seedurl: @site.seedurl)}']", count: 1
+      assert_select ".condenser-header__website a[href='#{website_path(other)}']", count: 0
+      assert_select ".transition-context-card a[href='#{website_path(@site, anchor: "website-transition")}']", count: 1
+    end
+    get website_health_path(@site, tab: "journal", seedurl: other.seedurl)
+    assert_response :success
+    assert_select ".condenser-header__website .condenser-header__site-name[href='#{website_path(@site)}']", text: @site.name
+  end
+
+  test "failed collection is visible in primary operational attention before Event review" do
+    health_inventory([@page.url])
+    @site.resource_list_refresh_runs.create!(status: "failed", completed_at: Time.current)
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-operational-issues li:first-child[data-health-issue='latest_collection_failed'].health-traffic--danger", count: 1
+    assert_select "#website-health [data-health-issue='latest_collection_failed'] a[href='#{website_path(@site, anchor: "resource-list-refresh")}']", count: 1
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
+  end
+
   test "journal is an explicit read-only Website perspective" do
     run = @site.resource_list_refresh_runs.create!(status: "failed", error_message: "private detail")
     assert_no_difference("HealthBaseline.count") do

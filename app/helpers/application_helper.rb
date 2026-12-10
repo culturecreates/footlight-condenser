@@ -234,6 +234,7 @@ module ApplicationHelper
   end
 
   def current_transition_website
+    return @health_website if instance_variable_defined?(:@health_website) && @health_website&.persisted?
     return @website if instance_variable_defined?(:@website) && @website&.persisted?
     return @webpage.website if instance_variable_defined?(:@webpage) && @webpage&.website&.persisted?
     return @source.website if instance_variable_defined?(:@source) && @source&.website&.persisted?
