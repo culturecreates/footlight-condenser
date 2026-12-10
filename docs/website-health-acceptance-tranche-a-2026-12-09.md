@@ -504,3 +504,9 @@ track under issue #69. JS and Rails regression tests pending.
 ## Staging blocker: repeated empty optional extractions
 
 See [incident and correction](optional-event-empty-extraction-2026-12-10.md). Narrow empty-to-empty check fix; existing refresh cycle gate preserved. Operator will run local tests and deploy. Runtime validation pending.
+
+## December 10 staging follow-up
+
+Operator reported 129 runs / 731 assertions, no failures/errors/skips for optional empty extraction correction, deployed the correction and cleared 106 Sidekiq retries. At ~13:07 EST seven retries remained, cycles #2/#3/#4 unchanged (106 unfinished), new Danse Danse #7 blocked at 11/18, Gatineau #6 exported 16/16. Seven retries are not yet joined to the seven Danse Danse tasks. No verified recovery of the prior cycles. Recover through recorded tasks, not by bypassing export gates.
+
+Messages index must ignore sticky Website context: absent, empty and explicit all are global; pagination and clear/sort links preserve explicit all. Picker uses ordinary Event content eligibility and excludes template, QA/test and entity/non-event sites; keep ResourceList artifacts with recorded delivery Messages (Gatineau). Raw global history and explicit artifact drill-downs remain unfiltered by picker eligibility, including historical or special artifacts; an explicit outside-list artifact is shown only as the current choice. No callback or delivery accounting changes. Controller regression tests added; local run pending.

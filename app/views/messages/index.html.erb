@@ -4,11 +4,19 @@
 
 <%= form_with url: messages_path, method: :get, local: true, class: "harmonized-table-filters" do %>
   <%= label_tag :seedurl, "Site" %>
-  <%= select_tag :seedurl, options_for_select([["All sites", ""]] + @site_options, @seedurl) %>
+  <% options = [["All sites", "all"]] + @site_options %>
+  <% if @outside_site_picker %>
+    <% options.unshift(["Current explicit artifact (outside site list)", @seedurl]) %>
+  <% end %>
+  <%= select_tag :seedurl, options_for_select(options, @seedurl || "all") %>
+  <%= hidden_field_tag :direction, @pagination_params[:direction] %>
   <%= submit_tag "Filter messages" %>
-  <%= link_to "Clear filter", messages_path %>
+  <%= link_to "Clear filter", messages_path(seedurl: "all") %>
 <% end %>
 
+<% if @outside_site_picker %>
+  <p class="operator-note">Explicit artifact: <%= @seedurl %>. Outside the regular Event/delivery site list; retained history remains accessible.</p>
+<% end %>
 <p><%= page_entries_info @messages %></p>
 <%= will_paginate @messages, params: @pagination_params %>
 
