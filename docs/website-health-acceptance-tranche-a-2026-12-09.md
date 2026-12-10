@@ -303,3 +303,30 @@ second independent Health scoring model. Polling must only read status
 and compact report projections, never recompute a full portfolio. A long
 report is acceptable; a long blocking HTTP request is not. Deep report
 orchestration is not implemented by this slice.
+
+
+## Background portfolio report — first durable slice
+
+Operator verified `4b8aab72`: 183 runs, 1163 assertions, no failures,
+errors/skips, 11.750715s. Development HTML: 11 clients/0 lightweight
+findings, all 70 Websites/6 findings (PdA collection, four scheduling
+markers, Le Carré 150 blocked fetch). Both responsive by operator
+observation; exact timing and production performance unmeasured.
+
+New persistent portfolio report and per-Website items. Explicit POST,
+one active report per cohort, frozen Event-content selection excluding
+QA copies, serial background canonical Assessment, per-item failure
+isolation, session-lock recovery/resume, immutable terminal item evidence,
+configuration digest check before/after. Compact per-item summary for
+polling and separate download of retained assessment. Reuse existing
+transition workflow JS, no new polling code, no live fetching or
+publication. Previous finished report link retained. Partial 2000-page
+limit and different assessment times disclosed; no atomic portfolio
+snapshot or verified live correctness. No automatic dispatch from GET.
+
+First slice does not implement cancellation, periodic reconciliation,
+retention policy, full cross-report comparisons, or merging live
+operational/Artsdata findings into the saved report. Explicit resume
+can recover interrupted reports; duplicate jobs are serialized. New
+migration/schema supplied together; schema needs verification by Rails
+on the isolated QA database. Focused tests pending.

@@ -1,0 +1,41 @@
+require "test_helper"
+
+class HealthPortfolioReportsControllerTest < ActionDispatch::IntegrationTest
+  include HealthFixtures
+  self.fixture_table_names = []
+  setup { build_health_site }
+
+  test "report request queues work and polling uses only saved compact evidence" do
+    health_event(1)
+    Health::Assessment.expects(:call).never
+    assert_enqueued_jobs 1, only: HealthPortfolioReportJob do
+      post health_portfolio_reports_path(cohort: "all")
+      assert_response :see_other
+    end
+    report = HealthPortfolioReport.find_by!(cohort: "all")
+    item = report.items.find_by!(website_id: @site.id)
+    item.update!(status: "completed", summary: { confidence: { inspected_webpages: 1, scope_webpages: 1, complete_sample: true } },
+      result: { "private_sentinel" => "full assessment payload sentinel" })
+    report.update!(status: "completed", completed_at: Time.current)
+    sql = []
+    subscriber = ->(_name, _start, _finish, _id, payload) do
+      statement = payload[:sql].to_s
+      sql << statement if statement.match?(/\ASELECT\b/i) && statement.include?('"health_portfolio_report_items"')
+    end
+    assert_no_enqueued_jobs do
+      ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") do
+        get health_portfolio_report_path(report, format: :json)
+        assert_response :success
+        assert_equal true, response.parsed_body["finished"]
+        assert_includes response.parsed_body["html"], "Saved assessment"
+        refute_includes response.body, "full assessment payload sentinel"
+        assert_equal "no-store", response.headers["Cache-Control"]
+      end
+    end
+    assert sql.any?
+    sql.each { |statement| refute_match(/\*|\bresult\b/i, statement.split(/\bFROM\b/i, 2).first) }
+    get evidence_health_portfolio_report_path(report, item_id: item.id)
+    assert_response :success
+    assert_includes response.body, "full assessment payload sentinel"
+  end
+end

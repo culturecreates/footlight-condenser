@@ -1,0 +1,28 @@
+<% finished = @items.count { |item| item.status.in?(%w[completed failed]) } %>
+<p><strong><%= @report.status.humanize %></strong> · <%= finished %>/<%= @items.size %> Websites processed · <%= @items.count { |item| item.status == "failed" } %> unavailable</p>
+<p>Requested <%= @report.created_at.iso8601 %><% if @report.completed_at %> · Finished <%= @report.completed_at.iso8601 %><% end %> · Retained saved-evidence assessments, not a live verification.</p>
+<% if @previous %><p><%= link_to "Previous finished report", health_portfolio_report_path(@previous) %></p><% end %>
+<% unless @report.terminal? %>
+  <% if @report.dispatch_error %><p role="alert">Worker dispatch failed; resume this report.</p><% end %>
+  <%= button_to "Resume if interrupted", health_portfolio_report_path(@report), method: :patch %>
+<% end %>
+<div class="operator-table-scroll" data-workflow-scroll tabindex="0" role="region" aria-label="Website report progress">
+<table class="cache-table cache-table-compact"><thead><tr><th>Website</th><th>State</th><th>Assessment time</th><th>Event webpages inspected</th><th>Recorded evidence</th></tr></thead><tbody>
+  <% @items.each do |item| %>
+    <tr data-portfolio-item="<%= item.id %>" data-workflow-result="<%= item.status %>">
+      <td><%= item.website_name %><% if item.client %> · Client<% end %></td><td><%= item.status.humanize %><% if item.error_code %> · <%= item.error_code.humanize %><% end %></td>
+      <td><%= item.summary["as_of"] || "—" %></td>
+      <td><% if item.status == "completed" %><%= item.summary.dig("confidence", "inspected_webpages") %>/<%= item.summary.dig("confidence", "scope_webpages") %><% unless item.summary.dig("confidence", "complete_sample") %> · Partial scope<% end %><% else %>—<% end %></td>
+      <td><% if item.status == "completed" %><%= link_to "Saved assessment (JSON)", evidence_health_portfolio_report_path(@report, item_id: item.id) %> · <%= link_to "Current Website Health", website_health_path(item.website_id) %><% end %></td>
+    </tr>
+  <% end %>
+</tbody></table>
+</div>
+<% findings = @items.flat_map { |item| Array(item.summary["operational_issues"]).map { |issue| [item, issue] } }.sort_by { |item, issue| [item.client ? 0 : 1, issue["priority"].to_i, issue["state"] == "danger" ? 0 : 1, item.website_name, issue["code"]] } %>
+<h2>Recorded operational findings</h2>
+<p>Client sites first, then impact level. Results refer to each assessment time and may have changed. Artsdata callbacks and shared infrastructure remain separate perspectives.</p>
+<% if findings.empty? %><p>No operational findings in completed assessments so far; unavailable and unassessed sites are not certified healthy.</p><% else %>
+  <table class="cache-table cache-table-compact"><thead><tr><th>Website</th><th>Priority</th><th>Finding</th><th>Current investigation</th></tr></thead><tbody>
+    <% findings.each do |item, issue| %><tr><td><%= item.website_name %></td><td><%= issue["priority"] %></td><td class="health-traffic--<%= issue["state"] %>"><%= issue["summary"] %></td><td><%= link_to "Inspect", issue["path"] %></td></tr><% end %>
+  </tbody></table>
+<% end %>

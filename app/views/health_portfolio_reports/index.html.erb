@@ -1,0 +1,15 @@
+<% content_for :compact_operator_context, "true" %>
+<main class="operator-workspace">
+  <h1>Comprehensive Health reports</h1>
+  <p><%= link_to "Global Health", health_dashboard_path(tab: "operations", cohort: @cohort) %></p>
+  <%= form_with url: health_portfolio_reports_path, method: :get, local: true do %>
+    <%= label_tag :cohort, "Cohort" %>
+    <%= select_tag :cohort, options_for_select([["All Event sites", "all"]] + Distillator::Cohorts::Registry.all.values.map { |c| [c[:label], c[:key]] }, @cohort) %>
+    <%= submit_tag "Apply", name: nil %>
+  <% end %>
+  <%= button_to "Run or follow comprehensive report", health_portfolio_reports_path(cohort: @cohort), method: :post %>
+  <p>Saved Event evidence only, assessed serially in a background job. No live requests, exports, or corrective actions. Up to <%= Health::Evidence::MAX_PAGES %> public Event webpages per Website; coverage is reported. Non-Event sites and QA copies are excluded. Assessments are made at different times, not an atomic portfolio snapshot.</p>
+  <table class="cache-table cache-table-compact"><thead><tr><th>Report</th><th>State</th><th>Requested</th><th>Completed</th></tr></thead><tbody>
+    <% @reports.each do |report| %><tr><td><%= link_to "Report ##{report.id}", health_portfolio_report_path(report) %></td><td><%= report.status.humanize %></td><td><%= report.created_at.iso8601 %></td><td><%= report.completed_at&.iso8601 || "—" %></td></tr><% end %>
+  </tbody></table>
+</main>

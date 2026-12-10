@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_09_223000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_10_030000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -429,6 +429,36 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_223000) do
     t.index ["website_id"], name: "index_health_diagnostic_runs_on_website_id"
   end
 
+  create_table "health_portfolio_report_items", force: :cascade do |t|
+    t.bigint "health_portfolio_report_id", null: false
+    t.bigint "website_id", null: false
+    t.string "website_name", null: false
+    t.string "seedurl", null: false
+    t.boolean "client", null: false
+    t.string "status", default: "queued", null: false
+    t.string "configuration_digest"
+    t.string "error_code"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.jsonb "summary", default: {}, null: false
+    t.jsonb "result", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["health_portfolio_report_id", "website_id"], name: "index_health_portfolio_items_on_report_and_website", unique: true
+  end
+
+  create_table "health_portfolio_reports", force: :cascade do |t|
+    t.string "cohort", null: false
+    t.string "status", default: "queued", null: false
+    t.string "dispatch_error"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cohort", "id"], name: "index_health_portfolio_reports_on_cohort_and_id"
+    t.index ["cohort"], name: "one_active_health_portfolio_per_cohort", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"
+  end
+
   create_table "health_source_checkpoints", force: :cascade do |t|
     t.bigint "website_id", null: false
     t.datetime "captured_at", null: false
@@ -783,6 +813,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_223000) do
   add_foreign_key "health_baselines", "websites", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "webpages", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "websites", on_delete: :cascade
+  add_foreign_key "health_portfolio_report_items", "health_portfolio_reports", on_delete: :cascade
   add_foreign_key "health_source_checkpoints", "websites", on_delete: :cascade
   add_foreign_key "pairing_review_decisions", "websites"
   add_foreign_key "pairing_verification_runs", "websites"

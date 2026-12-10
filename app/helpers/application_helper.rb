@@ -149,7 +149,7 @@ module ApplicationHelper
   end
 
   def transition_context_website
-    return nil if controller_path == "health_dashboard"
+    return nil if %w[health_dashboard health_portfolio_reports].include?(controller_path)
     # A cache URL can belong to another site than the last navigation cookie.
     # Unknown or ambiguous ownership must not inherit that unrelated context.
     return current_transition_website if controller_path == "distillator/cache"

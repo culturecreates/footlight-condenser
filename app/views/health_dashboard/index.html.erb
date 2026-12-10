@@ -7,7 +7,7 @@
       <% else %><%= link_to label, health_dashboard_path(tab: tab, cohort: @cohort, days: @days), class: "health-perspective-tab" %><% end %>
     <% end %>
   </nav>
-  <p><%= link_to "Websites", websites_path %> · <%= link_to "All Messages", messages_path(seedurl: "all") %></p>
+  <p><%= link_to "Websites", websites_path %> · <%= link_to "All Messages", messages_path(seedurl: "all") %> · <%= link_to "Comprehensive reports", health_portfolio_reports_path(cohort: @cohort) %></p>
   <%= form_with url: health_dashboard_path, method: :get, local: true, class: "harmonized-table-filters" do %>
     <%= hidden_field_tag :tab, @tab %>
     <%= label_tag :cohort, "Cohort" %>
