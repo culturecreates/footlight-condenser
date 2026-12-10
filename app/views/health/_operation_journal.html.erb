@@ -5,12 +5,11 @@
   <% filters = journal.fetch(:filters) %>
   <% navigation = filters.except(:before).merge(tab: "journal").merge(context) %>
   <section class="harmonized-table-toolbar">
-    <p class="cache-view-toggle"><strong>Layout:</strong>
-      <% %w[normal tight].each do |density| %>
-        <% if filters[:density] == density %><strong aria-current="true"><%= density.capitalize %></strong>
-        <% else %><%= link_to density.capitalize, website_health_path(website, **navigation.merge(density: density)) %><% end %>
-      <% end %>
-    </p>
+    <% target_density = filters[:density] == "tight" ? "normal" : "tight" %>
+    <% switch_label = "Switch to #{target_density == 'tight' ? 'tight' : 'relaxed'} rows" %>
+    <p class="cache-view-toggle"><%= link_to website_health_path(website, **navigation.merge(density: target_density)), class: "table-density-switch", title: switch_label, aria: { label: switch_label } do %>
+      <span aria-hidden="true">⚙</span><span><%= target_density == "tight" ? "Tight" : "Relaxed" %></span>
+    <% end %></p>
     <section class="cache-quick-filter-strip">
       <%= link_to "Needs attention", website_health_path(website, **navigation.merge(status: "attention")), class: "cache-quick-filter" %>
       <%= link_to "Clear filters", website_health_path(website, **context.merge(tab: "journal", density: filters[:density], sort: filters[:sort], direction: filters[:direction])), class: "cache-quick-filter" %>

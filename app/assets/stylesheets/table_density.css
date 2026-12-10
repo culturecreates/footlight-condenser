@@ -1,0 +1,30 @@
+
+/* Shared table gear. Keep all content and action controls visible. */
+.table-density-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  margin-inline-start: .45rem;
+  white-space: nowrap;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 500;
+  text-decoration: none;
+  vertical-align: middle;
+  padding: .15rem .3rem;
+  color: var(--operator-ink, inherit);
+  background: var(--operator-surface-raised, transparent);
+  border: 1px solid var(--operator-line, #888);
+  border-radius: .25rem;
+  cursor: pointer;
+}
+.table-density-switch:hover,
+.table-density-switch:focus-visible {
+  background: var(--operator-selection, transparent);
+  text-decoration: underline;
+}
+.table-density-switch span[aria-hidden="true"] { font-size: 1.15em; }
+table[data-table-density-mode="tight"] > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+  padding-block: .14rem !important;
+  line-height: 1.25;
+}

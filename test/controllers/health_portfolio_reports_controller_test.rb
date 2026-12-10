@@ -66,6 +66,10 @@ class HealthPortfolioReportsControllerTest < ActionDispatch::IntegrationTest
     assert_includes Distillator::EventSiteSelection.event_content_ids([@site.id]), @site.id
     @site.update!(operational_status: "inactive")
     assert_not Health::PortfolioScope.eligible?(@site)
+    # Isolate the controller error path from other eligible Websites in the
+    # shared fixture database. Portfolio scope itself has separate real-data
+    # regression tests; this test must not depend on the entire DB being empty.
+    Health::PortfolioScope.expects(:select).once.returns([])
     assert_no_difference("HealthPortfolioReport.count") do
       post health_portfolio_reports_path, params: { cohort: "all" }
       assert_response :unprocessable_entity

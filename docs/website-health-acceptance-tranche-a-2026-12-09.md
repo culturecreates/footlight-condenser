@@ -481,3 +481,22 @@ suspended jobs before waiting, latest updated first within tier. This
 sorts the existing bounded display, not the complete database population.
 Refresh-cycle/task tables retain existing ordering pending a separate
 state-semantics review. No admission or scheduling changes.
+
+
+## Density controls and empty-cohort regression
+
+Operator run at `3590167a`: 209 runs, 1384 assertions, one failure,
+zero errors/skips, 12.914388s. Other eligible Websites in the test DB
+mean disabling the individual fixture does not establish an empty
+portfolio. Isolate the controller error-path test at PortfolioScope.select
+while retaining actual eligibility regression tests elsewhere.
+No production selection changes.
+
+Shared gear for harmonized, Health sortable, Website index, Monitoring
+and Messages tables, with tab-local preferences keyed by report table
+key where available, otherwise page and table index. Reapply after
+workflow polling. Tight changes row padding only; Relaxed restores
+existing table style. Pairing retains its server-side density link;
+Journal uses matching gear presentation with its existing server-side
+density parameter. Other custom tables are not yet fully covered;
+track under issue #69. JS and Rails regression tests pending.
