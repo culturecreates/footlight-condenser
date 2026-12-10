@@ -1,0 +1,68 @@
+<% content_for :compact_operator_context, "true" %>
+<main class="operator-workspace statement-workspace statement-workspace--trace">
+  <header class="operator-editor__header">
+    <div>
+      <h1>Cached Source test — <%= @source.property.label %></h1>
+      <p class="operator-editor__context"><%= @source.website.name %> · Source #<%= @source.id %></p>
+    </div>
+    <div class="operator-editor__actions">
+      <%= link_to "Source", source_path(@source), class: "operator-editor__button" %>
+      <%= link_to "Edit Source", edit_source_path(@source), class: "operator-editor__button" %>
+      <%= link_to "New test", source_cached_test_path(@source), class: "operator-editor__button" %>
+    </div>
+  </header>
+
+  <section class="statement-show-section">
+    <p>Local cached HTML only. Runs the saved DSL, not Statement formatting or reconciliation.
+      No Statement refresh, Source save or publication is performed. Trusted saved Ruby is isolated from network and process creation, not the filesystem.</p>
+    <%= form_with url: source_cached_test_path(@source), method: :post, local: true do |form| %>
+      <% if @receipt || (@test_error && params[:document_fingerprint].present?) %>
+        <%= form.hidden_field :webpage_id, value: @webpage.id %>
+        <%= form.hidden_field :document_fingerprint, value: (@receipt ? @receipt.fetch("document_fingerprint") : params[:document_fingerprint]) %>
+        <p><strong>Webpage:</strong> <%= @webpage.url %> (#<%= @webpage.id %>)</p>
+        <%= form.submit "Run again on same cached input", class: "operator-editor__button operator-editor__button--primary" %>
+      <% else %>
+        <%= form.label :webpage_id, "Test webpage (recent samples)" %>
+        <%= form.select :webpage_id, @samples.map { |page| ["##{page.id} · #{page.url}", page.id] }, selected: @webpage&.id %>
+        <%= form.submit "Run cached test", disabled: @samples.empty?, class: "operator-editor__button operator-editor__button--primary" %>
+      <% end %>
+    <% end %>
+    <% if @test_error %><p role="alert" class="trace-error-message"><%= @test_error %></p><% end %>
+  </section>
+
+  <% if @receipt %>
+    <section class="statement-show-section">
+      <h2>Extraction result — <%= @receipt.fetch("outcome").humanize %></h2>
+      <p>Cached document #<%= @receipt.fetch("document_id") %> · <%= @receipt.fetch("document_observed_at") %> · <%= @receipt.fetch("document_namespace") %></p>
+      <details><summary>Input and execution fingerprints</summary>
+        <pre><%= JSON.pretty_generate(@receipt.slice("document_fingerprint", "algorithm_digest", "expanded_digest")) %></pre>
+      </details>
+      <pre class="statement-show-cache"><%= JSON.pretty_generate(@receipt.fetch("result")) %></pre>
+      <% if @saved_statement %>
+        <details><summary>Saved Statement #<%= @saved_statement.id %> (formatted; not directly comparable)</summary>
+          <pre class="statement-show-cache"><%= @saved_statement.cache %></pre>
+        </details>
+      <% end %>
+    </section>
+    <section class="statement-show-section">
+      <h2>Execution — <%= @receipt.fetch("steps").size %>/<%= @receipt.fetch("planned_steps") %> instructions reached</h2>
+      <% @receipt.fetch("steps").each do |step| %>
+        <details class="statement-show-details" <%= "open" if step["error"] %>>
+          <summary>Step <%= step.fetch("step") %> — <%= step.fetch("type") %><%= " — error" if step["error"] %></summary>
+          <% if step["library"].present? %><p>Library: <%= step["library"].map { |origin| "#{origin.fetch("name")} r#{origin.fetch("revision")}" }.join(" → ") %></p><% end %>
+          <pre class="dsl-highlight"><%= highlighted_dsl("#{step.fetch("type")}=#{step.fetch("code")}") %></pre>
+          <% %w[input output probe error].each do |field| %>
+            <% if step[field] %>
+              <p><strong><%= field.humanize %></strong></p>
+              <pre class="statement-show-cache"><%= JSON.pretty_generate(step[field]) %></pre>
+            <% end %>
+          <% end %>
+        </details>
+      <% end %>
+    </section>
+  <% end %>
+  <details class="statement-show-details">
+    <summary>Current saved Source DSL</summary>
+    <pre class="dsl-highlight"><%= highlighted_dsl(@source.algorithm_value) %></pre>
+  </details>
+</main>

@@ -158,6 +158,9 @@ Rails.application.routes.draw do
     end
   end
 
+  get "sources/:source_id/cached_test", to: "source_tests#show", as: :source_cached_test
+  post "sources/:source_id/cached_test", to: "source_tests#create"
+
   resources :sources do
     # API: get /sources
     collection do

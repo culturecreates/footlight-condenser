@@ -48,6 +48,23 @@ compatible. No new fetch, execution, persistence or access bypass is introduced;
 the existing archive/manual/coordinated-list guards still apply. The Source
 show refresh action is labeled as a refresh. Focused tests pending.
 
+## Cached Source test pilot
+
+First independent execution slice is a local-development-only, explicit POST
+against a chosen existing same-Website/class webpage. GET never executes.
+The local cache resolver cannot fall back to Wringer HTTP. A successful saved
+document is fingerprinted; repeating a run with an earlier fingerprint refuses
+changed input. The existing production DSL runner is used on the snapshot with
+a bounded receipt, exact expanded instructions and library origins. Only local
+instruction types are admitted. Trusted **saved** Ruby uses the existing Linux
+no-network/no-exec child boundary; this is not a filesystem sandbox and is
+not suitable for untrusted Ruby or arbitrary draft code. No application
+refresh, formatter/reconciliation, Statement save, or publication is invoked.
+Raw extraction and saved formatted Statement are shown separately. The result
+is returned in the POST response, not kept in a cookie. Full server-side
+retention, formatting parity, draft execution, fresh acquisition, and a
+production-grade isolation review remain outstanding. Local tests pending.
+
 ## Next implementation sequence
 
 1. Establish an execution receipt from the *actual* expanded DSL and formatting

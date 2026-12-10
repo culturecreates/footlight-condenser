@@ -1,0 +1,44 @@
+# frozen_string_literal: true
+
+class SourceTestsController < ApplicationController
+  before_action :require_local_pilot
+  before_action :load_source
+
+  def show
+    load_samples
+  end
+
+  def create
+    load_samples
+    @webpage = @sample_scope.find(params[:webpage_id])
+    @receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage, expected_fingerprint: params[:document_fingerprint])
+    @saved_statement = @source.statements.find_by(webpage_id: @webpage.id)
+    render :show
+  rescue SourceTests::CachedRun::Unavailable => error
+    @test_error = error.message
+    render :show, status: :unprocessable_entity
+  end
+
+  private
+
+  # Do not expose the fork-based trusted-Ruby pilot in staging/production.
+  # Keep ApplicationController's authentication and CSRF protection intact.
+  def require_local_pilot
+    head :not_found unless Rails.env.test? || (Rails.env.development? && request.local?)
+  end
+
+  def load_source
+    @source = Source.find(params[:source_id])
+  end
+
+  def load_samples
+    @sample_scope = @source.website.webpages.where(rdfs_class_id: @source.property.rdfs_class_id)
+    @samples = @sample_scope.order(updated_at: :desc, id: :desc).limit(25).to_a
+    if params[:webpage_id].present?
+      @webpage = @sample_scope.find(params[:webpage_id])
+      @samples.unshift(@webpage) unless @samples.any? { |page| page.id == @webpage.id }
+    else
+      @webpage = @samples.first
+    end
+  end
+end

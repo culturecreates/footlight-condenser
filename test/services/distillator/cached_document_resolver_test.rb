@@ -87,6 +87,13 @@ class Distillator::CachedDocumentResolverTest < ActiveSupport::TestCase
     assert_equal 503, result.http_response_code
   end
 
+  test "explicit local-only miss never checks or invokes Wringer fallback" do
+    Distillator::FetchCache.stubs(:find_by).returns(nil)
+    @wringer.expects(:enabled?).never
+    @wringer.expects(:lookup).never
+    assert_nil Distillator::CachedDocumentResolver.call(website: @site, url: @url, wringer: @wringer, local_only: true)
+  end
+
   test "missing configured Wringer HTTP fallback leaves cache misses unavailable" do
     Distillator::FetchCache.stubs(:find_by).returns(nil)
     Distillator::FetchService.expects(:fetch_result).never

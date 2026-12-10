@@ -27,6 +27,9 @@
 <section class="source-show-section source-primary-actions">
   <h2>Primary actions</h2>
   <p>
+    <% if Rails.env.development? || Rails.env.test? %>
+      <%= link_to "Cached test", source_cached_test_path(@source) %> |
+    <% end %>
     <%= source_inline_trace_action(@source) %> |
     <%= source_show_test_action(@source) %> |
     <%= link_to "Edit source", edit_source_path(@source) %> |
