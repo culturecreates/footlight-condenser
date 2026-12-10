@@ -442,3 +442,13 @@ valid scopes display the error in that scope, not client fallback.
 Regression tests cover a client report already active, all-sites
 submission including a nonclient, same-cohort reuse, and errors.
 No schema changes. Runtime/browser verification pending.
+
+
+Operator run at `6e33f6d0`: 195 runs, 1271 assertions, one failure,
+zero errors/skips, 11.854861s. The empty-cohort test fixture has
+selected Event Sources, so it is correctly eligible even with zero
+saved Event webpages. Explicitly mark the fixture inactive before
+testing an empty eligible cohort. Assert the original source-based
+eligibility and inactive exclusion; preserve the test for including
+a nonclient with selected Event Sources but no saved Event webpages.
+No production changes. Rerun pending.

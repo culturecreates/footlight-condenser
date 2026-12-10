@@ -59,6 +59,13 @@ class HealthPortfolioReportsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "empty or invalid requested cohort is reported without client fallback" do
+    # HealthFixtures configures selected Event Sources even without Event
+    # webpages. Explicit inactivity makes this site ineligible without
+    # changing the production rule that includes active empty publishers.
+    assert_empty @site.webpages.event_pages
+    assert_includes Distillator::EventSiteSelection.event_content_ids([@site.id]), @site.id
+    @site.update!(operational_status: "inactive")
+    assert_not Health::PortfolioScope.eligible?(@site)
     assert_no_difference("HealthPortfolioReport.count") do
       post health_portfolio_reports_path, params: { cohort: "all" }
       assert_response :unprocessable_entity
