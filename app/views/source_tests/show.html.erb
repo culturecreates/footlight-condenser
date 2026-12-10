@@ -48,34 +48,22 @@
         </details>
       <% end %>
     </section>
+    <% if (dependency = @receipt["dependency"]) %>
+      <section class="statement-show-section">
+        <h2>ResourceList URL dependency — <%= dependency.fetch("outcome").humanize %></h2>
+        <p><%= link_to "Source ##{dependency.fetch("source_id")}", source_path(dependency.fetch("source_id")) %> · Statement #<%= dependency.fetch("statement_id") %> · same cached document</p>
+        <details class="statement-show-details" <%= "open" if @receipt["outcome"] == "dependency_failed" %>>
+          <summary>Dependency execution — <%= dependency.fetch("steps").size %>/<%= dependency.fetch("planned_steps") %> instructions reached</summary>
+          <%= render "pipeline", receipt: dependency, dependency: true %>
+        </details>
+      </section>
+    <% end %>
     <section class="statement-show-section">
-      <h2>Execution — <%= @receipt.fetch("steps").size %>/<%= @receipt.fetch("planned_steps") %> instructions reached</h2>
-      <% steps = @receipt.fetch("steps") %>
-      <% previous_output = nil %>
-      <% steps.each_with_index do |step, index| %>
-        <% if step["input"] && !source_test_same_value?(previous_output, step["input"]) %>
-          <%= render "state", state: step["input"], label: (index.zero? ? "Initial accumulator" : "Input to step #{step.fetch("step")} (differs or not verifiable)") %>
-        <% end %>
-        <div class="cached-test-instruction" data-step="<%= step.fetch("step") %>">
-          <h3>↓ Step <%= step.fetch("step") %> — <%= step.fetch("type") %><%= " — error" if step["error"] %></h3>
-          <% if step["library"].present? %><p>Library: <%= step["library"].map { |origin| "#{origin.fetch("name")} r#{origin.fetch("revision")}" }.join(" → ") %></p><% end %>
-          <pre class="dsl-highlight"><%= highlighted_dsl("#{step.fetch("type")}=#{step.fetch("code")}") %></pre>
-          <% %w[probe error].each do |field| %>
-            <% if step[field] %>
-              <%= render "state", state: step[field], label: field.humanize, force_open: true %>
-            <% end %>
-          <% end %>
-        </div>
-        <% previous_output = step["output"] %>
-        <% final_step = index == steps.size - 1 && !step["error"] &&
-          source_test_same_value?(previous_output, @receipt.fetch("result")) %>
-        <% if previous_output && !final_step %>
-          <%= render "state", state: previous_output, label: "After step #{step.fetch("step")}" %>
-        <% end %>
+      <% if @webpage.rdfs_class.name == "ResourceList" %>
+        <p>Single-document extraction only. Collection pagination, pairing, identity reconciliation and import are not tested.</p>
       <% end %>
-      <div id="cached-test-final-result">
-        <%= render "state", state: @receipt.fetch("result"), label: "Final extraction result", force_open: true %>
-      </div>
+      <h2>Execution — <%= @receipt.fetch("steps").size %>/<%= @receipt.fetch("planned_steps") %> instructions reached</h2>
+      <%= render "pipeline", receipt: @receipt %>
     </section>
   <% end %>
   <details class="statement-show-details">

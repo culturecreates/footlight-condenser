@@ -319,14 +319,12 @@ module StatementsHelper
         return build_result.call
       end
       if steps.include?("%%RL-URL%%")
-        sibling = stat.webpage.statements.joins(source: :property)
-          .where(selected_individual: true, sources: { selected: true, website_id: stat.webpage.website_id },
-            properties: { label: "Webpage URL List" }).includes(:source).to_a
-        unless sibling.one? && sibling.first.source_id != stat.source_id && !sibling.first.manual?
+        sibling = ResourceLists::DiagnosticExtraction.url_dependency_statement(webpage: stat.webpage, source: stat.source)
+        unless sibling
           stat.errors.add(:base, "Exactly one non-manual selected ResourceList URL Source is required")
           return build_result.call
         end
-        url_source = sibling.first.source
+        url_source = sibling.source
         url_steps = ResourceLists::DiagnosticExtraction.validate!(url_source, allow_manual: false)
         # Read the new URL array from the sibling Source using the same fetch
         # observation. Never use or mutate the saved sibling cache.
@@ -334,9 +332,7 @@ module StatementsHelper
           scrape_options: settings.except(:raw_url_order_capture), source_id: url_source.id)
         url_values = run_dsl(algorithm: url_steps.join(";"), render_js: url_source.render_js,
           language: url_source.language, url: stat.webpage.url, scrape_options: url_settings)
-        unless url_values.is_a?(Array) && url_values.any? &&
-            url_values.all? { |u| u.is_a?(String) && u.match?(%r{\Ahttps?://}) } &&
-            url_values.uniq.size == url_values.size
+        unless ResourceLists::DiagnosticExtraction.valid_url_dependency?(url_values)
           stat.errors.add(:base, "ResourceList URL Source did not produce a valid, unique URL array")
           return build_result.call
         end

@@ -6,7 +6,7 @@ module SourceTests
   # filesystem sandbox; callers must not expose this to untrusted authors.
   class CachedRun
     Unavailable = Class.new(StandardError)
-    LOCAL_STEPS = %w[xpath xpath_sanitize if_xpath unless_xpath css manual time_zone ruby assert_xpath assert_ruby absent_if_xpath].freeze
+    LOCAL_STEPS = %w[xpath xpath_sanitize if_xpath unless_xpath css manual time_zone ruby assert_xpath assert_ruby absent_if_xpath url_xpath json accumulate uri %%RL-URL%%].freeze
     MAX_STEPS = 40
     MAX_ALGORITHM_BYTES = 16_000
     MAX_HTML_BYTES = 2_000_000
@@ -52,6 +52,35 @@ module SourceTests
       pages.where(rdfs_class_id: class_ids)
     end
 
+    def self.local_expansion(source)
+      expansion = Dsl::LibraryExpander.call(source.algorithm_value.to_s)
+      steps = expansion.fetch(:steps)
+      unsupported = steps.map { |step| step.partition("=").first }.uniq - LOCAL_STEPS
+      raise Unavailable, "Cached test cannot execute: #{unsupported.join(', ')} (external operations or missing context)" if unsupported.any?
+      unless steps.any? && steps.size <= MAX_STEPS && steps.sum(&:bytesize) <= MAX_ALGORITHM_BYTES
+        raise Unavailable, "Cached test requires a non-empty bounded algorithm"
+      end
+      expansion
+    end
+
+    def self.execute_snapshot(runner_class:, expansion:, html:, url:, render_js:, options:)
+      tracer = ReceiptTracer.new
+      runner = runner_class.new(url: url, render_js: render_js, tracer: tracer, scrape_options: options)
+      runner.define_singleton_method(:fetch_result_for) do |**|
+        raise Unavailable, "Cached Source test cannot fetch additional documents"
+      end
+      steps = expansion.fetch(:steps)
+      raw = runner.run(steps.join(";"), snapshot_html: html)
+      tracer.events.each do |event|
+        index = event.fetch(:step) - 1
+        event[:library] = expansion.fetch(:origins).fetch(index) if index >= 0
+      end
+      receipt = { outcome: runner.abort_structure?(raw) ? "aborted" : (raw == [] ? "completed_empty" : "completed"),
+        result: ReceiptTracer.capture(raw, limit: 8_000), steps: tracer.events, planned_steps: steps.size,
+        expanded_digest: Digest::SHA256.hexdigest(JSON.generate(steps)) }
+      [raw, receipt]
+    end
+
     def self.call(source:, webpage:, expected_fingerprint: nil)
       unless source.persisted? && !source.changed? && webpage.persisted? && !webpage.changed? &&
           source.website_id == webpage.website_id && sample_scope(source).exists?(id: webpage.id)
@@ -59,11 +88,25 @@ module SourceTests
       end
 
       algorithm = source.algorithm_value.to_s
-      expansion = Dsl::LibraryExpander.call(algorithm)
+      expansion = local_expansion(source)
       steps = expansion.fetch(:steps)
-      unless steps.any? && steps.size <= MAX_STEPS && steps.sum(&:bytesize) <= MAX_ALGORITHM_BYTES &&
-          steps.all? { |step| LOCAL_STEPS.include?(step.partition("=").first) }
-        raise Unavailable, "Cached test supports only bounded local extraction instructions; navigation, API and other external operations are unavailable"
+      dependency = nil
+      dependency_expansion = nil
+      if steps.include?("%%RL-URL%%")
+        unless webpage.rdfs_class.name == "ResourceList" && source.property.label.in?(["URI List", "Pairing Key List"]) &&
+            steps.first == "%%RL-URL%%" && steps.count("%%RL-URL%%") == 1
+          raise Unavailable, "%%RL-URL%% must be the first instruction of a ResourceList URI or Pairing Key List Source"
+        end
+        dependency = ResourceLists::DiagnosticExtraction.url_dependency_statement(webpage: webpage, source: source)
+        raise Unavailable, "Exactly one non-manual selected ResourceList URL Source is required" unless dependency
+        dependency_expansion = local_expansion(dependency.source)
+        dependency_steps = dependency_expansion.fetch(:steps)
+        if dependency_steps.any? { |step| %w[manual %%RL-URL%%].include?(step.partition("=").first) }
+          raise Unavailable, "ResourceList URL dependency must be an independent non-manual extraction"
+        end
+        if steps.size + dependency_steps.size > MAX_STEPS || (steps + dependency_steps).sum(&:bytesize) > MAX_ALGORITHM_BYTES
+          raise Unavailable, "Combined ResourceList algorithms exceed the cached-test limit"
+        end
       end
       document = Distillator::CachedDocumentResolver.call(website: webpage.website, url: webpage.url, wringer: nil, local_only: true)
       unless document && document.http_response_code.to_i.between?(200, 299) && document.successful_refresh &&
@@ -78,25 +121,33 @@ module SourceTests
       # Resolve classes before fork. The exact library snapshot is expanded in
       # the parent, not looked up inside a network-isolated child.
       runner_class = Dsl::Core::AlgorithmRunner
-      tracer_class = ReceiptTracer
       html = document.content
       url = webpage.url
       render_js = source.render_js
+      seedurl = webpage.website.seedurl
+      dependency_render_js = dependency&.source&.render_js
+      dependency_source_id = dependency&.source_id
+      dependency_statement_id = dependency&.id
+      dependency_digest = Digest::SHA256.hexdigest(dependency.source.algorithm_value.to_s) if dependency
       receipt = EventLifecycle::NoFetchSandbox.call do
-        tracer = tracer_class.new
-        runner = runner_class.new(url: url, render_js: render_js, tracer: tracer, scrape_options: {})
-        runner.define_singleton_method(:fetch_result_for) do |**|
-          raise Unavailable, "Cached Source test cannot fetch additional documents"
+        options = { seedurl: seedurl }
+        dependency_receipt = nil
+        if dependency_expansion
+          urls, dependency_receipt = execute_snapshot(runner_class: runner_class, expansion: dependency_expansion,
+            html: html, url: url, render_js: dependency_render_js, options: options)
+          dependency_receipt.merge!(source_id: dependency_source_id, statement_id: dependency_statement_id,
+            algorithm_digest: dependency_digest)
+          unless ResourceLists::DiagnosticExtraction.valid_url_dependency?(urls)
+            next({ outcome: "dependency_failed", result: ReceiptTracer.capture(["abort_update",
+              { error: "ResourceList URL Source did not produce a valid, unique URL array" }]),
+              steps: [], planned_steps: steps.size, dependency: dependency_receipt })
+          end
+          options = options.merge(rl_urls: urls)
         end
-        raw = runner.run(steps.join(";"), snapshot_html: html)
-        aborted = runner.abort_structure?(raw)
-        { outcome: aborted ? "aborted" : (raw == [] ? "completed_empty" : "completed"),
-          result: tracer_class.capture(raw, limit: 8_000), steps: tracer.events }
-      end
-      # Library origin is attached to the exact parent-expanded instruction.
-      receipt.fetch("steps").each do |event|
-        index = event.fetch("step") - 1
-        event["library"] = expansion.fetch(:origins).fetch(index).map(&:stringify_keys) if index >= 0
+        _, target_receipt = execute_snapshot(runner_class: runner_class, expansion: expansion,
+          html: html, url: url, render_js: render_js, options: options)
+        target_receipt[:dependency] = dependency_receipt if dependency_receipt
+        target_receipt
       end
       receipt.merge("source_id" => source.id, "webpage_id" => webpage.id,
         "algorithm_digest" => Digest::SHA256.hexdigest(algorithm),

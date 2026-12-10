@@ -74,6 +74,57 @@ class SourceTests::CachedRunTest < ActiveSupport::TestCase
     assert_raises(SourceTests::CachedRun::Unavailable) { SourceTests::CachedRun.call(source: @source, webpage: @webpage) }
   end
 
+  test "local instructions match the untraced runner on identical evidence" do
+    [
+      ['url_xpath=//a/@href;uri="footlight"', '<a href="/events/z">Z</a><a href="/events/chef-d-%C5%93uvre">A</a><a href="/events/z">Duplicate</a>'],
+      ['json=$json["items"];ruby=$array.flatten;accumulate=$e.upcase', '{"items":["a","b"]}']
+    ].each do |algorithm, html|
+      @source.update!(algorithm_value: algorithm)
+      document = @document.with(body: html)
+      Distillator::CachedDocumentResolver.stubs(:call).returns(document)
+      expected = Dsl::Core::AlgorithmRunner.new(url: @webpage.url, render_js: false,
+        scrape_options: { seedurl: @webpage.website.seedurl }, tracer: Dsl::Tracing::NullTracer.new).run(algorithm, snapshot_html: html)
+      assert_not_equal "abort_update", expected.first
+      receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage)
+      assert_equal "completed", receipt.fetch("outcome")
+      assert_equal expected, receipt.dig("result", "value")
+    end
+  end
+
+  test "ResourceList dependency executes same document and never uses saved URL cache" do
+    resource_list = RdfsClass.find_or_create_by!(name: "ResourceList")
+    url_property = Property.create!(rdfs_class: resource_list, label: "Webpage URL List", uri: "urn:cached-test:urls")
+    uri_property = Property.create!(rdfs_class: resource_list, label: "URI List", uri: "urn:cached-test:uris")
+    @webpage.update!(rdfs_class: resource_list)
+    @source.update!(property: uri_property, algorithm_value: '%%RL-URL%%;uri="footlight"')
+    url_source = @webpage.website.sources.create!(property: url_property, selected: true, algorithm_value: "url_xpath=//a/@href")
+    sibling = Statement.create!(webpage: @webpage, source: url_source, selected_individual: true, status: "initial",
+      cache: '["https://example.org/stale"]')
+    html = '<a href="/events/z">Z</a><a href="/events/chef-d-%C5%93uvre">A</a><a href="/events/z">Duplicate</a>'
+    Distillator::CachedDocumentResolver.stubs(:call).returns(@document.with(body: html))
+    before = sibling.reload.attributes
+    assert_no_difference ["Statement.count", "Source.count", "Webpage.count", "Distillator::FetchCache.count"] do
+      receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage)
+      assert_equal "completed", receipt.fetch("outcome")
+      urls = %w[https://example.org/events/z https://example.org/events/chef-d-%C5%93uvre]
+      assert_equal urls, receipt.dig("dependency", "result", "value")
+      assert_equal urls, receipt.dig("steps", 0, "output", "value")
+      assert_equal url_source.id, receipt.dig("dependency", "source_id")
+      assert_equal urls.map { |url| "footlight:#{@webpage.website.seedurl}_#{url.split('/').last}" }, receipt.dig("result", "value")
+      assert_equal before, sibling.reload.attributes
+
+      url_source.update!(algorithm_value: "xpath=//missing")
+      receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage)
+      assert_equal "dependency_failed", receipt.fetch("outcome")
+      assert_empty receipt.fetch("steps")
+      assert_equal [], receipt.dig("dependency", "result", "value")
+      assert_equal before, sibling.reload.attributes
+    end
+    url_source.update!(algorithm_value: "url=https://example.org/other;xpath=//a")
+    EventLifecycle::NoFetchSandbox.expects(:call).never
+    assert_raises(SourceTests::CachedRun::Unavailable) { SourceTests::CachedRun.call(source: @source, webpage: @webpage) }
+  end
+
   test "large values are explicitly incomplete and small nested results are retained" do
     tracer = SourceTests::CachedRun::ReceiptTracer
     assert_equal [["39"], ["Regular"], "Paid"], tracer.capture([["39"], ["Regular"], "Paid"]).fetch("value")
