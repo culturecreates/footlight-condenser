@@ -15,7 +15,7 @@
   <section class="statement-show-section">
     <p>Local cached HTML only. Runs the saved DSL, not Statement formatting or reconciliation.
       No Statement refresh, Source save or publication is performed. Trusted saved Ruby is isolated from network and process creation, not the filesystem.</p>
-    <%= form_with url: source_cached_test_path(@source), method: :post, local: true do |form| %>
+    <%= form_with url: source_cached_test_path(@source), method: :post, local: true, data: { turbo: false } do |form| %>
       <% if @receipt || (@test_error && params[:document_fingerprint].present?) %>
         <%= form.hidden_field :webpage_id, value: @webpage.id %>
         <%= form.hidden_field :document_fingerprint, value: (@receipt ? @receipt.fetch("document_fingerprint") : params[:document_fingerprint]) %>
@@ -40,7 +40,7 @@
       <details><summary>Input and execution fingerprints</summary>
         <pre><%= JSON.pretty_generate(@receipt.slice("document_fingerprint", "algorithm_digest", "expanded_digest")) %></pre>
       </details>
-      <pre class="statement-show-cache"><%= JSON.pretty_generate(@receipt.fetch("result")) %></pre>
+      <p><a href="#cached-test-final-result">Go to final result ↓</a></p>
       <% if @saved_statement %>
         <details><summary>Saved Statement #<%= @saved_statement.id %> (formatted; not directly comparable)</summary>
           <pre class="statement-show-cache"><%= @saved_statement.cache %></pre>
@@ -49,19 +49,32 @@
     </section>
     <section class="statement-show-section">
       <h2>Execution — <%= @receipt.fetch("steps").size %>/<%= @receipt.fetch("planned_steps") %> instructions reached</h2>
-      <% @receipt.fetch("steps").each do |step| %>
-        <details class="statement-show-details" <%= "open" if step["error"] %>>
-          <summary>Step <%= step.fetch("step") %> — <%= step.fetch("type") %><%= " — error" if step["error"] %></summary>
+      <% steps = @receipt.fetch("steps") %>
+      <% previous_output = nil %>
+      <% steps.each_with_index do |step, index| %>
+        <% if step["input"] && !source_test_same_value?(previous_output, step["input"]) %>
+          <%= render "state", state: step["input"], label: (index.zero? ? "Initial accumulator" : "Input to step #{step.fetch("step")} (differs or not verifiable)") %>
+        <% end %>
+        <div class="cached-test-instruction" data-step="<%= step.fetch("step") %>">
+          <h3>↓ Step <%= step.fetch("step") %> — <%= step.fetch("type") %><%= " — error" if step["error"] %></h3>
           <% if step["library"].present? %><p>Library: <%= step["library"].map { |origin| "#{origin.fetch("name")} r#{origin.fetch("revision")}" }.join(" → ") %></p><% end %>
           <pre class="dsl-highlight"><%= highlighted_dsl("#{step.fetch("type")}=#{step.fetch("code")}") %></pre>
-          <% %w[input output probe error].each do |field| %>
+          <% %w[probe error].each do |field| %>
             <% if step[field] %>
-              <p><strong><%= field.humanize %></strong></p>
-              <pre class="statement-show-cache"><%= JSON.pretty_generate(step[field]) %></pre>
+              <%= render "state", state: step[field], label: field.humanize, force_open: true %>
             <% end %>
           <% end %>
-        </details>
+        </div>
+        <% previous_output = step["output"] %>
+        <% final_step = index == steps.size - 1 && !step["error"] &&
+          source_test_same_value?(previous_output, @receipt.fetch("result")) %>
+        <% if previous_output && !final_step %>
+          <%= render "state", state: previous_output, label: "After step #{step.fetch("step")}" %>
+        <% end %>
       <% end %>
+      <div id="cached-test-final-result">
+        <%= render "state", state: @receipt.fetch("result"), label: "Final extraction result", force_open: true %>
+      </div>
     </section>
   <% end %>
   <details class="statement-show-details">

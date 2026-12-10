@@ -10,7 +10,8 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     SourceTests::CachedRun.expects(:call).never
     get source_cached_test_path(@source, webpage_id: @webpage.id)
     assert_response :success
-    assert_select "form[action=?][method=post]", source_cached_test_path(@source)
+    assert_equal "same-origin", response.headers["Referrer-Policy"]
+    assert_select "form[action=?][method=post][data-turbo=false]", source_cached_test_path(@source)
     assert_select "select[name=webpage_id] option[value=?]", @webpage.id.to_s
     post source_cached_test_path(@source), params: { webpage_id: webpages(:two).id }
     assert_response :not_found
@@ -35,6 +36,31 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select[name=webpage_id] option[value=?][selected]", @webpage.id.to_s
     post source_cached_test_path(@source), params: { webpage_id: webpages(:two).id }
     assert_response :not_found
+  end
+
+  test "pipeline displays each shared state once and preserves genuinely different input" do
+    capture = SourceTests::CachedRun::ReceiptTracer.method(:capture)
+    empty = capture.call([])
+    first = capture.call(["intermediate value"])
+    second = capture.call(["distinct input"])
+    final = capture.call(["final value"])
+    steps = [
+      { "step" => 1, "type" => "xpath", "code" => "//h1", "input" => empty, "output" => first },
+      { "step" => 2, "type" => "ruby", "code" => "$array", "input" => first, "output" => first },
+      { "step" => 3, "type" => "ruby", "code" => "$array", "input" => second, "output" => final }
+    ]
+    SourceTests::CachedRun.expects(:call).returns(
+      { "outcome" => "completed", "result" => final, "steps" => steps, "planned_steps" => 3,
+        "document_id" => 42, "document_observed_at" => "2026-12-10T00:00:00Z",
+        "document_namespace" => "shared_read_only", "document_fingerprint" => "fixture" })
+    post source_cached_test_path(@source), params: { webpage_id: @webpage.id }
+    assert_response :success
+    assert_equal "same-origin", response.headers["Referrer-Policy"]
+    assert_select ".cached-test-instruction", 3
+    assert_select ".cached-test-state summary", text: /Input to step 2/, count: 0
+    assert_select ".cached-test-state summary", text: /Input to step 3/, count: 1
+    assert_select "#cached-test-final-result .cached-test-state[open]", 1
+    assert_select ".cached-test-state summary", text: "After step 3", count: 0
   end
 
   test "POST displays receipt and repeat pins fingerprint without a session trace" do

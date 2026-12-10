@@ -3,6 +3,7 @@
 class SourceTestsController < ApplicationController
   before_action :require_local_pilot
   before_action :load_source
+  before_action :set_test_referrer_policy
   rescue_from ActiveRecord::RecordNotFound, with: :not_found
 
   def show
@@ -26,6 +27,13 @@ class SourceTestsController < ApplicationController
   # Keep ApplicationController's authentication and CSRF protection intact.
   def require_local_pilot
     head :not_found unless Rails.env.test? || (Rails.env.development? && request.local?)
+  end
+
+  # Rails rejects a null Origin on POST (including valid CSRF tokens).
+  # Preserve both token and origin verification; allow only same-origin referrers
+  # from this local workspace, never disclose its URL to other sites.
+  def set_test_referrer_policy
+    response.set_header("Referrer-Policy", "same-origin")
   end
 
   def not_found

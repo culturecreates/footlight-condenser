@@ -24,7 +24,8 @@ module SourceTests
         json = JSON.generate(value)
         return { "value" => JSON.parse(json), "complete" => true } if json.bytesize <= limit
 
-        { "preview" => json.byteslice(0, limit).scrub, "complete" => false, "bytes" => json.bytesize }
+        { "preview" => json.byteslice(0, limit).scrub, "complete" => false, "bytes" => json.bytesize,
+          "sha256" => Digest::SHA256.hexdigest(json) }
       rescue StandardError
         { "complete" => false, "unavailable" => true }
       end
