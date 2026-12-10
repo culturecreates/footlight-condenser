@@ -320,7 +320,7 @@
   .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) {
     align-items: stretch;
   }
-  .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) > :is(.source-editor-pane, .source-inline-diagnostic) {
+  .source-edit-workspace .source-algorithm-card:not(.source-block-mode):has(> .source-inline-diagnostic:not([hidden])) > :is(.source-editor-pane, .source-inline-diagnostic) {
     display: flex;
     flex-direction: column;
     height: calc(100vh - 11rem);
@@ -396,8 +396,8 @@
   .source-test-toolbar select { max-width: 38rem; }
   .source-test-toolbar [data-diagnostic-overview] { flex-basis: 100%; min-width: 0; }
   .source-test-toolbar [data-diagnostic-overview]:empty { display: none; }
-  .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) > .source-editor-pane,
-  .source-results-pane {
+  .source-edit-workspace .source-algorithm-card:not(.source-block-mode):has(> .source-inline-diagnostic:not([hidden])) > .source-editor-pane,
+  .source-algorithm-card:not(.source-block-mode) .source-results-pane {
     height: calc(100vh - 19rem);
     height: calc(100dvh - 19rem);
     min-height: 24rem;
@@ -460,10 +460,11 @@
   .source-edit-workspace .source-algorithm-card.source-block-mode:has(> .source-inline-diagnostic:not([hidden])) {
     grid-template-columns: minmax(0, 1fr); row-gap: .5rem;
   }
+  /* The block toolbar must not inherit either raw-mode viewport height. */
   .source-edit-workspace .source-algorithm-card.source-block-mode > .source-editor-pane {
     grid-column: 1 / -1; grid-row: 2; height: auto; min-height: 0; overflow: visible;
   }
-  .source-block-mode .source-editor-code-field { min-height: 0; }
+  .source-block-mode .source-editor-code-field { flex: none; min-height: 0; }
   .source-block-editor { grid-column: 1 / -1; grid-row: 3; min-width: 0; }
   .source-block-mode .source-results-pane { grid-column: 1 / -1; grid-row: 4; height: auto; min-height: 0; }
   .source-block-mode [data-diagnostic-result] { max-height: 32rem; }
