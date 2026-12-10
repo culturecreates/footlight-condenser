@@ -34,7 +34,7 @@
         </details>
       </section>
     <% end %>
-    <section class="statement-show-section cached-test-flow">
+    <section class="statement-show-section cached-test-flow" data-source-test-main-flow>
       <% if @webpage.rdfs_class.name == "ResourceList" %>
         <p class="cached-test-secondary">Single-document ResourceList test <%= render "source_tests/info", hint: "Collection pagination, pairing, identity reconciliation and import are not tested." %></p>
       <% end %>

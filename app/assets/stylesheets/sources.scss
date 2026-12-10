@@ -425,3 +425,51 @@
   }
   .source-inline-diagnostic [data-diagnostic-result]:empty { display: block; }
 }
+
+/* Optional local block editor. One row owns both its instruction and all
+   mapped execution results; the underlying named textarea remains mounted. */
+.source-editor-mode-actions { display: flex; align-items: center; gap: .3rem; }
+.source-editor-mode-actions [aria-pressed="true"] { border-color: var(--operator-ink); }
+.source-block-editor[hidden], .source-block-mode .source-dsl-editor-shell,
+.source-block-mode [data-dsl-tokenize], .source-block-mode .source-result-connectors,
+.source-block-mode.source-block-results-paired .source-results-pane { display: none !important; }
+.source-block-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .5rem; }
+.source-block-columns, .source-code-block { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; }
+.source-block-columns { padding: .3rem .5rem; }
+.source-block-list { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.source-code-block { border: 1px solid var(--operator-line); border-radius: .5rem; padding: .5rem; align-items: stretch; }
+.source-code-block.is-selected { border-color: var(--operator-ink); }
+.source-block-code, .source-block-result { min-width: 0; }
+.source-block-header { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-bottom: .3rem; padding: .2rem .35rem; border-radius: .25rem; }
+.source-code-block--extraction .source-block-header { background: var(--operator-dsl-extraction); color: var(--operator-dsl-extraction-ink); }
+.source-code-block--ruby-a .source-block-header { background: var(--operator-dsl-ruby-a); color: var(--operator-dsl-ruby-a-ink); }
+.source-code-block--ruby-b .source-block-header { background: var(--operator-dsl-ruby-b); color: var(--operator-dsl-ruby-b-ink); }
+.source-code-block--navigation .source-block-header { background: var(--operator-dsl-navigation); color: var(--operator-dsl-navigation-ink); }
+.source-code-block--library .source-block-header { background: var(--operator-dsl-library); color: var(--operator-dsl-library-ink); }
+.source-block-title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 650; font-size: .875rem; }
+.source-block-action { background: transparent; color: inherit; border: 0; padding: .15rem .35rem; cursor: pointer; font: inherit; }
+.source-block-action:disabled { opacity: .35; cursor: default; }
+.source-block-action[draggable="true"] { cursor: grab; }
+.source-block-input { display: block; width: 100%; box-sizing: border-box; background: var(--operator-page); color: var(--operator-ink); border: 1px solid var(--operator-line); padding: .5rem; font: 1rem/1.5 ui-monospace, Consolas, monospace; resize: vertical; }
+.source-block-result { background: var(--operator-page); border-radius: .3rem; padding: .35rem .5rem; }
+.source-block-result:empty::before { content: "Not executed"; color: var(--operator-muted); font-size: .8125rem; }
+.source-block-result .cached-test-step-group { margin: 0; padding: 0; }
+.source-block-result .cached-test-visible-value pre { font-size: .875rem; }
+.source-block-result .cached-test-instruction { margin: 0; padding: 0; }
+@media (min-width: 1050px) {
+  .source-edit-workspace .source-algorithm-card.source-block-mode:has(> .source-inline-diagnostic:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr); row-gap: .5rem;
+  }
+  .source-edit-workspace .source-algorithm-card.source-block-mode > .source-editor-pane {
+    grid-column: 1 / -1; grid-row: 2; height: auto; min-height: 0; overflow: visible;
+  }
+  .source-block-mode .source-editor-code-field { min-height: 0; }
+  .source-block-editor { grid-column: 1 / -1; grid-row: 3; min-width: 0; }
+  .source-block-mode .source-results-pane { grid-column: 1 / -1; grid-row: 4; height: auto; min-height: 0; }
+  .source-block-mode [data-diagnostic-result] { max-height: 32rem; }
+  .source-block-mode .source-editor-footer { grid-column: 1 / -1; grid-row: 5; }
+}
+@media (max-width: 700px) {
+  .source-code-block { grid-template-columns: minmax(0, 1fr); }
+  .source-block-columns { display: none; }
+}

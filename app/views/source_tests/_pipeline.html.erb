@@ -2,6 +2,8 @@
 <% previous_output = nil %>
 <% final_rendered = false %>
 <% steps.each_with_index do |step, index| %>
+  <% linked_slot = local_assigns[:linked] && step["source_slot"].is_a?(Integer) ? step["source_slot"] : nil %>
+  <div class="cached-test-step-group"<% if linked_slot %> data-result-slot="<%= linked_slot %>"<% end %>>
   <% if step["input"] && !source_test_same_value?(previous_output, step["input"]) %>
     <% if index.zero? && step["input"]["complete"] && step["input"]["value"] == [] %>
       <% unless local_assigns[:linked] %><div class="cached-test-start">Start <code>[]</code></div><% end %>
@@ -9,11 +11,9 @@
       <%= render "source_tests/state", state: step["input"], label: (index.zero? ? "Initial accumulator" : "Input to step #{step.fetch("step")} (differs or not verifiable)") %>
     <% end %>
   <% end %>
-  <% linked_slot = local_assigns[:linked] && step["source_slot"].is_a?(Integer) ? step["source_slot"] : nil %>
   <% previous_output = step["output"] %>
   <% final_step = index == steps.size - 1 && !step["error"] &&
     source_test_same_value?(previous_output, receipt.fetch("result")) %>
-  <div class="cached-test-step-group"<% if linked_slot %> data-result-slot="<%= linked_slot %>"<% end %>>
   <div class="cached-test-instruction" data-step="<%= step.fetch("step") %>">
     <% instruction = step.fetch("type") == "%%RL-URL%%" ? "%%RL-URL%%" : "#{step.fetch("type")}=#{step.fetch("code")}" %>
     <% multiline = instruction.lines.size > 1 || instruction.length > 160 %>

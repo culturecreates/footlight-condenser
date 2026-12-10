@@ -110,6 +110,217 @@ export function sourceSlotAt(text, caret) {
   return index < 0 ? null : index;
 }
 
+// Block editing uses exactly the same literal semicolon contract as the
+// interpreter. No normalization on mode switches, and no second saved format.
+export function editInstructionSlots(text, slot, action, value = "") {
+  let parts = text.split(";");
+  if (!Number.isInteger(slot) || slot < 0 || slot >= parts.length) return { text, slot: 0 };
+  let next = slot;
+  if (action === "edit") {
+    const inserted = value.split(";");
+    parts = parts.slice(0, slot).concat(inserted, parts.slice(slot + 1));
+    next += inserted.length - 1;
+  } else if (action === "insert") {
+    if (parts.length === 1 && parts[0] === "") parts[0] = value;
+    else { parts.splice(slot + 1, 0, "\n" + value); next++; }
+  } else if (action === "duplicate") {
+    parts.splice(slot + 1, 0, parts[slot]); next++;
+  } else if (action === "remove") {
+    parts.splice(slot, 1); next = Math.min(slot, Math.max(0, parts.length - 1));
+  } else if (action === "move" && Number.isInteger(value) && value >= 0 && value < parts.length) {
+    const [part] = parts.splice(slot, 1);
+    parts.splice(value, 0, part); next = value;
+  }
+  return { text: parts.join(";"), slot: next };
+}
+
+// Move the actual rendered receipt groups (not copies) into the owning row.
+// Comment anchors preserve their original order and disclosure state.
+export function createResultPairing(document, result, list) {
+  let moved = [];
+  function restore() {
+    for (const { anchor, group } of moved) {
+      if (anchor.parentNode) anchor.replaceWith(group);
+      else group.remove();
+    }
+    moved = [];
+  }
+  function pair() {
+    restore();
+    const receipt = result.querySelector("[data-source-test-response]");
+    const main = receipt?.querySelector("[data-source-test-main-flow]");
+    if (!main) return !result.firstElementChild;
+    const cells = new Map([...list.querySelectorAll("[data-block-result-slot]")].map(cell => [cell.dataset.blockResultSlot, cell]));
+    for (const group of main.querySelectorAll(":scope > [data-result-slot]")) {
+      const cell = cells.get(group.dataset.resultSlot);
+      if (!cell) continue;
+      const anchor = document.createComment("paired result");
+      group.before(anchor);
+      group.style.removeProperty("margin-top");
+      group.classList.remove("is-linked");
+      for (const button of group.querySelectorAll("[data-jump-slot]")) button.disabled = false;
+      cell.append(group);
+      moved.push({ anchor, group });
+    }
+    // Dependencies, errors, distinct unmapped final states and scope notices
+    // remain in the supplemental result pane rather than being hidden.
+    return main.children.length === 0 && [...receipt.children].every(child => child === main);
+  }
+  return { pair, restore };
+}
+
+export function setupBlockEditor(workspace, editor, result, onModeChange) {
+  const panel = workspace.querySelector("[data-dsl-blocks]");
+  const controls = workspace.querySelector("[data-dsl-mode-controls]");
+  if (!panel || !controls || !result) return null;
+  const document = editor.ownerDocument;
+  const list = panel.querySelector("[data-block-list]");
+  const template = panel.querySelector("[data-block-template]");
+  const undo = panel.querySelector("[data-block-undo]");
+  const modes = [...controls.querySelectorAll("[data-dsl-mode]")];
+  const kinds = JSON.parse(workspace.dataset.dslEditorKinds);
+  const pairing = createResultPairing(document, result, list);
+  let active = false, valid = false, selected = 0, internal = false, dragSlot = null;
+  const history = [];
+
+  function syncResults() {
+    pairing.restore();
+    const paired = active && (valid ? pairing.pair() : !result.firstElementChild);
+    workspace.classList.toggle("source-block-results-paired", paired);
+  }
+  function select(slot) {
+    selected = slot;
+    for (const node of list.querySelectorAll("[data-source-slot]")) {
+      node.classList.toggle("is-selected", Number(node.dataset.sourceSlot) === slot);
+    }
+    const part = splitInstructions(editor.value)[slot];
+    if (part) editor.setSelectionRange(part.start, part.start);
+  }
+  function focusSlot(slot) {
+    select(slot);
+    const input = list.querySelector('[data-source-slot="' + slot + '"] textarea');
+    if (input) input.focus({ preventScroll: true });
+  }
+  function write(text, slot) {
+    internal = true;
+    try {
+      editor.value = text;
+      selected = slot;
+      const part = splitInstructions(text)[slot];
+      if (part) editor.setSelectionRange(part.start, part.start);
+      editor.dispatchEvent(new Event("input", { bubbles: true }));
+    } finally { internal = false; }
+  }
+  function apply(action, slot, value, rebuild = true) {
+    const next = editInstructionSlots(editor.value, slot, action, value);
+    if (next.text === editor.value) return;
+    history.push({ text: editor.value, slot: selected });
+    if (history.length > 50) history.shift();
+    undo.disabled = false;
+    write(next.text, next.slot);
+    if (rebuild) { renderBlocks(); focusSlot(selected); }
+    else { select(selected); refreshHeaders(); }
+  }
+  function actionButton(label, title, callback, disabled = false) {
+    const button = document.createElement("button");
+    button.type = "button"; button.textContent = label; button.title = title;
+    button.setAttribute("aria-label", title); button.className = "source-block-action";
+    button.disabled = disabled; button.addEventListener("click", callback);
+    return button;
+  }
+  function refreshHeaders() {
+    let rubyCount = 0;
+    const parts = splitInstructions(editor.value);
+    for (const block of list.querySelectorAll("[data-source-slot]")) {
+      const slot = Number(block.dataset.sourceSlot);
+      const part = parts[slot];
+      if (!part) continue;
+      if (/^\s*ruby=/.test(part.raw)) rubyCount++;
+      const info = describeInstruction(part.raw, kinds, rubyCount);
+      block.className = "source-code-block source-code-block--" + (info?.kind || "other") + (slot === selected ? " is-selected" : "");
+      block.querySelector(".source-block-title").textContent = (slot + 1) + " · " + (info?.prefix || (part.raw.trim() ? "Instruction" : "Empty slot"));
+    }
+  }
+  function renderBlocks() {
+    pairing.restore();
+    const fragment = document.createDocumentFragment();
+    const parts = splitInstructions(editor.value);
+    // Keep empty segments as explicit editable slots. Never discard or
+    // renumber raw delimiters just because they have no executed step.
+    for (const [slot, part] of parts.entries()) {
+      const block = document.createElement("section");
+      block.className = "source-code-block";
+      block.dataset.sourceSlot = String(slot);
+      const code = document.createElement("div"); code.className = "source-block-code";
+      const head = document.createElement("div"); head.className = "source-block-header";
+      const grip = actionButton("⠿", "Drag instruction " + (slot + 1), () => select(slot));
+      grip.draggable = true;
+      grip.addEventListener("dragstart", event => { dragSlot = slot; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", String(slot)); });
+      grip.addEventListener("dragend", () => { dragSlot = null; });
+      block.addEventListener("dragover", event => { if (dragSlot !== null) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; } });
+      block.addEventListener("drop", event => { if (dragSlot !== null) { event.preventDefault(); const from = dragSlot; dragSlot = null; apply("move", from, slot); } });
+      const label = document.createElement("span"); label.className = "source-block-title";
+      head.append(grip, label,
+        actionButton("↑", "Move instruction " + (slot + 1) + " up", () => apply("move", slot, slot - 1), slot === 0),
+        actionButton("↓", "Move instruction " + (slot + 1) + " down", () => apply("move", slot, slot + 1), slot === parts.length - 1),
+        actionButton("⧉", "Duplicate instruction " + (slot + 1), () => apply("duplicate", slot)),
+        actionButton("×", "Remove instruction " + (slot + 1), () => apply("remove", slot)));
+      const input = document.createElement("textarea");
+      input.className = "source-block-input"; input.value = part.raw;
+      input.rows = Math.min(20, Math.max(2, part.raw.split("\n").length + 1));
+      input.spellcheck = false; input.setAttribute("wrap", "off");
+      input.setAttribute("aria-label", "DSL instruction " + (slot + 1));
+      input.addEventListener("focus", () => select(slot));
+      input.addEventListener("input", () => {
+        const structural = input.value.includes(";");
+        apply("edit", slot, input.value, structural);
+        if (!structural) input.rows = Math.min(20, Math.max(2, input.value.split("\n").length + 1));
+      });
+      code.append(head, input);
+      const cell = document.createElement("div");
+      cell.className = "source-block-result"; cell.dataset.blockResultSlot = String(slot);
+      cell.setAttribute("aria-label", "Results for instruction " + (slot + 1));
+      block.append(code, cell); fragment.append(block);
+    }
+    list.replaceChildren(fragment);
+    refreshHeaders(); select(selected); syncResults();
+  }
+  function setMode(next) {
+    if (next === active) return;
+    if (!next) pairing.restore();
+    active = next;
+    if (active) selected = sourceSlotAt(editor.value, editor.selectionStart) ?? 0;
+    panel.hidden = !active;
+    workspace.classList.toggle("source-block-mode", active);
+    for (const mode of modes) mode.setAttribute("aria-pressed", String((mode.dataset.dslMode === "blocks") === active));
+    if (active) renderBlocks();
+    else syncResults();
+    onModeChange();
+  }
+  for (const mode of modes) mode.addEventListener("click", () => setMode(mode.dataset.dslMode === "blocks"));
+  panel.querySelector("[data-block-add]").addEventListener("click", () => apply("insert", selected, template.value));
+  undo.addEventListener("click", () => {
+    const previous = history.pop();
+    if (!previous) return;
+    undo.disabled = history.length === 0;
+    write(previous.text, previous.slot); renderBlocks(); focusSlot(selected);
+  });
+  list.addEventListener("click", event => {
+    const jump = event.target.closest("[data-jump-slot]");
+    if (valid && jump) focusSlot(Number(jump.dataset.jumpSlot));
+  });
+  editor.addEventListener("input", () => {
+    if (internal) return;
+    history.length = 0; undo.disabled = true;
+    if (active) {
+      selected = Math.min(selected, splitInstructions(editor.value).length - 1);
+      renderBlocks();
+    }
+  });
+  controls.hidden = false;
+  return { active: () => active, setEnabled(value) { valid = Boolean(value); syncResults(); } };
+}
+
 // Space output blocks towards the end of their source instruction. Earlier
 // expanded results have priority; never overlap or reorder execution records.
 export function alignmentGap(sourceEnd, outputTop, visibleTop, visibleBottom) {
@@ -393,7 +604,14 @@ export function setupDslEditor(workspace) {
     const alignment = setupResultAlignment(workspace, editor, output, result);
     links = setupSourceLinks(editor, output, result, alignment);
   }
-  setupInlineSourceTest(workspace, editor, () => update(true), fetch, links);
+  let blocks, traceValid = false;
+  function syncMode() {
+    blocks?.setEnabled(traceValid);
+    links?.setEnabled(traceValid && !blocks?.active());
+  }
+  blocks = setupBlockEditor(workspace, editor, result, () => { update(true); syncMode(); });
+  const diagnosticLinks = { setEnabled(value) { traceValid = Boolean(value); syncMode(); } };
+  setupInlineSourceTest(workspace, editor, () => update(true), fetch, diagnosticLinks);
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncScroll).observe(editor);
   update(true);
   button.hidden = false;

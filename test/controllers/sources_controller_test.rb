@@ -439,6 +439,10 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select "form > .source-algorithm-card textarea#source_algorithm_value.source-algorithm-editor[rows='12']", 1
     assert_select "[data-dsl-editor][data-dsl-editor-kinds]", 1
     assert_select "button[data-dsl-tokenize][type=button]", 1
+    assert_select "[data-dsl-mode-controls][hidden] button[data-dsl-mode=blocks][type=button]", 1
+    assert_select "[data-dsl-blocks][hidden] [data-block-list]", 1
+    assert_select "[data-block-template] optgroup[label=Library]", 1
+    assert_select "[data-block-add][type=button]", 1
     assert_select "[data-dsl-editor-layer][aria-hidden=true][hidden] pre[data-dsl-editor-output]", 1
     assert_select "textarea[name='source[algorithm_value]'][wrap=off]", 1
     assert_select "#source_dsl_preview", 0

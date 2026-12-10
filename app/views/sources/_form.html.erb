@@ -22,7 +22,15 @@
       <div class="source-algorithm-toolbar">
         <h2>Extraction algorithm</h2>
         <%= form.label :algorithm_value, "Raw extraction DSL", class: "source-dsl-label" %>
-        <button type="button" class="operator-editor__button operator-editor__button--small" data-dsl-tokenize hidden>Tokenize</button>
+        <div class="source-editor-mode-actions">
+          <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
+            <span data-dsl-mode-controls hidden>
+              <button type="button" class="operator-editor__button operator-editor__button--small" data-dsl-mode="raw" aria-pressed="true">Raw DSL</button>
+              <button type="button" class="operator-editor__button operator-editor__button--small" data-dsl-mode="blocks" aria-pressed="false">Blocks</button>
+            </span>
+          <% end %>
+          <button type="button" class="operator-editor__button operator-editor__button--small" data-dsl-tokenize hidden>Tokenize</button>
+        </div>
       </div>
       <div class="source-dsl-editor-shell">
         <div class="source-dsl-editor-layer" data-dsl-editor-layer aria-hidden="true" hidden>
@@ -34,6 +42,25 @@
     </div>
 
     </div>
+    <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
+      <section class="source-block-editor" data-dsl-blocks hidden>
+        <div class="source-block-tools">
+          <label for="dsl_block_template">Add instruction</label>
+          <select id="dsl_block_template" data-block-template>
+            <optgroup label="Extract"><option value="xpath=">XPath</option><option value="xpath_sanitize=">XPath sanitize</option><option value="css=">CSS</option><option value="json=">JSON</option><option value="url_xpath=">URL XPath</option></optgroup>
+            <optgroup label="Transform"><option value="ruby=">Ruby</option><option value="accumulate=">Accumulate</option><option value="manual=">Manual</option></optgroup>
+            <optgroup label="Navigate"><option value="url=">URL</option><option value="%%RL-URL%%">ResourceList URLs</option><option value='uri="footlight"'>Footlight URI</option></optgroup>
+            <optgroup label="Validate"><option value="assert_xpath=">Assert XPath</option><option value="assert_ruby=">Assert Ruby</option><option value="absent_if_xpath=">Declare absence</option></optgroup>
+            <optgroup label="Library"><% DslLibraryEntry.order(:name).pluck(:name).each do |name| %><option value="<%= "$$#{name}$$" %>"><%= name %></option><% end %></optgroup>
+          </select>
+          <button type="button" class="operator-editor__button operator-editor__button--small" data-block-add>Add after selection</button>
+          <button type="button" class="operator-editor__button operator-editor__button--small" data-block-undo disabled>Undo block edit</button>
+          <%= render "source_tests/info", hint: "The raw DSL remains the saved format. Drag a handle or use the arrows to reorder. Semicolons separate instructions. Results require a matching test run." %>
+        </div>
+        <div class="source-block-columns" aria-hidden="true"><strong>Instructions</strong><strong>Results</strong></div>
+        <div class="source-block-list" data-block-list role="region" aria-label="Editable DSL instruction and result blocks"></div>
+      </section>
+    <% end %>
     <div class="source-editor-footer">
     <div class="field">
       <%= label_tag :dsl_library_choice, "Library instruction" %>
