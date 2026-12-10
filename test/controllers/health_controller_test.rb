@@ -809,7 +809,9 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#health-statement-problems a[href='#{source_path(title.source_id)}']", count: 1
     assert_select "#health-statement-problems a[href='#{statement_path(title)}']", count: 1
     assert_select "#health-statement-problems[open]", count: 0
-    assert_select "#website-health [data-health-issue='selected_extraction_problems']", text: /1 selected non-manual Statements.*1 current Event identities/m
+    assert_select "#website-health [data-health-issue='critical_extraction_problems']", text: /1 selected non-manual Statements.*1 current Event identities/m
+    assert_select "#website-health [data-health-issue='critical_source_currency']", count: 1
+    assert_select "#health-statement-problems a[href='#{website_health_path(@site, population: "critical_problem_status")}']", text: "1 Statements"
   end
 
   test "protected manual age is not a freshness warning and is shown separately" do

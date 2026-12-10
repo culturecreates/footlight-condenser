@@ -16,12 +16,22 @@ module Health
       "current_exclusively_outside_horizon" => "Current identities represented exclusively outside the archive horizon",
       "source_update" => "Selected non-manual Statements predating Source updates",
       "problem_status" => "Selected non-manual Statements with saved problem status",
+      "missing_status" => "Selected Statements with saved missing status",
+      "failed_with_reviewable_status" => "Selected Statements with OK/Updated status and recorded failed latest extraction",
+      "critical_problem_status" => "Current required-field Statements with saved problem status",
+      "other_problem_status" => "Other Statements with saved problem status",
+      "critical_source_update" => "Current required-field Statements predating Source updates",
+      "other_source_update" => "Other Statements predating Source updates",
+      "critical_missing_status" => "Current required-field Statements with saved missing status",
+      "other_missing_status" => "Other Statements with saved missing status",
+      "critical_failed_with_reviewable_status" => "Current required-field Statements with OK/Updated status and recorded failed latest extraction",
+      "other_failed_with_reviewable_status" => "Other Statements with OK/Updated status and recorded failed latest extraction",
       "failed_attempts" => "Selected non-manual Statements with recorded failed latest attempts",
       "discovery_expected" => "Eligible configured capture URLs",
       "discovery_acquired" => "Eligible configured capture URLs with acquired Event webpages",
       "discovery_missing" => "Eligible configured capture URLs without acquired Event webpages"
     }.freeze
-    STATEMENT_KINDS = %w[source_update problem_status failed_attempts].freeze
+    STATEMENT_KINDS = %w[source_update problem_status failed_attempts missing_status failed_with_reviewable_status critical_problem_status other_problem_status critical_source_update other_source_update critical_missing_status other_missing_status critical_failed_with_reviewable_status other_failed_with_reviewable_status].freeze
     URL_KINDS = %w[discovery_expected discovery_acquired discovery_missing].freeze
     ATTEMPT_KINDS = %w[primary_abort primary_ok other_or_unknown non_abort].freeze
     FIELDS = %w[Title Dates Location].freeze

@@ -192,14 +192,31 @@ module Health
           affected_webpages: date_evidence_findings.fetch(:unresolved_only_date_gap_webpages))
       end
 
-      # Optional missing values and manually protected overrides are not
-      # website-level Statement errors.
-      problems = statement_findings.fetch(:problem_status)
-      if problems[:statements].positive?
-        issues << operational_issue("selected_extraction_problems", 5, "caution",
-          "#{problems[:statements]} selected non-manual Statements have extraction problems across #{problems[:sources]} Sources; #{problems[:current_event_identities]} current Event identities affected.",
-          population_path("problem_status"), affected_count: problems[:statements], affected_unit: "Statements",
-          affected_webpages: problems[:webpages])
+      # Status is independent of extraction attempt provenance. A saved
+      # missing/problem status outranks an OK/Updated status with a failed
+      # latest attempt, which in turn outranks timestamp-only currency risk.
+      [
+        [:critical_problem_status, "critical_extraction_problems", 4, 0, "have saved problem status on required fields of current Events"],
+        [:other_problem_status, "selected_extraction_problems", 5, 0, "have saved problem status outside the current required-field population"],
+        [:critical_missing_status, "critical_missing_statements", 4, 0, "have saved missing status on required fields of current Events"],
+        [:other_missing_status, "other_missing_statements", 5, 0, "have saved missing status outside the current required-field population"],
+        [:critical_failed_with_reviewable_status, "critical_failed_attempts", 4, 1, "have OK/Updated status but a recorded failed latest extraction on required fields of current Events"],
+        [:other_failed_with_reviewable_status, "other_failed_attempts", 5, 1, "have OK/Updated status but a recorded failed latest extraction outside the current required-field population"],
+        [:critical_source_update, "critical_source_currency", 4, 2, "predate Source updates on required fields of current Events"],
+        [:other_source_update, "other_source_currency", 5, 2, "predate Source updates outside the current required-field population"]
+      ].each do |kind, code, priority, attention_rank, description|
+        group = statement_findings.fetch(kind)
+        next if group[:statements].zero?
+
+        detail = "#{group[:statements]} selected non-manual Statements #{description} across #{group[:sources]} Sources; #{group[:current_event_identities]} current Event identities affected."
+        if priority == 4
+          detail += " #{group[:current_identities_missing_same_requirement]} also lack the corresponding saved publication requirement; causality is not established."
+        end
+        detail += " Source timestamps do not prove DSL changes." if attention_rank == 2
+        issues << operational_issue(code, priority, "caution", detail, population_path(kind.to_s),
+          affected_count: group[:statements], affected_unit: "Statements", affected_webpages: group[:webpages],
+          current_event_identities: group[:current_event_identities], attention_rank: attention_rank,
+          current_identities_missing_same_requirement: group[:current_identities_missing_same_requirement])
       end
 
       issues.sort_by { |issue| OperationalOrder.key(issue) }

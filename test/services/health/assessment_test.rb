@@ -223,8 +223,11 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal [title.id, dates.id], changed[:source_examples].map { |group| group[:source_id] }
     assert_equal [title.id], problems[:source_examples].map { |group| group[:source_id] }
     assert_equal 3, problems[:source_examples].first[:statement_examples].size
-    assert_match(/3 selected non-manual Statements.*1 Sources.*1 current Event identities/,
-      report[:operational_issues].find { |issue| issue[:code] == "selected_extraction_problems" }.fetch(:summary))
+    assert_equal [2, 1], groups.values_at(:critical_problem_status, :other_problem_status).map { |group| group[:statements] }
+    assert_equal [3, 1], groups.values_at(:critical_source_update, :other_source_update).map { |group| group[:statements] }
+    assert_equal [4, 2, "Statements"], report[:operational_issues].find { |issue| issue[:code] == "critical_extraction_problems" }.values_at(:priority, :affected_count, :affected_unit)
+    assert_equal [5, 1], report[:operational_issues].find { |issue| issue[:code] == "selected_extraction_problems" }.values_at(:priority, :affected_count)
+    assert_equal [4, 3], report[:operational_issues].find { |issue| issue[:code] == "critical_source_currency" }.values_at(:priority, :affected_count)
     refute assess(limit: 1).dig(:statement_findings, :complete_scope)
   end
 
@@ -305,7 +308,7 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     issues = assess.fetch(:operational_issues)
     assert_equal "danger", issues.find { |item| item[:code] == "all_current_events_missing_title" }[:state]
     assert_operator issues.index { |item| item[:code] == "all_current_events_missing_title" }, :<,
-      issues.index { |item| item[:code] == "selected_extraction_problems" }
+      issues.index { |item| item[:code] == "critical_extraction_problems" }
   end
 
   test "configured bilingual mode reports only the missing language as orange" do

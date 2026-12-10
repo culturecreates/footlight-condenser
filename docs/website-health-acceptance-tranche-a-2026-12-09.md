@@ -388,3 +388,27 @@ Existing Journal server-side sorting/cursors unchanged. Action/example
 columns are not sortable; population sorting is explicitly page-local.
 Manual report sort survives existing status polling. No schema changes;
 runtime Ruby/JS tests and browser acceptance pending.
+
+
+## Statement status, current required-field exposure and Source currency
+
+Operator verified `1da011e1`: 191 runs, 1223 assertions, zero failures,
+errors/skips, 12.717160s. Line 51.68%, branch 29.25%. Reports #3 and #4
+both completed 57/57 sites, zero unavailable, approximately six seconds.
+Browser interactions and JS test results remain unverified.
+
+P4 for current identity-resolved required-field Sources (Title, Dates,
+Location, VirtualLocation), P5 for remaining exposure. Existing canonical
+current requirements establish whether a corresponding requirement is
+actually missing, without attributing cause. Within each impact class,
+saved missing/problem status first, failed latest attempt with OK/Updated
+status second, timestamp-only Source currency third; numeric affected
+count descending within the tier. Expected missing physical/virtual
+alternative on a current Event is not promoted when location requirement
+is satisfied. Preserve legacy problem-status selection and currency totals,
+manual protection and exact drill-down. Currency can overlap other
+findings; counts must not be summed. A Source timestamp does not prove
+DSL changes; OK/Updated is not independent value validation. Retained
+attempt provenance is time-qualified by AcquisitionObservation. Additional
+bounded scalar query for attempt classification; performance to verify.
+No schema change; focused tests pending.

@@ -19,6 +19,34 @@ class Health::AffectedPopulationTest < ActiveSupport::TestCase
     assert_equal [3, false], partial.values_at(:total, :complete_scope)
   end
 
+  test "Statement status and attempt evidence remain distinct and partition by current required-field exposure" do
+    first = health_event(1)
+    old = health_event(2, dates: false)
+    title = first.statements.find_by!(source: @sources.fetch(@title_property))
+    old_title = old.statements.find_by!(source: @sources.fetch(@title_property))
+    location = first.statements.find_by!(source: @sources.fetch(@location_property))
+    dates = first.statements.find_by!(source: @sources.fetch(@date_property))
+    [title, old_title].each { |row| row.update_columns(status: "problem", cache_refreshed: 3.days.ago) }
+    location.update_columns(status: "missing", cache: "")
+    dates.update_columns(status: "updated", fetch_provenance: { "attempt" => { "result" => "failed", "recorded_at" => Time.current.iso8601(6) } })
+    title.update_columns(fetch_provenance: dates.reload.fetch_provenance)
+    report = Health::Assessment.call(website: @site)
+    {
+      "critical_problem_status" => [title.id], "other_problem_status" => [old_title.id],
+      "critical_missing_status" => [location.id], "critical_failed_with_reviewable_status" => [dates.id],
+      "critical_source_update" => [title.id], "other_source_update" => [old_title.id]
+    }.each do |kind, ids|
+      population = Health::AffectedPopulation.call(website: @site, filters: { population: kind })
+      assert_equal ids, population[:rows].pluck(:statement_id)
+      assert_equal ids.size, report.dig(:statement_findings, kind.to_sym, :statements)
+    end
+    issues = report[:operational_issues].pluck(:code)
+    assert_operator issues.index("critical_extraction_problems"), :<, issues.index("critical_failed_attempts")
+    assert_operator issues.index("critical_missing_statements"), :<, issues.index("critical_failed_attempts")
+    assert_operator issues.index("critical_failed_attempts"), :<, issues.index("critical_source_currency")
+    assert_equal 1, report.dig(:statement_findings, :critical_missing_status, :current_identities_missing_same_requirement)
+  end
+
   test "failed attempt populations reconcile qualification and filters with acquisition counts" do
     page = health_event(1)
     other = health_event(2)
