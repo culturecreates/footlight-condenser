@@ -454,6 +454,9 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".source-algorithm-card > .source-editor-pane textarea#source_algorithm_value", 1
     assert_select ".source-algorithm-card > .source-inline-diagnostic [data-diagnostic-result][role=region][aria-label='Execution trace']", 1
     assert_select ".source-editor-pane [data-diagnostic-result]", 0
+    assert_select ".source-test-toolbar [data-diagnostic-mode=cached]", 1
+    assert_select ".source-test-toolbar [data-diagnostic-overview]", 1
+    assert_select ".source-results-pane [data-diagnostic-result]", 1
     assert_select ".source-inline-diagnostic h2 .cached-test-info[title][tabindex='0']", 1
     assert_select ".source-inline-diagnostic > details.cached-test-evidence", 0
     assert_select "textarea", 1

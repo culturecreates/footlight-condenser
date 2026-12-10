@@ -361,3 +361,67 @@
   .source-inline-diagnostic .cached-test-step-group[data-result-slot] { display: flow-root; }
   .source-inline-diagnostic .cached-test-step-group[data-result-slot] > .cached-test-instruction { margin-top: 0; }
 }
+
+/* Common toolbar and matched working surfaces. Output values, not duplicate
+   instructions, are the primary content of the result pane. */
+.source-test-toolbar .operator-form__panel-heading h2 { margin: 0; }
+.source-dsl-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.source-editor-code-field .source-algorithm-toolbar h2, .source-results-pane .source-algorithm-toolbar h2 { margin: 0; }
+.source-editor-footer { min-width: 0; }
+.source-results-pane { min-width: 0; }
+.cached-test-visible-value { min-width: 0; }
+.cached-test-visible-value pre {
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: .2rem 0;
+  padding: .35rem .5rem;
+}
+.cached-test-linked-line .cached-test-code { flex: 0 1 auto; font-size: .8125rem; color: var(--operator-muted); }
+.cached-test-linked-line .cached-test-code[open] { flex: 1 1 100%; }
+.cached-test-linked-line { flex-wrap: wrap; }
+.cached-test-step-group[data-result-slot] #cached-test-final-result { border: 0; padding: 0; margin: 0; }
+@media (min-width: 1050px) {
+  .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 2.5rem;
+    row-gap: .65rem;
+  }
+  .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) > .source-inline-diagnostic:not([hidden]) {
+    display: contents;
+  }
+  .source-test-toolbar { grid-column: 1 / -1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; min-width: 0; }
+  .source-test-toolbar > .field { margin: 0; min-width: 0; }
+  .source-test-toolbar select { max-width: 38rem; }
+  .source-test-toolbar [data-diagnostic-overview] { flex-basis: 100%; min-width: 0; }
+  .source-test-toolbar [data-diagnostic-overview]:empty { display: none; }
+  .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) > .source-editor-pane,
+  .source-results-pane {
+    height: calc(100vh - 19rem);
+    height: calc(100dvh - 19rem);
+    min-height: 24rem;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+  }
+  .source-editor-pane { grid-column: 1; grid-row: 2; }
+  .source-results-pane { grid-column: 2; grid-row: 2; }
+  .source-editor-footer { grid-column: 1 / -1; grid-row: 3; }
+  .source-editor-code-field { margin: 0; }
+  .source-editor-code-field .source-algorithm-toolbar, .source-results-pane .source-algorithm-toolbar { min-height: 2rem; margin-bottom: .4rem; }
+  .source-inline-diagnostic [data-diagnostic-result] {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow: auto;
+    box-sizing: border-box;
+    border: 1px solid var(--operator-line);
+    border-radius: .5rem;
+    padding: .5rem;
+    background: var(--operator-page);
+  }
+  .source-inline-diagnostic [data-diagnostic-result]:empty { display: block; }
+}

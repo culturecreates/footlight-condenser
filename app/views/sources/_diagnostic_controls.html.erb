@@ -4,6 +4,7 @@
 <% selected ||= scope.where(id: source.statements.select(:webpage_id)).order(updated_at: :desc, id: :desc).first || samples.first %>
 <% samples.unshift(selected) if selected && samples.none? { |page| page.id == selected.id } %>
 <section class="source-inline-diagnostic statement-workspace--trace" data-inline-source-test="<%= source_cached_test_path(source) %>" hidden>
+  <div class="source-test-toolbar">
   <div class="operator-form__panel-heading">
     <h2>Test extraction <%= render "source_tests/info", hint: "Current editor DSL; saved Source configuration. No Source save or Statement refresh. Fresh acquisition uses pacing; pinned inputs expire after 30 minutes." %></h2>
   </div>
@@ -20,5 +21,10 @@
   </div>
   <% if samples.empty? %><p>No compatible sample webpages.</p><% end %>
   <p role="status" data-diagnostic-status></p>
-  <div data-diagnostic-result role="region" aria-label="Execution trace" tabindex="0"></div>
+    <div data-diagnostic-overview></div>
+  </div>
+  <div class="source-results-pane">
+    <div class="source-algorithm-toolbar"><h2>Results</h2></div>
+    <div data-diagnostic-result role="region" aria-label="Execution trace" tabindex="0"></div>
+  </div>
 </section>

@@ -18,13 +18,10 @@
   <section class="cache-detail-card source-algorithm-card operator-workspace"
            data-dsl-editor data-dsl-editor-kinds="<%= dsl_highlight_kinds.to_json %>">
     <div class="source-editor-pane">
-    <div class="operator-form__panel-heading">
-      <h2>Extraction algorithm</h2>
-    </div>
-
     <div class="field source-editor-code-field">
       <div class="source-algorithm-toolbar">
-        <%= form.label :algorithm_value, "Raw extraction DSL" %>
+        <h2>Extraction algorithm</h2>
+        <%= form.label :algorithm_value, "Raw extraction DSL", class: "source-dsl-label" %>
         <button type="button" class="operator-editor__button operator-editor__button--small" data-dsl-tokenize hidden>Tokenize</button>
       </div>
       <div class="source-dsl-editor-shell">
@@ -36,6 +33,8 @@
       </div>
     </div>
 
+    </div>
+    <div class="source-editor-footer">
     <div class="field">
       <%= label_tag :dsl_library_choice, "Library instruction" %>
       <%= select_tag :dsl_library_choice, options_for_select(DslLibraryEntry.order(:name).pluck(:name).map { |name| ["$$#{name}$$", "$$#{name}$$"] }), include_blank: "Choose an instruction" %>

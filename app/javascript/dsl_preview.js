@@ -148,7 +148,8 @@ export function setupResultAlignment(workspace, editor, output, result) {
       const y = last.top + last.height / 2;
       // The final result has its own linked block. Other blocks target the
       // actual output disclosure, not the duplicated instruction heading.
-      const target = group.querySelector(":scope > .cached-test-state > summary") ||
+      const target = group.querySelector(".cached-test-visible-value pre") ||
+        group.querySelector(":scope > .cached-test-state > summary") ||
         group.querySelector(".cached-test-linked-line") || group;
       const targetBox = target.getBoundingClientRect();
       const targetY = targetBox.top + Math.min(targetBox.height / 2, 10);
@@ -163,17 +164,11 @@ export function setupResultAlignment(workspace, editor, output, result) {
     }
     // Render in the gutter, never over the editor text. Clip both endpoints
     // to their actual viewports; scrolling does not imply a new association.
-    const finalSlots = new Set(groups.filter(g => g.id === "cached-test-final-result").map(g => g.dataset.resultSlot));
-    const visible = anchors.filter(anchor => {
-      const group = anchor.target.closest("[data-result-slot]");
-      return !finalSlots.has(anchor.slot) || group?.id === "cached-test-final-result" ||
-        Boolean(group?.querySelector(":scope > .cached-test-state"));
-    });
     const x1 = editorBox.right - workspaceBox.left;
     const x2 = resultBox.left - workspaceBox.left;
     if (x2 <= x1) return;
     svg.setAttribute("viewBox", "0 0 " + workspace.clientWidth + " " + workspace.clientHeight);
-    for (const { source, target, y } of visible) {
+    for (const { source, target, y } of anchors) {
       const box = target.getBoundingClientRect();
       const targetY = box.top + Math.min(box.height / 2, 10);
       if (y < editorBox.top || y > editorBox.bottom || targetY < resultBox.top || targetY > resultBox.bottom) continue;
@@ -271,6 +266,7 @@ export function setupInlineSourceTest(workspace, editor, settle, request = fetch
   const sample = panel.querySelector("[data-diagnostic-sample]");
   const status = panel.querySelector("[data-diagnostic-status]");
   const result = panel.querySelector("[data-diagnostic-result]");
+  const overview = panel.querySelector("[data-diagnostic-overview]");
   const buttons = [...panel.querySelectorAll("[data-diagnostic-mode]")];
   const snapshots = new Map();
   let busy = false;
@@ -311,6 +307,7 @@ export function setupInlineSourceTest(workspace, editor, settle, request = fetch
     lastRun = null;
     links?.setEnabled(false);
     result.replaceChildren();
+    overview?.replaceChildren();
     result.setAttribute("aria-busy", "true");
     status.textContent = mode === "fresh" ? "Fetching and testing current DSL…" : "Testing current DSL…";
     refreshButtons();
@@ -325,6 +322,8 @@ export function setupInlineSourceTest(workspace, editor, settle, request = fetch
       const receipt = html.querySelector("[data-source-test-response]");
       if (!receipt) throw new Error("Unexpected diagnostic response");
       snapshots.set(selected, { cached: receipt.dataset.cachedToken, fresh: receipt.dataset.freshToken });
+      const summary = receipt.querySelector?.(".cached-test-overview");
+      if (overview && summary) overview.replaceChildren(summary);
       result.replaceChildren(receipt);
       result.scrollTop = 0;
       lastRun = { draft, sample: selected, linked: response.ok, message: response.ok ? "" : "Test unavailable; see details below." };

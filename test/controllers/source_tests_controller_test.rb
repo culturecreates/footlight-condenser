@@ -137,9 +137,10 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     capture = SourceTests::CachedRun::ReceiptTracer.method(:capture)
     empty = capture.call([])
     value = capture.call(["Title"])
+    partial = capture.call(["x" * 800])
     steps = [
-      { "step" => 1, "source_slot" => 2, "type" => "xpath", "code" => "//h1", "input" => empty, "output" => value },
-      { "step" => 2, "source_slot" => 2, "type" => "ruby", "code" => "$array", "input" => value, "output" => value }
+      { "step" => 1, "source_slot" => 2, "type" => "xpath", "code" => "//h1", "input" => empty, "output" => partial },
+      { "step" => 2, "source_slot" => 2, "type" => "ruby", "code" => "$array", "input" => partial, "output" => value }
     ]
     SourceTests::CachedRun.expects(:call).returns(
       { "outcome" => "completed", "result" => value, "steps" => steps, "planned_steps" => 2,
@@ -149,8 +150,12 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".cached-test-step-group[data-result-slot='2']", 2
     assert_select "button[data-jump-slot='2'][type=button]", 2
-    assert_select "#cached-test-final-result[data-result-slot='2']", 1
+    assert_select ".cached-test-step-group[data-result-slot='2'] #cached-test-final-result", 1
     assert_select ".cached-test-code:not([open])", 2
+    assert_select ".cached-test-step-group .cached-test-visible-value pre", 2
+    assert_select ".cached-test-visible-value .cached-test-secondary", text: /Partial preview/, count: 1
+    assert_select "#cached-test-final-result .cached-test-visible-value pre", text: '["Title"]'
+    assert_select ".cached-test-start", 0
   end
 
   test "long intermediate values and multiline instructions collapse but errors stay open" do
@@ -170,7 +175,7 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".cached-test-instruction[data-step='1'] details.cached-test-code:not([open])", 1
     assert_select ".cached-test-instruction[data-step='2'] details.cached-test-code[open]", 1
-    assert_select ".cached-test-state:not([open]) summary", text: "After step 1", count: 1
+    assert_select ".cached-test-state[open] summary", text: "After step 1", count: 1
     assert_select ".cached-test-instruction[data-step='2'] .cached-test-state[open] summary", text: "Error", count: 1
     assert_select "#cached-test-final-result .cached-test-state[open]", 1
   end

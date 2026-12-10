@@ -18,17 +18,18 @@ test("inline runs submit only current DSL and sample, keep snapshots per sample,
   const editor = Object.assign(element(), { value: "xpath=//h1", ownerDocument: {
     querySelector: () => ({ content: "csrf-token" })
   } });
-  const result = element(), status = element();
+  const result = element(), status = element(), overview = element();
+  const receiptOverview = element();
   const buttons = ["cached", "fresh", "repeat_cached", "repeat_fresh"].map(diagnosticMode => element({ diagnosticMode }));
   const panel = Object.assign(element({ inlineSourceTest: "/sources/1/cached_test" }), {
-    querySelector: selector => ({ "[data-diagnostic-sample]": sample, "[data-diagnostic-status]": status, "[data-diagnostic-result]": result })[selector],
+    querySelector: selector => ({ "[data-diagnostic-sample]": sample, "[data-diagnostic-status]": status, "[data-diagnostic-result]": result, "[data-diagnostic-overview]": overview })[selector],
     querySelectorAll: () => buttons
   });
   const workspace = { querySelector: () => panel };
   const requests = [];
   const oldParser = globalThis.DOMParser;
   globalThis.DOMParser = class {
-    parseFromString(body) { return { querySelector: () => ({ dataset: JSON.parse(body) }) }; }
+    parseFromString(body) { return { querySelector: () => ({ dataset: JSON.parse(body), querySelector: selector => selector === ".cached-test-overview" ? receiptOverview : null }) }; }
   };
   let settled = 0;
   const linkStates = [];
@@ -71,6 +72,7 @@ test("inline runs submit only current DSL and sample, keep snapshots per sample,
     assert.equal(editor.value, "xpath=//h2");
     assert.equal(settled, 4);
     assert.equal(result.children.length, 1);
+    assert.deepEqual(overview.children, [receiptOverview]);
   } finally {
     if (oldParser === undefined) delete globalThis.DOMParser;
     else globalThis.DOMParser = oldParser;

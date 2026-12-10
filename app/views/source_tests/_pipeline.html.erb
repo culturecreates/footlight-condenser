@@ -1,15 +1,18 @@
 <% steps = receipt.fetch("steps") %>
 <% previous_output = nil %>
-<% final_slot = nil %>
+<% final_rendered = false %>
 <% steps.each_with_index do |step, index| %>
   <% if step["input"] && !source_test_same_value?(previous_output, step["input"]) %>
     <% if index.zero? && step["input"]["complete"] && step["input"]["value"] == [] %>
-      <div class="cached-test-start">Start <code>[]</code></div>
+      <% unless local_assigns[:linked] %><div class="cached-test-start">Start <code>[]</code></div><% end %>
     <% else %>
       <%= render "source_tests/state", state: step["input"], label: (index.zero? ? "Initial accumulator" : "Input to step #{step.fetch("step")} (differs or not verifiable)") %>
     <% end %>
   <% end %>
   <% linked_slot = local_assigns[:linked] && step["source_slot"].is_a?(Integer) ? step["source_slot"] : nil %>
+  <% previous_output = step["output"] %>
+  <% final_step = index == steps.size - 1 && !step["error"] &&
+    source_test_same_value?(previous_output, receipt.fetch("result")) %>
   <div class="cached-test-step-group"<% if linked_slot %> data-result-slot="<%= linked_slot %>"<% end %>>
   <div class="cached-test-instruction" data-step="<%= step.fetch("step") %>">
     <% instruction = step.fetch("type") == "%%RL-URL%%" ? "%%RL-URL%%" : "#{step.fetch("type")}=#{step.fetch("code")}" %>
@@ -19,8 +22,9 @@
       <div class="cached-test-linked-line">
         <button type="button" class="cached-test-jump" data-jump-slot="<%= linked_slot %>" title="Select source instruction" aria-label="Select source instruction <%= linked_slot + 1 %>"><%= step.fetch("step") %> ↔</button>
         <% if library_hint %><%= render "source_tests/info", hint: library_hint, glyph: "*" %><% end %>
+        <% if final_step %><strong>Final result</strong><% elsif step["error"] %><strong>Error</strong><% end %>
         <details class="cached-test-code" <%= "open" if step["error"] %>>
-          <summary><%= step.fetch("type") %><%= " · error" if step["error"] %></summary>
+          <summary title="<%= instruction %>">Code<%= " · #{step.fetch("type")}" if library_hint %></summary>
           <pre class="dsl-highlight"><%= highlighted_dsl(instruction) %></pre>
         </details>
       </div>
@@ -38,15 +42,18 @@
       <% end %>
     <% end %>
   </div>
-  <% previous_output = step["output"] %>
-  <% final_step = index == steps.size - 1 && !step["error"] &&
-    source_test_same_value?(previous_output, receipt.fetch("result")) %>
-  <% if previous_output && !final_step %>
-    <%= render "source_tests/state", state: previous_output, label: "After step #{step.fetch("step")}" %>
+  <% if linked_slot && final_step %>
+    <div id="cached-test-final-result">
+      <%= render "source_tests/state", state: receipt.fetch("result"), label: "Final extraction result", inline_value: true %>
+    </div>
+    <% final_rendered = true %>
+  <% elsif previous_output && !final_step %>
+    <%= render "source_tests/state", state: previous_output, label: "After step #{step.fetch("step")}", inline_value: !linked_slot.nil?, force_open: local_assigns[:linked] %>
   <% end %>
-  <% final_slot = linked_slot if final_step %>
   </div>
 <% end %>
-<div id="<%= local_assigns[:dependency] ? "cached-test-dependency-result" : "cached-test-final-result" %>"<% if final_slot %> data-result-slot="<%= final_slot %>"<% end %>>
-  <%= render "source_tests/state", state: receipt.fetch("result"), label: (local_assigns[:dependency] ? "URL dependency result" : "Final extraction result"), force_open: true %>
-</div>
+<% unless final_rendered %>
+  <div id="<%= local_assigns[:dependency] ? "cached-test-dependency-result" : "cached-test-final-result" %>">
+    <%= render "source_tests/state", state: receipt.fetch("result"), label: (local_assigns[:dependency] ? "URL dependency result" : "Final extraction result"), force_open: true %>
+  </div>
+<% end %>
