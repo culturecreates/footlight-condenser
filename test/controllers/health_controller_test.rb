@@ -154,6 +154,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
       assert_select "#health-discovery-comparison"
     end
     assert diagnostic_sql.any?, "Expected Journal diagnostic receipt projection"
+    assert diagnostic_sql.any? { |sql| sql.match?(/\ASELECT\s+COUNT\([^)]*\bid\b[^)]*\)/i) },
+      "Expected an explicit scalar diagnostic receipt count"
     diagnostic_sql.each do |sql|
       projection = sql.split(/\bFROM\b/i, 2).first
       refute_match(/\*|\b(?:result|options)\b/i, projection, "Journal must not load full diagnostic records or payloads")

@@ -58,8 +58,9 @@ module Health
       scope = scope.where("#{clock} <= ?", @window[:through]) if @window&.dig(:through)
       scope = scope.where("#{clock} >= ?", @filters.from_time) if @filters.from_time
       scope = scope.where("#{clock} < ?", @filters.until_time) if @filters.until_time
-      # Count after scope and filter selection, but before cursor or limit.
-      @matching_counts[category] = scope.count
+      # Count non-null receipt primary keys before cursor or limit. Keep
+      # the scalar projection explicit, including for diagnostic payload tables.
+      @matching_counts[category] = scope.count(:id)
       status_sort = @filters.sort == "status" && !fixed_state
       status_expr = "(#{state_column}) COLLATE \"C\""
       if (cursor = @filters.cursor)

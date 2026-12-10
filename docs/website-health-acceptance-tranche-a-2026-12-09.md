@@ -265,3 +265,12 @@ Message links retained; body text not returned. New focused tests pending.
 Future reversible export quarantine and QA-copy containment experiments:
 [#68](https://github.com/culturecreates/footlight-condenser/issues/68).
 No export mutation or automated remediation in this PR.
+
+Operator run at `79cb1980`: 181 runs, 1137 assertions, one failure, zero
+errors/skips, 12.253316s. Line 50.09% (6423/12823), branch 28.22%
+(2114/7492). The SQL projection guard rejected the new COUNT(*) aggregate,
+which does not load diagnostic payloads. Use COUNT(id) on the existing
+filtered receipt scope (id is a non-null primary key), retain the original
+guard, and explicitly assert that a scalar diagnostic count occurs.
+No change to receipt population, pagination or payload selection.
+The corrected suite must be rerun.
