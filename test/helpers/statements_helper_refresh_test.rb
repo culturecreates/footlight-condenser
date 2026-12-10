@@ -240,14 +240,21 @@ class StatementsHelperRefreshTest < ActionView::TestCase
   test "publisher absence assertion authorizes an empty required field check but never destroys a value" do
     stat = empty_optional_fixture(label: "Location", status: "missing")
     self.stubs(:trace_enabled_for_request?).returns(false)
-    run_declared_absence = lambda do |fingerprint:, source_id: stat.source_id, outcome: "declared_absent"|
-      self.expects(:run_dsl).with do |kwargs|
-        evidence = kwargs.fetch(:scrape_options).fetch(:page_fetch).observation
+    # A Mocha matcher may be evaluated for earlier expectations as well.
+    # Use one expectation with per-invocation evidence, not competing side-effecting matchers.
+    assertion = nil
+    last_observation = nil
+    self.expects(:run_dsl).times(5).with do |kwargs|
+      evidence = kwargs.fetch(:scrape_options).fetch(:page_fetch).observation
+      unless evidence.equal?(last_observation)
         evidence.observe({ result: "ok", http_status: 200, fingerprint: "fixture-document" }, primary: true)
-        evidence.record_assertion(instruction: "absent_if_xpath", step: 2, outcome: outcome, code: "//p",
-          source_id: source_id, document_fingerprint: fingerprint)
-        true
-      end.returns([])
+        evidence.record_assertion(instruction: "absent_if_xpath", step: 2, code: "//p", **assertion)
+        last_observation = evidence
+      end
+      true
+    end.returns([])
+    run_declared_absence = lambda do |fingerprint:, source_id: stat.source_id, outcome: "declared_absent"|
+      assertion = { outcome: outcome, source_id: source_id, document_fingerprint: fingerprint }
       refresh_statement_helper(stat)
     end
     before = stat.cache_changed

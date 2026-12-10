@@ -572,11 +572,15 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     other_statement = statements(:two)
     @statement.source.update!(algorithm_value: "manual=Traceable value")
 
-    patch refresh_statement_path(@statement), headers: { "Cookie" => "dsl_trace=true; trace_visibility=always" }
+    cookies[:dsl_trace] = "true"
+    cookies[:trace_visibility] = "always"
+    patch refresh_statement_path(@statement)
     assert_redirected_to statement_url(@statement)
     assert_equal @statement.id, session[:dsl_trace].with_indifferent_access[:statement_id]
 
-    get statement_url(other_statement), headers: { "Cookie" => "trace_visibility=always; trace_view_mode=3" }
+    # Keep the integration session cookie when changing display preferences.
+    cookies[:trace_view_mode] = "3"
+    get statement_url(other_statement)
 
     assert_response :success
     assert_equal [], assigns(:trace)
