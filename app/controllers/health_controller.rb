@@ -2,6 +2,15 @@ class HealthController < ApplicationController
   before_action :set_scope
 
   def show
+    if params.key?(:population)
+      return head :bad_request unless request.format.html?
+
+      filters = Health::AffectedPopulation::FILTER_KEYS.index_with { |key| params[key] }
+      return head :bad_request unless Health::AffectedPopulation.valid_filters?(filters)
+
+      @population = Health::AffectedPopulation.call(website: @health_website, webpage: @health_webpage, filters: filters)
+      return render :population
+    end
     @health_tab = !@health_webpage && %w[artsdata journal].include?(params[:tab]) ? params[:tab] : "condenser"
     # The HTML Journal needs only retained receipts and current schedule
     # settings. Keep full assessment/diagnostic JSON compatibility.

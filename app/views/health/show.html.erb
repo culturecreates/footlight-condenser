@@ -33,8 +33,8 @@
   <% end %>
   <% if @health_webpage %>
     <%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
-    <% if @assessment[:date_evidence_findings] %><%= render "health/date_evidence_findings", report: @assessment[:date_evidence_findings] %><% end %>
-    <% if @assessment[:statement_findings] %><%= render "health/statement_findings", findings: @assessment[:statement_findings] %><% end %>
+    <% if @assessment[:date_evidence_findings] %><%= render "health/date_evidence_findings", report: @assessment[:date_evidence_findings], website: @health_website, webpage: @health_webpage %><% end %>
+    <% if @assessment[:statement_findings] %><%= render "health/statement_findings", findings: @assessment[:statement_findings], website: @health_website, webpage: @health_webpage %><% end %>
   <% else %>
     <details class="health-existing-assessment">
       <summary>Existing five-dimensional assessment and diagnostic controls</summary>

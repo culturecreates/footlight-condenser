@@ -46,7 +46,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
 
   test "detail Health page has no self-navigation or duplicated Statement drill-down" do
     @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
-    statements = statements_path(seedurl: @site.seedurl)
+    statements = website_health_path(@site, population: "current_requirements")
 
     get website_health_path(@site)
     assert_response :success
@@ -72,7 +72,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
 
   test "operational Statement drill-down remains on the website overview only" do
     @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
-    statements = statements_path(seedurl: @site.seedurl)
+    statements = website_health_path(@site, population: "current_requirements")
 
     get website_path(@site)
     assert_response :success
@@ -353,7 +353,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
     report = Health::Assessment.call(website: @site)
     assert_equal "Inspect affected Event Statements", report.dig(:next_diagnostic, :label)
-    assert_equal Rails.application.routes.url_helpers.statements_path(seedurl: @site.seedurl), report.dig(:next_diagnostic, :path)
+    assert_equal website_health_path(@site, population: "current_requirements"), report.dig(:next_diagnostic, :path)
   end
 
   test "a missing ResourceList is orange even when scheduling is disabled or absent" do
@@ -527,6 +527,51 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
       assert_select "#health-artsdata-report [data-export-stage='import'].health-traffic--good"
       assert_select "#health-artsdata-report", text: /predates the verified configured ResourceList capture/
     end
+  end
+
+  test "affected identity population is exact scoped and read only" do
+    missing = health_event(2, location: false)
+    sibling = health_event(3, language: "en", rdf_uri: missing.rdf_uri, location: false)
+    undated = health_event(4, dates: false)
+    undated.update_columns(archive_date: 1.day.ago)
+    health_event(5, dates: false, pending: true)
+    assert_no_difference ["Webpage.count", "Statement.count", "HealthDiagnosticRun.count", "Message.count"] do
+      assert_no_enqueued_jobs do
+        get website_health_path(@site, population: "current_requirements", population_field: "Location")
+        assert_response :success
+        assert_select "[data-population-count]", text: "1 Event identities"
+        assert_select "[data-population-identity]", count: 1
+        assert_select "[data-population-identity] a[href='#{webpage_path(missing)}']", count: 1
+        assert_select "[data-population-identity] a[href='#{webpage_path(sibling)}']", count: 1
+        assert_select "[data-population-identity] a[href='#{webpage_path(@page)}']", count: 0
+        get website_health_path(@site, population: "unresolved_date_gaps")
+        assert_response :success
+        assert_select "[data-population-count]", text: "1 Event identities"
+        assert_select "[data-population-identity] a[href='#{webpage_path(undated)}']", count: 1
+        get webpage_health_path(@page, population: "current_requirements")
+        assert_response :success
+        assert_select "[data-population-count]", text: "0 Event identities"
+      end
+    end
+  end
+
+  test "affected Statement list uses canonical scope and rejects unsupported filters" do
+    title = @page.statements.find_by!(source: @sources.fetch(@title_property))
+    dates = @page.statements.find_by!(source: @sources.fetch(@date_property))
+    title.update_columns(status: "problem", cache_refreshed: 3.days.ago)
+    dates.update_columns(status: "problem", manual: true, cache_refreshed: 3.days.ago)
+    get website_health_path(@site, population: "problem_status", population_source_id: title.source_id)
+    assert_response :success
+    assert_select "[data-population-count]", text: "1 Statements"
+    assert_select "[data-population-statement='#{title.id}']", count: 1
+    assert_select "[data-population-statement='#{dates.id}']", count: 0
+    get website_health_path(@site, population: "source_update")
+    assert_response :success
+    assert_select "[data-population-count]", text: "1 Statements"
+    get website_health_path(@site, population: "current_requirements", population_source_id: title.source_id)
+    assert_response :bad_request
+    get website_health_path(@site, population: "unknown")
+    assert_response :bad_request
   end
 
   test "Date gaps are visible before the Event funnel even on an inactive Website" do

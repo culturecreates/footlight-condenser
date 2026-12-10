@@ -147,3 +147,19 @@ Current Date deficiencies remain in the existing required-field findings;
 pending identities and confirmed history remain separate. Partial sample is
 explicit; no changes to classification, exclusion, publication or persistence.
 New focused tests pending.
+
+## Exact affected populations
+
+Operator focused suite at `5eb64d9f`: 161 runs, 933 assertions, zero failures,
+errors or skips, 10.226950s. Line 48.26% (5956/12342), branch 25.37% (1791/7059).
+
+The first affected-population slice uses a read-only HTML Health drill-down
+with allowlisted filters and 50 rows/page, recomputing canonical Evidence on
+each visit. Identity rows retain all inspected language representations;
+Statement rows use the shared Source-update/problem predicates. Includes
+current missing requirements (optional field), Date reason populations and
+unresolved-only gaps, current archive-horizon disagreements, Source-update
+and problem status (optional Source). No full assessment or diagnostic payload
+load, no new persistence. Counts are exact within the inspected scope, not a
+frozen snapshot across visits; partial scope explicitly labeled. Failed-attempt
+and discovery URL populations remain separate follow-up work. New tests pending.

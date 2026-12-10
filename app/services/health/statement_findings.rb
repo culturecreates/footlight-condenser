@@ -25,12 +25,20 @@ module Health
       end
     end
 
+    def affected_rows(kind)
+      case kind.to_s
+      when "source_update"
+        @rows.select { |row| StatementCurrency.predates_source_update?(row) }
+      when "problem_status"
+        @rows.select { |row| row[6] == true && row[7] == "problem" }
+      else
+        raise ArgumentError, "Unknown Statement finding"
+      end
+    end
+
     def call
-      updated = @rows.select { |row| StatementCurrency.predates_source_update?(row) }
-      # Preserve the existing operational problem predicate (Source default on).
-      problems = @rows.select { |row| row[6] == true && row[7] == "problem" }
       { basis: "saved_statement_status_and_source_timestamps", complete_scope: @evidence.complete_sample?,
-        source_update: describe(updated), problem_status: describe(problems) }
+        source_update: describe(affected_rows("source_update")), problem_status: describe(affected_rows("problem_status")) }
     end
 
     private

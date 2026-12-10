@@ -63,6 +63,14 @@ module Health
       end
     end
 
+    def current_resolved
+      @current_resolved ||= current.reject { |key, _members| pending.key?(key) }
+    end
+
+    def current_requirements
+      @current_requirements ||= current_resolved.transform_values { |members| issues_for(members) }
+    end
+
     def complete_sample? = pages.size == total_pages
     def qa? = website.test_copy_of_website_id.present?
     def schedule_observation

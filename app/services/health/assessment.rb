@@ -141,12 +141,12 @@ module Health
       # A website-wide required-property failure can prevent any current Event
       # from being publishable. Location OR VirtualLocation satisfies location.
       if current_resolved.any?
-        requirements = current_resolved.transform_values { |members| @evidence.issues_for(members) }
+        requirements = @evidence.current_requirements
         %w[Title Dates Location].each do |label|
           next unless requirements.values.all? { |missing| missing.any? { |item| item[:field] == label } }
           issues << operational_issue("all_current_events_missing_#{label.downcase}", 3, "danger",
             "All #{requirements.size} current Events lack usable #{label == 'Location' ? 'Location or VirtualLocation' : label} data; this blocks the publication requirement.",
-            routes.statements_path(seedurl: site.seedurl))
+            population_path("current_requirements"))
         end
       end
 
@@ -165,7 +165,7 @@ module Health
         if affected.positive? && affected < current_resolved.size
           issues << operational_issue("individual_event_requirements", 5, "caution",
             "#{affected}/#{current_resolved.size} current Events lack usable publication requirements.",
-            routes.webpages_path(seedurl: site.seedurl))
+            population_path("current_requirements"))
         end
       end
 
@@ -176,7 +176,7 @@ module Health
       if date_gaps.positive?
         issues << operational_issue("unresolved_date_evidence", 6, "caution",
           "#{date_gaps} unresolved-only Event identities lack usable or unambiguous Date evidence; current status is not established.",
-          routes.website_health_path(site, anchor: "health-date-evidence"))
+          population_path("unresolved_date_gaps"))
       end
 
       # Optional missing values and manually protected overrides are not
@@ -185,7 +185,7 @@ module Health
       if problems[:statements].positive?
         issues << operational_issue("selected_extraction_problems", 6, "caution",
           "#{problems[:statements]} selected non-manual Statements have extraction problems across #{problems[:sources]} Sources; #{problems[:current_event_identities]} current Event identities affected.",
-          routes.website_health_path(site, anchor: "health-statement-problems"))
+          population_path("problem_status"))
       end
 
       issues.sort_by { |issue| [issue[:priority], issue[:code]] }
@@ -319,7 +319,12 @@ module Health
     end
 
     def current_pending = @evidence.pending.slice(*@evidence.current.keys)
-    def current_resolved = @evidence.current.reject { |key, _members| @evidence.pending.key?(key) }
+    def current_resolved = @evidence.current_resolved
+
+    def population_path(population, **options)
+      options = options.merge(population: population)
+      @evidence.webpage ? routes.webpage_health_path(@evidence.webpage, **options) : routes.website_health_path(site, **options)
+    end
     def page_links(members)
       members.first(10).map { |page| { label: "Webpage ##{page.id}", path: routes.webpage_path(page) } }
     end
@@ -372,12 +377,14 @@ module Health
     end
 
     def correctness
-      requirements = current_resolved.transform_values { |members| @evidence.issues_for(members) }
+      requirements = @evidence.current_requirements
       { "Dates" => 4, "Title" => 3, "Location" => 3 }.each do |field, impact|
         affected = requirements.select { |_key, issues| issues.any? { |issue| issue[:field] == field } }
         next if affected.empty?
         add("missing_usable_#{field.downcase}", "correctness", "Current Events lack a usable #{field == 'Location' ? 'Location or VirtualLocation' : field} publication requirement.",
-          impact: impact, affected: affected.size, denominator: requirements.size, links: page_links(affected.keys.flat_map { |key| current_resolved[key] }))
+          impact: impact, affected: affected.size, denominator: requirements.size,
+          links: [{ label: "Inspect all affected Event identities", path: population_path("current_requirements", population_field: field) }] +
+            page_links(affected.keys.flat_map { |key| current_resolved[key] }))
       end
       @evidence.lifecycle_conflicts.each_value do |members|
         add("past_future_conflict_#{members.first.id}", "correctness", "Positive past-event evidence conflicts with future performance Dates; this Event remains current.",
@@ -515,7 +522,7 @@ module Health
           reason: "Review recorded pairing or identity findings before optional checks." }
       elsif @findings.any? { |item| item[:dimension] == "correctness" } ||
           current_resolved.any? { |_key, members| @evidence.issues_for(members).any? }
-        { label: "Inspect affected Event Statements", path: routes.statements_path(seedurl: site.seedurl),
+        { label: "Inspect affected Event Statements", path: population_path("current_requirements"),
           reason: "Some current Events lack usable publication requirements; inspect their selected Statements." }
       elsif (issue = operational_issues.first)
         { label: "Inspect operational issue", path: issue[:path], reason: issue[:summary] }

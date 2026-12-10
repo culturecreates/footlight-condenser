@@ -4,14 +4,14 @@
   <% next if group[:statements].zero? %>
   <details class="health-evidence-details" id="health-statement-<%= kind == "problem_status" ? "problems" : "source-updates" %>" data-health-statement-group="<%= kind %>">
     <summary><%= label %>: <%= group[:statements] %> · <%= group[:sources] %> Sources · <%= group[:current_event_identities] %> current Event identities<% unless findings[:complete_scope] %> (partial scope)<% end %></summary>
-    <p><%= explanation %> <%= group[:webpages] %> affected webpages; <%= group[:unresolved_only_event_identities] %> unresolved-only Event identities. Current and unresolved-only counts exclude pending identities and need not exhaust the affected population.</p>
+    <p><%= link_to "Inspect all #{group[:statements]} affected Statements", health_path_for(website, webpage, population: kind) %> · <%= explanation %> <%= group[:webpages] %> affected webpages; <%= group[:unresolved_only_event_identities] %> unresolved-only Event identities. Current and unresolved-only counts exclude pending identities and need not exhaust the affected population.</p>
     <table class="health-dimensions">
       <thead><tr><th>Source / Property</th><th>Statements</th><th>Webpages</th><th>Current Events</th><th>Unresolved only</th><th>Statement examples</th></tr></thead>
       <tbody>
         <% group[:source_examples].each do |source| %>
           <tr>
             <td><%= link_to "#{source[:property].presence || 'Source'} ##{source[:source_id]}#{' · ' + source[:source_language] if source[:source_language].present?}", source_path(source[:source_id]) %></td>
-            <td><%= source[:statements] %></td><td><%= source[:webpages] %></td>
+            <td><%= link_to source[:statements], health_path_for(website, webpage, population: kind, population_source_id: source[:source_id]) %></td><td><%= source[:webpages] %></td>
             <td><%= source[:current_event_identities] %></td><td><%= source[:unresolved_only_event_identities] %></td>
             <td><%= safe_join(source[:statement_examples].map { |example| link_to "##{example[:statement_id]}", statement_path(example[:statement_id]) }, ", ") %><% if source[:statements] > source[:statement_examples].size %> …<% end %></td>
           </tr>

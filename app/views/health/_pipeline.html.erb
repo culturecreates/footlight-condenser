@@ -48,7 +48,7 @@
       </p>
     <% end %>
     <% if assessment[:date_evidence_findings] %>
-      <%= render "health/date_evidence_findings", report: assessment[:date_evidence_findings] %>
+      <%= render "health/date_evidence_findings", report: assessment[:date_evidence_findings], website: website, webpage: nil %>
     <% end %>
     <p class="health-pipeline-note">Saved public Event webpages are grouped into RDF identities and classified by saved Date and discovery evidence.
       Archive-date horizon and extraction recency are independent observations: neither removes an Event from identity reconciliation.
@@ -89,7 +89,7 @@
             <div class="health-funnel-branches">
               <% if stage[:side][:count].to_i.positive? %>
                 <div class="health-funnel-offshoot health-funnel-offshoot--<%= stage[:side][:kind] %>">
-                  <strong><%= stage[:side][:count] %></strong><span><%= stage[:side][:label] %></span>
+                  <strong><%= link_to stage[:side][:count], website_health_path(website, population: "current_requirements") %></strong><span><%= stage[:side][:label] %></span>
                 </div>
               <% end %>
               <% if stage[:key] == "saved" %>
@@ -121,8 +121,8 @@
                   <% end %>
                 <% end %>
                 <% if pipeline[:current_with_archived_pages].to_i.positive? %>
-                  <small class="health-funnel-note" data-event-archive-disagreement><%= pipeline[:current_with_archived_pages] %> current Event identities have at least one webpage outside the archive-date horizon
-                    (<%= pipeline[:current_only_archived_pages] %> represented exclusively by such webpages). Review archive dates separately; do not silently discard these Events.</small>
+                  <small class="health-funnel-note" data-event-archive-disagreement><%= link_to "#{pipeline[:current_with_archived_pages]} current Event identities", website_health_path(website, population: "current_outside_horizon") %> have at least one webpage outside the archive-date horizon
+                    (<%= link_to pipeline[:current_only_archived_pages], website_health_path(website, population: "current_exclusively_outside_horizon") %> represented exclusively by such webpages). Review archive dates separately; do not silently discard these Events.</small>
                 <% end %>
               <% end %>
             </div>
@@ -234,7 +234,7 @@
     </div>
   <% end %>
   <% if selected == "event" && assessment[:statement_findings] %>
-    <%= render "health/statement_findings", findings: assessment[:statement_findings] %>
+    <%= render "health/statement_findings", findings: assessment[:statement_findings], website: website, webpage: nil %>
   <% end %>
   <p class="health-pipeline-note">Artsdata import is assessed separately. <%= link_to "Open Artsdata validation", website_health_path(website, tab: "artsdata") %>.</p>
 </section>

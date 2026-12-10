@@ -1,0 +1,48 @@
+<h1><%= @population[:label] %> — <%= @health_website.name %></h1>
+<p><%= link_to "Back to Health", health_path_for(@health_website, @health_webpage) %></p>
+<section id="health-affected-population" aria-label="Affected saved evidence population">
+  <p><strong data-population-count><%= @population[:total] %> <%= @population[:unit] %></strong>
+    <% if @population[:filters][:population_field] %> · <%= @population[:filters][:population_field] %><% end %>
+    <% if @population[:filters][:population_source_id] %> · Source #<%= @population[:filters][:population_source_id] %><% end %>
+    · <%= @population[:inspected_webpages] %>/<%= @population[:scope_webpages] %> saved webpages inspected.
+    <% unless @population[:complete_scope] %><strong>Partial scope — not a full-site count.</strong><% end %>
+  </p>
+  <p>Recalculated from saved evidence at <time datetime="<%= @population[:as_of] %>"><%= @population[:as_of] %></time>. Counts can change between page visits. No refresh, repair or publication.</p>
+  <% if @population[:rows].empty? %>
+    <p>No matching records in the inspected scope.</p>
+  <% elsif @population[:unit] == "Statements" %>
+    <table class="health-dimensions">
+      <thead><tr><th>Statement</th><th>Webpage</th><th>Source / Property</th><th>Status</th><th>Extraction recorded</th><th>Source updated</th></tr></thead>
+      <tbody>
+        <% @population[:rows].each do |row| %>
+          <tr data-population-statement="<%= row[:statement_id] %>">
+            <td><%= link_to "##{row[:statement_id]}", statement_path(row[:statement_id]) %></td>
+            <td><%= link_to "##{row[:webpage_id]}", webpage_path(row[:webpage_id]) %></td>
+            <td><%= link_to "#{row[:property].presence || 'Source'} ##{row[:source_id]} #{row[:language]}", source_path(row[:source_id]) %></td>
+            <td><%= row[:status] %></td><td><%= row[:extracted_at] || "Unknown" %></td><td><%= row[:source_updated_at] || "Unknown" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <table class="health-dimensions">
+      <thead><tr><th>Event identity</th><th>Cohort</th><th>Missing current requirements</th><th>Representations</th></tr></thead>
+      <tbody>
+        <% @population[:rows].each do |row| %>
+          <tr data-population-identity>
+            <td><%= row[:identity] %></td><td><%= row[:cohort] %></td>
+            <td><%= row[:cohort] == "Current" ? (row[:missing_fields].presence&.join(", ") || "None") : "Not assessed as current" %></td>
+            <td><%= safe_join(row[:webpages].map { |page| link_to "##{page[:id]} #{page[:language]}#{' (outside horizon)' if page[:outside_horizon]}", webpage_path(page[:id]) }, ", ") %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+  <% if @population[:last_page] > 1 %>
+    <nav aria-label="Affected population pages">
+      <% if @population[:page] > 1 %><%= link_to "Previous", health_path_for(@health_website, @health_webpage, **@population[:filters].merge(population_page: @population[:page] - 1)) %> · <% end %>
+      Page <%= @population[:page] %> of <%= @population[:last_page] %>
+      <% if @population[:page] < @population[:last_page] %> · <%= link_to "Next", health_path_for(@health_website, @health_webpage, **@population[:filters].merge(population_page: @population[:page] + 1)) %><% end %>
+    </nav>
+  <% end %>
+</section>
