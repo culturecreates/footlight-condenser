@@ -17,10 +17,7 @@ module SourceTests
       when "fresh"
         raise Unavailable, "Fresh acquisition is disabled in fetch replay mode" if ENV["REPLAY_FETCH"].present?
         raise Unavailable, "Fresh rendered acquisition is not supported by this diagnostic pilot" if render_js
-        result = Distillator::Pacing::Context.with_website(webpage.website) do
-          Distillator::FetchService.guarded_internal_fetch(url: webpage.url, render_js: false,
-            scrape_options: { json_post: false })
-        end
+        result = Distillator::FetchService.diagnostic_get(url: webpage.url, website: webpage.website)
         code = result[:http_code].to_i
         unless result[:status] == :ok && code.between?(200, 299) && result[:body].is_a?(String)
           raise Unavailable, "Fresh acquisition failed (#{code.positive? ? "HTTP #{code}" : "fetch unavailable"}); no cached fallback used"

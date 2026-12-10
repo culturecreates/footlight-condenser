@@ -22,10 +22,15 @@ class SourceTests::DocumentProviderTest < ActiveSupport::TestCase
   test "cached and fresh snapshots are independent and repeated reads never fetch" do
     Distillator::CachedDocumentResolver.expects(:call).with(website: @page.website, url: @page.url,
       wringer: nil, local_only: true).returns(@document)
-    Distillator::FetchService.expects(:guarded_internal_fetch).with do |**args|
-      args == { url: @page.url, render_js: false, scrape_options: { json_post: false } } &&
+    Distillator::FetchGuard.expects(:check_url).with(@page.url).returns(
+      Distillator::FetchGuard::Result.new(allowed: true))
+    response = { status: :ok, http_code: 200, body: "<h1>New</h1>", final_url: @page.url }
+    Distillator::NativeFetch.expects(:fetch).with do |**args|
+      args[:url] == @page.url && args[:render_js] == false && args[:scrape_options] == { json_post: false } &&
         Distillator::Pacing::Context.website.id == @page.website_id
-    end.returns(status: :ok, http_code: 200, body: "<h1>New</h1>", final_url: @page.url)
+    end.returns(response)
+    Distillator::FetchGuard.expects(:check_response).with(response).returns(
+      Distillator::FetchGuard::Result.new(allowed: true))
     assert_no_difference ["Distillator::FetchCache.count", "Statement.count", "Webpage.count", "Source.count"] do
       cached = SourceTests::DocumentProvider.call(webpage: @page, source: @source)
       old_token = SourceTests::DocumentSnapshots.store(cached, source: @source, webpage: @page)
@@ -47,15 +52,26 @@ class SourceTests::DocumentProviderTest < ActiveSupport::TestCase
 
   test "failed fresh acquisition never falls back to cached evidence" do
     Distillator::CachedDocumentResolver.expects(:call).never
-    Distillator::FetchService.expects(:guarded_internal_fetch).returns(status: :abort, http_code: 503)
+    Distillator::FetchService.expects(:diagnostic_get).with(url: @page.url, website: @page.website).returns(status: :abort, http_code: 503)
     error = assert_raises(SourceTests::DocumentProvider::Unavailable) do
       SourceTests::DocumentProvider.call(webpage: @page, source: @source, mode: "fresh")
     end
     assert_match "HTTP 503", error.message
   end
 
+  test "diagnostic GET refuses blocked URLs without native or legacy acquisition" do
+    Distillator::FetchGuard.expects(:check_url).with(@page.url).returns(
+      Distillator::FetchGuard::Result.new(allowed: false, error: "Blocked fixture", reason: :blocked_url))
+    Distillator::NativeFetch.expects(:fetch).never
+    Distillator::LegacyWringerFetch.expects(:fetch).never
+    Distillator::CachedDocumentResolver.expects(:call).never
+    assert_raises(SourceTests::DocumentProvider::Unavailable) do
+      SourceTests::DocumentProvider.call(webpage: @page, source: @source, mode: "fresh")
+    end
+  end
+
   test "fresh rendered acquisition refuses before accessing network" do
-    Distillator::FetchService.expects(:guarded_internal_fetch).never
+    Distillator::FetchService.expects(:diagnostic_get).never
     assert_raises(SourceTests::DocumentProvider::Unavailable) do
       SourceTests::DocumentProvider.call(webpage: @page, source: @source, mode: "fresh", render_js: true)
     end
