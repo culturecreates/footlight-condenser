@@ -40,6 +40,43 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_equal [1, 1, "partial", false], partial.values_at(:numerator, :denominator, :state, :complete_scope)
   end
 
+  test "Date evidence gaps outside the current denominator remain visible without changing lifecycle or readiness" do
+    missing = health_event(1, dates: false)
+    missing.update_columns(archive_date: 1.day.ago)
+    listed = health_event(2, dates: false)
+    ambiguous = health_event(3)
+    ambiguous.statements.find_by!(source: @sources.fetch(@date_property)).update_columns(cache: "unsupported date")
+    historical = health_event(4, dates: false)
+    confirm_health_history(historical)
+    pending = health_event(5, dates: false, pending: true)
+    health_event(6)
+    health_inventory([listed.url])
+    report = assess
+    dates = report.fetch(:date_evidence_findings)
+    assert_equal [5, 2, 3, 1, 2, 1], dates.values_at(:total_identities, :resolved_identities, :unresolved_identities,
+      :pending_identity_groups, :unresolved_only_date_gaps, :current_date_gaps)
+    gaps = dates.dig(:reasons, "no_usable_saved_dates")
+    assert_equal [2, 1, 1, 1, 1], gaps.values_at(:identities, :current_identities, :unresolved_only_identities,
+      :at_least_one_in_horizon, :exclusively_outside_horizon)
+    assert_equal [listed.id, missing.id], gaps[:examples].map { |row| row[:webpage_id] }
+    assert_equal [ambiguous.id], dates.dig(:reasons, "ambiguous_or_unusable_date_evidence", :examples).map { |row| row[:webpage_id] }
+    assert_equal 1, report.dig(:cohorts, :confirmed_historical_resources)
+    assert_equal [1, 2], report.dig(:measurements, "events.saved_requirements").values_at(:numerator, :denominator)
+    issue = report[:operational_issues].find { |item| item[:code] == "unresolved_date_evidence" }
+    assert_match(/2 unresolved-only Event identities/, issue.fetch(:summary))
+    assert_equal "caution", issue[:state]
+    refute assess(limit: 1).dig(:date_evidence_findings, :complete_scope)
+  end
+
+  test "past-only usable Dates are not a missing Date evidence review item" do
+    page = health_event(1)
+    page.statements.find_by!(source: @sources.fetch(@date_property)).update_columns(cache: [3.days.ago.iso8601].to_json)
+    report = assess
+    assert_equal 1, report.dig(:date_evidence_findings, :reasons, "saved_dates_without_confirmed_temporal_status", :identities)
+    assert_equal 0, report.dig(:date_evidence_findings, :unresolved_only_date_gaps)
+    refute report[:operational_issues].any? { |item| item[:code] == "unresolved_date_evidence" }
+  end
+
   test "empty inspected population is not an established temporal success" do
     measure = assess.fetch(:measurements).fetch("events.temporal_resolution")
     assert_equal [0, 0, nil, "not_applicable"], measure.values_at(:numerator, :denominator, :ratio, :state)

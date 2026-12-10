@@ -132,3 +132,18 @@ summing Source rows. Rank examples by current exposure and then Statement
 count; maximum ten Sources, three Statement links per Source. No severity,
 selection, extraction, history or baseline payload change. These are examples,
 not yet a complete affected-population filter. New focused tests pending.
+
+## Date evidence visibility
+
+Operator focused suite on `2f117cf5`: 158 runs, 909 assertions, zero failures,
+errors or skips, 9.765032s. Line 48.04% (5907/12295); branch 25.24% (1778/7043).
+
+Reuse the existing temporal reason membership for a prominent pre-funnel
+Date evidence view, with exact current/unresolved-only and archive-horizon
+counts and bounded examples. Unresolved-only missing/ambiguous Date evidence
+gets a caution review item, regardless of schedule, not a new publication
+failure or live outage. Past-only usable Dates alone do not trigger that item.
+Current Date deficiencies remain in the existing required-field findings;
+pending identities and confirmed history remain separate. Partial sample is
+explicit; no changes to classification, exclusion, publication or persistence.
+New focused tests pending.

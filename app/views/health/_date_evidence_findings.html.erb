@@ -1,0 +1,27 @@
+<% if report[:unresolved_identities].positive? %>
+  <% labels = { "no_usable_saved_dates" => "no usable saved Dates", "ambiguous_or_unusable_date_evidence" => "ambiguous or unusable Date evidence", "saved_dates_without_confirmed_temporal_status" => "saved Dates without confirmed temporal status" } %>
+  <section id="health-date-evidence" class="health-pipeline-note" aria-label="Saved Date evidence">
+    <p data-temporal-assessment-coverage><strong><%= health_metric_hint("#{report[:resolved_identities]}/#{report[:total_identities]}", "Inspected identity-resolved Events with established temporal status under existing saved-evidence rules; excludes pending identities. Not a live catalogue or readiness ratio.") %></strong> identities have established temporal status.
+      <% if report[:resolved_identities].zero? %>None can be temporally classified from this evidence; investigate Dates and lifecycle evidence.<% end %>
+      <%= report[:reasons].map { |reason, group| "#{group[:identities]} #{labels.fetch(reason)}" }.join("; ") %>.
+      <% unless report[:complete_scope] %>Partial webpage scope.<% end %>
+    </p>
+    <% if report[:unresolved_only_date_gaps].positive? %>
+      <p class="health-traffic--caution" data-unresolved-date-gaps><strong><%= report[:unresolved_only_date_gaps] %> unresolved-only identities need Date evidence review.</strong> These are outside the current publication-readiness denominator; current status is not established.</p>
+    <% end %>
+    <details class="health-evidence-details">
+      <summary>Inspect temporal evidence by reason</summary>
+      <table class="health-dimensions">
+        <thead><tr><th>Reason</th><th>Identities</th><th>Current</th><th>Unresolved only</th><th>In archive horizon*</th><th>Outside only</th><th>Webpage examples</th></tr></thead>
+        <tbody>
+          <% report[:reasons].each do |reason, group| %>
+            <tr><td><%= labels.fetch(reason) %></td><td><%= group[:identities] %></td><td><%= group[:current_identities] %></td>
+              <td><%= group[:unresolved_only_identities] %></td><td><%= group[:at_least_one_in_horizon] %></td><td><%= group[:exclusively_outside_horizon] %></td>
+              <td><%= safe_join(group[:examples].map { |entry| link_to "##{entry[:webpage_id]}", webpage_path(entry[:webpage_id]) }, ", ") %><% if group[:identities] > group[:examples].size %> …<% end %></td></tr>
+          <% end %>
+        </tbody>
+      </table>
+      <p>*At least one representation is in the archive horizon. Up to ten representative webpages per reason; pending identities are separate. Neither unresolved time nor an expired archive date establishes history or a live publisher defect.</p>
+    </details>
+  </section>
+<% end %>

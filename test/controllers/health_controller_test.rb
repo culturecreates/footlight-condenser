@@ -529,6 +529,23 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Date gaps are visible before the Event funnel even on an inactive Website" do
+    @page.statements.where(source: @sources.fetch(@date_property)).delete_all
+    @site.update_columns(schedule_every_days: nil)
+    missing = health_event(2, dates: false)
+    missing.update_columns(archive_date: 1.day.ago)
+    assert_no_difference ["Webpage.count", "Statement.count", "Message.count"] do
+      get website_health_path(@site)
+      assert_response :success
+      assert_select "#health-date-evidence [data-temporal-assessment-coverage]", text: /0\/2.*2 no usable saved Dates/m
+      assert_select "#health-date-evidence [data-unresolved-date-gaps]", text: /2 unresolved-only identities need Date evidence review/
+      assert_select "#health-date-evidence a[href='#{webpage_path(missing)}']", count: 1
+      assert_select "#health-date-evidence details:not([open])", count: 1
+      assert_select "#website-health [data-health-issue='unresolved_date_evidence']", count: 1
+      assert_select "#health-pipeline [data-funnel-step='current'] .health-funnel-value", text: "0"
+    end
+  end
+
   test "Condenser pipeline highlights independent Date uncertainty and freshness evidence" do
     health_event(2, language: "en", rdf_uri: @page.rdf_uri)
     @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",

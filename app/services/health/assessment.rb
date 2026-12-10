@@ -43,6 +43,7 @@ module Health
         transition_observation: @evidence.webpage ? nil : TransitionObservation.call(website: site, as_of: @evidence.as_of),
         acquisition_observation: acquisition_observation,
         statement_findings: statement_findings,
+        date_evidence_findings: date_evidence_findings,
         cohorts: { assessed_event_resources: @evidence.groups.size - @evidence.pending.size,
           current_resolved_events: current_resolved.size, confirmed_historical_resources: (@evidence.historical.keys - @evidence.pending.keys).size,
           confirmed_historical_candidate_pages: (@evidence.historical.keys & @evidence.pending.keys).size,
@@ -166,6 +167,16 @@ module Health
             "#{affected}/#{current_resolved.size} current Events lack usable publication requirements.",
             routes.webpages_path(seedurl: site.seedurl))
         end
+      end
+
+      # Date gaps outside the current population are invisible to the
+      # current-required-field denominator. Keep them a review observation,
+      # not an assertion that these identities are live or must be refreshed.
+      date_gaps = date_evidence_findings.fetch(:unresolved_only_date_gaps)
+      if date_gaps.positive?
+        issues << operational_issue("unresolved_date_evidence", 6, "caution",
+          "#{date_gaps} unresolved-only Event identities lack usable or unambiguous Date evidence; current status is not established.",
+          routes.website_health_path(site, anchor: "health-date-evidence"))
       end
 
       # Optional missing values and manually protected overrides are not
@@ -422,6 +433,10 @@ module Health
 
     def statement_findings
       @statement_findings ||= StatementFindings.call(rows: currency_rows, evidence: @evidence)
+    end
+
+    def date_evidence_findings
+      @date_evidence_findings ||= DateEvidenceFindings.call(evidence: @evidence)
     end
 
     def freshness
