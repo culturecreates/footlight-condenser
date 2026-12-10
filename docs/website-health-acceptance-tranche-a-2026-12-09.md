@@ -474,3 +474,10 @@ conversion of every legacy table: unsorted columns in custom transition,
 pacing, cache details, lifecycle and other views still require audit;
 preserve paired rows and sequential workflows. No schema changes.
 Tests and browser validation pending.
+
+Fetch pacing host and deferred-job bounded tables now expose sortable
+headers; suspended/cooling hosts first, delay descending within tier;
+suspended jobs before waiting, latest updated first within tier. This
+sorts the existing bounded display, not the complete database population.
+Refresh-cycle/task tables retain existing ordering pending a separate
+state-semantics review. No admission or scheduling changes.
