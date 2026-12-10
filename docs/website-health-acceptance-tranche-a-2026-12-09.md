@@ -412,3 +412,14 @@ DSL changes; OK/Updated is not independent value validation. Retained
 attempt provenance is time-qualified by AcquisitionObservation. Additional
 bounded scalar query for attempt classification; performance to verify.
 No schema change; focused tests pending.
+
+
+Operator run at `158b7b62`: 193 runs, 1242 assertions, one failure,
+zero errors/skips, 12.643125s. The overdue/stale controller test assumed
+the old first operational issue (P6 schedule marker). New current
+required-field currency (P4) correctly takes precedence; both issues
+are still shown in the ordered Website Health summary. Update the test
+to check both exact priorities, the new next-diagnostic route, both
+visible findings and investigation links, without requiring duplicated
+lower-priority prose in the next-check panel. No production logic
+changes. Rerun pending.

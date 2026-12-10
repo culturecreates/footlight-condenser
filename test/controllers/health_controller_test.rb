@@ -824,8 +824,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "overdue and stale saved extraction stays actionable even when coverage is unverified" do
-    # Ensure overdue scheduling is the top operational issue, not an unrelated
-    # missing-ResourceList-language warning in the default fixture.
+    # Isolate scheduling and Source currency from missing ResourceList setup.
+    # Current required-field currency now outranks the overdue schedule marker.
     @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
       rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
     @site.update_columns(last_refresh: 3.days.ago)
@@ -835,14 +835,19 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_equal "unverified", report.dig(:dimensions, "coverage", :state)
     assert_equal 3, report.dig(:dimensions, "freshness", :metrics, :extraction_age_exceeded_or_missing)
     assert_equal 3, report.dig(:dimensions, "freshness", :metrics, :source_changed_since_extraction)
-    assert report[:operational_issues].any? { |issue| issue[:code] == "refresh_overdue" }
+    issues = report[:operational_issues]
+    assert_equal ["critical_source_currency", "refresh_overdue"], issues.pluck(:code)
+    assert_equal [4, 6], issues.pluck(:priority)
+    assert_equal website_health_path(@site, population: "critical_source_update"), report.dig(:next_diagnostic, :path)
 
     get website_health_path(@site)
     assert_response :success
     assert_select "#health-pipeline .health-pipeline-check", text: /3\/3.*exceed the extraction-age limit/m
     assert_select "#health-pipeline .health-pipeline-check", text: /3.*predate their Source updates/m
     assert_select "#health-findings", text: /operational attention is required/
-    assert_select "#health-findings", text: /last recorded refresh scheduling is overdue/
+    assert_select "#health-findings", text: /3 selected non-manual Statements predate Source updates/
+    assert_select "#website-health [data-health-issue='critical_source_currency'] a[href='#{website_health_path(@site, population: "critical_source_update")}']", text: "Inspect"
+    assert_select "#website-health [data-health-issue='refresh_overdue']", text: /last recorded refresh scheduling is overdue/
     assert_select "#website-health [data-health-issue='refresh_overdue'] a[href='#{website_path(@site)}']", text: "Inspect"
     assert_select "#health-findings a[href='#{website_path(@site)}']", text: "Inspect operational issue", count: 0
     assert_select "#health-findings", text: /No detected correction is required/, count: 0
