@@ -39,10 +39,22 @@ module SourceTests
       end
     end
 
+    # Match the production property graph, including nested blank-node
+    # properties (e.g. Event -> AggregateOffer -> Offer). Both admission
+    # and sample selection use this same scope; Website ownership is mandatory.
+    def self.sample_scope(source)
+      pages = source.website.webpages
+      resolver = Statements::RefreshWebpageStatementsService
+      class_ids = RdfsClass.where(id: pages.distinct.select(:rdfs_class_id)).pluck(:id, :name).filter_map do |id, name|
+        id if resolver.property_ids_for_class_name(name, []).include?(source.property_id)
+      end
+      pages.where(rdfs_class_id: class_ids)
+    end
+
     def self.call(source:, webpage:, expected_fingerprint: nil)
       unless source.persisted? && !source.changed? && webpage.persisted? && !webpage.changed? &&
-          source.website_id == webpage.website_id && source.property.rdfs_class_id == webpage.rdfs_class_id
-        raise Unavailable, "Choose a saved webpage of this Source's Website and resource class"
+          source.website_id == webpage.website_id && sample_scope(source).exists?(id: webpage.id)
+        raise Unavailable, "Choose a saved webpage of this Source's Website with a compatible resource class"
       end
 
       algorithm = source.algorithm_value.to_s

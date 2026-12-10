@@ -37,13 +37,15 @@ class SourceTestsController < ApplicationController
   end
 
   def load_samples
-    @sample_scope = @source.website.webpages.where(rdfs_class_id: @source.property.rdfs_class_id)
+    @sample_scope = SourceTests::CachedRun.sample_scope(@source)
     @samples = @sample_scope.order(updated_at: :desc, id: :desc).limit(25).to_a
     if params[:webpage_id].present?
       @webpage = @sample_scope.find(params[:webpage_id])
       @samples.unshift(@webpage) unless @samples.any? { |page| page.id == @webpage.id }
     else
-      @webpage = @samples.first
+      # Prefer a real Statement for this Source over an unrelated recent page.
+      @webpage = @sample_scope.where(id: @source.statements.select(:webpage_id)).order(updated_at: :desc, id: :desc).first || @samples.first
+      @samples.unshift(@webpage) if @webpage && @samples.none? { |page| page.id == @webpage.id }
     end
   end
 end

@@ -34,6 +34,20 @@ class SourceTests::CachedRunTest < ActiveSupport::TestCase
     assert_equal before_page, @webpage.reload.attributes
   end
 
+  test "nested Offer properties use Event webpages through the production property graph" do
+    aggregate = RdfsClass.create!(name: "CachedTestAggregateOffer")
+    Property.create!(rdfs_class: @webpage.rdfs_class, label: "Test aggregate", value_datatype: "bnode", expected_class: aggregate.name)
+    Property.create!(rdfs_class: aggregate, label: "Test offer", value_datatype: "bnode", expected_class: "Offer")
+    @source.update!(property: properties(:price), algorithm_value: "xpath=//p")
+    assert SourceTests::CachedRun.sample_scope(@source).exists?(id: @webpage.id)
+    assert_equal ["Price"], SourceTests::CachedRun.call(source: @source, webpage: @webpage).dig("result", "value")
+
+    incompatible = Webpage.create!(website: @webpage.website, rdfs_class: rdfs_classes(:person),
+      url: "https://example.org/cached-person", language: "en", rdf_uri: "footlight:cached-person")
+    refute SourceTests::CachedRun.sample_scope(@source).exists?(id: incompatible.id)
+    assert_raises(SourceTests::CachedRun::Unavailable) { SourceTests::CachedRun.call(source: @source, webpage: incompatible) }
+  end
+
   test "absence and assertion failure remain distinct and later instructions are not executed" do
     @source.update!(algorithm_value: "absent_if_xpath=//p;xpath=//h1")
     receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage)

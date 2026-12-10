@@ -25,6 +25,9 @@
         <%= form.label :webpage_id, "Test webpage (recent samples)" %>
         <%= form.select :webpage_id, @samples.map { |page| ["##{page.id} · #{page.url}", page.id] }, selected: @webpage&.id %>
         <%= form.submit "Run cached test", disabled: @samples.empty?, class: "operator-editor__button operator-editor__button--primary" %>
+        <% if @samples.empty? %>
+          <p role="status">No webpages of a compatible resource class exist for this Source's Website.</p>
+        <% end %>
       <% end %>
     <% end %>
     <% if @test_error %><p role="alert" class="trace-error-message"><%= @test_error %></p><% end %>

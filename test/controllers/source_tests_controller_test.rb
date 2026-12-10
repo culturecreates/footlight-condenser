@@ -22,6 +22,21 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "Offer Source can choose Event samples including its existing Statement" do
+    Property.create!(rdfs_class: @webpage.rdfs_class, label: "Test offer", value_datatype: "bnode", expected_class: "Offer")
+    @source.update!(property: properties(:price))
+    SourceTests::CachedRun.expects(:call).never
+    get source_cached_test_path(@source)
+    assert_response :success
+    assert_select "select[name=webpage_id] option[value=?][selected]", @webpage.id.to_s
+    assert_select 'input[type=submit][value="Run cached test"]:not([disabled])'
+    get source_cached_test_path(@source, webpage_id: @webpage.id)
+    assert_response :success
+    assert_select "select[name=webpage_id] option[value=?][selected]", @webpage.id.to_s
+    post source_cached_test_path(@source), params: { webpage_id: webpages(:two).id }
+    assert_response :not_found
+  end
+
   test "POST displays receipt and repeat pins fingerprint without a session trace" do
     SourceTests::CachedRun.expects(:call).with(source: @source, webpage: @webpage, expected_fingerprint: nil).returns(
       { "outcome" => "completed", "result" => { "complete" => true, "value" => ["Title"] }, "steps" => [],
