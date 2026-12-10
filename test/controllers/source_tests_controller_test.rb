@@ -133,6 +133,26 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#cached-test-final-result pre", text: '["final value"]'
   end
 
+  test "inline trace maps each execution group and verified final value to its source slot" do
+    capture = SourceTests::CachedRun::ReceiptTracer.method(:capture)
+    empty = capture.call([])
+    value = capture.call(["Title"])
+    steps = [
+      { "step" => 1, "source_slot" => 2, "type" => "xpath", "code" => "//h1", "input" => empty, "output" => value },
+      { "step" => 2, "source_slot" => 2, "type" => "ruby", "code" => "$array", "input" => value, "output" => value }
+    ]
+    SourceTests::CachedRun.expects(:call).returns(
+      { "outcome" => "completed", "result" => value, "steps" => steps, "planned_steps" => 2,
+        "document_id" => 42, "document_observed_at" => "2026-12-10T00:00:00Z",
+        "document_namespace" => "shared_read_only", "document_fingerprint" => "fixture" })
+    post source_cached_test_path(@source), params: { webpage_id: @webpage.id, inline: "1" }
+    assert_response :success
+    assert_select ".cached-test-step-group[data-result-slot='2']", 2
+    assert_select "button[data-jump-slot='2'][type=button]", 2
+    assert_select "#cached-test-final-result[data-result-slot='2']", 1
+    assert_select ".cached-test-code:not([open])", 2
+  end
+
   test "long intermediate values and multiline instructions collapse but errors stay open" do
     capture = SourceTests::CachedRun::ReceiptTracer.method(:capture)
     empty = capture.call([])

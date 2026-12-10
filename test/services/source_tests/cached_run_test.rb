@@ -28,6 +28,7 @@ class SourceTests::CachedRunTest < ActiveSupport::TestCase
       assert_equal entry.revision, result.dig("steps", 0, "library", 0, "revision")
       assert_equal @document.fingerprint, result.fetch("document_fingerprint")
       assert_equal 2, result.fetch("steps").size
+      assert_equal [0, 1], result.fetch("steps").map { |step| step.fetch("source_slot") }
     end
     assert_equal before_source, @source.reload.attributes
     assert_equal before_statement, statements(:one).reload.attributes

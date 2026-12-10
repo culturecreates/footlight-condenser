@@ -73,7 +73,10 @@ module SourceTests
       raw = runner.run(steps.join(";"), snapshot_html: html)
       tracer.events.each do |event|
         index = event.fetch(:step) - 1
-        event[:library] = expansion.fetch(:origins).fetch(index) if index >= 0
+        if index >= 0
+          event[:library] = expansion.fetch(:origins).fetch(index)
+          event[:source_slot] = expansion.fetch(:source_slots).fetch(index)
+        end
       end
       receipt = { outcome: runner.abort_structure?(raw) ? "aborted" : (raw == [] ? "completed_empty" : "completed"),
         result: ReceiptTracer.capture(raw, limit: 8_000), steps: tracer.events, planned_steps: steps.size,

@@ -300,3 +300,42 @@
 .cached-test-evidence-inline > summary::-webkit-details-marker { display: none; }
 .cached-test-evidence-inline[open] { flex-basis: 100%; }
 .cached-test-evidence-body { padding: .25rem .5rem; border-inline-start: 1px solid var(--operator-line); }
+
+/* Linked trace: same-height work areas, independent scrolling, one active
+   source/result correspondence. Keep the narrow-screen stacked layout. */
+.cached-test-linked-line { display: flex; align-items: baseline; gap: .4rem; }
+.cached-test-linked-line .cached-test-code { flex: 1; min-width: 0; }
+.cached-test-jump { background: transparent; color: var(--operator-muted); border: 0; padding: .1rem .25rem; font: inherit; cursor: pointer; }
+.cached-test-jump:disabled { opacity: .45; cursor: default; }
+.cached-test-step-group.is-linked, [data-result-slot].is-linked {
+  border-inline-start: 2px solid var(--operator-ink);
+  padding-inline-start: .35rem;
+  background: var(--operator-surface);
+}
+.source-dsl-editor-layer .dsl-highlight .dsl-instruction.is-linked {
+  outline: 1px solid var(--operator-ink);
+  outline-offset: 1px;
+}
+@media (min-width: 1050px) {
+  .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) {
+    align-items: stretch;
+  }
+  .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) > :is(.source-editor-pane, .source-inline-diagnostic) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 11rem);
+    height: calc(100dvh - 11rem);
+    min-height: 32rem;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .source-editor-pane { overflow: auto; }
+  .source-editor-code-field { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 12rem; }
+  .source-editor-code-field .source-dsl-editor-shell { flex: 1 1 auto; min-height: 0; }
+  .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) .source-editor-code-field .source-algorithm-editor {
+    height: 100%;
+    min-height: 0;
+    resize: none;
+  }
+  .source-inline-diagnostic [data-diagnostic-result]:not(:empty) { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; }
+}

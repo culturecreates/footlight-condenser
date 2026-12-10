@@ -74,12 +74,13 @@ export function createColorizer(kinds, tokenize = tokenizeBody) {
 function render(output, steps) {
   const document = output.ownerDocument;
   const fragment = document.createDocumentFragment();
-  for (const step of steps) {
+  for (const [slot, step] of steps.entries()) {
     const d = step.description;
     if (!d) fragment.append(step.raw);
     else {
       const span = document.createElement("span");
       span.className = "dsl-instruction dsl-instruction--" + d.kind;
+      span.dataset.sourceSlot = String(slot);
       const prefix = document.createElement("span");
       prefix.className = "dsl-instruction-prefix";
       prefix.textContent = d.prefix;
@@ -102,9 +103,73 @@ function render(output, steps) {
   output.replaceChildren(fragment);
 }
 
+// Slots refer to the literal semicolon segments used by the shared expander;
+// empty segments are retained in the numbering, even though not executed.
+export function sourceSlotAt(text, caret) {
+  const index = splitInstructions(text).findIndex(step => caret <= step.end);
+  return index < 0 ? null : index;
+}
+
+export function setupSourceLinks(editor, output, result) {
+  let enabled = false;
+  let hoverSlot = null;
+  let lastSlot = null;
+  function refresh(scroll = false) {
+    const slot = enabled ? (hoverSlot ?? sourceSlotAt(editor.value, editor.selectionStart)) : null;
+    for (const node of output.querySelectorAll("[data-source-slot]")) {
+      node.classList.toggle("is-linked", slot !== null && Number(node.dataset.sourceSlot) === slot);
+    }
+    let first = null;
+    for (const node of result.querySelectorAll("[data-result-slot]")) {
+      const linked = slot !== null && Number(node.dataset.resultSlot) === slot;
+      node.classList.toggle("is-linked", linked);
+      if (linked && !first) first = node;
+    }
+    if (scroll && first && lastSlot !== slot) {
+      const bounds = result.getBoundingClientRect(), item = first.getBoundingClientRect();
+      if (item.top < bounds.top || item.bottom > bounds.bottom) {
+        result.scrollTop += item.top - bounds.top;
+      }
+    }
+    lastSlot = slot;
+  }
+  function setEnabled(value) {
+    enabled = Boolean(value);
+    hoverSlot = null;
+    for (const button of result.querySelectorAll("[data-jump-slot]")) button.disabled = !enabled;
+    refresh();
+  }
+  for (const event of ["click", "keyup", "select"]) editor.addEventListener(event, () => refresh(true));
+  result.addEventListener("pointerover", event => {
+    if (!enabled) return;
+    const row = event.target.closest("[data-result-slot]");
+    hoverSlot = row ? Number(row.dataset.resultSlot) : null;
+    refresh();
+  });
+  result.addEventListener("pointerleave", () => { hoverSlot = null; refresh(); });
+  result.addEventListener("click", event => {
+    const button = event.target.closest("[data-jump-slot]");
+    if (!enabled || !button) return;
+    const step = splitInstructions(editor.value)[Number(button.dataset.jumpSlot)];
+    if (!step) return;
+    hoverSlot = null;
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(step.start, step.end);
+    // Native text selection may not scroll to its range consistently. Use the
+    // matching overlay span to bring the instruction into the editor viewport.
+    const node = output.querySelector('[data-source-slot="' + button.dataset.jumpSlot + '"]');
+    if (node) {
+      const box = editor.getBoundingClientRect(), code = node.getBoundingClientRect();
+      if (code.top < box.top || code.bottom > box.bottom) editor.scrollTop += code.top - box.top;
+    }
+    refresh();
+  });
+  return { refresh, setEnabled };
+}
+
 // Use the existing CSRF-protected diagnostic endpoint, never the Source
 // save form. Retain evidence tokens per sample and keep the textarea intact.
-export function setupInlineSourceTest(workspace, editor, settle, request = fetch) {
+export function setupInlineSourceTest(workspace, editor, settle, request = fetch, links = null) {
   const panel = workspace.querySelector("[data-inline-source-test]");
   if (!panel) return;
   const sample = panel.querySelector("[data-diagnostic-sample]");
@@ -127,7 +192,9 @@ export function setupInlineSourceTest(workspace, editor, settle, request = fetch
   }
   function markStale() {
     if (busy || !lastRun) return;
-    status.textContent = lastRun.draft !== editor.value || lastRun.sample !== sample.value ?
+    const stale = lastRun.draft !== editor.value || lastRun.sample !== sample.value;
+    links?.setEnabled(!stale && lastRun.linked);
+    status.textContent = stale ?
       "Displayed trace is from a previous draft or webpage. Run again to verify current input." : lastRun.message;
   }
   sample.addEventListener("change", () => { refreshButtons(); markStale(); });
@@ -146,6 +213,7 @@ export function setupInlineSourceTest(workspace, editor, settle, request = fetch
     const csrf = document.querySelector('meta[name="csrf-token"]');
     busy = true;
     lastRun = null;
+    links?.setEnabled(false);
     result.replaceChildren();
     result.setAttribute("aria-busy", "true");
     status.textContent = mode === "fresh" ? "Fetching and testing current DSL…" : "Testing current DSL…";
@@ -163,7 +231,7 @@ export function setupInlineSourceTest(workspace, editor, settle, request = fetch
       snapshots.set(selected, { cached: receipt.dataset.cachedToken, fresh: receipt.dataset.freshToken });
       result.replaceChildren(receipt);
       result.scrollTop = 0;
-      lastRun = { draft, sample: selected, message: response.ok ? "" : "Test unavailable; see details below." };
+      lastRun = { draft, sample: selected, linked: response.ok, message: response.ok ? "" : "Test unavailable; see details below." };
     } catch {
       status.textContent = "Diagnostic request failed. Draft preserved; no save was requested.";
     } finally {
@@ -187,6 +255,7 @@ export function setupDslEditor(workspace) {
   const shell = editor.parentElement;
   let composing = false;
   let lastValue, lastCaret;
+  let links;
   function syncScroll() {
     panel.style.width = editor.clientWidth + "px";
     panel.style.height = editor.clientHeight + "px";
@@ -198,6 +267,7 @@ export function setupDslEditor(workspace) {
     if (settle || lastValue !== editor.value || lastCaret !== caret) {
       try {
         render(output, colorizer.update(editor.value, caret, settle));
+        links?.refresh();
         lastValue = editor.value;
         lastCaret = caret;
         panel.hidden = false;
@@ -223,7 +293,9 @@ export function setupDslEditor(workspace) {
     update();
   });
   button.addEventListener("click", () => update(true));
-  setupInlineSourceTest(workspace, editor, () => update(true));
+  const result = workspace.querySelector("[data-diagnostic-result]");
+  if (result) links = setupSourceLinks(editor, output, result);
+  setupInlineSourceTest(workspace, editor, () => update(true), fetch, links);
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncScroll).observe(editor);
   update(true);
   button.hidden = false;

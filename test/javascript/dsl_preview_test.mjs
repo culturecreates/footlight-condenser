@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createColorizer, tokenizeBody } from "../../app/javascript/dsl_preview.js";
+import { createColorizer, tokenizeBody, sourceSlotAt } from "../../app/javascript/dsl_preview.js";
 
 const kinds = { xpath: "extraction", api: "navigation" };
 test("initial and on-demand coloring preserves every character", () => {
@@ -57,4 +57,11 @@ test("tokenization failure preserves the original instruction", () => {
   assert.equal(step.raw, "xpath=//[");
   assert.equal(step.tokens, undefined);
   assert.equal(step.description.kind, "extraction");
+});
+
+test("source slots match literal segments including blanks and multiline Ruby", () => {
+  const text = "xpath=//h1;;\nruby=\n$array;$$A$$;$$A$$";
+  assert.equal(sourceSlotAt(text, 3), 0);
+  assert.equal(sourceSlotAt(text, text.indexOf("$array")), 2);
+  assert.equal(sourceSlotAt(text, text.lastIndexOf("$$A$$") + 2), 4);
 });

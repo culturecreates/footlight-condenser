@@ -31,6 +31,8 @@ test("inline runs submit only current DSL and sample, keep snapshots per sample,
     parseFromString(body) { return { querySelector: () => ({ dataset: JSON.parse(body) }) }; }
   };
   let settled = 0;
+  const linkStates = [];
+  const links = { setEnabled(value) { linkStates.push(value); } };
   const request = async (url, options) => {
     const fields = Object.fromEntries(options.body);
     requests.push({ url, fields, options });
@@ -40,16 +42,18 @@ test("inline runs submit only current DSL and sample, keep snapshots per sample,
     }) };
   };
   try {
-    setupInlineSourceTest(workspace, editor, () => settled++, request);
+    setupInlineSourceTest(workspace, editor, () => settled++, request, links);
     assert.equal(panel.hidden, false);
     assert.equal(buttons[2].hidden, true);
     await buttons[0].emit("click");
     assert.deepEqual(requests[0].fields, { inline: "1", webpage_id: "12", draft_algorithm: "xpath=//h1", document_mode: "cached" });
     assert.equal(requests[0].options.headers["X-CSRF-Token"], "csrf-token");
     assert.equal(buttons[2].hidden, false);
+    assert.equal(linkStates.at(-1), true);
     editor.value = "xpath=//h2";
     editor.emit("input");
     assert.match(status.textContent, /previous draft/);
+    assert.equal(linkStates.at(-1), false);
     await buttons[1].emit("click");
     assert.equal(requests[1].fields.cached_snapshot_token, "cache-12");
     assert.equal(requests[1].fields.draft_algorithm, "xpath=//h2");

@@ -39,6 +39,6 @@
         <p class="cached-test-secondary">Single-document ResourceList test <%= render "source_tests/info", hint: "Collection pagination, pairing, identity reconciliation and import are not tested." %></p>
       <% end %>
       <%# Execution count is already in the overview. %>
-      <%= render "source_tests/pipeline", receipt: @receipt %>
+      <%= render "source_tests/pipeline", receipt: @receipt, linked: params[:inline] == "1" %>
     </section>
   <% end %>
