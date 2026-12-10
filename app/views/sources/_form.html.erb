@@ -15,6 +15,9 @@
     <%= hidden_field_tag :webpage_id, params[:webpage_id] %>
   <% end %>
 
+  <% Array(@comparison_pages).each do |page| %>
+    <%= hidden_field_tag "comparison_webpage_ids[]", page.id, id: nil %>
+  <% end %>
   <section class="cache-detail-card source-algorithm-card operator-workspace"
            data-dsl-editor data-dsl-editor-kinds="<%= dsl_highlight_kinds.to_json %>">
     <div class="source-editor-pane">

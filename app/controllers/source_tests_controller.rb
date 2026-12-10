@@ -51,7 +51,9 @@ class SourceTestsController < ApplicationController
   private
 
   def render_test_result(status: :ok)
-    if params[:inline] == "1"
+    if params[:comparison] == "1"
+      render json: { receipt: @receipt, error: @test_error, cached_token: @cached_snapshot_token, fresh_token: @fresh_snapshot_token }, status: status
+    elsif params[:inline] == "1"
       render partial: "source_tests/inline_result", status: status
     else
       render :show, status: status

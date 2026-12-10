@@ -1,6 +1,13 @@
 <% show_seedurl_col = @filters[:seedurl].blank? || @filters[:seedurl] == "all" %>
 <tr>
-  <td class="statement-list-secondary"><%= link_to statement.id, statement %></td>
+  <td class="statement-list-secondary">
+    <% if Rails.env.test? || (Rails.env.development? && request.local?) %>
+      <input type="checkbox" data-source-comparison-choice data-source-id="<%= statement.source_id %>"
+        data-webpage-id="<%= statement.webpage_id %>" data-editor-path="<%= edit_source_path(statement.source) %>"
+        aria-label="Select Statement <%= statement.id %> for Source comparison" hidden>
+    <% end %>
+    <%= link_to statement.id, statement %>
+  </td>
   <% if show_seedurl_col %><td><%= statement.webpage.website.seedurl %></td><% end %>
   <td>
     <strong><%= statement.source.property.label %></strong>

@@ -1,6 +1,9 @@
 <% scope = SourceTests::CachedRun.sample_scope(source) %>
 <% samples = scope.order(updated_at: :desc, id: :desc).limit(25).to_a %>
+<% comparison_pages = Array(@comparison_pages) %>
 <% selected = scope.find_by(id: params[:webpage_id]) if params[:webpage_id].present? %>
+<% selected ||= comparison_pages.first %>
+<% samples = (comparison_pages + samples).uniq(&:id) %>
 <% selected ||= scope.where(id: source.statements.select(:webpage_id)).order(updated_at: :desc, id: :desc).first || samples.first %>
 <% samples.unshift(selected) if selected && samples.none? { |page| page.id == selected.id } %>
 <section class="source-inline-diagnostic statement-workspace--trace" data-inline-source-test="<%= source_cached_test_path(source) %>" hidden>
@@ -22,6 +25,30 @@
   <% if samples.empty? %><p>No compatible sample webpages.</p><% end %>
   <p role="status" data-diagnostic-status></p>
     <div data-diagnostic-overview></div>
+    <% if comparison_pages.any? %>
+      <section class="source-comparison" data-source-comparison data-endpoint="<%= source_cached_test_path(source) %>" hidden>
+        <div class="source-comparison-toolbar">
+          <strong>Compare <%= comparison_pages.size %> webpages</strong>
+          <button type="button" class="operator-editor__button" data-compare-mode="cached">Run all cached</button>
+          <button type="button" class="operator-editor__button" data-compare-mode="fresh">Fetch fresh &amp; run all</button>
+          <button type="button" class="operator-editor__button" data-compare-mode="repeat_cached" disabled>Run all pinned cache</button>
+          <button type="button" class="operator-editor__button" data-compare-mode="repeat_fresh" disabled>Run all pinned fresh</button>
+          <span data-comparison-status role="status"></span>
+          <%= render "source_tests/info", hint: "One draft, separate webpage evidence. Requests run sequentially; no Source or Statement save. Completed extraction does not prove the value is correct." %>
+        </div>
+        <div class="source-comparison-scroll">
+          <table class="source-comparison-table">
+            <thead><tr><th scope="col">Result</th>
+              <% comparison_pages.each do |page| %>
+                <th scope="col" data-compare-page="<%= page.id %>"><a href="<%= webpage_path(page) %>" target="_blank" rel="noopener" title="<%= page.url %>">#<%= page.id %></a>
+                  <small title="<%= page.url %>"><%= truncate(page.url, length: 70) %></small></th>
+              <% end %>
+            </tr></thead>
+            <tbody data-comparison-results></tbody>
+          </table>
+        </div>
+      </section>
+    <% end %>
   </div>
   <div class="source-results-pane">
     <div class="source-algorithm-toolbar"><h2>Results</h2></div>

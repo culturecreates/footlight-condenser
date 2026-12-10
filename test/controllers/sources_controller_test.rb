@@ -575,6 +575,26 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_equal before, statements(:one).reload.attributes
   end
 
+  test "comparison editor accepts only distinct compatible webpages of the same Source" do
+    first = webpages(:one)
+    second = first.dup
+    second.url = "https://example.com/comparison-event"
+    second.rdf_uri = "footlight:comparison-event"
+    second.save!
+    statements(:one).dup.tap { |statement| statement.webpage = second; statement.save! }
+    assert_read_only_page_does_not_fetch
+    SourceTests::CachedRun.expects(:call).never
+    get edit_source_url(@source), params: { comparison_webpage_ids: [first.id, second.id] }
+    assert_response :success
+    assert_select "[data-source-comparison][hidden] [data-compare-page]", 2
+    assert_select "[data-compare-page=?]", first.id.to_s
+    assert_select "[data-compare-page=?]", second.id.to_s
+    get edit_source_url(@source), params: { comparison_webpage_ids: [first.id, first.id] }
+    assert_response :unprocessable_entity
+    get edit_source_url(@source), params: { comparison_webpage_ids: [first.id, webpages(:two).id] }
+    assert_response :unprocessable_entity
+  end
+
   test "Source validation navigation uses website property and excludes manual and archived Statements" do
     assert_read_only_page_does_not_fetch
     SourceTests::CachedRun.expects(:call).never

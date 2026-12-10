@@ -91,6 +91,7 @@ class SourcesController < ApplicationController
 
   # GET /sources/1/edit
   def edit
+    return unless load_comparison_pages
     set_form_options
   end
 
@@ -153,6 +154,7 @@ class SourcesController < ApplicationController
         format.json { render :show, status: :ok, location: @source }
       else
         format.html do
+          load_comparison_pages(strict: false)
           set_form_options
           render :edit, status: :unprocessable_entity
         end
@@ -175,6 +177,29 @@ class SourcesController < ApplicationController
   end
 
   private
+
+  def load_comparison_pages(strict: true)
+    @comparison_pages = []
+    return true unless params.key?(:comparison_webpage_ids)
+    unless Rails.env.test? || (Rails.env.development? && request.local?)
+      head :not_found if strict
+      return !strict
+    end
+
+    ids = params[:comparison_webpage_ids]
+    unless ids.is_a?(Array) && ids.size.between?(2, 5) && ids.all? { |id| id.is_a?(String) && id.match?(/\A[1-9][0-9]*\z/) } && ids.uniq.size == ids.size
+      render plain: "Choose two to five distinct webpages of the same Source.", status: :unprocessable_entity if strict
+      return !strict
+    end
+    original = strict ? @source : Source.find(@source.id)
+    pages = SourceTests::CachedRun.sample_scope(original).where(id: original.statements.select(:webpage_id)).where(id: ids).index_by { |page| page.id.to_s }
+    unless ids.all? { |id| pages.key?(id) }
+      render plain: "All comparison webpages must be compatible saved Statements of this Source.", status: :unprocessable_entity if strict
+      return !strict
+    end
+    @comparison_pages = ids.map { |id| pages.fetch(id) }
+    true
+  end
 
   def set_draft_test_referrer_policy
     if Rails.env.test? || (Rails.env.development? && request.local?)

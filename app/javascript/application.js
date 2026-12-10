@@ -7,6 +7,7 @@ import "./statements_show";
 import "./statement_editor";
 import "./dsl_preview";
 import "./source_dirty_state";
+import "./source_comparison";
 import "./source_page_preview";
 import "./operator_context_card";
 import "./transition_checks";

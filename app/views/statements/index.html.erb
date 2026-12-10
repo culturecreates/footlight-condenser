@@ -25,6 +25,13 @@
 <%= render "shared/operator_active_filters", filters: @filters.except(:seedurl).merge(@filters.slice(:seedurl).reject { |_, value| value == "all" }),
       labels: { seedurl: "Website", rdf_uri: "Resource", prop: "Property ID", source: "Source ID", selected: "Selected source" } %>
 
+<% if Rails.env.test? || (Rails.env.development? && request.local?) %>
+  <div class="source-comparison-selection" data-source-comparison-selection hidden>
+    <button type="button" class="operator-editor__button" data-compare-selected disabled>Debug selected webpages</button>
+    <span data-comparison-selection-status role="status">Select up to five Statements of the same Source.</span>
+  </div>
+<% end %>
+
 <%= will_paginate @statements %>
 
 <% if @filters[:event_state] != "archived" %>

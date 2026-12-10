@@ -96,6 +96,23 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_select "form, textarea", 0
   end
 
+  test "comparison response uses the same scoped diagnostic execution and does not save" do
+    before = @source.reload.attributes
+    before_statement = statements(:one).reload.attributes
+    receipt = { "webpage_id" => @webpage.id, "outcome" => "completed", "result" => { "complete" => true, "value" => ["control"] },
+      "document_mode" => "cached", "snapshot_token" => "comparison-pin", "steps" => [] }
+    SourceTests::CachedRun.expects(:call).with(source: @source, webpage: @webpage, expected_fingerprint: nil,
+      document_mode: "cached", snapshot_token: nil, retain_document: true, draft_algorithm: "xpath=//h1").returns(receipt)
+    post source_cached_test_path(@source), params: { comparison: "1", webpage_id: @webpage.id, draft_algorithm: "xpath=//h1" }
+    assert_response :success
+    assert_equal receipt, JSON.parse(response.body).fetch("receipt")
+    assert_equal "comparison-pin", JSON.parse(response.body).fetch("cached_token")
+    assert_equal before, @source.reload.attributes
+    assert_equal before_statement, statements(:one).reload.attributes
+    post source_cached_test_path(@source), params: { comparison: "1", webpage_id: webpages(:two).id, draft_algorithm: "xpath=//h1" }
+    assert_response :not_found
+  end
+
   test "invalid draft requests do not execute DSL" do
     SourceTests::CachedRun.expects(:call).never
     post source_cached_test_path(@source), params: { webpage_id: @webpage.id, draft_algorithm: { code: "ruby=1" } }
