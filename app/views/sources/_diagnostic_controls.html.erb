@@ -25,7 +25,17 @@
   <% if samples.empty? %><p>No compatible sample webpages.</p><% end %>
   <p role="status" data-diagnostic-status></p>
     <div data-diagnostic-overview></div>
-    <% if comparison_pages.any? %>
+    <% if params[:representative_samples] != "1" %>
+      <%= link_to "Representative samples", edit_source_path(source, representative_samples: "1"),
+            class: "operator-editor__button", title: "Choose up to five current webpages from saved Statement evidence; no fetch or execution" %>
+    <% else %>
+      <span class="cached-test-secondary"><%= comparison_pages.size %> representative <%= "webpage".pluralize(comparison_pages.size) %> selected from saved evidence.
+        <% if comparison_pages.one? %><%= @representative_samples[comparison_pages.first.id]&.label %><% end %>
+        <% if comparison_pages.empty? %>No eligible samples; choose a webpage manually.<% end %>
+      </span>
+      <%= link_to "Single webpage", edit_source_path(source), class: "operator-editor__button" %>
+    <% end %>
+    <% if comparison_pages.size >= 2 %>
       <section class="source-comparison" data-source-comparison data-endpoint="<%= source_cached_test_path(source) %>" hidden>
         <div class="source-comparison-toolbar">
           <strong>Compare <%= comparison_pages.size %> webpages</strong>
@@ -41,7 +51,10 @@
             <thead><tr><th scope="col">Result</th>
               <% comparison_pages.each do |page| %>
                 <th scope="col" data-compare-page="<%= page.id %>"><a href="<%= webpage_path(page) %>" target="_blank" rel="noopener" title="<%= page.url %>">#<%= page.id %></a>
-                  <small title="<%= page.url %>"><%= truncate(page.url, length: 70) %></small></th>
+                  <small title="<%= page.url %>"><%= truncate(page.url, length: 70) %></small>
+                  <% if (sample = @representative_samples&.fetch(page.id, nil)) %>
+                    <small class="source-sample-reason" title="Selection based on saved Statement evidence, not the current diagnostic result"><%= sample.label %></small>
+                  <% end %></th>
               <% end %>
             </tr></thead>
             <tbody data-comparison-results></tbody>

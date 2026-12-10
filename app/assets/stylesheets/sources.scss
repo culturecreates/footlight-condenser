@@ -538,3 +538,5 @@
   .source-comparison-mode .source-editor-code-field { flex: none; min-height: 0; }
   .source-comparison-mode:not(.source-block-mode) .source-editor-footer { grid-column: 1 / -1; grid-row: 3; }
 }
+
+.source-sample-reason { font-weight: 650 !important; color: var(--operator-ink); }

@@ -15,6 +15,9 @@
     <%= hidden_field_tag :webpage_id, params[:webpage_id] %>
   <% end %>
 
+  <% if params[:representative_samples] == "1" %>
+    <%= hidden_field_tag :representative_samples, "1" %>
+  <% end %>
   <% Array(@comparison_pages).each do |page| %>
     <%= hidden_field_tag "comparison_webpage_ids[]", page.id, id: nil %>
   <% end %>
@@ -71,7 +74,7 @@
         </div>
         <div class="source-block-columns" aria-hidden="true"><strong>Instructions</strong><strong>Results</strong></div>
         <div class="source-block-list" data-block-list role="region" aria-label="Editable DSL instruction and result blocks"></div>
-        <% if Array(@comparison_pages).any? %>
+        <% if Array(@comparison_pages).size >= 2 %>
           <div class="source-comparison-final source-code-block" data-comparison-final aria-label="Final results across selected webpages"></div>
         <% end %>
       </section>

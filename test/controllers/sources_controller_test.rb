@@ -575,6 +575,24 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_equal before, statements(:one).reload.attributes
   end
 
+  test "representative samples open the comparison editor without running extraction" do
+    first = webpages(:one)
+    second = first.dup
+    second.url = "https://example.com/representative-event"
+    second.rdf_uri = "footlight:representative-event"
+    second.save!
+    first_sample = SourceTests::RepresentativeSamples::Sample.new(webpage_id: first.id, category: :single, label: "Single saved value")
+    second_sample = SourceTests::RepresentativeSamples::Sample.new(webpage_id: second.id, category: :missing, label: "No saved Statement")
+    SourceTests::RepresentativeSamples.expects(:call).with(@source).returns([first_sample, second_sample])
+    SourceTests::CachedRun.expects(:call).never
+    assert_read_only_page_does_not_fetch
+    get edit_source_url(@source), params: { representative_samples: "1" }
+    assert_response :success
+    assert_select "[data-compare-page=?] .source-sample-reason", first.id.to_s, text: "Single saved value"
+    assert_select "[data-compare-page=?] .source-sample-reason", second.id.to_s, text: "No saved Statement"
+    assert_select "[data-dsl-blocks] [data-comparison-final]", 1
+  end
+
   test "comparison editor accepts only distinct compatible webpages of the same Source" do
     first = webpages(:one)
     second = first.dup
