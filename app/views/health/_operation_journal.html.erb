@@ -1,7 +1,7 @@
 <section id="health-operation-journal">
   <% context = local_assigns.fetch(:journal_context, {}) %>
   <h2><%= context[:delivery_interval] ? "Operations in selected interval" : "Retained operation receipts" %></h2>
-  <p>Mutable receipts show their last recorded state, not every intermediate action. This is not a complete history. Delivery receipts here cover dataset registration, SHACL, import and post-import callbacks; other Artsdata Messages are not included. <%= link_to "All Artsdata Messages", messages_path(seedurl: website.seedurl) unless website.test_copy_of_website_id.present? %></p>
+  <p>Mutable receipts show their last recorded state, not every intermediate action. This is not a complete history. All retained Messages for this artifact are included, with unknown formats classified as unverified. Recorded callback outcomes remain separate from receipt state. <%= link_to "All Artsdata Messages", messages_path(seedurl: website.seedurl) unless website.test_copy_of_website_id.present? %></p>
   <% filters = journal.fetch(:filters) %>
   <% navigation = filters.except(:before).merge(tab: "journal").merge(context) %>
   <section class="harmonized-table-toolbar">
@@ -35,6 +35,14 @@
     <p>Recorded configuration: <code title="<%= filters[:configuration] %>"><%= filters[:configuration].truncate(40) %></code>
       · <%= link_to "Remove configuration filter", website_health_path(website, **navigation.except(:configuration)) %></p>
   <% end %>
+  <% if journal[:filter_errors].empty? %>
+    <p id="health-journal-matching-count"><%= pluralize(journal[:matching_count], "matching retained receipt") %> across all pages.</p>
+    <% if journal[:matching_counts].any? %>
+      <details><summary>Counts by operation</summary>
+        <ul><% journal[:matching_counts].sort.each do |category, n| %><% if n.positive? %><li><%= category.humanize %>: <%= n %></li><% end %><% end %></ul>
+      </details>
+    <% end %>
+  <% end %>
   <% if journal[:filter_errors].any? %>
     <p role="alert"><%= journal[:filter_errors].join(" ") %></p>
   <% elsif journal[:entries].empty? %>
@@ -51,7 +59,7 @@
       <tbody>
         <% journal[:entries].each do |entry| %>
           <tr data-journal-receipt="<%= entry[:receipt_type] %>" data-receipt-id="<%= entry[:receipt_id] %>">
-            <td><time datetime="<%= entry[:at] %>" title="<%= entry[:timestamp_basis].humanize %>"><%= l(Time.iso8601(entry[:at]).in_time_zone, format: :short) %></time></td>
+            <td><time datetime="<%= entry[:at] %>" title="<%= entry[:timestamp_basis].humanize %>"><%= Time.iso8601(entry[:at]).in_time_zone.strftime("%d %b %Y %H:%M:%S %z") %></time></td>
             <td><%= entry[:category].humanize %> #<%= entry[:receipt_id] %></td>
             <td><%= entry[:status].humanize %></td>
             <td>

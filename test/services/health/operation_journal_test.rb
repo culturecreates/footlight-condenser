@@ -40,11 +40,12 @@ class Health::OperationJournalTest < ActiveSupport::TestCase
     Message.create!(artifact: "different-site", message: "DataID created: different")
     Message.create!(artifact: @site.seedurl, message: "Unrelated message")
     rows = Health::OperationJournal.call(website: @site)[:entries]
-    assert_equal 2, rows.size
+    assert_equal 3, rows.size
     incident = rows.find { |r| r[:category] == "incident" }
     assert_equal "resolved", incident[:status]
     assert_equal 20, incident.dig(:details, :occurrences)
-    assert_equal "dataset_registration", rows.find { |r| r[:category] == "delivery" }.dig(:details, :stage)
+    assert_equal %w[dataset_registration unclassified], rows.select { |r| r[:category] == "delivery" }.map { |r| r.dig(:details, :stage) }.sort
+    refute_includes rows.to_json, "Unrelated message"
     refute_includes rows.to_json, "private"
   end
 
@@ -140,6 +141,30 @@ class Health::OperationJournalTest < ActiveSupport::TestCase
       assert_empty report[:entries]
       assert report[:filter_errors].any?
     end
+  end
+
+  test "exact matching totals precede cursor and limit and include all artifact Messages" do
+    stamp = 1.hour.ago
+    first = Message.create!(artifact: @site.seedurl, created_at: stamp, message: "Artsdata import result: {:code=>204}")
+    Message.create!(artifact: @site.seedurl, created_at: stamp, message: "Unknown callback secret")
+    Message.create!(artifact: @site.seedurl, created_at: stamp, message: "Relinked core events whose URI changed in graph")
+    Message.create!(artifact: @site.seedurl, created_at: stamp - 1.second, message: "Passed SHACL")
+    Message.create!(artifact: @site.seedurl, created_at: stamp + 1.second, message: "Passed SHACL")
+    Message.create!(artifact: "other", created_at: stamp, message: "Passed SHACL")
+    @site.resource_list_refresh_runs.create!(status: "failed", updated_at: stamp)
+    filters = { category: "delivery", sort: "at", direction: "asc" }
+    window = { after: stamp - 1.second, through: stamp }
+    page = Health::OperationJournal.call(website: @site, filters: filters, window: window, limit: 2)
+    assert_equal 3, page[:matching_count]
+    assert_equal({ "delivery" => 3 }, page[:matching_counts])
+    assert_equal first.id, page[:entries].first[:receipt_id]
+    assert_equal "passed", page[:entries].first.dig(:details, :import_outcome)
+    assert_equal "unclassified", page[:entries].last.dig(:details, :stage)
+    refute_includes page.to_json, "secret"
+    next_page = Health::OperationJournal.call(website: @site, filters: filters.merge(before: page[:next_before]), window: window, limit: 2)
+    assert_equal 3, next_page[:matching_count]
+    assert_equal "core_event_relink", next_page[:entries].sole.dig(:details, :stage)
+    assert_nil next_page[:next_before]
   end
 
   test "bounded merge retains most recent entries across categories with stable ordering" do

@@ -90,7 +90,7 @@ module Health
         link = finding[:links]&.first
         next unless link
 
-        issues << operational_issue(finding[:code], 1, "danger", finding[:reason], link[:path])
+        issues << operational_issue(finding[:code], 2, "danger", finding[:reason], link[:path])
       end
       blocked = acquisition_observation.fetch(:blocked_fetches)
       if blocked[:open_incidents].positive?
@@ -101,14 +101,14 @@ module Health
       if site.exclude_past_events?
         readiness = EventLifecycle::Readiness.call(site)
         unless readiness[:ready]
-          issues << operational_issue("historical_policy_not_ready", 2, "caution",
+          issues << operational_issue("historical_policy_not_ready", 3, "caution",
             "Confirmed-past handling is enabled but its policy, Dates DSL or saved-document isolation needs attention.",
             routes.website_path(site, anchor: "saved-event-lifecycle"))
         end
         operation = site.event_lifecycle_runs.order(id: :desc).first
         if operation && (operation.status.in?(%w[failed stale enqueue_failed batch_limit no_progress]) ||
             operation.counts.values_at("held", "unavailable").sum(&:to_i).positive?)
-          issues << operational_issue("historical_operation_needs_review", 4, "caution",
+          issues << operational_issue("historical_operation_needs_review", 3, "caution",
             "The latest saved-page operation has unresolved evidence or requires recovery; inspect its recorded decisions.",
             routes.website_path(site, anchor: "saved-event-lifecycle"))
         end
@@ -172,7 +172,7 @@ module Health
       if current_resolved.any?
         affected = current_resolved.count { |_key, members| @evidence.issues_for(members).any? }
         if affected.positive? && affected < current_resolved.size
-          issues << operational_issue("individual_event_requirements", 5, "caution",
+          issues << operational_issue("individual_event_requirements", 4, "caution",
             "#{affected}/#{current_resolved.size} current Events lack usable publication requirements.",
             population_path("current_requirements"))
         end
@@ -192,12 +192,12 @@ module Health
       # website-level Statement errors.
       problems = statement_findings.fetch(:problem_status)
       if problems[:statements].positive?
-        issues << operational_issue("selected_extraction_problems", 6, "caution",
+        issues << operational_issue("selected_extraction_problems", 5, "caution",
           "#{problems[:statements]} selected non-manual Statements have extraction problems across #{problems[:sources]} Sources; #{problems[:current_event_identities]} current Event identities affected.",
           population_path("problem_status"))
       end
 
-      issues.sort_by { |issue| [issue[:priority], issue[:code]] }
+      issues.sort_by { |issue| [issue[:priority], issue[:state] == "danger" ? 0 : 1, issue[:code]] }
     end
 
     def operational_issue(code, priority, state, summary, path)

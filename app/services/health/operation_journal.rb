@@ -17,6 +17,7 @@ module Health
     end
 
     def call
+      @matching_counts = {}
       rows = @filters.valid? ? discovery + refresh_cycles + lifecycle + transitions + diagnostics + rollout + incidents + delivery + baseline + source_checkpoints : []
       sorted = rows.sort_by { |row| @filters.sort_key(row) }
       sorted.reverse! if @filters.descending?
@@ -24,6 +25,7 @@ module Health
       more = sorted.size > @limit
       { basis: "retained_operation_receipts", complete_history: false, truncated: more,
         limit: @limit, filters: @filters.values, filter_errors: @filters.errors,
+        matching_count: @matching_counts.values.sum, matching_counts: @matching_counts,
         next_before: more ? @filters.cursor_for(page.last) : nil,
         entries: page.map { |row| row.merge(at: row.fetch(:at).iso8601(6)) } }
     end
@@ -56,6 +58,8 @@ module Health
       scope = scope.where("#{clock} <= ?", @window[:through]) if @window&.dig(:through)
       scope = scope.where("#{clock} >= ?", @filters.from_time) if @filters.from_time
       scope = scope.where("#{clock} < ?", @filters.until_time) if @filters.until_time
+      # Count after scope and filter selection, but before cursor or limit.
+      @matching_counts[category] = scope.count
       status_sort = @filters.sort == "status" && !fixed_state
       status_expr = "(#{state_column}) COLLATE \"C\""
       if (cursor = @filters.cursor)
@@ -176,24 +180,21 @@ module Health
     end
 
     def delivery
-      return [] if @website.test_copy_of_website_id.present?
+      return [] if @website.test_copy_of_website_id.present? || @website.seedurl.blank?
 
-      # Keep the recorded receipt status/filter contract. Import outcome is
-      # a separate observation using the same pattern as the delivery boundary.
-      # Do not attach messages to an unproven dataset cohort.
-      kind = <<~SQL.squish
-        CASE
-          WHEN message LIKE 'DataID created:%' THEN 'dataset_registration'
-          WHEN message ILIKE 'Passed SHACL%' OR message ILIKE 'Failed SHACL%' THEN 'shacl_callback'
-          WHEN message ILIKE 'Artsdata import result:%' THEN 'import_callback'
-          WHEN message ILIKE 'Artsdata post import SPARQLs result:%' THEN 'post_import_callback'
-        END
-      SQL
-      scope = Message.where(artifact: @website.seedurl).where("(#{kind}) IS NOT NULL")
-      success_pattern = Message.connection.quote(DeliveryReceipt::SUCCESS_PATTERN)
-      outcome = "CASE WHEN message ILIKE 'Artsdata import result:%' THEN CASE WHEN message ~ #{success_pattern} THEN 'passed' ELSE 'failed' END END"
-      recent(scope, "created_at", Arel.sql(kind), Arel.sql(outcome), category: "delivery", fixed_state: "recorded").map do |id, at, stage, import_outcome|
-        entry("Message", id, at, "delivery", "recorded", "recorded_at", { stage: stage, import_outcome: import_outcome }.compact)
+      # All retained artifact Messages participate in the same chronological
+      # receipt population. Classify only bounded page candidates; never put
+      # raw webhook payloads in the returned journal or logs.
+      scope = Message.where(artifact: @website.seedurl)
+      recent(scope, "created_at", :message, category: "delivery", fixed_state: "recorded").map do |id, at, body|
+        evidence = ArtsdataMessage.classify(body)
+        details = { stage: evidence[:stage], outcome: evidence[:outcome], http_code: evidence[:http_code],
+          reported_violations: evidence[:violations], reported_invalid_triples: evidence[:reported_triples] }
+        # Preserve legacy raw-receipt consumers and interval-boundary semantics.
+        if evidence[:stage] == "import_callback"
+          details[:import_outcome] = evidence[:outcome] == "passed" ? "passed" : "failed"
+        end
+        entry("Message", id, at, "delivery", "recorded", "recorded_at", details.compact)
       end
     end
 

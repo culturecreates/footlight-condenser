@@ -37,6 +37,18 @@ class ArtsdataExportEvidenceTest < ActiveSupport::TestCase
     assert_equal "passed", report.dig(:stages, :post_import, :status)
   end
 
+  test "shared classifier distinguishes incomplete post-import evidence from a reported failure" do
+    record("DataID created: http://example.org/run#DataId")
+    record("Passed SHACL")
+    record("Artsdata import result: {:code=>504}")
+    record("Artsdata post import SPARQLs result: incomplete receipt")
+    report = Health::ArtsdataExportEvidence.call(website: @site)
+    assert_equal "danger", report[:status]
+    assert_equal "not_confirmed", report.dig(:stages, :import, :callback_outcome)
+    assert_equal 504, report.dig(:stages, :import, :http_code)
+    assert_equal "unverified", report.dig(:stages, :post_import, :status)
+  end
+
   test "latest DataID prevents stale failure and stale import attribution" do
     record("DataID created: http://example.org/old#DataId")
     record("Failed SHACL with 8 violations in shapes: http://kg.artsdata.ca/shacl/NameSh for nodes: http://kg.footlight.io/resource/old")

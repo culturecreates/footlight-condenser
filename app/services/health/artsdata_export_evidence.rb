@@ -19,6 +19,8 @@ module Health
     end
 
     def call
+      return { status: "unverified", reason: "Delivery evidence is not applicable to this QA copy or missing artifact.", stages: {} } if @website.test_copy_of_website_id.present? || @website.seedurl.blank?
+
       scope = Message.where(artifact: @website.seedurl)
       marker = scope.where("message LIKE ?", "DataID created:%").order(id: :desc).first
       return { status: "unverified", reason: "No recorded Artsdata dataset registration for this website.", stages: {} } unless marker
@@ -29,31 +31,20 @@ module Health
       stages = %i[shacl import post_import].index_with { { status: "unverified" } }
 
       messages.each do |entry|
-        body = entry.message.to_s
-        case body
-        when /\APassed SHACL\b/i
-          stages[:shacl] = { status: "passed", message_id: entry.id, at: entry.created_at, violations: 0, shapes: [], nodes: [] }
-        when /\AFailed SHACL\b/i
-          count = body[/\bwith\s+(\d+)\s+violations?\b/i, 1]
-          shapes = body[/\bin shapes:\s*(.*?)\s+for nodes:/i, 1].to_s
-          nodes = body.split(/\bfor nodes:\s*/i, 2).last.to_s
-            .scan(%r{https?://kg\.footlight\.io/resource/[^\s,]+}).uniq
-          stages[:shacl] = { status: "failed", message_id: entry.id, at: entry.created_at,
-            violations: count&.to_i, shapes: shapes.scan(%r{https?://kg\.artsdata\.ca/shacl/[^\s,]+}).uniq,
-            nodes: nodes.first(30), node_count: nodes.size }
-        when /\AArtsdata import result:/i
-          stages[:import] = { status: DeliveryReceipt.import_passed?(body) ? "passed" : "failed",
-            message_id: entry.id, at: entry.created_at }
-        when /\AArtsdata post import SPARQLs result:/i
-          failed = body[/Failed SPARQLs:\s*([^"]*)"/i, 1]
-          status = if !body.match?(/\bcode=>204\b/) || (failed && failed.strip.present?)
-            "failed"
-          elsif failed
-            "passed"
-          else
-            "unverified"
-          end
-          stages[:post_import] = { status: status, message_id: entry.id, at: entry.created_at }
+        evidence = ArtsdataMessage.classify(entry.message)
+        status = evidence[:outcome]
+        receipt = { status: status, message_id: entry.id, at: entry.created_at }
+        case evidence[:stage]
+        when "shacl_callback"
+          nodes = evidence[:nodes]
+          stages[:shacl] = receipt.merge(violations: evidence[:violations], shapes: evidence[:shapes],
+            nodes: nodes.first(30), node_count: nodes.size)
+        when "import_callback"
+          # Keep the existing assessment danger state for non-accepted imports;
+          # the callback itself does not prove rejection vs unknown execution.
+          stages[:import] = receipt.merge(status: status == "passed" ? "passed" : "failed", callback_outcome: status, http_code: evidence[:http_code])
+        when "post_import_callback"
+          stages[:post_import] = receipt
         end
       end
 

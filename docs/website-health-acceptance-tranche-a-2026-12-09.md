@@ -230,3 +230,38 @@ helper named `message`, which shadows Minitest's assertion-message helper.
 Rename fixture helpers to `record_delivery_message` and
 `record_successful_import`; retain every assertion and application behavior.
 The corrected suite must be rerun; the errored run is not a passing checkpoint.
+
+
+## Global Health and next priorities
+
+Operator confirmed `3d48d88e`: 175 runs, 1076 assertions, zero failures/errors/skips.
+Operator confirmed `7994a871`: 178 runs, 1114 assertions, zero failures/errors/skips.
+Supplied HTML acceptance: 11 client artifacts, 1336 Messages; all configured
+non-QA artifacts 70, 3817 Messages in the 90-day development window.
+Historical production evidence is separate. Preserve reporting window and
+cohort across drill-downs (`6f32d948`); tests for that change remain pending.
+
+Risk hierarchy agreed with operator: confirmed system-wide disruption (0),
+dataset delivery/import (1), ResourceList/discovery (2), Event identity and
+lifecycle (3), publication-critical Statements (4), other Statements (5),
+other findings (6). Client membership determines portfolio priority; a
+confirmed shared system outage overrides individual site order. Use actual
+impact to escalate a lower-level failure, e.g. a malformed optional triple
+blocking import. Keep migration/parity risk distinct from client service
+impact. Do not interpret missing evidence as failure or assume a shared
+root cause from correlated incidents. External availability monitoring is
+not implemented here. This slice aligns some existing Website triage
+priorities; complete global operations queue, publishability-specific
+Statement classification and correlation diagnostics remain future work.
+
+The Journal now includes all artifact Messages and uses the same classifier
+as historical accounting and latest export evidence. Category/state/date
+and chronological interval filters precede exact receipt counts, cursor
+and page limit. Counts describe retained receipts, not complete execution
+history; independent queries can observe concurrent updates. Existing raw
+recorded status and import-boundary predicate remain unchanged. Original
+Message links retained; body text not returned. New focused tests pending.
+
+Future reversible export quarantine and QA-copy containment experiments:
+[#68](https://github.com/culturecreates/footlight-condenser/issues/68).
+No export mutation or automated remediation in this PR.
