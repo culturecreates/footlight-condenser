@@ -57,10 +57,10 @@ class Dsl::LibraryExpanderTest < ActiveSupport::TestCase
 
   test "expanded instructions preserve raw source slots including repeated nested library references" do
     overrides = {
-      "OUTER" => { name: "OUTER", body: 'xpath=//h1;$INNER$', revision: 1 },
+      "OUTER" => { name: "OUTER", body: 'xpath=//h1;$$INNER$$', revision: 1 },
       "INNER" => { name: "INNER", body: 'ruby=$array; ruby=$array', revision: 2 }
     }
-    result = Dsl::LibraryExpander.call(';;$OUTER$; ;ruby=$array;$OUTER$;', overrides: overrides)
+    result = Dsl::LibraryExpander.call(';;$$OUTER$$; ;ruby=$array;$$OUTER$$;', overrides: overrides)
     assert_equal [2, 2, 2, 4, 5, 5, 5], result.fetch(:source_slots)
     assert_equal 7, result.fetch(:steps).size
     assert_equal [0, 2], Dsl::LibraryExpander.call('xpath=//h1;;ruby=$array;').fetch(:source_slots)
