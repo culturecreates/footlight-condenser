@@ -14,6 +14,12 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select[name=webpage_id] option[value=?]", @webpage.id.to_s
     post source_cached_test_path(@source), params: { webpage_id: webpages(:two).id }
     assert_response :not_found
+    get source_cached_test_path(@source, webpage_id: webpages(:two).id)
+    assert_response :not_found
+    post source_cached_test_path(@source), params: {}
+    assert_response :not_found
+    get source_cached_test_path(-1)
+    assert_response :not_found
   end
 
   test "POST displays receipt and repeat pins fingerprint without a session trace" do

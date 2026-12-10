@@ -3,6 +3,7 @@
 class SourceTestsController < ApplicationController
   before_action :require_local_pilot
   before_action :load_source
+  rescue_from ActiveRecord::RecordNotFound, with: :not_found
 
   def show
     load_samples
@@ -25,6 +26,10 @@ class SourceTestsController < ApplicationController
   # Keep ApplicationController's authentication and CSRF protection intact.
   def require_local_pilot
     head :not_found unless Rails.env.test? || (Rails.env.development? && request.local?)
+  end
+
+  def not_found
+    head :not_found
   end
 
   def load_source
