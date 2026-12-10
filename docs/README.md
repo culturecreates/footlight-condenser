@@ -32,6 +32,8 @@ resource/Statement quality and actual delivery evidence.
 
 For explicit publisher absence and verification instructions, see [DSL assertions](dsl_assertions.md).
 
+For the Trace workflow, evidence fidelity and full-width workspace review, see [Trace workflow review (December 10)](trace-workflow-review-2026-12-10.md).
+
 ## Historical status and investigations
 
 - [Repeated optional Event empty extraction incident and correction (December 10)](optional-event-empty-extraction-2026-12-10.md) — first-versus-subsequent extraction, last-good safeguards, publication blockage and Source-level absence diagnostics.

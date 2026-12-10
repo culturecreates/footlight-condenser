@@ -523,6 +523,32 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Algorithm Trace/, response.body)
   end
 
+  test "explicit trace workspace opens without running DSL or changing preferences" do
+    assert_read_only_page_does_not_fetch
+    cookies[:trace_visibility] = "hidden"
+    cookies[:trace_view_mode] = "1"
+    get statement_url(@statement, trace: "1")
+    assert_response :success
+    assert_select "main.statement-workspace--trace"
+    assert_select "details#statement-trace[open]"
+    assert_includes response.body, "No retained trace for this Statement"
+    assert_equal "hidden", cookies[:trace_visibility]
+    assert_equal "1", cookies[:trace_view_mode]
+    assert_nil session[:dsl_trace]
+  end
+
+  test "explicit trace workspace displays all retained steps regardless of ordinary mode" do
+    trace = (1..6).map { |i| { step: i, type: "ruby" } }
+    stub_helper_with_trace(trace)
+    patch refresh_statement_path(@statement), headers: { "Cookie" => "dsl_trace=true; trace_visibility=always" }
+    get statement_url(@statement, trace: "1")
+    assert_response :success
+    assert_select "details#statement-trace[open]"
+    assert_select ".dsl-trace .trace-step", 6
+    assert_select ".dsl-trace .trace-step.collapsed", 0
+    assert_select ".trace-expand-block", 0
+  end
+
   test "trace persists across refresh" do
     @statement.source.update!(algorithm_value: "manual=Traceable value")
     patch refresh_statement_path(@statement), headers: { "Cookie" => "dsl_trace=true; trace_visibility=always" }
@@ -555,7 +581,12 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [], assigns(:trace)
     assert_no_match(/Algorithm Trace/, response.body)
-    assert_nil session[:dsl_trace]
+    assert_equal @statement.id, session[:dsl_trace].with_indifferent_access[:statement_id]
+
+    get statement_url(@statement, trace: "1")
+    assert_response :success
+    assert_select "details#statement-trace[open]"
+    assert_match(/Algorithm Trace/, response.body)
   end
 
   test "trace is not mutated between requests" do

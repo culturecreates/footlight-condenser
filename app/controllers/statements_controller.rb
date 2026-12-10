@@ -203,7 +203,8 @@ class StatementsController < ApplicationController
     @trace = safe_trace_copy(trace)
     @trace ||= []
     @trace_presenter = TracePresenter.new(@trace)
-    @trace_view_mode = @trace_presenter.mode(cookies)
+    @trace_workspace = params[:trace] == "1"
+    @trace_view_mode = @trace_workspace ? 3 : @trace_presenter.mode(cookies)
     code_len = (cookies[:trace_code_display_length].presence || TRACE_CODE_DEFAULT).to_i
     output_len = (cookies[:trace_output_display_length].presence || TRACE_OUTPUT_DEFAULT).to_i
     error_len = (cookies[:trace_error_display_length].presence || TRACE_ERROR_DEFAULT).to_i
@@ -212,7 +213,7 @@ class StatementsController < ApplicationController
     @trace_output_length = output_len.positive? ? output_len : TRACE_OUTPUT_DEFAULT
     @trace_error_length = error_len.positive? ? error_len : TRACE_ERROR_DEFAULT
 
-    @show_trace = @trace_presenter.visible?(cookies)
+    @show_trace = @trace_workspace || @trace_presenter.visible?(cookies)
     @result = nil
   end
 
@@ -715,10 +716,9 @@ class StatementsController < ApplicationController
     trace = raw_trace.with_indifferent_access
     stored_statement_id = trace[:statement_id].presence
 
-    if stored_statement_id.blank? || stored_statement_id.to_i != statement.id
-      session.delete(:dsl_trace)
-      return nil
-    end
+    # Visiting a different Statement must never show its predecessor's
+    # trace, but it need not destroy that trace either.
+    return nil if stored_statement_id.blank? || stored_statement_id.to_i != statement.id
 
     trace.except(:statement_id)
   end

@@ -5,7 +5,6 @@
   error_details = trace_presenter.trace_error_details(step)
   visible = visible_indices.include?(index)
   collapsed = !visible
-  show_expand_block = collapsed && index == visible_indices.first.to_i - 1
   previous_step = index.positive? ? steps[index - 1] : nil
   explanation = trace_presenter.explain_step(step, previous_step)
   suggestion = trace_presenter.suggest_fix(step, previous_step)
@@ -21,11 +20,6 @@
   full_output_text = "→ #{full_output}"
   truncated_output_text = "→ #{pretty_output}"
 %>
-<% if show_expand_block %>
-  <div class="trace-expand-block" onclick="document.querySelectorAll('.trace-step.collapsed').forEach(function(e){ e.classList.remove('collapsed'); }); this.style.display='none';">
-    Show all (<%= hidden_count %> hidden steps)
-  </div>
-<% end %>
 
 <div class="trace-step <%= 'trace-error' if step[:error].present? %> <%= 'trace-first-error' if step[:step] == first_error_step %> <%= 'collapsed' if collapsed %>" data-warning-type="<%= warning_type %>" data-step="<%= step[:step] %>">
   <!-- HEADER -->

@@ -32,7 +32,7 @@
   end
 %>
 
-<main class="operator-workspace statement-workspace">
+<main class="operator-workspace statement-workspace <%= 'statement-workspace--trace' if @trace_workspace %>">
 <header class="operator-editor__header">
   <div>
     <h1><%= @statement.source.property.label %></h1>
@@ -45,6 +45,11 @@
       <span class="operator-editor__muted">Archived Event — read only</span>
     <% else %>
       <%= button_to "Refresh", refresh_statement_path(@statement), method: :patch, form_class: "inline", class: "operator-editor__button" %>
+    <% end %>
+    <% if @trace_workspace %>
+      <%= link_to "Statement view", statement_path(@statement), class: "operator-editor__button" %>
+    <% else %>
+      <%= link_to "Trace workspace", statement_path(@statement, trace: "1", anchor: "statement-trace"), class: "operator-editor__button" %>
     <% end %>
     <%= link_to "Edit statement", edit_statement_path(@statement), class: "operator-editor__button operator-editor__button--primary" %>
   </div>
@@ -128,7 +133,7 @@
   </div>
 </details>
 
-<details class="statement-show-details statement-show-trace">
+<details id="statement-trace" class="statement-show-details statement-show-trace" <%= "open" if @trace_workspace || (trace_data_present && trace_visible) %>>
   <summary>Trace</summary>
   <div class="statement-show-section">
     <p>
@@ -142,9 +147,16 @@
     </p>
 
     <p>
-      <strong>Trace:</strong>
-      <%= trace_visible ? "Enabled" : "Disabled" %>
+      <strong>Capture preference:</strong>
+      <%= cookies[:dsl_trace] == "true" ? "On" : "Off" %> ·
+      <%= link_to "Trace settings", options_path(tab: "trace") %>
     </p>
+    <% if trace_data_present %>
+      <p class="operator-editor__muted">Retained trace preview. Long values and steps may have been shortened or omitted at capture time.</p>
+    <% elsif @trace_workspace %>
+      <p class="operator-editor__muted">No retained trace for this Statement. Viewing this workspace does not run the DSL.
+        Refresh can capture a trace when the capture preference is on, and may update the saved Statement.</p>
+    <% end %>
 
     <div class="dsl-source" data-trace-view-mode="<%= @trace_view_mode.to_i %>">
       <strong>Source:</strong>
@@ -294,7 +306,9 @@
       <% error_indices = steps.each_index.select { |i| steps[i][:error].present? } %>
       <% first_error_index = error_indices.first %>
       <% visible_indices =
-          if error_indices.any?
+          if @trace_workspace
+            steps.each_index.to_a
+          elsif error_indices.any?
             error_indices
               .flat_map { |i| (i - 2..i + 2).to_a }
               .select { |i| i >= 0 && i < steps.size }
@@ -308,6 +322,10 @@
       <% first_error_step = first_error_index.nil? ? nil : steps[first_error_index]&.dig(:step) %>
 
       <h3>Algorithm Trace</h3>
+      <% if hidden_count.positive? %>
+        <button type="button" class="operator-editor__button trace-expand-block"
+          onclick="document.querySelectorAll('#statement-trace .trace-step.collapsed').forEach(function(e){ e.classList.remove('collapsed'); }); this.hidden=true;">Show all (<%= hidden_count %> hidden steps)</button>
+      <% end %>
 
       <div class="dsl-trace">
         <%= render partial: "trace_step",

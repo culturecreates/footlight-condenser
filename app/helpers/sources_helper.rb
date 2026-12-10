@@ -330,7 +330,8 @@ module SourcesHelper
     statement = source_latest_statement(source)
     return content_tag(:span, "Trace unavailable", class: "source-action-disabled") unless statement
 
-    link_to "Trace", statement_path(statement)
+    link_to "Trace", statement_path(statement, trace: "1", anchor: "statement-trace"),
+      title: "Inspect retained trace (does not execute DSL)"
   end
 
   def source_more_actions(source)
