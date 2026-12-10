@@ -47,30 +47,31 @@
         <%= link_to "Inspect comparison", distillator_shadow_report_site_path(website, run_id: observation[:completed_run_id]) %>.
       </p>
     <% end %>
-  <% if selected == "event" %>
     <% linked = consistency[:bilingual_current_identities_paired].to_i %>
     <% date_evidenced = consistency[:bilingual_identities_compared].to_i %>
     <% checks = [["▣", "Existence", signals[0]], ["◷", "Freshness", signals[2]], ["◇", "Required data", signals[1]]] %>
     <% if linked.positive? %><% checks << ["⇄", "EN/FR Date consistency", { state: "neutral", detail: "#{date_evidenced}/#{linked} linked Event identities with independently saved Dates; Date agreement not certified" }] %><% end %>
     <div class="health-pipeline-checks" aria-label="Independent existence freshness and correctness checks">
       <% checks.each do |symbol, label, signal| %>
+        <% measure_key = {"Existence" => "discovery.configured_urls_acquired", "Required data" => "events.saved_requirements", "Freshness" => "extraction.outside_age_target"}[label] %>
+        <% measure = measure_key && assessment.dig(:measurements, measure_key) %>
         <div class="health-pipeline-check health-traffic--<%= signal[:state] %>">
           <strong><span aria-hidden="true"><%= symbol %></span> <%= label %></strong>
           <% if label == "EN/FR Date consistency" %>
             <span><%= health_metric_hint("Unverified (#{date_evidenced}/#{linked} compared)", signal[:detail]) %></span>
-          <% elsif label == "Existence" && signal[:metric] %>
-            <span><%= health_metric_hint("#{signal[:metric]} URLs acquired", signal[:detail]) %></span>
+          <% elsif label == "Existence" && !measure&.dig(:numerator).nil? && !measure&.dig(:denominator).nil? %>
+            <span><%= health_metric_hint("#{measure[:numerator]}/#{measure[:denominator]} URLs acquired", health_metric_explanation("coverage")) %></span>
           <% elsif label == "Required data" && signal[:metric] %>
             <span><%= health_metric_hint("#{signal[:metric]} current Events ready", signal[:detail]) %></span>
+          <% elsif label == "Required data" && measure&.dig(:state) == "not_applicable" %>
+            <span><%= health_metric_hint("No assessed current Events", signal[:detail]) %></span>
           <% elsif label == "Freshness" %>
-            <% age = assessment.dig(:measurements, "extraction.outside_age_target") || {} %>
-            <% if age[:state] == "not_applicable" %><span><%= health_metric_hint("No extraction-age target", signal[:detail]) %></span>
+            <% if measure&.dig(:applicable) == false %><span><%= health_metric_hint("No extraction-age target", signal[:detail]) %></span>
+            <% elsif measure&.dig(:state) == "not_applicable" %><span><%= health_metric_hint("No eligible Statements", signal[:detail]) %></span>
             <% elsif !signal[:metric] %><span><%= health_metric_hint("Extraction age unverified", signal[:detail]) %></span><% end %>
           <% else %>
             <span><%= health_metric_hint(health_state_label(signal[:state] == "good" ? "observed" : signal[:state] == "neutral" ? "unverified" : signal[:state]), signal[:detail]) %></span>
           <% end %>
-          <% measure_key = {"Existence" => "discovery.configured_urls_acquired", "Required data" => "events.saved_requirements", "Freshness" => "extraction.outside_age_target"}[label] %>
-          <% measure = measure_key && assessment.dig(:measurements, measure_key) %>
           <% if measure&.dig(:state) == "partial" %><small>Partial scope</small><% end %>
           <% if measure&.dig(:currency) == "stale" %><small>Capture is stale</small><% end %>
           <% if label == "Freshness" %>
@@ -101,7 +102,6 @@
         </div>
       <% end %>
     </div>
-  <% end %>
     <% if assessment[:date_evidence_findings] %>
       <%= render "health/date_evidence_findings", report: assessment[:date_evidence_findings], website: website, webpage: nil %>
     <% end %>

@@ -626,7 +626,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health .health-traffic-headline", text: /Recorded serious problems need attention/
     assert_select "#health-pipeline .health-pipeline-check", text: /Required data.*0\/1 current Events ready/m
     assert_select "#health-pipeline .health-pipeline-check", text: /Freshness.*No extraction-age target/m
-    assert_select "#health-pipeline .health-pipeline-check", text: /Existence.*1\/1 URLs acquired/m, count: 0
+    assert_select "#health-pipeline .health-pipeline-check", text: /Existence.*1\/1 URLs acquired/m
     assert_operator response.body.index('id="website-health"'), :<, response.body.index('id="health-funnel"')
     assert_operator response.body.index('class="health-pipeline-checks"'), :<, response.body.index('id="health-funnel"')
   end
