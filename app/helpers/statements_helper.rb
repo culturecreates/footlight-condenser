@@ -380,8 +380,15 @@ module StatementsHelper
       return build_result.call
     end
 
-    # Blank result is not valid for existing statements
+    # A successful empty-to-empty optional Event check is non-destructive.
+    # It records an observation, not proof that the publisher has no value.
     if data.blank? && !stat.new_record?
+      if record_empty_optional_event_check(stat, data, observation)
+        saved = true
+        return build_result.call
+      end
+
+      # Keep the original last-good protection for other blank results.
       message = "DSL returned blank result (possible parsing failure)"
       stat.errors.add(:base, message)
       error_messages << message
@@ -447,6 +454,44 @@ module StatementsHelper
 
     build_result.call
   end
+
+  # Narrow incident correction: explicit optional labels, ordinary Event
+  # pages, already-empty values, a successful primary document and no
+  # observed failed dependency. Nil/unknown results are not empty arrays.
+  EMPTY_EVENT_CHECK_LABELS = [
+    "Buy URL", "Video Link", "Facebook link", "AggregateOffer URL",
+    "AggregateOffer note", "Duration", "Keywords", "End Date", "Audience",
+    "Reviewer note", "Contact email", "Contact telephone", "Contact website",
+    "Contact name", "VirtualLocation name"
+  ].freeze
+
+  def record_empty_optional_event_check(stat, data, observation)
+    return false unless data == [] && !stat.manual? && stat.status != "problem" &&
+      stat.webpage.rdfs_class.name == "Event" &&
+      EMPTY_EVENT_CHECK_LABELS.include?(stat.source.property.label) &&
+      (stat.cache.nil? || stat.cache == "" || stat.cache == "[]")
+
+    checked_at = Time.current
+    proof = observation.snapshot(result: "empty", recorded_at: checked_at).with_indifferent_access
+    primary = proof[:primary]
+    return false unless primary && primary[:result] == "ok" &&
+      primary[:http_status].to_i.between?(200, 299) && primary[:fingerprint].present?
+    return false if proof[:dependencies].any? { |dependency| dependency[:result] != "ok" }
+
+    # Observation-only update: preserve value, review state and cache_changed.
+    # Guard the loaded snapshot against a concurrent refresh or manual edit.
+    # Do not resolve a Monitoring issue solely on an empty result.
+    updated = Statement.where(id: stat.id, source_id: stat.source_id, webpage_id: stat.webpage_id,
+      cache: stat.cache, cache_refreshed: stat.cache_refreshed, updated_at: stat.updated_at,
+      status: stat.status, manual: stat.manual, selected_individual: stat.selected_individual).update_all(
+        cache_refreshed: checked_at, updated_at: checked_at,
+        fetch_provenance: { "saved" => proof, "attempt" => proof })
+    return false unless updated == 1
+
+    stat.reload
+    true
+  end
+  private :record_empty_optional_event_check
 
   def record_failed_statement_attempt(stat, observation)
     return unless stat.persisted?

@@ -157,6 +157,110 @@ class StatementsHelperRefreshTest < ActionView::TestCase
     assert_no_match "phantomjs_iframe_extraction", combined
   end
 
+  def empty_optional_fixture(cache: "[]", label: "Buy URL", status: "updated")
+    stat = statements(:one_photo)
+    stat.source.property.update!(label: label)
+    stat.update_columns(cache: cache, status: status, manual: false, selected_individual: true)
+    stat.reload
+  end
+
+  def stub_empty_observed_dsl(data: [], primary: "ok", dependency: nil)
+    self.stubs(:trace_enabled_for_request?).returns(false)
+    self.expects(:run_dsl).with do |kwargs|
+      evidence = kwargs.fetch(:scrape_options).fetch(:page_fetch).observation
+      if primary
+        evidence.observe({ result: primary, http_status: primary == "ok" ? 200 : 503,
+          fingerprint: "fixture-document" }, primary: true)
+      end
+      evidence.observe({ result: dependency }, primary: false) if dependency
+      true
+    end.returns(data)
+  end
+
+  test "explicit empty optional Event check preserves empty representation review and value age" do
+    [nil, "", "[]"].each do |cache|
+      stat = empty_optional_fixture(cache: cache)
+      before = stat.attributes
+      stub_empty_observed_dsl
+      result = refresh_statement_helper(stat)
+      assert_empty result[:errors]
+      assert result[:saved]
+      stat.reload
+      assert_equal cache, stat.cache
+      assert_equal before["cache_changed"], stat.cache_changed
+      assert_equal before["status"], stat.status
+      assert_equal before["status_origin"], stat.status_origin
+      assert_operator stat.cache_refreshed, :>, before["cache_refreshed"]
+      assert_equal "empty", stat.fetch_provenance.dig("attempt", "result")
+      assert_equal "empty", stat.fetch_provenance.dig("saved", "result")
+      assert_equal "ok", stat.fetch_provenance.dig("attempt", "primary", "result")
+    end
+  end
+
+  test "optional Event empty result after initial creation remains a successful check" do
+    original = empty_optional_fixture
+    source = original.source
+    page = original.webpage
+    original.destroy!
+    stat = Statement.new(source: source, webpage: page, status: "initial", status_origin: "condenser_refresh",
+      selected_individual: true, manual: false)
+    stub_empty_observed_dsl
+    assert refresh_statement_helper(stat)[:saved]
+    stat.reload
+    assert_equal "[]", stat.cache
+    before = stat.cache_changed
+    travel 1.minute do
+      stub_empty_observed_dsl
+      result = refresh_statement_helper(stat)
+      assert_empty result[:errors]
+      assert result[:saved]
+      assert_equal before, stat.reload.cache_changed
+      assert_equal "initial", stat.status
+    end
+  end
+
+  test "optional empty checks still reject populated values required fields and unknown results" do
+    [
+      { cache: "https://example.org/tickets" },
+      { label: "Title" }, { label: "Dates" }, { label: "Location" },
+      { label: "VirtualLocation" }, { status: "problem" }
+    ].each do |attrs|
+      stat = empty_optional_fixture(**attrs)
+      before = stat.attributes
+      stub_empty_observed_dsl
+      result = refresh_statement_helper(stat)
+      assert_includes result[:errors].join, "blank result"
+      assert_not result[:saved]
+      stat.reload
+      assert_equal before["cache"], stat.cache
+      assert_equal before["cache_refreshed"], stat.cache_refreshed
+    end
+  end
+
+  test "optional empty checks require successful primary document and observed dependencies" do
+    [{ primary: nil }, { primary: "abort" }, { dependency: "abort" }, { data: nil }].each do |opts|
+      stat = empty_optional_fixture
+      before = stat.cache_refreshed
+      stub_empty_observed_dsl(**opts)
+      result = refresh_statement_helper(stat)
+      assert_includes result[:errors].join, "blank result"
+      assert_not result[:saved]
+      assert_equal before, stat.reload.cache_refreshed
+    end
+  end
+
+  test "ResourceList empty result does not use optional Event exception" do
+    stat = empty_optional_fixture
+    resource_list = RdfsClass.find_or_create_by!(name: "ResourceList")
+    stat.webpage.update_columns(rdfs_class_id: resource_list.id)
+    stat.reload
+    before = stat.cache_refreshed
+    stub_empty_observed_dsl
+    result = refresh_statement_helper(stat)
+    assert_includes result[:errors].join, "blank result"
+    assert_equal before, stat.reload.cache_refreshed
+  end
+
   test "blank DSL result produces explicit error" do
     stat = statements(:one)
 

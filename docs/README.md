@@ -32,6 +32,8 @@ resource/Statement quality and actual delivery evidence.
 
 ## Historical status and investigations
 
+- [Repeated optional Event empty extraction incident and correction (December 10)](optional-event-empty-extraction-2026-12-10.md) — first-versus-subsequent extraction, last-good safeguards, publication blockage and Source-level absence diagnostics.
+
 These are useful when their specific history is relevant, not as default context for new code edits:
 
 - [Phase 1 shadow observations](distillator_phase1_shadow_observation.md) and [Phase I status](distillator_phase_i_status.md)

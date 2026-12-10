@@ -500,3 +500,7 @@ existing table style. Pairing retains its server-side density link;
 Journal uses matching gear presentation with its existing server-side
 density parameter. Other custom tables are not yet fully covered;
 track under issue #69. JS and Rails regression tests pending.
+
+## Staging blocker: repeated empty optional extractions
+
+See [incident and correction](optional-event-empty-extraction-2026-12-10.md). Narrow empty-to-empty check fix; existing refresh cycle gate preserved. Operator will run local tests and deploy. Runtime validation pending.
