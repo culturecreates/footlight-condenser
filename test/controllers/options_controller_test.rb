@@ -15,12 +15,13 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'nav[aria-label="Condenser"]' do
       assert_select 'details' do |menus|
         assert_equal %w[Operations Configuration], menus.map { |menu| menu.at_css("summary").text }
-        assert_equal [
-          monitoring_path(seedurl: "all"), distillator_shadow_report_path, distillator_cache_index_path,
+        operations_paths = [
+          health_dashboard_path, monitoring_path(seedurl: "all"), distillator_shadow_report_path, distillator_cache_index_path,
           distillator_fetch_pacing_index_path,
           sidekiq_web_path, databus_index_path, messages_path, test_api_websites_path,
           webpages_path(seedurl: "all"), sources_path(seedurl: "all"), statements_path(seedurl: "all")
-        ], menus.first.css("a").map { |link| link["href"] }.take(11)
+        ]
+        assert_equal operations_paths, menus.first.css("a").map { |link| link["href"] }.take(operations_paths.length)
         assert_equal [properties_path, rdfs_classes_path, search_exceptions_path, jsonld_outputs_path],
           menus.last.css("a").map { |link| link["href"] }
       end
