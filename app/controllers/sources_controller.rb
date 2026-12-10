@@ -139,7 +139,14 @@ class SourcesController < ApplicationController
   def update
     respond_to do |format|
       if @source.update(source_params)
-        format.html { redirect_to @source, notice: 'Source was successfully updated.' }
+        format.html do
+          destination = @source
+          if params[:after_save] == "cached_test" && (Rails.env.test? || (Rails.env.development? && request.local?))
+            sample = SourceTests::CachedRun.sample_scope(@source).find_by(id: params[:webpage_id]) if params[:webpage_id].present?
+            destination = source_cached_test_path(@source, webpage_id: sample&.id)
+          end
+          redirect_to destination, notice: 'Source was successfully updated.'
+        end
         format.json { render :show, status: :ok, location: @source }
       else
         format.html do

@@ -175,3 +175,14 @@
 .resource-list-test-page td { vertical-align: top; }
 .resource-list-test-page pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28rem; overflow-y: auto; }
 .resource-list-test-page code { overflow-wrap: anywhere; }
+
+/* Keep the algorithm and its immediate actions above secondary configuration. */
+.source-edit-workspace .source-algorithm-card { max-width: none; }
+.source-edit-workspace .source-algorithm-editor { font-size: 1rem; line-height: 1.5; resize: vertical; }
+.source-edit-workspace .source-editor-save { margin-top: .75rem; }
+.source-edit-workspace :is(.source-editor-help, .source-editor-configuration, .source-diagnostics-card, .source-edit-instructions) {
+  margin-block: .65rem; color: var(--operator-ink);
+}
+.source-edit-workspace :is(.source-editor-help, .source-editor-configuration, .source-diagnostics-card, .source-edit-instructions) > summary {
+  cursor: pointer; font-weight: 650; padding-block: .4rem;
+}

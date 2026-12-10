@@ -1,4 +1,5 @@
 <% content_for :compact_operator_context, "true" %>
+<% content_for :source_diagnostic_workspace, "true" %>
 <main class="operator-workspace statement-workspace statement-workspace--trace">
   <header class="operator-editor__header">
     <div>
@@ -7,7 +8,7 @@
     </div>
     <div class="operator-editor__actions">
       <%= link_to "Source", source_path(@source), class: "operator-editor__button" %>
-      <%= link_to "Edit Source", edit_source_path(@source), class: "operator-editor__button" %>
+      <%= link_to "Edit Source", edit_source_path(@source, webpage_id: @webpage&.id), class: "operator-editor__button" %>
       <%= link_to "New test", source_cached_test_path(@source), class: "operator-editor__button" %>
     </div>
   </header>

@@ -1,13 +1,22 @@
-<h1>Editing Source</h1>
-
-<%= render 'form', source: @source %>
-
-<%= link_to 'Show', @source %> |
-<%= link_to 'Back', sources_path %>
-<% instructions = render(partial: 'instructions') %>
-<% if instructions.to_s.strip.present? %>
-  <details class="source-edit-instructions">
-    <summary>Instructions</summary>
-    <%= instructions %>
-  </details>
-<% end %>
+<% content_for :compact_operator_context, "true" %>
+<% content_for :source_diagnostic_workspace, "true" %>
+<main class="operator-workspace source-edit-workspace">
+  <header class="operator-editor__header">
+    <div>
+      <h1>Edit Source — <%= @source.property&.label %></h1>
+      <p class="operator-editor__context"><%= @source.website&.name %> · <%= @rdfs_class_name %> · Source #<%= @source.id %></p>
+    </div>
+  </header>
+  <%= render 'form', source: @source %>
+  <div class="operator-editor__actions">
+    <%= link_to 'Show', @source, class: "operator-editor__button" %>
+    <%= link_to 'Back', sources_path, class: "operator-editor__button" %>
+  </div>
+  <% instructions = render(partial: 'instructions') %>
+  <% if instructions.to_s.strip.present? %>
+    <details class="source-edit-instructions statement-show-details">
+      <summary>Instructions</summary>
+      <%= instructions %>
+    </details>
+  <% end %>
+</main>
