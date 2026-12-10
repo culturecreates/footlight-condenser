@@ -1,8 +1,9 @@
 <section id="health-operation-journal">
-  <h2>Recent operations</h2>
-  <p>Retained receipts, most recent first. Mutable receipts show their last recorded state, not every intermediate action. This is not a complete history.</p>
+  <% context = local_assigns.fetch(:journal_context, {}) %>
+  <h2><%= context[:delivery_interval] ? "Operations in selected interval" : "Retained operation receipts" %></h2>
+  <p>Mutable receipts show their last recorded state, not every intermediate action. This is not a complete history.</p>
   <% filters = journal.fetch(:filters) %>
-  <% navigation = filters.except(:before).merge(tab: "journal") %>
+  <% navigation = filters.except(:before).merge(tab: "journal").merge(context) %>
   <section class="harmonized-table-toolbar">
     <p class="cache-view-toggle"><strong>Layout:</strong>
       <% %w[normal tight].each do |density| %>
@@ -12,11 +13,11 @@
     </p>
     <section class="cache-quick-filter-strip">
       <%= link_to "Needs attention", website_health_path(website, **navigation.merge(status: "attention")), class: "cache-quick-filter" %>
-      <%= link_to "Clear filters", website_health_path(website, tab: "journal", density: filters[:density], sort: filters[:sort], direction: filters[:direction]), class: "cache-quick-filter" %>
+      <%= link_to "Clear filters", website_health_path(website, **context.merge(tab: "journal", density: filters[:density], sort: filters[:sort], direction: filters[:direction])), class: "cache-quick-filter" %>
     </section>
   </section>
   <%= form_with url: website_health_path(website), method: :get, local: true, class: "harmonized-table-filters operator-filter-bar", id: "health-journal-filters" do %>
-    <% %i[tab sort direction density].each do |key| %><%= hidden_field_tag key, navigation[key] %><% end %>
+    <% (%i[tab sort direction density] + context.keys).each do |key| %><%= hidden_field_tag key, navigation[key] %><% end %>
     <div>
       <%= label_tag :category, "Operation" %>
       <%= select_tag :category, options_for_select([["All operations", ""]] + Health::JournalFilters::TYPES.keys.map { |key| [key.humanize, key] }, filters[:category]) %>
@@ -65,11 +66,11 @@
                 <div><%= configuration[:kind].humanize %>:
                   <%= link_to configuration[:digest].first(12), website_health_path(website, **navigation.except(:category, :status).merge(configuration: reference)), title: "Find receipts with this recorded fingerprint: #{reference}" %></div>
               <% end %>
-              <% if entry[:category] == "discovery" && entry[:details][:capture_state].present? %><%= link_to "Compare with previous run", website_health_path(website, **filters.merge(tab: "journal", compare_discovery: entry[:receipt_id])) %>
+              <% if entry[:category] == "discovery" && entry[:details][:capture_state].present? %><%= link_to "Compare with previous run", website_health_path(website, **filters.merge(context).merge(tab: "journal", compare_discovery: entry[:receipt_id])) %>
               <% elsif entry[:category] == "transition_diagnostic" %><%= link_to "Comparison", distillator_shadow_report_site_path(website, run_id: entry[:receipt_id]) %>
               <% elsif entry[:category] == "saved_diagnostic" %><%= link_to "Diagnostic", website_health_path(website, run_id: entry[:receipt_id]) %>
               <% elsif entry[:category] == "incident" %><%= link_to "Monitoring", monitoring_path(seedurl: website.seedurl, status: "all") %>
-              <% elsif entry[:category] == "delivery" %><%= link_to "Artsdata evidence", website_health_path(website, tab: "artsdata") %> (latest attempt)
+              <% elsif entry[:category] == "delivery" %><%= link_to "Original Message", message_path(entry[:receipt_id]) %><% if context[:delivery_interval] && entry[:details][:stage] != "import_callback" %> · dataset lineage unverified<% end %>
               <% end %>
             </td>
           </tr>

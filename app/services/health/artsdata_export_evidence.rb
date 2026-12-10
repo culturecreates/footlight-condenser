@@ -42,7 +42,7 @@ module Health
             violations: count&.to_i, shapes: shapes.scan(%r{https?://kg\.artsdata\.ca/shacl/[^\s,]+}).uniq,
             nodes: nodes.first(30), node_count: nodes.size }
         when /\AArtsdata import result:/i
-          stages[:import] = { status: body.match?(/\bcode=>204\b/) ? "passed" : "failed",
+          stages[:import] = { status: DeliveryReceipt.import_passed?(body) ? "passed" : "failed",
             message_id: entry.id, at: entry.created_at }
         when /\AArtsdata post import SPARQLs result:/i
           failed = body[/Failed SPARQLs:\s*([^"]*)"/i, 1]

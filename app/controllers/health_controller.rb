@@ -25,7 +25,15 @@ class HealthController < ApplicationController
     end
     if @health_tab == "journal"
       filters = Health::JournalFilters::KEYS.index_with { |key| params[key] }
-      @operation_journal = Health::OperationJournal.call(website: @health_website, filters: filters)
+      if request.format.html? && params[:journal_view] != "receipts"
+        @delivery_intervals = Health::DeliveryIntervals.call(website: @health_website,
+          selected: params[:delivery_interval], before: params[:interval_before])
+        if @delivery_intervals[:errors].empty?
+          @operation_journal = Health::OperationJournal.call(website: @health_website, filters: filters, window: @delivery_intervals[:window])
+        end
+      else
+        @operation_journal = Health::OperationJournal.call(website: @health_website, filters: filters)
+      end
       if params[:compare_discovery].present?
         @discovery_comparison = Health::DiscoveryComparison.call(website: @health_website, run_id: params[:compare_discovery])
       end

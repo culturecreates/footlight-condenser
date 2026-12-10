@@ -195,3 +195,23 @@ Current Event wording distinguishes identity resolution from Date certainty;
 zero pairing/uncertainty side notes are reduced. No measurement or severity
 changes. Browser layout and actual data acceptance remain necessary. New
 focused tests pending; Journal delivery intervals remain separate.
+
+## Delivery-interval Journal
+
+Operator focused suite at `3fc522af`: 169 runs, 1002 assertions, zero failures,
+errors or skips, 11.170550s. Line 48.94% (6139/12545), branch 26.64% (1942/7289).
+
+The default HTML Journal selects an open chronological interval after the last
+recorded successful import callback. Five closed interval boundaries per page,
+with same-timestamp successes grouped, independent of receipt pagination.
+Selecting an interval scopes the existing receipt query before filtering,
+sorting and limiting. The raw receipts view remains available, and existing
+JSON contract is unchanged. No new history or dataset lineage is inferred;
+late callbacks retain recorded time and are not attached to a dataset.
+Exact original Message links replace latest-attempt links. Successful import
+receipt does not establish SHACL conformance, post-import success, recovery,
+or a complete history. No interval failure based merely on elapsed time.
+Historical boundaries use recorded timestamps, not RefreshCycle identity.
+No new storage or producer changes; new focused tests pending. The interval
+index lists boundaries/durations; exact operation counts by category and
+provable per-dataset stage association are not supplied by this slice.

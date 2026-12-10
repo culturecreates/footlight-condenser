@@ -131,6 +131,33 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "delivery intervals default to open receipts and keep raw receipt view and original links" do
+    older = @site.resource_list_refresh_runs.create!(status: "failed", updated_at: 2.hours.ago)
+    success = Message.create!(artifact: @site.seedurl, message: 'Artsdata import result: {:code=>204}', created_at: 1.hour.ago)
+    late = Message.create!(artifact: @site.seedurl, message: 'Artsdata post import SPARQLs result: {:code=>204, :msg=>"Failed SPARQLs: "}')
+    Health::Assessment.expects(:routine).never
+    assert_no_enqueued_jobs do
+      get website_health_path(@site, tab: "journal")
+      assert_response :success
+      assert_select "#health-delivery-intervals [data-delivery-interval='open'] [aria-current='true']"
+      assert_select "#health-operation-journal [data-receipt-id='#{late.id}'] a[href='#{message_path(late)}']", text: "Original Message"
+      assert_select "#health-operation-journal [data-receipt-id='#{late.id}']", text: /dataset lineage unverified/
+      assert_select "#health-operation-journal [data-journal-receipt='ResourceListRefreshRun']", count: 0
+      get website_health_path(@site, tab: "journal", delivery_interval: success.id)
+      assert_response :success
+      assert_select "#health-operation-journal [data-journal-receipt='ResourceListRefreshRun'][data-receipt-id='#{older.id}']", count: 1
+      assert_select "#health-operation-journal [data-journal-receipt='Message'][data-receipt-id='#{success.id}']", count: 1
+      get website_health_path(@site, tab: "journal", journal_view: "receipts")
+      assert_response :success
+      assert_select "#health-delivery-intervals", count: 0
+      assert_select "#health-operation-journal [data-journal-receipt='Message']", count: 2
+      get website_health_path(@site, tab: "journal", delivery_interval: late.id)
+      assert_response :success
+      assert_select "#health-delivery-intervals [role='alert']", text: /not a recorded successful import/
+      assert_select "#health-operation-journal", count: 0
+    end
+  end
+
   test "Artsdata HTML retains inventory assessment but does not load unused diagnostic payloads" do
     HealthDiagnosticRun.expects(:for_scope).never
     get website_health_path(@site, tab: "artsdata")

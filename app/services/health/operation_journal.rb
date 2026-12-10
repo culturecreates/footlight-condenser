@@ -6,14 +6,14 @@ module Health
     DEFAULT_LIMIT = 50
     MAX_LIMIT = 100
 
-    def self.call(website:, limit: DEFAULT_LIMIT, filters: {})
+    def self.call(website:, limit: DEFAULT_LIMIT, filters: {}, window: nil)
       raise ArgumentError, "Invalid journal limit" unless limit.is_a?(Integer) && limit.between?(1, MAX_LIMIT)
 
-      new(website, limit, JournalFilters.new(filters)).call
+      new(website, limit, JournalFilters.new(filters), window).call
     end
 
-    def initialize(website, limit, filters)
-      @website, @limit, @filters = website, limit, filters
+    def initialize(website, limit, filters, window = nil)
+      @website, @limit, @filters, @window = website, limit, filters, window
     end
 
     def call
@@ -49,6 +49,11 @@ module Health
           scope = scope.where("(#{state_column}) IN (?)", states)
         end
       end
+      # Window comes only from a site-scoped successful callback lookup.
+      # Equal timestamps are kept together, not assigned an invented order
+      # across different receipt tables.
+      scope = scope.where("#{clock} > ?", @window[:after]) if @window&.dig(:after)
+      scope = scope.where("#{clock} <= ?", @window[:through]) if @window&.dig(:through)
       scope = scope.where("#{clock} >= ?", @filters.from_time) if @filters.from_time
       scope = scope.where("#{clock} < ?", @filters.until_time) if @filters.until_time
       status_sort = @filters.sort == "status" && !fixed_state

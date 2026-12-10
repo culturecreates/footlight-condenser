@@ -23,8 +23,21 @@
   </p>
 <% end %>
 <% if @health_tab == "journal" && !@health_webpage %>
-  <% if @discovery_comparison %><%= render "discovery_comparison", comparison: @discovery_comparison, website: @health_website, filters: @operation_journal[:filters] %><% end %>
-  <%= render "operation_journal", journal: @operation_journal, website: @health_website %>
+  <nav class="health-type-tabs" aria-label="Journal view">
+    <% if @delivery_intervals %>
+      <span class="health-type-tab is-active" aria-current="page">Delivery intervals</span>
+      <%= link_to "All receipts", website_health_path(@health_website, tab: "journal", journal_view: "receipts"), class: "health-type-tab" %>
+    <% else %>
+      <%= link_to "Delivery intervals", website_health_path(@health_website, tab: "journal"), class: "health-type-tab" %>
+      <span class="health-type-tab is-active" aria-current="page">All receipts</span>
+    <% end %>
+  </nav>
+  <% if @delivery_intervals %><%= render "delivery_intervals", report: @delivery_intervals, website: @health_website %><% end %>
+  <% if @operation_journal %>
+    <% journal_context = @delivery_intervals ? { delivery_interval: @delivery_intervals.dig(:selected, :key), interval_before: @delivery_intervals[:before] }.compact : { journal_view: "receipts" } %>
+    <% if @discovery_comparison %><%= render "discovery_comparison", comparison: @discovery_comparison, website: @health_website, filters: @operation_journal[:filters].merge(journal_context) %><% end %>
+    <%= render "operation_journal", journal: @operation_journal, website: @health_website, journal_context: journal_context %>
+  <% end %>
 <% elsif @health_tab == "artsdata" && !@health_webpage %>
   <%= render "artsdata_validation", report: @artsdata_evidence, website: @health_website %>
 <% else %>
