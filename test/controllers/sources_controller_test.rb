@@ -370,7 +370,10 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_match "This source is the website default for this property/language.", @response.body
     assert_match "Raw extraction DSL", @response.body
     assert_match "Latest statement cache / value", @response.body
-    assert_match "Test / Refresh latest statement", @response.body
+    assert_match "Refresh latest Statement", @response.body
+    assert_select "section.source-primary-actions a", text: "Trace" do |links|
+      assert_match(/trace=1/, links.first["href"])
+    end
     assert_select "section.source-primary-summary", 1
     assert_select "section.source-primary-summary dt", text: "Website"
     assert_select "section.source-primary-summary dt", text: "Property"

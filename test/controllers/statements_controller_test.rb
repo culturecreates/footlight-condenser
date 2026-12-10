@@ -80,6 +80,11 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
 
     patch refresh_statement_path(old)
     assert_response :conflict
+    get statement_url(old, trace: "1")
+    assert_response :success
+    assert_select ".statement-show-primary-actions form[action=?]", refresh_statement_path(old, trace: "1"), count: 0
+    patch refresh_statement_path(old, trace: "1")
+    assert_response :conflict
     patch refresh_webpage_statements_path(url: old.webpage.url, website_id: old.webpage.website_id)
     assert_response :conflict
   end
@@ -532,9 +537,48 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     assert_select "main.statement-workspace--trace"
     assert_select "details#statement-trace[open]"
     assert_includes response.body, "No retained trace for this Statement"
+    assert_select "form[action=?]", refresh_statement_path(@statement, trace: "1") do
+      assert_select 'input[type="submit"][value="Refresh & trace"]'
+    end
+    assert_select "#statement-trace a[href=?]", options_path(tab: "trace"), count: 0
+    assert_select ".statement-show-primary-actions a[href=?]", edit_source_path(@statement.source), text: "Edit Source"
     assert_equal "hidden", cookies[:trace_visibility]
     assert_equal "1", cookies[:trace_view_mode]
     assert_nil session[:dsl_trace]
+  end
+
+  test "explicit traced refresh captures without changing global preferences and returns to workspace" do
+    @statement.source.update!(algorithm_value: "manual=Traceable value")
+    cookies[:dsl_trace] = "false"
+    cookies[:trace_visibility] = "hidden"
+    cookies[:trace_view_mode] = "1"
+
+    patch refresh_statement_path(@statement, trace: "1")
+    assert_redirected_to statement_path(@statement, trace: "1", anchor: "statement-trace")
+    assert_session_trace_present_and_structured
+    assert_equal @statement.id, session[:dsl_trace].with_indifferent_access[:statement_id]
+    assert_equal "false", cookies[:dsl_trace]
+    assert_equal "hidden", cookies[:trace_visibility]
+    assert_equal "1", cookies[:trace_view_mode]
+    follow_redirect!
+    assert_response :success
+    assert_select ".dsl-trace .trace-step", minimum: 1
+    assert_select "details.statement-show-current-source:not([open])", 1
+    assert_select "#statement-trace .dsl-source", 0
+
+    patch refresh_statement_path(@statement)
+    assert_redirected_to statement_url(@statement)
+    assert_nil session[:dsl_trace]
+  end
+
+  test "explicit traced refresh keeps failures in workspace" do
+    @statement.source.update!(algorithm_value: "ruby=$array.each {|a| a")
+    patch refresh_statement_path(@statement, trace: "1")
+    assert_redirected_to statement_path(@statement, trace: "1", anchor: "statement-trace")
+    assert_match(/Statement Error:/, flash[:alert])
+    follow_redirect!
+    assert_response :success
+    assert_select ".dsl-trace .trace-step.trace-error", minimum: 1
   end
 
   test "explicit trace workspace displays all retained steps regardless of ordinary mode" do

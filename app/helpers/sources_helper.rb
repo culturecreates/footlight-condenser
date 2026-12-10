@@ -307,11 +307,11 @@ module SourcesHelper
   def source_show_test_action(source)
     statement = source_latest_statement(source)
     if statement
-      button_to "Test / Refresh latest statement", refresh_statement_path(statement), method: :patch, form_class: "inline", class: "as-link"
+      button_to "Refresh latest Statement", refresh_statement_path(statement), method: :patch, form_class: "inline", class: "as-link"
     elsif (webpage = source_target_webpage(source))
-      button_to "Test / Refresh latest statement", refresh_rdf_uri_statements_path(rdf_uri: webpage.rdf_uri), method: :patch, form_class: "inline", class: "as-link"
+      button_to "Refresh RDF resource", refresh_rdf_uri_statements_path(rdf_uri: webpage.rdf_uri), method: :patch, form_class: "inline", class: "as-link"
     else
-      content_tag(:span, "Test / Refresh latest statement unavailable", class: "source-action-disabled")
+      content_tag(:span, "Refresh unavailable", class: "source-action-disabled")
     end
   end
 
@@ -331,7 +331,7 @@ module SourcesHelper
     return content_tag(:span, "Trace unavailable", class: "source-action-disabled") unless statement
 
     link_to "Trace", statement_path(statement, trace: "1", anchor: "statement-trace"),
-      title: "Inspect retained trace (does not execute DSL)"
+      title: "Open trace workspace for latest Statement; opening does not execute DSL"
   end
 
   def source_more_actions(source)

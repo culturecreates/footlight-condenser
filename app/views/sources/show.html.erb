@@ -27,6 +27,7 @@
 <section class="source-show-section source-primary-actions">
   <h2>Primary actions</h2>
   <p>
+    <%= source_inline_trace_action(@source) %> |
     <%= source_show_test_action(@source) %> |
     <%= link_to "Edit source", edit_source_path(@source) %> |
     <%= link_to "Report", source_reports_path(source_id: @source.id) %> |

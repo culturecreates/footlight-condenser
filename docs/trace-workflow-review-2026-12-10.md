@@ -35,6 +35,19 @@ The ordinary Statement view remains compact without trace; a visible captured
 trace opens automatically. Long Source DSL uses the available page width.
 Only retained data can be displayed; no full-payload recovery from cookie.
 
+## Immediate workflow follow-up
+
+The explicit Statement workspace now has a one-request Refresh & trace action,
+independent of the capture, visibility and mode cookies; it returns to the same
+workspace on success or DSL/refresh error. This is a normal persistent refresh,
+not an independent test. Source show links directly to Trace; the workspace
+links back to Source and Edit Source, hides the mode/settings controls and
+separates the current Source DSL from retained execution evidence (no ordinal
+status overlay on current code). Legacy ordinary view preferences remain
+compatible. No new fetch, execution, persistence or access bypass is introduced;
+the existing archive/manual/coordinated-list guards still apply. The Source
+show refresh action is labeled as a refresh. Focused tests pending.
+
 ## Next implementation sequence
 
 1. Establish an execution receipt from the *actual* expanded DSL and formatting

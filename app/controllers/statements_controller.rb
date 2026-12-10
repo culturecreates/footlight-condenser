@@ -83,8 +83,10 @@ class StatementsController < ApplicationController
   def refresh
     return head :conflict if @statement.webpage.archived_event?
 
+    explicit_trace = explicit_trace_refresh?
     result = statement_refresh_helper_proxy.refresh_statement_helper(@statement)
-    trace_enabled = cookies[:dsl_trace] == "true"
+    trace_enabled = explicit_trace || cookies[:dsl_trace] == "true"
+    refresh_destination = explicit_trace ? statement_path(@statement, trace: "1", anchor: "statement-trace") : @statement
     data = result[:data]
     abort_payload = extract_abort_payload(data)
 
@@ -112,7 +114,7 @@ class StatementsController < ApplicationController
 
         format.html do
           flash[:alert] = "Statement Error: #{compact_error}"
-          redirect_to @statement
+          redirect_to refresh_destination
         end
         format.json do
           render json: {
@@ -127,7 +129,7 @@ class StatementsController < ApplicationController
       elsif result[:errors].present?
         format.html do
           flash[:alert] = "Statement Error: " + Array(result[:errors]).join(". ")
-          redirect_to @statement
+          redirect_to refresh_destination
         end
         format.json do
           render json: {
@@ -142,7 +144,7 @@ class StatementsController < ApplicationController
       else
         format.html do
           flash[:notice] = "Statement was successfully refreshed."
-          redirect_to @statement
+          redirect_to refresh_destination
         end
         format.json do
           render json: {
@@ -569,10 +571,17 @@ class StatementsController < ApplicationController
     build_query.reject { |statement| statement.webpage.archived_event? }
   end
 
+  def explicit_trace_refresh?
+    action_name == "refresh" && params[:trace] == "1"
+  end
+
   def statement_refresh_helper_proxy
+    refresh_cookies = request_cookie_snapshot.dup
+    # Scope explicit capture to this single Statement refresh; never write a preference cookie.
+    refresh_cookies[:dsl_trace] = "true" if explicit_trace_refresh?
     StatementsHelper.build_refresh_proxy(
       context: helpers,
-      cookies: request_cookie_snapshot,
+      cookies: refresh_cookies,
       logger: logger
     )
   end
