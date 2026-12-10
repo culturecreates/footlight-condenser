@@ -482,9 +482,13 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'a', text: "Show"
     assert_select 'a', text: "Back"
     assert_select 'form', 1
-    assert_operator @response.body.index("<form"), :<, @response.body.index("Show")
-    assert_operator @response.body.index("Show"), :<, @response.body.index("Instructions")
-    assert_operator @response.body.index("Back"), :<, @response.body.index("Instructions")
+    # Assert actual section order, not the first occurrence of a word in HTML
+    # (the block editor also has an Instructions column).
+    assert_select "main.source-edit-workspace > form + div.operator-editor__actions" do
+      assert_select "a[href=?]", source_path(@source), text: "Show", count: 1
+      assert_select "a[href=?]", sources_path, text: "Back", count: 1
+    end
+    assert_select "main.source-edit-workspace > form + div.operator-editor__actions + details.source-edit-instructions", 1
     assert_operator @response.body.index("source-algorithm-card"), :<, @response.body.index("source-diagnostics-card")
   end
 
