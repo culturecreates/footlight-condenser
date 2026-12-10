@@ -163,7 +163,7 @@ export function setupInlineSourceTest(workspace, editor, settle, request = fetch
       snapshots.set(selected, { cached: receipt.dataset.cachedToken, fresh: receipt.dataset.freshToken });
       result.replaceChildren(receipt);
       result.scrollTop = 0;
-      lastRun = { draft, sample: selected, message: response.ok ? "Test finished." : "Test unavailable; see details below." };
+      lastRun = { draft, sample: selected, message: response.ok ? "" : "Test unavailable; see details below." };
     } catch {
       status.textContent = "Diagnostic request failed. Draft preserved; no save was requested.";
     } finally {

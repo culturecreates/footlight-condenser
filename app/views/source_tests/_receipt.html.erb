@@ -5,9 +5,9 @@
         <span><%= @receipt.fetch("steps").size %>/<%= @receipt.fetch("planned_steps") %> steps</span>
         <span><%= @receipt["document_mode"] == "fresh" ? "Fresh" : "Cached" %> · <%= @receipt.fetch("document_observed_at") %></span>
         <% if @receipt["algorithm_mode"] %><span><%= @receipt["algorithm_mode"] == "draft" ? "unsaved draft DSL" : "saved DSL" %></span><% end %>
-      </div>
-      <details class="cached-test-evidence">
-        <summary>Evidence &amp; saved Statement</summary>
+        <details class="cached-test-evidence cached-test-evidence-inline">
+          <summary title="Evidence &amp; saved Statement" aria-label="Evidence and saved Statement">ⓘ</summary>
+          <div class="cached-test-evidence-body">
         <p><%= @receipt["document_mode"] == "fresh" ? "Fresh diagnostic observation" : "Cached document ##{@receipt.fetch("document_id")}" %> · <%= @receipt.fetch("document_namespace") %></p>
         <% if @receipt["source_updated_at"] %><p>Saved Source revision: <%= @receipt["source_updated_at"] %></p><% end %>
         <% if @receipt["document_final_url"].present? %><p>Final URL: <%= @receipt["document_final_url"] %></p><% end %>
@@ -20,7 +20,9 @@
             <pre class="statement-show-cache"><%= @saved_statement.cache %></pre>
           </details>
         <% end %>
-      </details>
+          </div>
+        </details>
+      </div>
     </section>
     <% if (dependency = @receipt["dependency"]) %>
       <section class="statement-show-section cached-test-flow">
@@ -34,7 +36,7 @@
     <% end %>
     <section class="statement-show-section cached-test-flow">
       <% if @webpage.rdfs_class.name == "ResourceList" %>
-        <p>Single-document extraction only. Collection pagination, pairing, identity reconciliation and import are not tested.</p>
+        <p class="cached-test-secondary">Single-document ResourceList test <%= render "source_tests/info", hint: "Collection pagination, pairing, identity reconciliation and import are not tested." %></p>
       <% end %>
       <%# Execution count is already in the overview. %>
       <%= render "source_tests/pipeline", receipt: @receipt %>

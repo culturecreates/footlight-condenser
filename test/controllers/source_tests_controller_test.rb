@@ -128,7 +128,7 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#cached-test-final-result .cached-test-state[open]", 1
     assert_select ".cached-test-state summary", text: "After step 3", count: 0
     assert_select ".cached-test-start code", text: "[]"
-    assert_select ".cached-test-overview .cached-test-evidence:not([open])", 1
+    assert_select ".cached-test-overview-line > details.cached-test-evidence-inline:not([open]) > summary[title]", 1
     assert_select ".cached-test-code-line", 3
     assert_select "#cached-test-final-result pre", text: '["final value"]'
   end
