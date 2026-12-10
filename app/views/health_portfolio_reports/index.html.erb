@@ -2,12 +2,20 @@
 <main class="operator-workspace">
   <h1>Comprehensive Health reports</h1>
   <p><%= link_to "Global Health", health_dashboard_path(tab: "operations", cohort: @cohort) %></p>
-  <%= form_with url: health_portfolio_reports_path, method: :get, local: true do %>
-    <%= label_tag :cohort, "Cohort" %>
-    <%= select_tag :cohort, options_for_select([["All Event sites", "all"]] + Distillator::Cohorts::Registry.all.values.map { |c| [c[:label], c[:key]] }, @cohort) %>
-    <%= submit_tag "Apply", name: nil %>
+  <% cohorts = [["All Event sites", "all"]] + Distillator::Cohorts::Registry.all.values.map { |c| [c[:label], c[:key]] } %>
+  <% if @request_error.present? %><p role="alert"><%= @request_error %></p><% end %>
+  <%= form_with url: health_portfolio_reports_path, method: :post, local: true, id: "health-portfolio-request" do %>
+    <%= label_tag :cohort, "Report scope" %>
+    <%= select_tag :cohort, options_for_select(cohorts, @cohort), required: true %>
+    <%= submit_tag "Run or follow comprehensive report", name: nil %>
   <% end %>
-  <%= button_to "Run or follow comprehensive report", health_portfolio_reports_path(cohort: @cohort), method: :post %>
+  <h2>Report history · <%= cohorts.to_h.invert.fetch(@cohort) %></h2>
+  <nav class="health-perspective-tabs" aria-label="Report history scope">
+    <% cohorts.each do |label, key| %>
+      <% if key == @cohort %><span class="health-perspective-tab is-active" aria-current="page"><%= label %></span>
+      <% else %><%= link_to label, health_portfolio_reports_path(cohort: key), class: "health-perspective-tab" %><% end %>
+    <% end %>
+  </nav>
   <p>Saved Event evidence only, assessed serially in a background job. No live requests, exports, or corrective actions. Up to <%= Health::Evidence::MAX_PAGES %> public Event webpages per Website; coverage is reported. Non-Event sites, templates, tests (including QA copies), and Websites marked inactive are excluded from new reports. Existing reports retain their original selection. Assessments are made at different times, not an atomic portfolio snapshot.</p>
   <table class="cache-table cache-table-compact" data-health-sortable><thead><tr><%= health_sort_header "Report", type: "number", descending: true %><%= health_sort_header "State" %><%= health_sort_header "Requested", type: "date", descending: true %><%= health_sort_header "Completed", type: "date", descending: true %></tr></thead><tbody>
     <% @reports.each do |report| %><tr><td data-sort-value="<%= report.id %>"><%= link_to "Report ##{report.id}", health_portfolio_report_path(report) %></td><td><%= report.status.humanize %></td><td><%= report.created_at.iso8601 %></td><td><%= report.completed_at&.iso8601 || "—" %></td></tr><% end %>

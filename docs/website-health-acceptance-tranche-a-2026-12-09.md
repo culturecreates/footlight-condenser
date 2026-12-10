@@ -423,3 +423,22 @@ to check both exact priorities, the new next-diagnostic route, both
 visible findings and investigation links, without requiring duplicated
 lower-priority prose in the next-check panel. No production logic
 changes. Rerun pending.
+
+
+## Report scope submission
+
+Operator verified `3dc03a2b`: 193 runs, 1249 assertions, zero failures,
+errors/skips. Client report #5 completed 11/11, 1194/1194 webpages,
+zero unavailable, about two seconds. Currency totals 258 current
+required-field plus 333 other Statements reproduce the earlier audit.
+Operator reported twice selecting all reports but getting clients.
+The old GET Apply selector and separate POST button used the loaded
+cohort, not the current selection; this explains the observed behavior
+if Run was clicked without Apply (browser sequence not independently
+observed). Submit selected cohort in the same POST form. Separate
+history navigation is explicit and read-only. Show actual persisted
+scope in the report heading. Invalid requests fail closed; empty
+valid scopes display the error in that scope, not client fallback.
+Regression tests cover a client report already active, all-sites
+submission including a nonclient, same-cohort reuse, and errors.
+No schema changes. Runtime/browser verification pending.

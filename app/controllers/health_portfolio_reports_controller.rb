@@ -2,15 +2,20 @@ class HealthPortfolioReportsController < ApplicationController
   def index
     @cohort = params[:cohort].presence || "client_sites"
     return head :bad_request unless HealthPortfolioReport.valid_cohort?(@cohort)
-    @reports = HealthPortfolioReport.where(cohort: @cohort).order(id: :desc).limit(25)
+    load_reports
   end
 
   def create
-    report = HealthPortfolioReport.request!(cohort: params[:cohort])
+    @cohort = params[:cohort]
+    return render plain: "Invalid report cohort", status: :bad_request unless HealthPortfolioReport.valid_cohort?(@cohort)
+
+    report = HealthPortfolioReport.request!(cohort: @cohort)
     report.dispatch!
     redirect_to health_portfolio_report_path(report), status: :see_other
   rescue ArgumentError => error
-    redirect_to health_portfolio_reports_path(cohort: "client_sites"), alert: error.message, status: :see_other
+    @request_error = error.message
+    load_reports
+    render :index, status: :unprocessable_entity
   end
 
   def show
@@ -40,5 +45,11 @@ class HealthPortfolioReportsController < ApplicationController
     response.headers["Cache-Control"] = "no-store"
     send_data JSON.pretty_generate(item.result), filename: "health-portfolio-#{report.id}-website-#{item.website_id}.json",
       type: "application/json; charset=utf-8", disposition: "attachment"
+  end
+
+  private
+
+  def load_reports
+    @reports = HealthPortfolioReport.where(cohort: @cohort).order(id: :desc).limit(25)
   end
 end

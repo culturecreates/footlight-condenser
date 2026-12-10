@@ -28,6 +28,49 @@ class HealthPortfolioReportsControllerTest < ActionDispatch::IntegrationTest
     assert_not @site.update(operational_status: "unknown")
   end
 
+  test "selected request scope is posted directly and never reuses another cohort's active report" do
+    @site.update!(name: "Co-motion Laval", seedurl: "co-motion-ca")
+    health_event(1)
+    other = Website.create!(name: "Independent publisher", seedurl: "independent-health-publisher", default_language: "fr")
+    other.sources.create!(property: @title_property, selected: true, language: "", algorithm_value: "manual=unused")
+    client_report = HealthPortfolioReport.request!(cohort: "client_sites")
+    get health_portfolio_reports_path(cohort: "client_sites")
+    assert_response :success
+    assert_select "form#health-portfolio-request[method='post'][action='#{health_portfolio_reports_path}']" do
+      assert_select "select[name='cohort'] option[value='client_sites'][selected]"
+      assert_select "select[name='cohort'] option[value='all']"
+      assert_select "input[type='submit'][value='Run or follow comprehensive report']"
+    end
+    assert_difference("HealthPortfolioReport.count", 1) do
+      post health_portfolio_reports_path, params: { cohort: "all" }
+    end
+    report = HealthPortfolioReport.find_by!(cohort: "all")
+    assert_redirected_to health_portfolio_report_path(report)
+    assert_includes report.items.pluck(:website_id), other.id
+    assert_includes report.items.pluck(:website_id), @site.id
+    refute_includes client_report.items.pluck(:website_id), other.id
+    follow_redirect!
+    assert_select "h1", text: /All Event sites/
+    assert_select "a[href='#{health_portfolio_reports_path(cohort: "all")}']", text: "Report history"
+    assert_no_difference("HealthPortfolioReport.count") do
+      post health_portfolio_reports_path, params: { cohort: "all" }
+      assert_redirected_to health_portfolio_report_path(report)
+    end
+  end
+
+  test "empty or invalid requested cohort is reported without client fallback" do
+    assert_no_difference("HealthPortfolioReport.count") do
+      post health_portfolio_reports_path, params: { cohort: "all" }
+      assert_response :unprocessable_entity
+      assert_select "[role='alert']", text: "No Event Websites in this cohort"
+      assert_select "form#health-portfolio-request select[name='cohort'] option[value='all'][selected]"
+      post health_portfolio_reports_path, params: { cohort: "invalid" }
+      assert_response :bad_request
+      post health_portfolio_reports_path
+      assert_response :bad_request
+    end
+  end
+
   test "report request queues work and polling uses only saved compact evidence" do
     health_event(1)
     Health::Assessment.expects(:call).never
