@@ -147,6 +147,34 @@ export function setupDslEditor(workspace) {
     update();
   });
   button.addEventListener("click", () => update(true));
+  const launch = workspace.querySelector("[data-draft-test-url]");
+  if (launch) {
+    launch.addEventListener("click", () => {
+      update(true);
+      const document = editor.ownerDocument;
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = launch.dataset.draftTestUrl;
+      form.target = "_blank";
+      form.rel = "noopener";
+      form.dataset.turbo = "false";
+      form.hidden = true;
+      const fields = { prepare_draft: "1", draft_algorithm: editor.value };
+      if (launch.dataset.draftTestWebpage) fields.webpage_id = launch.dataset.draftTestWebpage;
+      const csrf = document.querySelector('meta[name="csrf-token"]');
+      if (csrf) fields.authenticity_token = csrf.content;
+      for (const [name, value] of Object.entries(fields)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        form.append(input);
+      }
+      document.body.append(form);
+      try { form.submit(); } finally { form.remove(); }
+    });
+    launch.hidden = false;
+  }
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncScroll).observe(editor);
   update(true);
   button.hidden = false;

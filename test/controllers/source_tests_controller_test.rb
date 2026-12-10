@@ -39,6 +39,43 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "opening draft workspace is inspection only and retains unsaved text" do
+    draft = "xpath=//h1;\nruby=$array.map(&:upcase)"
+    before = @source.reload.attributes
+    SourceTests::CachedRun.expects(:call).never
+    post source_cached_test_path(@source), params: { prepare_draft: "1", draft_algorithm: draft, webpage_id: @webpage.id }
+    assert_response :success
+    assert_select "textarea[name=draft_algorithm]", text: draft
+    assert_select "select[name=webpage_id] option[value=?][selected]", @webpage.id.to_s
+    assert_equal before, @source.reload.attributes
+  end
+
+  test "draft run passes current editor text and pinned evidence without saving" do
+    draft = "xpath=//h2"
+    before = @source.reload.attributes
+    SourceTests::CachedRun.expects(:call).with(source: @source, webpage: @webpage, expected_fingerprint: nil,
+      document_mode: "repeat_cached", snapshot_token: "pinned-cache", retain_document: true, draft_algorithm: draft).returns(
+      { "outcome" => "completed", "result" => { "complete" => true, "value" => ["Draft"] }, "steps" => [],
+        "planned_steps" => 1, "document_id" => 42, "document_observed_at" => "2026-12-10T00:00:00Z",
+        "document_namespace" => "shared_read_only", "document_fingerprint" => "fixture",
+        "document_mode" => "cached", "snapshot_token" => "pinned-cache", "algorithm_mode" => "draft" })
+    post source_cached_test_path(@source), params: { webpage_id: @webpage.id, draft_algorithm: draft,
+      document_mode: "repeat_cached", cached_snapshot_token: "pinned-cache", fresh_snapshot_token: "pinned-fresh" }
+    assert_response :success
+    assert_select "textarea[name=draft_algorithm]", text: draft
+    assert_select "input[name=fresh_snapshot_token][value=pinned-fresh]"
+    assert_includes response.body, "unsaved draft DSL"
+    assert_equal before, @source.reload.attributes
+  end
+
+  test "invalid draft requests do not execute DSL" do
+    SourceTests::CachedRun.expects(:call).never
+    post source_cached_test_path(@source), params: { webpage_id: @webpage.id, draft_algorithm: { code: "ruby=1" } }
+    assert_response :unprocessable_entity
+    post source_cached_test_path(@source), params: { webpage_id: @webpage.id, draft_algorithm: "x" * (SourceTests::CachedRun::MAX_ALGORITHM_BYTES + 1) }
+    assert_response :unprocessable_entity
+  end
+
   test "pipeline displays each shared state once and preserves genuinely different input" do
     capture = SourceTests::CachedRun::ReceiptTracer.method(:capture)
     empty = capture.call([])
@@ -65,7 +102,7 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "POST displays receipt and repeat pins fingerprint without a session trace" do
-    SourceTests::CachedRun.expects(:call).with(source: @source, webpage: @webpage, expected_fingerprint: nil, document_mode: "cached", snapshot_token: nil, retain_document: true).returns(
+    SourceTests::CachedRun.expects(:call).with(source: @source, webpage: @webpage, expected_fingerprint: nil, document_mode: "cached", snapshot_token: nil, retain_document: true, draft_algorithm: nil).returns(
       { "outcome" => "completed", "result" => { "complete" => true, "value" => ["Title"] }, "steps" => [],
         "document_id" => 42, "document_observed_at" => "2026-12-10T00:00:00Z", "document_namespace" => "shared_read_only",
         "document_fingerprint" => "fixture-fingerprint", "planned_steps" => 1 })

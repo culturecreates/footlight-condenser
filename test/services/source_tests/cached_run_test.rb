@@ -125,6 +125,26 @@ class SourceTests::CachedRunTest < ActiveSupport::TestCase
     assert_raises(SourceTests::CachedRun::Unavailable) { SourceTests::CachedRun.call(source: @source, webpage: @webpage) }
   end
 
+  test "unsaved DSL uses the same runner without modifying saved Source or Statements" do
+    @source.update!(algorithm_value: "xpath=//h1")
+    draft = "xpath=//p;ruby=$array.map(&:upcase)"
+    before_source = @source.reload.attributes
+    before_statement = statements(:one).reload.attributes
+    assert_no_difference ["Source.count", "Statement.count", "Webpage.count", "Distillator::FetchCache.count"] do
+      receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage, draft_algorithm: draft)
+      assert_equal ["PRICE"], receipt.dig("result", "value")
+      assert_equal "draft", receipt.fetch("algorithm_mode")
+      assert_equal Digest::SHA256.hexdigest(draft), receipt.fetch("algorithm_digest")
+      assert_equal Digest::SHA256.hexdigest(@source.algorithm_value), receipt.fetch("saved_algorithm_digest")
+      assert_equal ["Title"], SourceTests::CachedRun.call(source: @source, webpage: @webpage).dig("result", "value")
+      assert_raises(SourceTests::CachedRun::Unavailable) do
+        SourceTests::CachedRun.call(source: @source, webpage: @webpage, draft_algorithm: "")
+      end
+    end
+    assert_equal before_source, @source.reload.attributes
+    assert_equal before_statement, statements(:one).reload.attributes
+  end
+
   test "large values are explicitly incomplete and small nested results are retained" do
     tracer = SourceTests::CachedRun::ReceiptTracer
     assert_equal [["39"], ["Regular"], "Paid"], tracer.capture([["39"], ["Regular"], "Paid"]).fetch("value")

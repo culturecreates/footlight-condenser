@@ -22,7 +22,10 @@
       <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
         <%= link_to "Test saved DSL ↗", source_cached_test_path(source, webpage_id: params[:webpage_id].presence),
               target: "_blank", rel: "noopener", data: { turbo: false }, class: "operator-editor__button",
-              title: "Open independent cached test in a new tab; unsaved edits stay here" %>
+              title: "Open independent test of saved DSL" %>
+        <%= button_tag "Test current DSL ↗", type: "button", hidden: true, class: "operator-editor__button",
+              data: { draft_test_url: source_cached_test_path(source), draft_test_webpage: params[:webpage_id].presence },
+              title: "Open a test workspace with a copy of the editor text, without saving" %>
       <% end %>
     </div>
 
@@ -64,7 +67,7 @@
       <%= form.submit (source.persisted? ? "Save Source" : "Create Source"), class: "operator-editor__button operator-editor__button--primary" %>
       <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
         <%= button_tag "Save & open cached test", name: "after_save", value: "cached_test", type: "submit", class: "operator-editor__button" %>
-        <span class="operator-editor__muted">Testing unsaved DSL is not available yet.</span>
+        <span class="operator-editor__muted">Test current DSL does not save changes. Tests use the saved Source configuration.</span>
       <% end %>
     </div>
   </section>

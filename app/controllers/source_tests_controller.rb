@@ -8,10 +8,20 @@ class SourceTestsController < ApplicationController
 
   def show
     load_samples
+    @algorithm = @source.algorithm_value.to_s
   end
 
   def create
     load_samples
+    @algorithm = @source.algorithm_value.to_s
+    if params.key?(:draft_algorithm)
+      draft = params[:draft_algorithm]
+      unless draft.is_a?(String) && draft.bytesize <= SourceTests::CachedRun::MAX_ALGORITHM_BYTES
+        raise SourceTests::CachedRun::Unavailable, "Draft DSL must be text of at most #{SourceTests::CachedRun::MAX_ALGORITHM_BYTES} bytes; original editor is unchanged"
+      end
+      @algorithm = draft
+    end
+    return render :show if params[:prepare_draft] == "1"
     @webpage = @sample_scope.find(params[:webpage_id])
     mode = params[:document_mode].presence || "cached"
     @cached_snapshot_token = params[:cached_snapshot_token].presence
@@ -24,7 +34,8 @@ class SourceTestsController < ApplicationController
     raise SourceTests::CachedRun::Unavailable, "No retained diagnostic snapshot" if mode.start_with?("repeat") && token.blank?
     @receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage,
       expected_fingerprint: (params[:document_fingerprint] if mode == "repeat"),
-      document_mode: mode, snapshot_token: token, retain_document: true)
+      document_mode: mode, snapshot_token: token, retain_document: true,
+      draft_algorithm: (params.key?(:draft_algorithm) ? @algorithm : nil))
     if @receipt["document_mode"] == "cached"
       @cached_snapshot_token = @receipt["snapshot_token"]
     elsif @receipt["document_mode"] == "fresh"
@@ -50,6 +61,7 @@ class SourceTestsController < ApplicationController
   # from this local workspace, never disclose its URL to other sites.
   def set_test_referrer_policy
     response.set_header("Referrer-Policy", "same-origin")
+    response.set_header("Cache-Control", "no-store")
   end
 
   def not_found

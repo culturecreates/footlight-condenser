@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module SourceTests
-  # Local saved-Source extraction only. Never use the cache-or-fetch path or
-  # the Statement refresh/persistence pipeline. Trusted saved Ruby is not a
+  # Local saved or draft DSL extraction using a saved Source configuration.
+  # Never use the Statement refresh/persistence pipeline. Trusted Ruby is not a
   # filesystem sandbox; callers must not expose this to untrusted authors.
   class CachedRun
     Unavailable = Class.new(StandardError)
@@ -52,8 +52,8 @@ module SourceTests
       pages.where(rdfs_class_id: class_ids)
     end
 
-    def self.local_expansion(source)
-      expansion = Dsl::LibraryExpander.call(source.algorithm_value.to_s)
+    def self.local_expansion(source, algorithm: source.algorithm_value.to_s)
+      expansion = Dsl::LibraryExpander.call(algorithm)
       steps = expansion.fetch(:steps)
       unsupported = steps.map { |step| step.partition("=").first }.uniq - LOCAL_STEPS
       raise Unavailable, "Cached test cannot execute: #{unsupported.join(', ')} (external operations or missing context)" if unsupported.any?
@@ -81,14 +81,18 @@ module SourceTests
       [raw, receipt]
     end
 
-    def self.call(source:, webpage:, expected_fingerprint: nil, document_mode: "cached", snapshot_token: nil, retain_document: false)
+    def self.call(source:, webpage:, expected_fingerprint: nil, document_mode: "cached", snapshot_token: nil, retain_document: false, draft_algorithm: nil)
       unless source.persisted? && !source.changed? && webpage.persisted? && !webpage.changed? &&
           source.website_id == webpage.website_id && sample_scope(source).exists?(id: webpage.id)
         raise Unavailable, "Choose a saved webpage of this Source's Website with a compatible resource class"
       end
 
-      algorithm = source.algorithm_value.to_s
-      expansion = local_expansion(source)
+      saved_algorithm = source.algorithm_value.to_s
+      if !draft_algorithm.nil? && (!draft_algorithm.is_a?(String) || draft_algorithm.bytesize > MAX_ALGORITHM_BYTES)
+        raise Unavailable, "Draft DSL must be text of at most #{MAX_ALGORITHM_BYTES} bytes"
+      end
+      algorithm = draft_algorithm.nil? ? saved_algorithm : draft_algorithm
+      expansion = local_expansion(source, algorithm: algorithm)
       steps = expansion.fetch(:steps)
       dependency = nil
       dependency_expansion = nil
@@ -156,6 +160,9 @@ module SourceTests
         target_receipt
       end
       receipt.merge("source_id" => source.id, "webpage_id" => webpage.id,
+        "algorithm_mode" => algorithm == saved_algorithm ? "saved" : "draft",
+        "saved_algorithm_digest" => Digest::SHA256.hexdigest(saved_algorithm),
+        "source_updated_at" => source.updated_at&.iso8601(6),
         "algorithm_digest" => Digest::SHA256.hexdigest(algorithm),
         "expanded_digest" => Digest::SHA256.hexdigest(JSON.generate(steps)),
         "document_fingerprint" => fingerprint, "document_id" => document.id,

@@ -5,6 +5,7 @@ class SourcesController < ApplicationController
 
   before_action :set_source, only: [:show, :edit, :update, :destroy]
   skip_before_action :verify_authenticity_token
+  before_action :set_draft_test_referrer_policy, only: [:edit, :update]
 
   # GET /sources
   # GET /sources.json
@@ -172,6 +173,12 @@ class SourcesController < ApplicationController
   end
 
   private
+
+  def set_draft_test_referrer_policy
+    if Rails.env.test? || (Rails.env.development? && request.local?)
+      response.set_header("Referrer-Policy", "same-origin")
+    end
+  end
 
   # Use callbacks to share common setup or constraints between actions.
   def set_source

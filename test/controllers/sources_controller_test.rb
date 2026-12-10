@@ -446,6 +446,8 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select "form > details.source-editor-configuration:not([open])", 1
     assert_select "details.source-diagnostics-card dt", text: "Raw DSL", count: 0
     assert_select "a[href=?][target=_blank]", source_cached_test_path(@source), text: /Test saved DSL/
+    assert_select "button[data-draft-test-url=?][type=button]", source_cached_test_path(@source), text: /Test current DSL/
+    assert_equal "same-origin", response.headers["Referrer-Policy"]
     assert_select "button[name=after_save][value=cached_test]", text: "Save & open cached test"
     assert_select "body.operator-workspace-page", 1
     assert_operator @response.body.index("source-algorithm-card"), :<, @response.body.index("source-editor-configuration")
