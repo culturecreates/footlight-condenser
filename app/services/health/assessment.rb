@@ -520,10 +520,11 @@ module Health
       elsif @findings.any? { |item| item[:dimension] == "consistency" }
         { label: "Inspect pairing and identity evidence", path: routes.check_pairing_website_path(site),
           reason: "Review recorded pairing or identity findings before optional checks." }
-      elsif @findings.any? { |item| item[:dimension] == "correctness" } ||
-          current_resolved.any? { |_key, members| @evidence.issues_for(members).any? }
+      elsif @evidence.current_requirements.values.any?(&:any?)
         { label: "Inspect affected Event Statements", path: population_path("current_requirements"),
           reason: "Some current Events lack usable publication requirements; inspect their selected Statements." }
+      elsif (finding = @findings.find { |item| item[:dimension] == "correctness" }) && (link = finding[:links]&.first)
+        { label: link[:label], path: link[:path], reason: finding[:reason] }
       elsif (issue = operational_issues.first)
         { label: "Inspect operational issue", path: issue[:path], reason: issue[:summary] }
       elsif !@evidence.inventory || !@evidence.inventory[:comparable] || !@evidence.inventory[:source_verified]
