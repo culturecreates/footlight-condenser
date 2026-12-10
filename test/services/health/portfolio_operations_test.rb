@@ -1,0 +1,29 @@
+require "test_helper"
+
+class Health::PortfolioOperationsTest < ActiveSupport::TestCase
+  self.fixture_table_names = []
+
+  test "client priority and latest independent receipts without full assessment" do
+    client = Website.create!(name: "Co-motion Laval", seedurl: "co-motion-ca", default_language: "fr")
+    other = Website.create!(name: "Other", seedurl: "other-portfolio", default_language: "fr")
+    stamp = Time.current
+    Message.create!(artifact: client.seedurl, created_at: stamp - 2.hours, message: "Artsdata import result: {:code=>422}")
+    Message.create!(artifact: client.seedurl, created_at: stamp - 1.hour, message: "Artsdata import result: {:code=>204}")
+    post = Message.create!(artifact: client.seedurl, created_at: stamp - 1.hour,
+      message: 'Artsdata post import SPARQLs result: {:code=>500, :msg=>"Failed SPARQLs: x"}')
+    client.resource_list_refresh_runs.create!(status: "failed")
+    other.resource_list_refresh_runs.create!(status: "failed")
+    other.resource_list_refresh_runs.create!(status: "imported")
+    Message.create!(artifact: other.seedurl, created_at: stamp, message: "Artsdata import result: {:code=>504}")
+    Health::Assessment.expects(:routine).never
+    Health::Assessment.expects(:call).never
+    Health::ArtsdataAccounting.expects(:call).never
+    result = Health::PortfolioOperations.call(websites: [other, client], as_of: stamp)
+    assert_equal %w[post_import_callback collection_failed import_callback], result[:findings].pluck(:code)
+    assert_equal [1, 2, 1], result[:findings].pluck(:priority)
+    assert_equal [client.id, client.id, other.id], result[:findings].pluck(:website_id)
+    assert_equal Rails.application.routes.url_helpers.message_path(post), result[:findings].first[:path]
+    assert_equal "not_assessed", result[:statement_health]
+    assert_equal "unverified", result[:system_health]
+  end
+end

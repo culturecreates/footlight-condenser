@@ -1,13 +1,24 @@
 <% content_for :compact_operator_context, "true" %>
 <main class="operator-workspace">
-  <h1>Health — Artsdata validation</h1>
+  <h1>Health</h1>
+  <nav class="health-perspective-tabs" aria-label="Global Health perspectives">
+    <% { "operations" => "Operational risk", "artsdata" => "Artsdata validation" }.each do |tab, label| %>
+      <% if @tab == tab %><span class="health-perspective-tab is-active" aria-current="page"><%= label %></span>
+      <% else %><%= link_to label, health_dashboard_path(tab: tab, cohort: @cohort, days: @days), class: "health-perspective-tab" %><% end %>
+    <% end %>
+  </nav>
   <p><%= link_to "Websites", websites_path %> · <%= link_to "All Messages", messages_path(seedurl: "all") %></p>
   <%= form_with url: health_dashboard_path, method: :get, local: true, class: "harmonized-table-filters" do %>
+    <%= hidden_field_tag :tab, @tab %>
     <%= label_tag :cohort, "Cohort" %>
     <%= select_tag :cohort, options_for_select([["All sites", "all"]] + Distillator::Cohorts::Registry.all.values.map { |c| [c[:label], c[:key]] }, @cohort) %>
-    <%= label_tag :days, "Recorded history" %>
-    <%= select_tag :days, options_for_select(Health::ArtsdataAccounting::DAYS.map { |n| ["#{n} days", n] }, @accounting[:days]) %>
+    <%= label_tag :days, @tab == "operations" ? "Delivery callback history" : "Recorded history" %>
+    <%= select_tag :days, options_for_select(Health::ArtsdataAccounting::DAYS.map { |n| ["#{n} days", n] }, @days) %>
     <%= submit_tag "Apply", name: nil %>
   <% end %>
-  <%= render "health/artsdata_accounting", accounting: @accounting, cohort: @cohort %>
+  <% if @tab == "operations" %>
+    <%= render "operations", report: @operations %>
+  <% else %>
+    <%= render "health/artsdata_accounting", accounting: @accounting, cohort: @cohort %>
+  <% end %>
 </main>

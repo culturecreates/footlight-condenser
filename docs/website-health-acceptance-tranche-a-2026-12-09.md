@@ -274,3 +274,32 @@ filtered receipt scope (id is a non-null primary key), retain the original
 guard, and explicitly assert that a scalar diagnostic count occurs.
 No change to receipt population, pagination or payload selection.
 The corrected suite must be rerun.
+
+
+## Portfolio request budget and deeper report design
+
+Operator verified `fb609ae5`: 181 runs, 1146 assertions, no failures/errors/skips,
+12.179706s; line 50.11% (6425/12823), branch 28.22% (2114/7492).
+
+The former Console global Health exceeded the web request timeout. Keep
+portfolio landing requests separate from full Event/Statement assessment.
+The first operational-risk tab uses bounded latest receipt projections and
+grouped incident counts, not per-Website Assessment, full diagnostic
+payloads, external requests or job creation. The Artsdata history tab
+retains its existing date-window accounting. Actual database timings
+and query plans must be measured; the Messages table currently has no
+artifact/time index in the inspected schema. This is not a performance
+guarantee. Current publication requirements and Statement exposure are
+explicitly not assessed by this projection.
+
+For a deeper portfolio report, reuse the existing transition workflow
+pattern (`data-workflow-follow`, status JSON with `html` and `finished`,
+no-store, retained status receipts). Compute canonical Health assessments
+in bounded background work, with per-Website progress, failure isolation,
+immutable completed evidence, explicit assessment timestamps and scope,
+configuration comparability, retry/cancellation and a readable previous
+completed report. Do not reuse transition admission jobs or create a
+second independent Health scoring model. Polling must only read status
+and compact report projections, never recompute a full portfolio. A long
+report is acceptable; a long blocking HTTP request is not. Deep report
+orchestration is not implemented by this slice.
