@@ -163,3 +163,18 @@ and problem status (optional Source). No full assessment or diagnostic payload
 load, no new persistence. Counts are exact within the inspected scope, not a
 frozen snapshot across visits; partial scope explicitly labeled. Failed-attempt
 and discovery URL populations remain separate follow-up work. New tests pending.
+
+## Acquisition drill-downs
+
+Operator focused suite at `d8829f78`: 165 runs, 967 assertions, zero failures,
+errors or skips, 10.629775s. Line 48.67% (6060/12452), branch 25.81% (1838/7120).
+
+Added failed latest attempt lists using the same scalar projection, timestamp
+qualification and primary-result categories as acquisition observations. Event
+and ResourceList scopes remain separate; Source, webpage and primary outcome
+filters are allowlisted. Configured capture expected/acquired/missing URL lists
+reuse Evidence membership and acquisition scope qualification. An unverified or
+incompatible capture produces no count, not a zero. URLs are text, not new fetch
+requests; saved page links are local. The separate acquired-without-extraction
+finding counts webpages rather than URLs and is not included in these URL lists.
+No producer, persistence, lifecycle or severity change. New tests pending.

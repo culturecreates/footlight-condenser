@@ -44,15 +44,17 @@ module Health
         end }
     end
 
-    private
-
-    def category(result)
+    def self.category(result)
       case result
       when "abort" then "primary_abort"
       when "ok" then "primary_ok"
       else "other_or_unknown"
       end
     end
+
+    private
+
+    def category(result) = self.class.category(result)
 
     def counts(rows)
       page_ids = rows.map { |row| row[:webpage_id] }.uniq

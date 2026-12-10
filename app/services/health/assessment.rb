@@ -361,7 +361,8 @@ module Health
       if missing.any? && inventory[:comparable] && inventory[:source_verified]
         add("source_urls_not_acquired", "coverage", "Source URLs have no acquired Event webpage.",
           impact: 4, affected: missing.size, denominator: expected.size,
-          links: [{ label: "Inspect ResourceList evidence", path: routes.resource_list_test_website_path(site) }], observed_at: inventory[:observed_at], unit: "source_urls")
+          links: [{ label: "Inspect all missing source URLs", path: population_path("discovery_missing") },
+            { label: "Inspect ResourceList evidence", path: routes.resource_list_test_website_path(site) }], observed_at: inventory[:observed_at], unit: "source_urls")
       end
       acquired_pages = site.webpages.event_pages.where(url: acquired)
       extracted_ids = Statement.where(webpage_id: acquired_pages.select(:id)).where.not(cache_refreshed: nil).distinct.pluck(:webpage_id)

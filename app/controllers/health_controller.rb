@@ -6,7 +6,7 @@ class HealthController < ApplicationController
       return head :bad_request unless request.format.html?
 
       filters = Health::AffectedPopulation::FILTER_KEYS.index_with { |key| params[key] }
-      return head :bad_request unless Health::AffectedPopulation.valid_filters?(filters)
+      return head :bad_request unless Health::AffectedPopulation.valid_filters?(filters, webpage: @health_webpage)
 
       @population = Health::AffectedPopulation.call(website: @health_website, webpage: @health_webpage, filters: filters)
       return render :population

@@ -19,18 +19,29 @@ module Health
         events: summarize(@evidence.pages.map(&:id), total_pages: @evidence.total_pages) }
       return report if @evidence.webpage
 
-      lists = Distillator::TransitionEventInventory.list_pages(@evidence.website.id)
+      lists = self.class.resource_lists(@evidence.website)
       report[:resource_lists] = summarize(lists.order(:id).limit(Evidence::MAX_PAGES).pluck(:id), total_pages: lists.count)
       report[:blocked_fetches] = blocked_fetches
       report
     end
 
+    def self.resource_lists(website)
+      Distillator::TransitionEventInventory.list_pages(website.id)
+    end
+
+    # Same projection and timestamp qualification as the aggregate observation.
+    def failed_attempt_rows(page_ids)
+      projected_rows(page_ids).filter_map do |row|
+        failed_attempt(row, recorded_time(row[6]))
+      end
+    end
+
     private
 
-    def summarize(page_ids, total_pages:)
+    def projected_rows(page_ids)
       # Project scalar fields only. Do not read large dependency lists, cached
       # values, HTML, or response payloads into the assessment.
-      rows = Statement.joins(:webpage, :source).where(webpage_id: page_ids, selected_individual: true, manual: false)
+      Statement.joins(:webpage, :source).where(webpage_id: page_ids, selected_individual: true, manual: false)
         .where("sources.website_id = webpages.website_id").pluck(:webpage_id,
           Arel.sql("fetch_provenance #>> '{saved,primary,result}'"),
           Arel.sql("fetch_provenance #>> '{saved,primary,source_fetched_at}'"),
@@ -39,7 +50,19 @@ module Health
           Arel.sql("fetch_provenance #>> '{saved,primary,wringer_reported_origin_success_at}'"),
           Arel.sql("fetch_provenance #>> '{attempt,recorded_at}'"),
           Arel.sql("fetch_provenance #>> '{attempt,result}'"),
-          Arel.sql("fetch_provenance #>> '{attempt,primary,result}'"), :source_id, :status)
+          Arel.sql("fetch_provenance #>> '{attempt,primary,result}'"), :source_id, :status, :id)
+    end
+
+    def failed_attempt(row, time)
+      return unless time && row[7] == "failed"
+
+      { webpage_id: row[0], source_id: row[9], statement_id: row[11], primary_result: row[8],
+        saved_primary: row[1].present?, problem_status: row[10] == "problem", status: row[10],
+        attempted_at: time.iso8601(6) }
+    end
+
+    def summarize(page_ids, total_pages:)
+      rows = projected_rows(page_ids)
       primary_pages, timestamp_pages, failed_pages = Set.new, Set.new, Set.new
       primary_count = timestamp_count = attempts = failures = failed_with_saved = 0
       oldest = newest = oldest_wringer = newest_wringer = nil
@@ -48,7 +71,8 @@ module Health
       backends = Hash.new(0)
       timestamp_bases = Hash.new(0)
       failed_rows = []
-      rows.each do |page_id, saved_result, stamp, backend, basis, wringer_stamp, attempt_at, attempt_result, attempt_primary, source_id, status|
+      rows.each do |row|
+        page_id, saved_result, stamp, backend, basis, wringer_stamp, attempt_at = row
         saved_primary = saved_result.present?
         if saved_primary
           primary_count += 1
@@ -69,16 +93,15 @@ module Health
             newest = time if newest.nil? || time > newest
           end
         end
-        next unless recorded_time(attempt_at)
+        next unless (attempt_time = recorded_time(attempt_at))
 
         attempts += 1
-        next unless attempt_result == "failed"
+        next unless (failure = failed_attempt(row, attempt_time))
 
         failures += 1
         failed_pages << page_id
         failed_with_saved += 1 if saved_primary
-        failed_rows << { webpage_id: page_id, source_id: source_id, primary_result: attempt_primary,
-          saved_primary: saved_primary, problem_status: status == "problem" }
+        failed_rows << failure
       end
       { unit: "selected_nonmanual_statements", inspected_webpages: page_ids.size, scope_webpages: total_pages,
         complete_scope: page_ids.size == total_pages, selected_statements: rows.size,

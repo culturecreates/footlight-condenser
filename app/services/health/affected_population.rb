@@ -5,7 +5,7 @@ module Health
   # diagnostic payload, network operation or refresh is needed.
   class AffectedPopulation
     PAGE_SIZE = 50
-    FILTER_KEYS = %i[population population_field population_source_id population_page].freeze
+    FILTER_KEYS = %i[population population_field population_source_id population_page population_attempt population_webpage_id population_type].freeze
     LABELS = {
       "current_requirements" => "Current Event identities missing saved publication requirements",
       "unresolved_date_gaps" => "Unresolved-only identities needing Date evidence review",
@@ -15,17 +15,27 @@ module Health
       "current_outside_horizon" => "Current identities with a webpage outside the archive horizon",
       "current_exclusively_outside_horizon" => "Current identities represented exclusively outside the archive horizon",
       "source_update" => "Selected non-manual Statements predating Source updates",
-      "problem_status" => "Selected non-manual Statements with saved problem status"
+      "problem_status" => "Selected non-manual Statements with saved problem status",
+      "failed_attempts" => "Selected non-manual Statements with recorded failed latest attempts",
+      "discovery_expected" => "Eligible configured capture URLs",
+      "discovery_acquired" => "Eligible configured capture URLs with acquired Event webpages",
+      "discovery_missing" => "Eligible configured capture URLs without acquired Event webpages"
     }.freeze
-    STATEMENT_KINDS = %w[source_update problem_status].freeze
+    STATEMENT_KINDS = %w[source_update problem_status failed_attempts].freeze
+    URL_KINDS = %w[discovery_expected discovery_acquired discovery_missing].freeze
+    ATTEMPT_KINDS = %w[primary_abort primary_ok other_or_unknown non_abort].freeze
     FIELDS = %w[Title Dates Location].freeze
 
-    def self.valid_filters?(filters)
-      kind, field, source, page = filters.values_at(:population, :population_field, :population_source_id, :population_page)
+    def self.valid_filters?(filters, webpage: nil)
+      kind, field, source, page, attempt, page_id, type = filters.values_at(*FILTER_KEYS)
       LABELS.key?(kind) &&
         (field.nil? || (kind == "current_requirements" && FIELDS.include?(field))) &&
         (source.nil? || (STATEMENT_KINDS.include?(kind) && positive_id?(source))) &&
-        (page.nil? || positive_id?(page))
+        (page.nil? || positive_id?(page)) &&
+        (attempt.nil? || (kind == "failed_attempts" && ATTEMPT_KINDS.include?(attempt))) &&
+        (page_id.nil? || (kind == "failed_attempts" && positive_id?(page_id))) &&
+        (type.nil? || (kind == "failed_attempts" && %w[event resource_list].include?(type))) &&
+        (!webpage || (!URL_KINDS.include?(kind) && type != "resource_list"))
     end
 
     def self.positive_id?(value)
@@ -34,7 +44,7 @@ module Health
     private_class_method :positive_id?
 
     def self.call(website:, filters:, webpage: nil, limit: Evidence::MAX_PAGES, as_of: Time.current)
-      raise ArgumentError, "Invalid population filters" unless valid_filters?(filters)
+      raise ArgumentError, "Invalid population filters" unless valid_filters?(filters, webpage: webpage)
 
       new(Evidence.new(website: website, webpage: webpage, limit: limit, as_of: as_of), filters).call
     end
@@ -46,20 +56,80 @@ module Health
     end
 
     def call
+      return discovery_population if URL_KINDS.include?(@kind)
+      return attempt_population if @kind == "failed_attempts"
+
       statements = STATEMENT_KINDS.include?(@kind)
       members = statements ? statement_rows : identity_keys
+      paginate(members, unit: statements ? "Statements" : "Event identities", inspected: @evidence.pages.size,
+        scope: @evidence.total_pages, complete: @evidence.complete_sample?) do |visible|
+        statements ? render_statements(visible) : visible.map { |key| identity_row(key) }
+      end
+    end
+
+    private
+
+    def paginate(members, unit:, inspected:, scope:, complete:, **extra)
       total = members.size
       last_page = [(total + PAGE_SIZE - 1) / PAGE_SIZE, 1].max
       page = [@filters.fetch(:population_page, "1").to_i, last_page].min
       visible = members.slice((page - 1) * PAGE_SIZE, PAGE_SIZE) || []
-      rows = statements ? render_statements(visible) : visible.map { |key| identity_row(key) }
-      { label: LABELS.fetch(@kind), unit: statements ? "Statements" : "Event identities", total: total,
-        page: page, last_page: last_page, page_size: PAGE_SIZE, rows: rows, filters: @filters.except(:population_page),
-        inspected_webpages: @evidence.pages.size, scope_webpages: @evidence.total_pages,
-        complete_scope: @evidence.complete_sample?, as_of: @evidence.as_of.iso8601(6) }
+      { label: LABELS.fetch(@kind), unit: unit, total: total, page: page, last_page: last_page,
+        page_size: PAGE_SIZE, rows: yield(visible), filters: @filters.except(:population_page),
+        inspected_webpages: inspected, scope_webpages: scope, complete_scope: complete,
+        as_of: @evidence.as_of.iso8601(6), **extra }
     end
 
-    private
+    def attempt_population
+      if @filters[:population_type] == "resource_list"
+        lists = AcquisitionObservation.resource_lists(@evidence.website)
+        ids, scope = lists.order(:id).limit(Evidence::MAX_PAGES).pluck(:id), lists.count
+      else
+        ids, scope = @evidence.pages.map(&:id), @evidence.total_pages
+      end
+      rows = AcquisitionObservation.new(@evidence).failed_attempt_rows(ids)
+      if (source = @filters[:population_source_id])
+        rows = rows.select { |row| row[:source_id] == source.to_i }
+      end
+      if (page_id = @filters[:population_webpage_id])
+        rows = rows.select { |row| row[:webpage_id] == page_id.to_i }
+      end
+      if (attempt = @filters[:population_attempt])
+        rows = rows.select do |row|
+          category = AttemptBreakdown.category(row[:primary_result])
+          attempt == "non_abort" ? category != "primary_abort" : category == attempt
+        end
+      end
+      paginate(rows.sort_by { |row| row[:statement_id] }, unit: "Statements", inspected: ids.size,
+        scope: scope, complete: ids.size == scope, failed_attempts: true) do |visible|
+        metadata = Source.joins(:property).where(id: visible.map { |row| row[:source_id] }.uniq)
+          .pluck(:id, "properties.label", :language).to_h { |id, label, language| [id, [label, language]] }
+        visible.map do |row|
+          label, language = metadata[row[:source_id]]
+          row.merge(property: label, language: language)
+        end
+      end
+    end
+
+    def discovery_population
+      inventory = @evidence.inventory
+      verified = inventory && inventory[:comparable] && inventory[:source_verified]
+      expected = verified ? @evidence.expected_urls : []
+      acquired = verified ? @evidence.acquired_expected_urls : []
+      urls = case @kind
+      when "discovery_expected" then expected
+      when "discovery_acquired" then acquired
+      else expected - acquired
+      end
+      report = paginate(urls.sort, unit: "source URLs", inspected: @evidence.pages.size,
+        scope: @evidence.total_pages, complete: @evidence.acquisition_scope_complete?,
+        discovery: true, verified: !!verified, capture: inventory&.slice(:kind, :run_id, :observed_at)) do |visible|
+        pages = @evidence.website.webpages.event_pages.where(url: visible).order(:id).pluck(:url, :id).group_by(&:first)
+        visible.map { |url| { url: url, webpage_ids: pages.fetch(url, []).map(&:last) } }
+      end
+      report[:total] = nil unless verified
+      report
+    end
 
     def identity_keys
       keys = case @kind

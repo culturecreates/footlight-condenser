@@ -5,13 +5,14 @@
     <%= parts.join(" · ") %>
   </summary>
   <p>Counts Statements, not HTTP requests. An OK primary result can be cached; later dependencies, extraction, formatting or saving may fail. These observations do not establish current origin availability or a missing required value.</p>
+  <p><%= safe_join([["Primary aborts", :primary_abort], ["Primary OK", :primary_ok], ["Other / unknown", :other_or_unknown]].filter_map { |label, key| count = breakdown.fetch(key).fetch(:statements); link_to("#{label}: #{count}", website_health_path(website, population: "failed_attempts", population_type: population_type, population_attempt: key)) if count.positive? }, " · ") %></p>
   <% if breakdown[:abort_webpage_groups].positive? %>
     <h4>Primary retrieval aborts by webpage (<%= breakdown[:abort_webpage_groups] %>)</h4>
     <table class="health-dimensions">
       <thead><tr><th>Webpage</th><th>Failed Statements</th><th>Sources</th><% if event_scope %><th>Current Event identities</th><% end %></tr></thead>
       <tbody>
         <% breakdown[:abort_webpage_examples].each do |group| %>
-          <tr><td><%= link_to "##{group[:webpage_id]}", webpage_path(group[:webpage_id]) %></td><td><%= group[:statements] %></td><td><%= group[:sources] %></td><% if event_scope %><td><%= group[:current_event_identities] %></td><% end %></tr>
+          <tr><td><%= link_to "##{group[:webpage_id]}", webpage_path(group[:webpage_id]) %></td><td><%= link_to group[:statements], website_health_path(website, population: "failed_attempts", population_type: population_type, population_attempt: "primary_abort", population_webpage_id: group[:webpage_id]) %></td><td><%= group[:sources] %></td><% if event_scope %><td><%= group[:current_event_identities] %></td><% end %></tr>
         <% end %>
       </tbody>
     </table>
@@ -24,7 +25,7 @@
       <tbody>
         <% breakdown[:other_source_examples].each do |group| %>
           <tr><td><%= link_to "#{group[:property].presence || 'Source'} ##{group[:source_id]}#{' · ' + group[:source_language] if group[:source_language].present?}", source_path(group[:source_id]) %></td>
-            <td><%= group[:statements] %></td><td><%= group[:primary_ok_statements] %></td><td><%= group[:webpages] %></td><% if event_scope %><td><%= group[:current_event_identities] %></td><% end %></tr>
+            <td><%= link_to group[:statements], website_health_path(website, population: "failed_attempts", population_type: population_type, population_attempt: "non_abort", population_source_id: group[:source_id]) %></td><td><%= link_to group[:primary_ok_statements], website_health_path(website, population: "failed_attempts", population_type: population_type, population_attempt: "primary_ok", population_source_id: group[:source_id]) %></td><td><%= group[:webpages] %></td><% if event_scope %><td><%= group[:current_event_identities] %></td><% end %></tr>
         <% end %>
       </tbody>
     </table>

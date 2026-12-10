@@ -529,6 +529,28 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "acquisition population links enumerate failed attempts and missing capture URLs" do
+    title = @page.statements.find_by!(source: @sources.fetch(@title_property))
+    title.update_columns(fetch_provenance: { "attempt" => { "result" => "failed", "recorded_at" => Time.current.iso8601(6), "primary" => { "result" => "abort" } } })
+    missing = "https://example.org/fr/missing"
+    health_inventory([@page.url, missing])
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "[data-health-fetch-provenance] a[href='#{website_health_path(@site, population: "failed_attempts", population_type: "event")}']", text: "1"
+    get website_health_path(@site, population: "failed_attempts", population_attempt: "primary_abort")
+    assert_response :success
+    assert_select "[data-population-count]", text: "1 Statements"
+    assert_select "[data-population-statement='#{title.id}']", count: 1
+    get website_health_path(@site, population: "discovery_missing")
+    assert_response :success
+    assert_select "[data-population-count]", text: "1 source URLs"
+    assert_select "[data-population-url]", text: /not|missing/
+    get webpage_health_path(@page, population: "discovery_missing")
+    assert_response :bad_request
+    get website_health_path(@site, population: "failed_attempts", population_attempt: "invalid")
+    assert_response :bad_request
+  end
+
   test "affected identity population is exact scoped and read only" do
     missing = health_event(2, location: false)
     sibling = health_event(3, language: "en", rdf_uri: missing.rdf_uri, location: false)

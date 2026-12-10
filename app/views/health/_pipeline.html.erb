@@ -139,7 +139,7 @@
       <% end %>
       <% if pipeline[:source_verified] %>
         <p class="health-funnel-context" data-event-source-handoff>
-          <strong>Discovery input (separate unit):</strong> <%= pipeline[:source_acquired_urls] %>/<%= pipeline[:source_expected_urls] %>
+          <strong>Discovery input (separate unit):</strong> <%= link_to pipeline[:source_acquired_urls], website_health_path(website, population: "discovery_acquired") %>/<%= link_to pipeline[:source_expected_urls], website_health_path(website, population: "discovery_expected") %>
           eligible ResourceList Event URLs acquired in the latest verified configured capture.
           <%= link_to "See ResourceList funnel", website_health_path(website, type: "resource_list") %>.
         </p>
@@ -161,7 +161,7 @@
     <div class="health-funnel-handoff" data-funnel-handoff>
       <strong>Event URL discovery → Event pipeline</strong>
       <% if pipeline[:source_verified] %>
-        <p><%= pipeline[:source_acquired_urls] %>/<%= pipeline[:source_expected_urls] %> eligible Event URLs acquired from the latest verified configured capture.
+        <p><%= link_to pipeline[:source_acquired_urls], website_health_path(website, population: "discovery_acquired") %>/<%= link_to pipeline[:source_expected_urls], website_health_path(website, population: "discovery_expected") %> eligible Event URLs acquired from the latest verified configured capture.
           These count URLs, not ResourceList webpages or Event identities.</p>
       <% else %>
         <p>Verified Event URL output is unavailable for the current configuration; saved ResourceLists alone do not establish complete discovery.</p>
@@ -187,11 +187,11 @@
     <p class="health-pipeline-note" data-health-fetch-provenance>
       <strong>Retained source evidence:</strong> <%= provenance[:saved_reported_source_timestamp_statements] %>/<%= provenance[:selected_statements] %> selected non-manual Statements have a saved primary document with a reported document timestamp (may be local cache acceptance).
       <% if provenance[:wringer_reported_origin_success_statements].to_i.positive? %><%= provenance[:wringer_reported_origin_success_statements] %> also have an explicit successful upstream timestamp reported by Wringer.<% end %>
-      <% if provenance[:latest_failed_extraction_statements].positive? %><%= provenance[:latest_failed_extraction_statements] %> have a recorded failed latest extraction attempt; <%= provenance[:latest_failed_with_saved_primary_statements] %> retain saved primary evidence.<% end %>
+      <% if provenance[:latest_failed_extraction_statements].positive? %><%= link_to provenance[:latest_failed_extraction_statements], website_health_path(website, population: "failed_attempts", population_type: selected) %> have a recorded failed latest extraction attempt; <%= provenance[:latest_failed_with_saved_primary_statements] %> retain saved primary evidence.<% end %>
       <% unless provenance[:complete_scope] %>Partial webpage scope.<% end %> Not a current origin availability check.
     </p>
     <% if provenance[:latest_failed_extraction_statements].positive? && (breakdown = provenance[:failed_attempt_breakdown]) %>
-      <%= render "health/attempt_breakdown", breakdown: breakdown, event_scope: selected == "event" %>
+      <%= render "health/attempt_breakdown", breakdown: breakdown, event_scope: selected == "event", website: website, population_type: selected %>
     <% end %>
   <% end %>
   <% if selected == "event" %>
