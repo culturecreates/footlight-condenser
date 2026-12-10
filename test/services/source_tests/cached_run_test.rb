@@ -38,7 +38,7 @@ class SourceTests::CachedRunTest < ActiveSupport::TestCase
     @source.update!(algorithm_value: "absent_if_xpath=//p;xpath=//h1")
     receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage)
     assert_equal "completed_empty", receipt.fetch("outcome")
-    assert_equal ["declared absent"], receipt.dig("steps", 0, "probe", "value", "output")
+    assert_equal ["declared absent"], receipt.dig("steps", 0, "probe", "value", "result", "output")
     assert_equal 1, receipt.fetch("steps").size
     @source.update!(algorithm_value: "assert_xpath=//missing;xpath=//h1")
     receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage)

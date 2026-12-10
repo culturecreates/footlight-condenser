@@ -33,7 +33,7 @@ module SourceTests
                probe: nil, error: nil, duration_ms: nil, **)
         @events << { step: step, type: type, code: code,
           input: self.class.capture(input_full), output: self.class.capture(output_full),
-          probe: (self.class.capture(probe) if probe.present?),
+          probe: (self.class.capture(probe) if probe.present? && !probe[:skipped]),
           error: (self.class.capture(error.is_a?(Exception) ? { type: error.class.name, message: error.message } : error) if error),
           duration_ms: duration_ms }.compact
       end
