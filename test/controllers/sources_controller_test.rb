@@ -437,10 +437,11 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "form > .source-algorithm-card textarea#source_algorithm_value.source-algorithm-editor[rows='12']", 1
-    assert_select "[data-dsl-preview][data-dsl-preview-on-load=false]", 1
-    assert_select "button[data-dsl-preview-refresh][type=button][aria-controls=source_dsl_preview]", 1
-    assert_select "section#source_dsl_preview[hidden] pre.dsl-highlight[data-dsl-preview-output]", 1
-    assert_select "#source_dsl_preview input, #source_dsl_preview textarea, #source_dsl_preview select", 0
+    assert_select "[data-dsl-editor][data-dsl-editor-kinds]", 1
+    assert_select "button[data-dsl-tokenize][type=button]", 1
+    assert_select "[data-dsl-editor-layer][aria-hidden=true][hidden] pre[data-dsl-editor-output]", 1
+    assert_select "textarea[name='source[algorithm_value]'][wrap=off]", 1
+    assert_select "#source_dsl_preview", 0
     assert_select "form > details.source-diagnostics-card:not([open])", 1
     assert_select "form > details.source-editor-configuration:not([open])", 1
     assert_select "details.source-diagnostics-card dt", text: "Raw DSL", count: 0

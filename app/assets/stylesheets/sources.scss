@@ -46,37 +46,56 @@
   font-size: 0.8125rem;
 }
 
-.source-algorithm-panes {
-  display: grid;
-  gap: 0.75rem;
-  align-items: start;
-}
-
-@media (min-width: 80rem) {
-  .source-algorithm-panes:has(> .source-algorithm-preview:not([hidden])) {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  }
-}
-
-.source-algorithm-preview {
+.source-dsl-editor-shell {
+  position: relative;
   min-width: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--operator-line);
-  border-radius: 0.5rem;
-  background: var(--operator-surface-muted);
 }
-
-.source-algorithm-preview h3 {
-  margin: 0 0 0.5rem;
-  font-size: 0.875rem;
-}
-
-.source-algorithm-preview pre {
+.source-dsl-editor-shell .source-algorithm-editor,
+.source-dsl-editor-layer pre {
+  font: 1rem/1.5 ui-monospace, Consolas, monospace;
+  font-variant-ligatures: none;
+  letter-spacing: normal;
+  tab-size: 2;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  padding: .75rem;
   margin: 0;
-  max-height: 60vh;
-  overflow: auto;
+  box-sizing: border-box;
+}
+.source-dsl-editor-shell .source-algorithm-editor { position: relative; z-index: 1; overflow: auto; }
+.source-dsl-editor-layer {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  overflow: hidden;
+  pointer-events: none;
   background: var(--operator-page);
-  font: 0.9375rem/1.5 ui-monospace, monospace;
+}
+.source-dsl-editor-layer[hidden] { display: none; }
+.source-dsl-editor-layer pre {
+  border: 0;
+  width: max-content;
+  min-width: 100%;
+  background: transparent;
+}
+.source-dsl-editor-layer .dsl-instruction,
+.source-dsl-editor-layer .dsl-instruction-prefix { padding: 0; font-weight: normal; white-space: inherit; }
+.source-dsl-editor-layer .dsl-token--string { color: var(--operator-json-string); }
+.source-dsl-editor-layer .dsl-token--number { color: var(--operator-json-number); }
+.source-dsl-editor-layer .dsl-token--variable,
+.source-dsl-editor-layer .dsl-token--keyword { color: var(--operator-json-literal); }
+.source-dsl-editor-layer .dsl-token--name { color: var(--operator-json-key); }
+.source-dsl-editor-layer .dsl-token--comment { color: var(--operator-muted); }
+.dsl-editor-active .source-algorithm-editor {
+  color: transparent;
+  caret-color: var(--operator-ink);
+  background: transparent;
+}
+.dsl-editor-active .source-algorithm-editor::selection { background: #648bba55; color: transparent; }
+@media (forced-colors: active) {
+  .dsl-editor-active .source-algorithm-editor { color: CanvasText; background: Canvas; caret-color: auto; }
+  .source-dsl-editor-layer { display: none; }
 }
 
 .source-show-section {
