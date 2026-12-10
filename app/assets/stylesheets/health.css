@@ -136,3 +136,10 @@
 .health-type-inventory > div { display: grid; align-content: start; gap: .25rem; border: 1px solid var(--border-color, #8888);
   padding: .75rem; border-radius: .3rem; }
 .health-type-inventory strong { font-size: .85rem; }
+
+.health-sort-header { border: 0; background: transparent; color: inherit; font: inherit; padding: 0; text-align: start; cursor: pointer; }
+.health-sort-header:hover { text-decoration: underline; }
+.health-sort-header:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+th[aria-sort="ascending"] > .health-sort-header::after { content: " ↑"; }
+th[aria-sort="descending"] > .health-sort-header::after { content: " ↓"; }
+th[aria-sort="none"] > .health-sort-header::after { content: " ↕"; opacity: .55; }

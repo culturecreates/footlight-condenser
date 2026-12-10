@@ -23,7 +23,8 @@ module Health
         total_identities: temporal[:total], resolved_identities: temporal[:resolved],
         unresolved_identities: temporal[:unresolved], pending_identity_groups: temporal[:pending_identity_groups],
         unresolved_only_date_gaps: gaps.sum { |group| group[:unresolved_only_identities] },
-        current_date_gaps: gaps.sum { |group| group[:current_identities] }, reasons: reasons }
+        current_date_gaps: gaps.sum { |group| group[:current_identities] },
+        unresolved_only_date_gap_webpages: gaps.sum { |group| group[:unresolved_only_webpages] }, reasons: reasons }
     end
 
     private
@@ -39,6 +40,7 @@ module Health
       in_horizon = entries.count { |entry| entry[:in_horizon] }
       { identities: entries.size, webpages: entries.sum { |entry| entry[:webpages] },
         current_identities: current, unresolved_only_identities: entries.size - current,
+        unresolved_only_webpages: entries.reject { |entry| entry[:current] }.sum { |entry| entry[:webpages] },
         at_least_one_in_horizon: in_horizon, exclusively_outside_horizon: entries.size - in_horizon,
         examples: entries.sort_by { |entry| [entry[:current] ? 0 : 1, entry[:in_horizon] ? 0 : 1, entry[:webpage_id]] }.first(MAX_EXAMPLES) }
     end

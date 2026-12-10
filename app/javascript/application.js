@@ -13,6 +13,7 @@ import "./transition_exclusions";
 import "./website_index";
 import "./pairing_section_state";
 import "./resource_list_polling";
+import "./health_table_sort";
 import "./transition_workflows";
 import "./wringer_reachability";
 import "./navigation/header";

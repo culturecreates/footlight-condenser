@@ -1,3 +1,5 @@
+import { captureHealthSorts, restoreHealthSorts } from "./health_table_sort.js";
+
 export function followWorkflow(root, { request = globalThis.fetch, schedule = globalThis.setTimeout, cancel = globalThis.clearTimeout } = {}) {
   if (root.dataset.workflowBound) return;
   root.dataset.workflowBound = "true";
@@ -34,7 +36,9 @@ export function followWorkflow(root, { request = globalThis.fetch, schedule = gl
       const scroll = target.querySelector("[data-workflow-scroll]")?.scrollLeft || 0;
       const focused = globalThis.document?.activeElement;
       const focusId = focused && target.contains(focused) ? focused.id : null;
+      const healthSorts = captureHealthSorts(target);
       target.innerHTML = data.html;
+      restoreHealthSorts(target, healthSorts);
       open.forEach((id) => { const details = target.querySelector(`#${id}`); if (details) details.open = true; });
       const scroller = target.querySelector("[data-workflow-scroll]");
       if (scroller) scroller.scrollLeft = scroll;

@@ -266,6 +266,17 @@ class Health::AssessmentTest < ActiveSupport::TestCase
     assert_nil report.dig(:dimensions, "coverage", :metrics, :expected_source_urls)
   end
 
+  test "operational findings preserve typed affected populations for numeric ordering" do
+    health_event(1)
+    health_event(2, location: false)
+    health_event(3, dates: false)
+    report = assess
+    current = report[:operational_issues].find { |issue| issue[:code] == "individual_event_requirements" }
+    dates = report[:operational_issues].find { |issue| issue[:code] == "unresolved_date_evidence" }
+    assert_equal [1, "Event identities", 1], current.values_at(:affected_count, :affected_unit, :affected_webpages)
+    assert_equal [1, "Event identities", 1], dates.values_at(:affected_count, :affected_unit, :affected_webpages)
+  end
+
   test "website triage puts confirmed export failure ahead of missing ResourceList and blocked refresh" do
     health_event(1)
     cycle = @site.refresh_cycles.create!(root_url: "https://example.org", status: "failed",

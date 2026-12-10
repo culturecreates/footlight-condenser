@@ -51,6 +51,8 @@ class HealthPortfolioReportsControllerTest < ActionDispatch::IntegrationTest
         assert_response :success
         assert_equal true, response.parsed_body["finished"]
         assert_includes response.parsed_body["html"], "Saved assessment"
+        assert_includes response.parsed_body["html"], 'data-health-sort-key="portfolio-progress"'
+        assert_includes response.parsed_body["html"], 'data-health-sort-type="number"'
         refute_includes response.body, "full assessment payload sentinel"
         assert_equal "no-store", response.headers["Cache-Control"]
       end

@@ -74,7 +74,7 @@ module Health
         end
         rows
       end
-      findings.sort_by! { |row| [row[:client] ? 0 : 1, row[:priority], row[:state] == "danger" ? 0 : 1, row[:website_name].to_s, row[:website_id], row[:code]] }
+      findings.sort_by! { |row| OperationalOrder.key(row, client: row[:client], name: row[:website_name], website_id: row[:website_id]) }
       { basis: "latest_retained_scalar_receipts", as_of: @as_of, days: @days, delivery_from: @as_of - @days.days,
         websites: @sites.size, findings: findings, system_health: "unverified",
         publication_requirements: "not_assessed", statement_health: "not_assessed" }

@@ -94,7 +94,7 @@ module Health
       end
       blocked = acquisition_observation.fetch(:blocked_fetches)
       if blocked[:open_incidents].positive?
-        issues << operational_issue("recorded_blocked_fetches", 2, "caution",
+        issues << operational_issue("recorded_blocked_fetches", 6, "caution",
           "#{blocked[:open_incidents]} unresolved monitored fetch-block incidents; inspect recorded attempts and backend context. Current serving availability is not established.",
           routes.monitoring_path(seedurl: site.seedurl))
       end
@@ -114,7 +114,7 @@ module Health
         end
       end
       if @evidence.schedule_observation[:state] == "configuration_incomplete"
-        issues << operational_issue("refresh_schedule_incomplete", 2, "caution",
+        issues << operational_issue("refresh_schedule_incomplete", 6, "caution",
           "A refresh interval is configured but scheduling prerequisites are incomplete or invalid.",
           routes.website_path(site))
       end
@@ -155,26 +155,29 @@ module Health
           next unless requirements.values.all? { |missing| missing.any? { |item| item[:field] == label } }
           issues << operational_issue("all_current_events_missing_#{label.downcase}", 3, "danger",
             "All #{requirements.size} current Events lack usable #{label == 'Location' ? 'Location or VirtualLocation' : label} data; this blocks the publication requirement.",
-            population_path("current_requirements"))
+            population_path("current_requirements"), affected_count: requirements.size, affected_unit: "Event identities",
+            affected_webpages: current_resolved.values.sum(&:size))
         end
       end
 
       if cycle&.status == "blocked"
-        issues << operational_issue("refresh_cycle_blocked", 4, "danger",
+        issues << operational_issue("refresh_cycle_blocked", 6, "danger",
           "The latest refresh cycle is blocked; inspect failed or suspended jobs.",
           routes.website_path(site, anchor: "website-transition-workflow"))
       elsif @evidence.schedule_observation[:scheduling_marker_overdue]
-        issues << operational_issue("refresh_overdue", 4, "caution",
+        issues << operational_issue("refresh_overdue", 6, "caution",
           "The last recorded refresh scheduling is overdue; this timestamp does not prove successful execution.",
           routes.website_path(site))
       end
 
       if current_resolved.any?
-        affected = current_resolved.count { |_key, members| @evidence.issues_for(members).any? }
+        affected_groups = current_resolved.select { |_key, members| @evidence.issues_for(members).any? }
+        affected = affected_groups.size
         if affected.positive? && affected < current_resolved.size
           issues << operational_issue("individual_event_requirements", 4, "caution",
             "#{affected}/#{current_resolved.size} current Events lack usable publication requirements.",
-            population_path("current_requirements"))
+            population_path("current_requirements"), affected_count: affected, affected_unit: "Event identities",
+            affected_webpages: affected_groups.values.sum(&:size))
         end
       end
 
@@ -185,7 +188,8 @@ module Health
       if date_gaps.positive?
         issues << operational_issue("unresolved_date_evidence", 6, "caution",
           "#{date_gaps} unresolved-only Event identities lack usable or unambiguous Date evidence; current status is not established.",
-          population_path("unresolved_date_gaps"))
+          population_path("unresolved_date_gaps"), affected_count: date_gaps, affected_unit: "Event identities",
+          affected_webpages: date_evidence_findings.fetch(:unresolved_only_date_gap_webpages))
       end
 
       # Optional missing values and manually protected overrides are not
@@ -194,14 +198,15 @@ module Health
       if problems[:statements].positive?
         issues << operational_issue("selected_extraction_problems", 5, "caution",
           "#{problems[:statements]} selected non-manual Statements have extraction problems across #{problems[:sources]} Sources; #{problems[:current_event_identities]} current Event identities affected.",
-          population_path("problem_status"))
+          population_path("problem_status"), affected_count: problems[:statements], affected_unit: "Statements",
+          affected_webpages: problems[:webpages])
       end
 
-      issues.sort_by { |issue| [issue[:priority], issue[:state] == "danger" ? 0 : 1, issue[:code]] }
+      issues.sort_by { |issue| OperationalOrder.key(issue) }
     end
 
-    def operational_issue(code, priority, state, summary, path)
-      { code: code, priority: priority, state: state, summary: summary, path: path }
+    def operational_issue(code, priority, state, summary, path, **exposure)
+      { code: code, priority: priority, state: state, summary: summary, path: path }.merge(exposure)
     end
 
     # Event-type funnel: archive_date controls an operating horizon, not the

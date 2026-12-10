@@ -1,4 +1,11 @@
 module HealthHelper
+  def health_sort_header(label, type: "text", descending: false)
+    tag.th(scope: "col", aria: { sort: "none" }) do
+      tag.button(label, type: "button", class: "health-sort-header",
+        data: { health_sort_type: type, health_sort_default: descending ? "desc" : "asc" })
+    end
+  end
+
   def health_state_label(state)
     { "stop" => "Stop", "danger" => "Danger", "caution" => "Caution", "unverified" => "Unverified",
       "observed" => "Observed", "not_applicable" => "Not applicable" }.fetch(state.to_s, "Unverified")
