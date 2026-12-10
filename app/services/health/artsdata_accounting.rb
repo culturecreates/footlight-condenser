@@ -52,8 +52,9 @@ module Health
         latest = row[:latest]
         urgent = latest.dig("import_callback", :outcome) == "not_confirmed" || latest.dig("post_import_callback", :outcome) == "failed"
         review = latest.dig("shacl_callback", :outcome) == "failed" || row[:counts]["invalid_triples"].positive?
-        [row[:client] ? 0 : 1, urgent ? 0 : review ? 1 : row[:messages].zero? ? 3 : 2,
-          -latest.dig("shacl_callback", :referenced_nodes).to_i, -row[:distinct_referenced_nodes], -row[:violations], row[:name], row[:artifact]]
+        [urgent ? 0 : review ? 1 : row[:messages].zero? ? 3 : 2,
+          -latest.dig("shacl_callback", :referenced_nodes).to_i, -row[:distinct_referenced_nodes], -row[:violations],
+          row[:client] ? 0 : 1, row[:name], row[:artifact]]
       end
       counts = Hash.new(0)
       outcomes = Hash.new(0)

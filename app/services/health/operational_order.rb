@@ -5,9 +5,9 @@ module Health
       issue = issue.with_indifferent_access
       priority = issue.fetch(:priority)
       count = issue[:affected_count]
-      [priority == 0 ? 0 : 1, client ? 0 : 1, priority, issue[:attention_rank].to_i,
+      [priority, issue[:attention_rank].to_i,
         count.nil? ? 1 : 0, -count.to_i, -issue[:affected_webpages].to_i,
-        issue[:state] == "danger" ? 0 : 1, name.to_s.downcase, website_id, issue[:code].to_s]
+        issue[:state] == "danger" ? 0 : 1, client ? 0 : 1, name.to_s.downcase, website_id, issue[:code].to_s]
     end
   end
 end

@@ -1,11 +1,11 @@
 <section id="health-portfolio-operations">
   <h2>Operational attention</h2>
-  <p><%= pluralize(report[:websites], "Website") %> · <%= pluralize(report[:findings].size, "recorded finding") %> · Client sites first, then potential service impact.</p>
+  <p><%= pluralize(report[:websites], "Website") %> · <%= pluralize(report[:findings].size, "recorded finding") %> · Highest priority first; client status breaks otherwise equal ties.</p>
   <p>Lightweight receipt review of active Websites, excluding templates and tests, not a complete assessment. Delivery callbacks since <%= report[:delivery_from].iso8601 %>; other latest receipts and open incidents may be older. No live fetches or graph verification. System-wide availability, current Event exposure and Statement health are not assessed here.</p>
   <% if report[:findings].empty? %><p>No attention findings in inspected receipts. This does not certify a healthy portfolio.</p><% else %>
     <div class="operator-table-scroll" role="region" aria-label="Recorded operational findings" tabindex="0">
       <table class="cache-table cache-table-compact" data-health-sortable>
-        <thead><tr><%= health_sort_header "Website" %><%= health_sort_header "Priority", type: "number" %><%= health_sort_header "Recorded finding" %><%= health_sort_header "Observed", type: "date", descending: true %><th>Inspect</th></tr></thead>
+        <thead><tr><%= health_sort_header "Website" %><%= health_sort_header "Priority", type: "number", descending: false, initial: true %><%= health_sort_header "Recorded finding" %><%= health_sort_header "Observed", type: "date", descending: true %><th>Inspect</th></tr></thead>
         <tbody>
           <% report[:findings].each do |row| %>
             <tr data-portfolio-finding="<%= row[:code] %>" data-risk-priority="<%= row[:priority] %>">

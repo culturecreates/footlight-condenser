@@ -28,7 +28,7 @@
   <details>
     <summary>Message category accounting (<%= accounting[:messages] %>)</summary>
     <table class="cache-table cache-table-compact" data-health-sortable><thead><tr><%= health_sort_header "Category" %><%= health_sort_header "Outcome" %><%= health_sort_header "Messages", type: "number", descending: true %></tr></thead><tbody>
-      <% totals.sort.each do |key, n| %>
+      <% totals.sort_by { |key, n| [-n, key] }.each do |key, n| %>
         <% stage, outcome = key.split(":", 2) %>
         <tr><td><%= stage.humanize %></td><td><%= outcome.humanize %></td><td><%= n %></td></tr>
       <% end %>

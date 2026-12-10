@@ -1,8 +1,10 @@
 module HealthHelper
-  def health_sort_header(label, type: "text", descending: false)
-    tag.th(scope: "col", aria: { sort: "none" }) do
+  def health_sort_header(label, type: "text", descending: nil, initial: false)
+    descending = type.in?(%w[number date]) if descending.nil?
+    direction = descending ? "desc" : "asc"
+    tag.th(scope: "col", aria: { sort: initial ? (descending ? "descending" : "ascending") : "none" }) do
       tag.button(label, type: "button", class: "health-sort-header",
-        data: { health_sort_type: type, health_sort_default: descending ? "desc" : "asc" })
+        data: { health_sort_type: type, health_sort_default: direction })
     end
   end
 

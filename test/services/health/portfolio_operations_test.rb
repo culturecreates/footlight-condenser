@@ -17,7 +17,7 @@ class Health::PortfolioOperationsTest < ActiveSupport::TestCase
     assert_equal 4, Health::ArtsdataAccounting.call(websites: sites)[:messages]
   end
 
-  test "client priority and latest independent receipts without full assessment" do
+  test "global priority and latest independent receipts without full assessment" do
     client = Website.create!(name: "Co-motion Laval", seedurl: "co-motion-ca", default_language: "fr")
     other = Website.create!(name: "Other", seedurl: "other-portfolio", default_language: "fr")
     stamp = Time.current
@@ -33,9 +33,9 @@ class Health::PortfolioOperationsTest < ActiveSupport::TestCase
     Health::Assessment.expects(:call).never
     Health::ArtsdataAccounting.expects(:call).never
     result = Health::PortfolioOperations.call(websites: [other, client], as_of: stamp)
-    assert_equal %w[post_import_callback collection_failed import_callback], result[:findings].pluck(:code)
-    assert_equal [1, 2, 1], result[:findings].pluck(:priority)
-    assert_equal [client.id, client.id, other.id], result[:findings].pluck(:website_id)
+    assert_equal %w[post_import_callback import_callback collection_failed], result[:findings].pluck(:code)
+    assert_equal [1, 1, 2], result[:findings].pluck(:priority)
+    assert_equal [client.id, other.id, client.id], result[:findings].pluck(:website_id)
     assert_equal Rails.application.routes.url_helpers.message_path(post), result[:findings].first[:path]
     assert_equal "not_assessed", result[:statement_health]
     assert_equal "unverified", result[:system_health]
