@@ -16,7 +16,7 @@ class HealthPortfolioReport < ApplicationRecord
     existing = active.find_by(cohort: cohort)
     return existing if existing
 
-    sites = Website.where(test_copy_of_website_id: nil).where.not(seedurl: [nil, ""]).order(:id).to_a
+    sites = Health::PortfolioScope.select(Website.where(operational_status: "active").order(:id).to_a)
     sites.select! { |site| Distillator::Cohorts::Matcher.match?(site, cohort) } unless cohort == "all"
     eligible = Distillator::EventSiteSelection.event_content_ids(sites.map(&:id))
     sites.select! { |site| eligible.include?(site.id) }

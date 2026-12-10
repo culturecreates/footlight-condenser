@@ -36,6 +36,7 @@ class Website < ApplicationRecord
 
   validates :graph_name, presence: true, format: { with: /\Ahttp.*\..*\w\z/ } # must start with http, contain a "." and not end with "/"
   validates :default_language, inclusion: { in: %w(en fr) }
+  validates :operational_status, inclusion: { in: %w[active inactive] }
   validates :distillator_mode, inclusion: { in: DISTILLATOR_MODES }
   validates :pairing_verification_mode, inclusion: { in: PAIRING_VERIFICATION_MODES }
   validate :validate_resource_list_refresh_plan

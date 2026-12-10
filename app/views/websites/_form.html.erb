@@ -59,6 +59,11 @@
       </header>
       <div class="website-settings__fields">
         <div class="website-settings__field">
+          <%= form.label :operational_status, "Operational status (Health)" %>
+          <%= form.select :operational_status, [["Active", "active"], ["Inactive", "inactive"]] %>
+          <p class="website-settings__hint">Inactive sites are excluded from new portfolio Health assessments and the operational queue. Does not change scheduling, rollout mode, monitoring, or publication. Templates and tests are always excluded.</p>
+        </div>
+        <div class="website-settings__field">
           <%= form.label :schedule_every_days, "Refresh every (days)" %>
           <%= form.text_field :schedule_every_days, id: :website_schedule_every_days, inputmode: "numeric" %>
           <p class="website-settings__hint">Leave blank or set to 0 to disable the schedule.</p>

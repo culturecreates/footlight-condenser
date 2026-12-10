@@ -26,6 +26,27 @@ class Health::PortfolioReportTest < ActiveSupport::TestCase
     HealthPortfolioReportJob.perform_now(report.id)
   end
 
+  test "new reports exclude templates tests QA copies and inactive sites even with Event Sources" do
+    health_event(1)
+    @site.update!(schedule_every_days: nil)
+    excluded = [
+      { name: "Portfolio Template", seedurl: "portfolio-template" },
+      { name: "Portfolio Test", seedurl: "portfolio-test" },
+      { name: "QA copy", seedurl: "portfolio-qa-copy", test_copy_of_website_id: @site.id },
+      { name: "Inactive publisher", seedurl: "portfolio-inactive", operational_status: "inactive" }
+    ].map do |attributes|
+      site = Website.create!(**attributes, default_language: "fr")
+      site.sources.create!(property: @title_property, selected: true, language: "", algorithm_value: "manual=unused")
+      site
+    end
+    assert_equal "active", @site.operational_status
+    report = HealthPortfolioReport.request!(cohort: "all")
+    assert_includes report.items.pluck(:website_id), @site.id
+    assert_empty report.items.pluck(:website_id) & excluded.map(&:id)
+    @site.update!(operational_status: "inactive")
+    assert_includes report.items.reload.pluck(:website_id), @site.id
+  end
+
   test "selection is frozen and active cohort requests reuse the report" do
     health_event(1)
     report = HealthPortfolioReport.request!(cohort: "all")

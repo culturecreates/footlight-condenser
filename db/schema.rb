@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_10_030000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_10_031500) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -783,9 +783,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_030000) do
     t.index "lower((seedurl)::text)", name: "index_websites_on_lower_seedurl_unique", unique: true
     t.string "fetch_pacing_mode", default: "off", null: false
     t.integer "fetch_pacing_min_delay_ms"
+    t.string "operational_status", default: "active", null: false
     t.index ["distillator_mode"], name: "index_websites_on_distillator_mode"
     t.index ["test_copy_of_website_id"], name: "index_websites_on_test_copy_of_website_id"
     t.index ["transition_check_requested_at"], name: "index_websites_on_transition_check_requested_at"
+    t.check_constraint "operational_status::text = ANY (ARRAY['active'::character varying, 'inactive'::character varying]::text[])", name: "website_operational_status_allowed"
     t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying::text, 'strict'::character varying::text])", name: "website_pairing_verification_mode_allowed"
   end
 

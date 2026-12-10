@@ -3,6 +3,20 @@ require "test_helper"
 class Health::PortfolioOperationsTest < ActiveSupport::TestCase
   self.fixture_table_names = []
 
+  test "operational queue excludes inactive template and test sites without hiding retained Messages" do
+    active = Website.create!(name: "Active publisher", seedurl: "portfolio-live", default_language: "fr")
+    inactive = Website.create!(name: "Inactive publisher", seedurl: "portfolio-retired", operational_status: "inactive", default_language: "fr")
+    template = Website.create!(name: "Portfolio Template", seedurl: "portfolio-template", default_language: "fr")
+    test_site = Website.create!(name: "Portfolio Test", seedurl: "portfolio-test", default_language: "fr")
+    qa = Website.create!(name: "QA copy", seedurl: "portfolio-qa-copy", test_copy_of_website_id: active.id, default_language: "fr")
+    sites = [active, inactive, template, test_site, qa]
+    sites.each { |site| Message.create!(artifact: site.seedurl, message: "Artsdata import result: {:code=>422}") }
+    result = Health::PortfolioOperations.call(websites: sites)
+    assert_equal 1, result[:websites]
+    assert_equal [active.id], result[:findings].pluck(:website_id)
+    assert_equal 4, Health::ArtsdataAccounting.call(websites: sites)[:messages]
+  end
+
   test "client priority and latest independent receipts without full assessment" do
     client = Website.create!(name: "Co-motion Laval", seedurl: "co-motion-ca", default_language: "fr")
     other = Website.create!(name: "Other", seedurl: "other-portfolio", default_language: "fr")

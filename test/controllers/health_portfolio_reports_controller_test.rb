@@ -12,6 +12,22 @@ class HealthPortfolioReportsControllerTest < ActionDispatch::IntegrationTest
   end
   teardown { ActiveJob::Base.queue_adapter = @adapter }
 
+  test "Website settings persist explicit status independently of scheduling and rollout" do
+    original = @site.attributes.slice("schedule_every_days", "schedule_time", "last_refresh", "distillator_mode", "monitorable")
+    assert_equal "active", @site.operational_status
+    get edit_website_path(@site)
+    assert_response :success
+    assert_select "select[name='website[operational_status]'] option[value='active'][selected]"
+    patch website_path(@site), params: { website: { operational_status: "inactive" } }
+    assert_redirected_to website_path(@site)
+    assert_equal "inactive", @site.reload.operational_status
+    assert_equal original, @site.attributes.slice(*original.keys)
+    patch website_path(@site), params: { website: { operational_status: "active" } }
+    assert_redirected_to website_path(@site)
+    assert_equal "active", @site.reload.operational_status
+    assert_not @site.update(operational_status: "unknown")
+  end
+
   test "report request queues work and polling uses only saved compact evidence" do
     health_event(1)
     Health::Assessment.expects(:call).never

@@ -340,3 +340,24 @@ using the configured Sidekiq adapter; explicitly select and restore the
 test adapter as in HealthControllerTest. Retain all assertions and
 production queue configuration. No schema change; rerun on the same
 disposable portfolio test database without reset.
+
+
+## Portfolio scope correction
+
+Operator verified `0dc04f28`: 186 runs, 1194 assertions, zero failures,
+errors/skips, 11.628595s. Report #1: 11/11 client Websites, 1194/1194
+Event webpages, zero unavailable, 14 findings, operator-observed 4–5s
+end-to-end. Report #2: 60/60 Websites, zero unavailable, recorded
+request-to-finish about seven seconds. Three templates generated spurious
+missing-ResourceList findings.
+
+Add explicit Website operational_status (active default, inactive),
+independent of refresh schedule, migration mode and monitoring. Operator
+selects inactive sites; do not infer inactivity from empty inventory,
+stale Dates, or disabled schedules. Reuse WebsiteIndexGroups template/test
+classification, including QA copies. Shared eligibility filters the
+lightweight operations queue and new comprehensive report selection;
+the latter still requires Event content. Historical report membership and
+retained Artsdata accounting are unchanged. Existing Website diagnostics,
+scheduler, fetch, extraction, lifecycle, transition and publication behavior
+are unchanged. Migration/schema supplied; focused runtime tests pending.

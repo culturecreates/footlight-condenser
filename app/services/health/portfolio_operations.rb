@@ -16,7 +16,7 @@ module Health
 
     def initialize(websites, days, as_of)
       raise ArgumentError, "Unsupported reporting window" unless ArtsdataAccounting::DAYS.include?(days)
-      @sites = websites.reject { |site| site.test_copy_of_website_id.present? || site.seedurl.blank? }
+      @sites = PortfolioScope.select(websites)
       @ids = @sites.map(&:id)
       @days, @as_of = days, as_of
       @routes = Rails.application.routes.url_helpers
