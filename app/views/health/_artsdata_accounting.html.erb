@@ -1,0 +1,50 @@
+<section id="health-artsdata-accounting">
+  <h2>Recorded delivery and validation history</h2>
+  <p><%= accounting[:from].to_fs(:db) %> – <%= accounting[:through].to_fs(:db) %> · <%= accounting[:messages] %> Messages across <%= accounting[:rows].size %> configured non-QA artifacts. Deleted or unmapped artifacts are outside this scope. No live graph or dataset lineage verification.</p>
+  <% totals = accounting[:outcomes]; counts = accounting[:counts] %>
+  <div class="health-traffic-items">
+    <div class="health-traffic-item"><strong>Import callbacks accepted</strong><span><%= totals["import_callback:passed"] %>/<%= counts["import_callback"] %></span></div>
+    <div class="health-traffic-item"><strong>SHACL callbacks passed</strong><span><%= totals["shacl_callback:passed"] %>/<%= counts["shacl_callback"] %></span></div>
+    <div class="health-traffic-item"><strong>Distinct referenced nodes</strong><span><%= accounting[:distinct_referenced_nodes_site_local_sum] %> (site-local sum, not current Event exposure)</span></div>
+  </div>
+  <div class="operator-table-scroll" tabindex="0" role="region" aria-label="Artsdata Website accounting">
+    <table class="cache-table cache-table-compact">
+      <thead><tr><th>Website</th><th>Latest import</th><th>Latest SHACL</th><th>Latest post-import</th><th>Violation occurrences</th><th>Distinct nodes</th><th>URI findings</th></tr></thead>
+      <tbody>
+        <% accounting[:rows].each do |row| %>
+          <tr data-artsdata-artifact="<%= row[:artifact] %>">
+            <td><% if row[:website_ids].one? %><%= link_to row[:name], website_health_path(row[:website_ids].first, tab: "artsdata") %><% else %><%= row[:name] %> (shared artifact)<% end %><% if row[:client] %> · Client<% end %></td>
+            <% %w[import_callback shacl_callback post_import_callback].each do |stage| %>
+              <% latest = row[:latest][stage] %>
+              <td><% if latest %><%= link_to latest[:outcome].humanize, message_path(latest[:id]) %> <small><%= l(latest[:at], format: :short) %></small><% else %>Unverified<% end %></td>
+            <% end %>
+            <td><%= row[:violations] %><% if row[:unknown_violation_counts].positive? %> + unknown<% end %></td>
+            <td><%= row[:distinct_referenced_nodes] %></td>
+            <td><% if (latest = row[:latest]["invalid_triples"]) %><%= link_to row[:counts]["invalid_triples"], message_path(latest[:id]) %> notifications · <%= row[:distinct_parsed_triples] %> distinct parsed triples<% if row[:incomplete_triple_messages].positive? %> (incomplete parsing)<% end %><% else %>0 observed<% end %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <p>Latest callbacks are independently selected by recorded time; not necessarily one delivery. Historical violations and URI findings do not prove present defects or verified recovery.</p>
+  <details>
+    <summary>Message category accounting (<%= accounting[:messages] %>)</summary>
+    <table class="cache-table cache-table-compact"><thead><tr><th>Category</th><th>Outcome</th><th>Messages</th></tr></thead><tbody>
+      <% totals.sort.each do |key, n| %>
+        <% stage, outcome = key.split(":", 2) %>
+        <tr><td><%= stage.humanize %></td><td><%= outcome.humanize %></td><td><%= n %></td></tr>
+      <% end %>
+    </tbody></table>
+    <p>Requests and identity-maintenance notifications do not establish completion or the number of entities changed. Unclassified Messages are retained in the count.</p>
+  </details>
+  <details>
+    <summary>Reported SHACL shapes across Websites</summary>
+    <% shapes = Hash.new { |h, k| h[k] = [] } %>
+    <% accounting[:rows].each { |row| row[:shapes].each { |shape, n| shapes[shape] << [row, n] } } %>
+    <% shapes.sort_by { |shape, items| [-items.size, shape] }.each do |shape, items| %>
+      <p><code><%= shape.split("/").last %></code> · <%= items.size %> artifacts · <%= items.sum(&:last) %> callbacks mentioning shape:
+        <%= safe_join(items.map { |row, n| link_to "#{row[:name]} (#{n})", messages_path(seedurl: row[:artifact]) }, ", ") %></p>
+    <% end %>
+    <p>Shapes and nodes are listed independently in callbacks; no shape-to-node pairing or shared root cause is inferred.</p>
+  </details>
+</section>

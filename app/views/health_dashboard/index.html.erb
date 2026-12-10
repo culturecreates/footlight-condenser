@@ -1,0 +1,13 @@
+<% content_for :compact_operator_context, "true" %>
+<main class="operator-workspace">
+  <h1>Health — Artsdata validation</h1>
+  <p><%= link_to "Websites", websites_path %> · <%= link_to "All Messages", messages_path(seedurl: "all") %></p>
+  <%= form_with url: health_dashboard_path, method: :get, local: true, class: "harmonized-table-filters" do %>
+    <%= label_tag :cohort, "Cohort" %>
+    <%= select_tag :cohort, options_for_select([["All sites", "all"]] + Distillator::Cohorts::Registry.all.values.map { |c| [c[:label], c[:key]] }, @cohort) %>
+    <%= label_tag :days, "Recorded history" %>
+    <%= select_tag :days, options_for_select(Health::ArtsdataAccounting::DAYS.map { |n| ["#{n} days", n] }, @accounting[:days]) %>
+    <%= submit_tag "Apply", name: nil %>
+  <% end %>
+  <%= render "health/artsdata_accounting", accounting: @accounting %>
+</main>

@@ -40,6 +40,8 @@
   <% end %>
 <% elsif @health_tab == "artsdata" && !@health_webpage %>
   <%= render "artsdata_validation", report: @artsdata_evidence, website: @health_website %>
+  <p><%= link_to "Global Artsdata Health", health_dashboard_path %></p>
+  <%= render "health/artsdata_accounting", accounting: @artsdata_accounting %>
 <% else %>
   <% unless @health_webpage %>
     <%= render "summary", assessment: @assessment, website: @health_website, webpage: nil, detail_view: true, compact_detail: true %>

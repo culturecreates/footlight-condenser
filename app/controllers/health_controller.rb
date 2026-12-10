@@ -38,7 +38,10 @@ class HealthController < ApplicationController
         @discovery_comparison = Health::DiscoveryComparison.call(website: @health_website, run_id: params[:compare_discovery])
       end
     end
-    @artsdata_evidence = Health::ArtsdataExportEvidence.call(website: @health_website, assessment: @assessment) if @health_tab == "artsdata" && request.format.html?
+    if @health_tab == "artsdata" && request.format.html?
+      @artsdata_evidence = Health::ArtsdataExportEvidence.call(website: @health_website, assessment: @assessment)
+      @artsdata_accounting = Health::ArtsdataAccounting.call(websites: [@health_website])
+    end
     @type_inventory = Health::TypeInventory.call(website: @health_website, assessment: @assessment,
       selected: params[:type]) if @health_tab == "condenser" && !@health_webpage && request.format.html?
     respond_to do |format|
