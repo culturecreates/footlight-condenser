@@ -5,22 +5,22 @@ class Health::DeliveryIntervalsTest < ActiveSupport::TestCase
   self.fixture_table_names = []
   setup { build_health_site }
 
-  def message(body, at:, artifact: @site.seedurl)
+  def record_delivery_message(body, at:, artifact: @site.seedurl)
     Message.create!(artifact: artifact, message: body, created_at: at)
   end
 
-  def success(at)
-    message("Artsdata import result: {:code=>204}", at: at)
+  def record_successful_import(at)
+    record_delivery_message("Artsdata import result: {:code=>204}", at: at)
   end
 
   test "successful imports close chronological intervals without assigning late callbacks to a dataset" do
-    first = success(3.hours.ago)
-    failed = message("Artsdata import result: {:code=>500}", at: 2.hours.ago)
+    first = record_successful_import(3.hours.ago)
+    failed = record_delivery_message("Artsdata import result: {:code=>500}", at: 2.hours.ago)
     older = @site.resource_list_refresh_runs.create!(status: "failed", updated_at: 2.hours.ago)
-    second = success(1.hour.ago)
-    late = message("Artsdata post import SPARQLs result: {:code=>204}", at: Time.current)
-    message("Artsdata import result: {:code=>2040}", at: Time.current)
-    message("Artsdata import result: {:code=>204}", at: Time.current, artifact: "other")
+    second = record_successful_import(1.hour.ago)
+    late = record_delivery_message("Artsdata post import SPARQLs result: {:code=>204}", at: Time.current)
+    record_delivery_message("Artsdata import result: {:code=>2040}", at: Time.current)
+    record_delivery_message("Artsdata import result: {:code=>204}", at: Time.current, artifact: "other")
     report = Health::DeliveryIntervals.call(website: @site)
     assert_equal [second.id.to_s, first.id.to_s], report[:intervals].pluck(:key)
     assert_equal second.created_at, report.dig(:window, :after)
@@ -39,8 +39,8 @@ class Health::DeliveryIntervalsTest < ActiveSupport::TestCase
   end
 
   test "interval pagination uses successful receipt boundaries independent of receipt pagination and ties" do
-    successes = 7.times.map { |i| success((i + 1).hours.ago) }
-    duplicate = success(successes.first.created_at)
+    successes = 7.times.map { |i| record_successful_import((i + 1).hours.ago) }
+    duplicate = record_successful_import(successes.first.created_at)
     report = Health::DeliveryIntervals.call(website: @site)
     assert_equal 5, report[:intervals].size
     assert_equal 2, report[:intervals].first[:import_message_count]
@@ -55,10 +55,10 @@ class Health::DeliveryIntervalsTest < ActiveSupport::TestCase
   end
 
   test "raw receipt filters and cursor remain bounded by the selected interval" do
-    first = success(3.hours.ago)
+    first = record_successful_import(3.hours.ago)
     old = @site.resource_list_refresh_runs.create!(status: "failed", updated_at: 4.hours.ago)
     inside = 3.times.map { |i| @site.resource_list_refresh_runs.create!(status: "failed", updated_at: (100 + i).minutes.ago) }
-    boundary = success(1.hour.ago)
+    boundary = record_successful_import(1.hour.ago)
     @site.resource_list_refresh_runs.create!(status: "failed", updated_at: 30.minutes.ago)
     window = Health::DeliveryIntervals.call(website: @site, selected: boundary.id.to_s)[:window]
     filters = { category: "discovery", status: "attention", sort: "at", direction: "asc" }

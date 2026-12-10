@@ -220,3 +220,13 @@ Older interval navigation selects the first older boundary by default. Open
 intervals with a known prior boundary show elapsed time (not overdue status).
 Import callback details display the parsed recorded outcome independently of
 the raw receipt status/filter contract. No dataset association is asserted.
+
+### Journal test helper correction
+
+Operator run on `6c8660df`: 173 runs, 1019 assertions, zero failures,
+three errors, zero skips, 11.236997s; line 49.41% (6247/12642), branch
+27.28% (2010/7369). All three errors originate in the new DeliveryIntervalsTest
+helper named `message`, which shadows Minitest's assertion-message helper.
+Rename fixture helpers to `record_delivery_message` and
+`record_successful_import`; retain every assertion and application behavior.
+The corrected suite must be rerun; the errored run is not a passing checkpoint.
