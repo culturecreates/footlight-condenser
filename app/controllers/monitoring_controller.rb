@@ -1,4 +1,5 @@
 class MonitoringController < ApplicationController
+  include SortableIndex
   def index
     @status = params[:status].in?(%w[open resolved all]) ? params[:status] : "open"
     @seedurl = params[:seedurl].presence
@@ -7,7 +8,10 @@ class MonitoringController < ApplicationController
     scope = scope.open_issues if @status == "open"
     scope = scope.where.not(resolved_at: nil) if @status == "resolved"
     scope = scope.where(seedurl: @seedurl) if @seedurl
-    @issues = scope.order(last_seen_at: :desc, id: :desc).paginate(page: params[:page].to_i.clamp(1, 100_000), per_page: 100)
+    @sort = normalized_sort_param(params[:sort], allowed: %w[seedurl kind last_seen_at occurrences], default: "last_seen_at")
+    @direction = normalized_direction_param(params[:direction], default: TableSortOrder.first_direction(@sort))
+    @issues = scope.order(@sort => @direction, id: :desc).paginate(page: params[:page].to_i.clamp(1, 100_000), per_page: 100)
+    @sortable_filters = { seedurl: @seedurl || "all", status: @status }
     @sites = MonitoringIssue.distinct.order(:seedurl).pluck(:seedurl)
     respond_to do |format|
       format.html do

@@ -452,3 +452,25 @@ testing an empty eligible cohort. Assert the original source-based
 eligibility and inactive exclusion; preserve the test for including
 a nonclient with selected Event Sources but no saved Event webpages.
 No production changes. Rerun pending.
+
+
+## Global table ordering
+
+Report #8 confirmed All Event sites, 57/57 complete, 0 unavailable,
+approximately six seconds. Operator supersedes client-first ordering:
+priority globally first (P0 highest), attention tier, measured affected
+count descending, webpage count, danger, client tie-breaker, stable
+name/ID. Applies to saved reports on rendering and lightweight operations.
+Artsdata accounting puts urgent/review states before healthy/unverified
+rows and sorts exposure before client tie. Progress puts failed/running/
+queued before completed, largest assessed count first within state.
+Category accounting and Date reasons now display largest counts first.
+Shared Admin/Harmonized headers use a typed-key first direction policy;
+Health numeric/date headers default descending with explicit P0 ascending.
+Monitoring adds server-side occurrence/date/site/kind sorting before
+pagination. Messages exposes its existing server-side date sort.
+AGENTS.md records application-wide ordering policy. This is not a full
+conversion of every legacy table: unsorted columns in custom transition,
+pacing, cache details, lifecycle and other views still require audit;
+preserve paired rows and sequential workflows. No schema changes.
+Tests and browser validation pending.

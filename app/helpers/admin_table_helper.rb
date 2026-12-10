@@ -9,12 +9,7 @@ module AdminTableHelper
       display_label += active_direction.to_s == "asc" ? " ↑" : " ↓"
     end
 
-    next_direction =
-      if active_sort.to_s == column.to_s && active_direction.to_s == "asc"
-        "desc"
-      else
-        "asc"
-      end
+    next_direction = TableSortOrder.next_direction(column, current_sort: active_sort, current_direction: active_direction)
 
     route_params =
       if respond_to?(:request) && request.present?
