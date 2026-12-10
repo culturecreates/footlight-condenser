@@ -213,3 +213,40 @@
 .source-inline-diagnostic [data-diagnostic-status]:empty { display: none; }
 .source-inline-diagnostic [data-diagnostic-result] { min-width: 0; }
 .source-inline-diagnostic [data-diagnostic-mode][hidden] { display: none; }
+
+/* IDE layout: the actual textarea remains mounted while the diagnostic
+   result scrolls independently. Without JS or on a narrow screen, stack. */
+.source-editor-pane { min-width: 0; }
+.source-inline-diagnostic [data-diagnostic-result]:empty { display: none; }
+.source-inline-diagnostic [data-diagnostic-result] :is(pre, code, p, dd) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.source-inline-diagnostic [data-diagnostic-result] pre {
+  white-space: pre-wrap;
+  overflow: auto;
+}
+@media (min-width: 1050px) {
+  .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+  }
+  .source-edit-workspace .source-algorithm-card:has(> .source-inline-diagnostic:not([hidden])) .source-algorithm-editor {
+    min-height: clamp(18rem, 48vh, 40rem);
+  }
+  .source-inline-diagnostic:not([hidden]) {
+    min-width: 0;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    padding-inline-start: 1rem;
+    border-inline-start: 1px solid var(--operator-line);
+  }
+  .source-inline-diagnostic [data-diagnostic-result]:not(:empty) {
+    max-height: max(20rem, calc(100vh - 15rem));
+    max-height: max(20rem, calc(100dvh - 15rem));
+    overflow: auto;
+  }
+}

@@ -451,7 +451,9 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select "button[data-diagnostic-mode=fresh][type=button]", 1
     assert_select "button[data-diagnostic-mode=repeat_cached][hidden]", 1
     assert_select "button[data-diagnostic-mode=repeat_fresh][hidden]", 1
-    assert_select "[data-diagnostic-result]", 1
+    assert_select ".source-algorithm-card > .source-editor-pane textarea#source_algorithm_value", 1
+    assert_select ".source-algorithm-card > .source-inline-diagnostic [data-diagnostic-result][role=region][aria-label='Execution trace']", 1
+    assert_select ".source-editor-pane [data-diagnostic-result]", 0
     assert_select "textarea", 1
     assert_equal "same-origin", response.headers["Referrer-Policy"]
     assert_select "body.operator-workspace-page", 1

@@ -17,6 +17,7 @@
 
   <section class="cache-detail-card source-algorithm-card operator-workspace"
            data-dsl-editor data-dsl-editor-kinds="<%= dsl_highlight_kinds.to_json %>">
+    <div class="source-editor-pane">
     <div class="operator-form__panel-heading">
       <h2>Extraction algorithm</h2>
     </div>
@@ -61,6 +62,7 @@
         <%= link_to "Standalone test", source_cached_test_path(source, webpage_id: params[:webpage_id].presence),
               target: "_blank", rel: "noopener", class: "operator-editor__button", title: "Independent test workspace (saved DSL)" %>
       <% end %>
+    </div>
     </div>
     <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
       <%= render "diagnostic_controls", source: source %>
