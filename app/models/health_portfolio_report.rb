@@ -13,7 +13,8 @@ class HealthPortfolioReport < ApplicationRecord
 
   def self.request!(cohort:)
     raise ArgumentError, "Invalid cohort" unless valid_cohort?(cohort)
-    return existing if (existing = active.find_by(cohort: cohort))
+    existing = active.find_by(cohort: cohort)
+    return existing if existing
 
     sites = Website.where(test_copy_of_website_id: nil).where.not(seedurl: [nil, ""]).order(:id).to_a
     sites.select! { |site| Distillator::Cohorts::Matcher.match?(site, cohort) } unless cohort == "all"

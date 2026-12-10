@@ -330,3 +330,13 @@ operational/Artsdata findings into the saved report. Explicit resume
 can recover interrupted reports; duplicate jobs are serialized. New
 migration/schema supplied together; schema needs verification by Rails
 on the isolated QA database. Focused tests pending.
+
+Operator run at `8b8f995f`: 186 runs, 1174 assertions, zero failures,
+two errors, zero skips, 12.340492s. Line 50.47% (6553/12985),
+branch 28.51% (2156/7562). Reuse of an active report raised NameError
+because the return operand preceded its local-variable assignment in a
+modifier conditional. Assign before the guard. The controller test was
+using the configured Sidekiq adapter; explicitly select and restore the
+test adapter as in HealthControllerTest. Retain all assertions and
+production queue configuration. No schema change; rerun on the same
+disposable portfolio test database without reset.

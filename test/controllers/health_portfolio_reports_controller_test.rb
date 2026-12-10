@@ -2,8 +2,15 @@ require "test_helper"
 
 class HealthPortfolioReportsControllerTest < ActionDispatch::IntegrationTest
   include HealthFixtures
+  include ActiveJob::TestHelper
   self.fixture_table_names = []
-  setup { build_health_site }
+  setup do
+    @adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    clear_enqueued_jobs
+    build_health_site
+  end
+  teardown { ActiveJob::Base.queue_adapter = @adapter }
 
   test "report request queues work and polling uses only saved compact evidence" do
     health_event(1)
