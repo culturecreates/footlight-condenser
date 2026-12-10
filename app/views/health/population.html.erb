@@ -10,7 +10,7 @@
     · <%= @population[:inspected_webpages] %>/<%= @population[:scope_webpages] %> saved webpages inspected.
     <% unless @population[:complete_scope] %><strong>Partial scope — not a full-site count.</strong><% end %>
   </p>
-  <p>Recalculated from saved evidence at <time datetime="<%= @population[:as_of] %>"><%= @population[:as_of] %></time>. Counts can change between page visits. No refresh, repair or publication.</p>
+  <p>Recalculated from saved evidence at <time datetime="<%= @population[:as_of] %>"><%= @population[:as_of] %></time>. Counts can change between page visits. Header sorting applies to the displayed page only. No refresh, repair or publication.</p>
   <% if @population[:discovery] %>
     <% if (capture = @population[:capture]) %><p>Capture: <%= capture[:kind] %> #<%= capture[:run_id] %> · <%= capture[:observed_at] || "Unknown observation time" %>.</p><% end %>
     <p>Configured capture, not a complete live publisher catalogue. A URL may have multiple saved webpages.</p>
@@ -20,17 +20,17 @@
   <% elsif @population[:rows].empty? %>
     <p>No matching records in the inspected scope.</p>
   <% elsif @population[:discovery] %>
-    <table class="health-dimensions">
-      <thead><tr><th>Source URL</th><th>Saved Event webpages</th></tr></thead>
+    <table class="health-dimensions" data-health-sortable>
+      <thead><tr><%= health_sort_header "Source URL" %><%= health_sort_header "Saved Event webpages", type: "number", descending: true %></tr></thead>
       <tbody>
         <% @population[:rows].each do |row| %>
-          <tr data-population-url><td><%= row[:url] %></td><td><%= row[:webpage_ids].empty? ? "None" : safe_join(row[:webpage_ids].map { |id| link_to "##{id}", webpage_path(id) }, ", ") %></td></tr>
+          <tr data-population-url><td><%= row[:url] %></td><td data-sort-value="<%= row[:webpage_ids].size %>"><%= row[:webpage_ids].empty? ? "None" : safe_join(row[:webpage_ids].map { |id| link_to "##{id}", webpage_path(id) }, ", ") %></td></tr>
         <% end %>
       </tbody>
     </table>
   <% elsif @population[:unit] == "Statements" %>
-    <table class="health-dimensions">
-      <thead><tr><th>Statement</th><th>Webpage</th><th>Source / Property</th><th>Saved status</th><% if @population[:failed_attempts] %><th>Latest failed attempt</th><th>Primary result</th><th>Saved primary evidence</th><% else %><th>Extraction recorded</th><th>Source updated</th><% end %></tr></thead>
+    <table class="health-dimensions" data-health-sortable>
+      <thead><tr><%= health_sort_header "Statement" %><%= health_sort_header "Webpage" %><%= health_sort_header "Source / Property" %><%= health_sort_header "Saved status" %><% if @population[:failed_attempts] %><%= health_sort_header "Latest failed attempt", type: "date", descending: true %><%= health_sort_header "Primary result" %><%= health_sort_header "Saved primary evidence" %><% else %><%= health_sort_header "Extraction recorded", type: "date", descending: true %><%= health_sort_header "Source updated", type: "date", descending: true %><% end %></tr></thead>
       <tbody>
         <% @population[:rows].each do |row| %>
           <tr data-population-statement="<%= row[:statement_id] %>">
@@ -43,14 +43,14 @@
       </tbody>
     </table>
   <% else %>
-    <table class="health-dimensions">
-      <thead><tr><th>Event identity</th><th>Cohort</th><th>Missing current requirements</th><th>Representations</th></tr></thead>
+    <table class="health-dimensions" data-health-sortable>
+      <thead><tr><%= health_sort_header "Event identity" %><%= health_sort_header "Cohort" %><%= health_sort_header "Missing current requirements" %><%= health_sort_header "Representations", type: "number", descending: true %></tr></thead>
       <tbody>
         <% @population[:rows].each do |row| %>
           <tr data-population-identity>
             <td><%= row[:identity] %></td><td><%= row[:cohort] %></td>
             <td><%= row[:cohort] == "Current" ? (row[:missing_fields].presence&.join(", ") || "None") : "Not assessed as current" %></td>
-            <td><%= safe_join(row[:webpages].map { |page| link_to "##{page[:id]} #{page[:language]}#{' (outside horizon)' if page[:outside_horizon]}", webpage_path(page[:id]) }, ", ") %></td>
+            <td data-sort-value="<%= row[:webpages].size %>"><%= safe_join(row[:webpages].map { |page| link_to "##{page[:id]} #{page[:language]}#{' (outside horizon)' if page[:outside_horizon]}", webpage_path(page[:id]) }, ", ") %></td>
           </tr>
         <% end %>
       </tbody>

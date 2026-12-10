@@ -361,3 +361,30 @@ the latter still requires Event content. Historical report membership and
 retained Artsdata accounting are unchanged. Existing Website diagnostics,
 scheduler, fetch, extraction, lifecycle, transition and publication behavior
 are unchanged. Migration/schema supplied; focused runtime tests pending.
+
+
+## Risk order and Health table sorting
+
+Operator verified `0c8146e0` after stashing local schema normalization:
+189 runs, 1215 assertions, no failures/errors/skips, 11.881411s;
+line 51.67% (6863/13283), branch 29.10% (2242/7704).
+
+Shared default operational ordering: confirmed P0 first if present,
+then client cohort, priority, known affected count descending, affected
+webpage representations descending, danger before caution, deterministic
+name/ID/code ties. Counts are typed and never parsed from prose or inferred
+from total Website size. Generic schedule/blocked-cycle/fetch findings
+now consistently use P6 in both perspectives; specific confirmed
+discovery/delivery failures retain P2/P1. Previous saved reports are
+immutable and lack the new count fields until rerun. No combined score
+equates Statements, identities and webpage representations; priority is
+an impact category and count a triage tie-breaker. Unknown remains unknown.
+
+Audited Health views in this PR. Shared browser-side sortable headers for
+the bounded report history, progress, operational findings, global queue,
+Artsdata tables, Statement/Date/attempt evidence, dimensions, discovery
+comparison, interval selection and displayed affected-population page.
+Existing Journal server-side sorting/cursors unchanged. Action/example
+columns are not sortable; population sorting is explicitly page-local.
+Manual report sort survives existing status polling. No schema changes;
+runtime Ruby/JS tests and browser acceptance pending.

@@ -11,8 +11,8 @@
     <% end %>
     <details class="health-evidence-details">
       <summary>Inspect temporal evidence by reason</summary>
-      <table class="health-dimensions">
-        <thead><tr><th>Reason</th><th>Identities</th><th>Current</th><th>Unresolved only</th><th>In archive horizon*</th><th>Outside only</th><th>Webpage examples</th></tr></thead>
+      <table class="health-dimensions" data-health-sortable>
+        <thead><tr><%= health_sort_header "Reason" %><%= health_sort_header "Identities", type: "number", descending: true %><%= health_sort_header "Current", type: "number", descending: true %><%= health_sort_header "Unresolved only", type: "number", descending: true %><%= health_sort_header "In archive horizon*", type: "number", descending: true %><%= health_sort_header "Outside only", type: "number", descending: true %><th>Webpage examples</th></tr></thead>
         <tbody>
           <% report[:reasons].each do |reason, group| %>
             <tr><td><%= labels.fetch(reason) %></td><td><%= link_to group[:identities], health_path_for(website, webpage, population: reason) %></td><td><%= group[:current_identities] %></td>

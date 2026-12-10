@@ -5,8 +5,8 @@
   <details class="health-evidence-details" id="health-statement-<%= kind == "problem_status" ? "problems" : "source-updates" %>" data-health-statement-group="<%= kind %>">
     <summary><%= label %>: <%= group[:statements] %> · <%= group[:sources] %> Sources · <%= group[:current_event_identities] %> current Event identities<% unless findings[:complete_scope] %> (partial scope)<% end %></summary>
     <p><%= link_to "Inspect all #{group[:statements]} affected Statements", health_path_for(website, webpage, population: kind) %> · <%= explanation %> <%= group[:webpages] %> affected webpages; <%= group[:unresolved_only_event_identities] %> unresolved-only Event identities. Current and unresolved-only counts exclude pending identities and need not exhaust the affected population.</p>
-    <table class="health-dimensions">
-      <thead><tr><th>Source / Property</th><th>Statements</th><th>Webpages</th><th>Current Events</th><th>Unresolved only</th><th>Statement examples</th></tr></thead>
+    <table class="health-dimensions" data-health-sortable>
+      <thead><tr><%= health_sort_header "Source / Property" %><%= health_sort_header "Statements", type: "number", descending: true %><%= health_sort_header "Webpages", type: "number", descending: true %><%= health_sort_header "Current Events", type: "number", descending: true %><%= health_sort_header "Unresolved only", type: "number", descending: true %><th>Statement examples</th></tr></thead>
       <tbody>
         <% group[:source_examples].each do |source| %>
           <tr>

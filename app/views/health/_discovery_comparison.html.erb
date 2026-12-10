@@ -2,13 +2,13 @@
   <h2>Discovery comparison</h2>
   <p>Adjacent retained ordinary runs. Candidate differences do not establish publisher additions, deletions or configuration causality.
     <%= link_to "Close comparison", website_health_path(website, **filters.merge(tab: "journal")) %></p>
-  <table class="cache-table <%= 'cache-table-compact' if filters[:density] == 'tight' %>">
-    <thead><tr><th>Receipt</th><th>Recorded time</th><th>Run state</th><th>Capture state</th><th>Candidate entries</th></tr></thead>
+  <table class="cache-table <%= 'cache-table-compact' if filters[:density] == 'tight' %>" data-health-sortable>
+    <thead><tr><%= health_sort_header "Receipt" %><%= health_sort_header "Recorded time", type: "date", descending: true %><%= health_sort_header "Run state" %><%= health_sort_header "Capture state" %><%= health_sort_header "Candidate entries", type: "number", descending: true %></tr></thead>
     <tbody>
       <% %i[before after].each do |side| %>
         <% record = comparison[side] %>
         <tr><th scope="row"><%= side.to_s.humanize %><% if record %> #<%= record[:run_id] %><% end %></th>
-          <td><% if record %><%= l(Time.iso8601(record[:recorded_at]).in_time_zone, format: :short) %><% else %>Unknown<% end %></td>
+          <td data-sort-value="<%= record&.fetch(:recorded_at) %>"><% if record %><%= l(Time.iso8601(record[:recorded_at]).in_time_zone, format: :short) %><% else %>Unknown<% end %></td>
           <td><%= record ? record[:status].humanize : "Not retained" %></td>
           <td><%= record ? record[:capture_state].humanize : "Unknown" %></td>
           <td><%= record&.fetch(:captured_candidate_entries) || "Unknown" %></td></tr>

@@ -71,8 +71,8 @@
   <details class="health-evidence-details">
     <summary>Five-dimensional evidence, uncertainty and diagnostic details</summary>
     <p>Unverified means required independent evidence is absent. It is not a detected failure.</p>
-  <table class="health-dimensions">
-    <thead><tr><th>Dimension</th><th>Evidence state</th><th>Finding</th></tr></thead>
+  <table class="health-dimensions" data-health-sortable>
+    <thead><tr><%= health_sort_header "Dimension" %><%= health_sort_header "Evidence state" %><%= health_sort_header "Finding" %></tr></thead>
     <tbody>
       <% assessment[:dimensions].each do |name, item| %>
         <tr data-health-dimension="<%= name %>"><th scope="row"><%= name.capitalize %></th><td><%= health_metric_hint(health_state_label(item[:state]), health_status_explanation(item[:state])) %></td><td><%= health_dimension_finding(name, item) %></td></tr>

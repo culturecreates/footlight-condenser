@@ -8,8 +8,8 @@
   <p><%= safe_join([["Primary aborts", :primary_abort], ["Primary OK", :primary_ok], ["Other / unknown", :other_or_unknown]].filter_map { |label, key| count = breakdown.fetch(key).fetch(:statements); link_to("#{label}: #{count}", website_health_path(website, population: "failed_attempts", population_type: population_type, population_attempt: key)) if count.positive? }, " · ") %></p>
   <% if breakdown[:abort_webpage_groups].positive? %>
     <h4>Primary retrieval aborts by webpage (<%= breakdown[:abort_webpage_groups] %>)</h4>
-    <table class="health-dimensions">
-      <thead><tr><th>Webpage</th><th>Failed Statements</th><th>Sources</th><% if event_scope %><th>Current Event identities</th><% end %></tr></thead>
+    <table class="health-dimensions" data-health-sortable>
+      <thead><tr><%= health_sort_header "Webpage" %><%= health_sort_header "Failed Statements", type: "number", descending: true %><%= health_sort_header "Sources", type: "number", descending: true %><% if event_scope %><%= health_sort_header "Current Event identities", type: "number", descending: true %><% end %></tr></thead>
       <tbody>
         <% breakdown[:abort_webpage_examples].each do |group| %>
           <tr><td><%= link_to "##{group[:webpage_id]}", webpage_path(group[:webpage_id]) %></td><td><%= link_to group[:statements], website_health_path(website, population: "failed_attempts", population_type: population_type, population_attempt: "primary_abort", population_webpage_id: group[:webpage_id]) %></td><td><%= group[:sources] %></td><% if event_scope %><td><%= group[:current_event_identities] %></td><% end %></tr>
@@ -20,8 +20,8 @@
   <% end %>
   <% if breakdown[:other_source_groups].positive? %>
     <h4>Other failed attempts by Source (<%= breakdown[:other_source_groups] %>)</h4>
-    <table class="health-dimensions">
-      <thead><tr><th>Source / Property</th><th>Failed Statements</th><th>Primary OK</th><th>Webpages</th><% if event_scope %><th>Current Event identities</th><% end %></tr></thead>
+    <table class="health-dimensions" data-health-sortable>
+      <thead><tr><%= health_sort_header "Source / Property" %><%= health_sort_header "Failed Statements", type: "number", descending: true %><%= health_sort_header "Primary OK", type: "number", descending: true %><%= health_sort_header "Webpages", type: "number", descending: true %><% if event_scope %><%= health_sort_header "Current Event identities", type: "number", descending: true %><% end %></tr></thead>
       <tbody>
         <% breakdown[:other_source_examples].each do |group| %>
           <tr><td><%= link_to "#{group[:property].presence || 'Source'} ##{group[:source_id]}#{' · ' + group[:source_language] if group[:source_language].present?}", source_path(group[:source_id]) %></td>
