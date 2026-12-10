@@ -17,6 +17,12 @@ module Events
         .select("event_fields.website_id", "event_fields.rdf_uri")
     end
 
+    # Same publication value and selection rules, scoped to the supplied pages.
+    # Do not infer a physical location from another Website or unresolved page.
+    def usable_physical_location?
+      usable_field_groups(selected_fields.where(properties: { label: "Location" })).exists?
+    end
+
     def title_counts_by_language
       titles = usable_field_groups(selected_fields.where(properties: { label: "Title" }))
       Webpage.unscoped.from(titles, :event_fields).group("event_fields.website_id", "event_fields.source_language").count

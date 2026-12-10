@@ -462,13 +462,12 @@ module StatementsHelper
     "Buy URL", "Video Link", "Facebook link", "AggregateOffer URL",
     "AggregateOffer note", "Duration", "Keywords", "End Date", "Audience",
     "Reviewer note", "Contact email", "Contact telephone", "Contact website",
-    "Contact name", "VirtualLocation name"
+    "Contact name", "VirtualLocation name", "Event Status"
   ].freeze
 
   def record_empty_optional_event_check(stat, data, observation)
     return false unless data == [] && !stat.manual? && stat.status != "problem" &&
       stat.webpage.rdfs_class.name == "Event" &&
-      EMPTY_EVENT_CHECK_LABELS.include?(stat.source.property.label) &&
       (stat.cache.nil? || stat.cache == "" || stat.cache == "[]")
 
     checked_at = Time.current
@@ -477,6 +476,13 @@ module StatementsHelper
     return false unless primary && primary[:result] == "ok" &&
       primary[:http_status].to_i.between?(200, 299) && primary[:fingerprint].present?
     return false if proof[:dependencies].any? { |dependency| dependency[:result] != "ok" }
+
+    label = stat.source.property.label
+    # Location is an alternative requirement. Only accept an absent virtual
+    # location when the same resolved Event page supplies usable physical Location.
+    return false unless EMPTY_EVENT_CHECK_LABELS.include?(label) ||
+      (label == "VirtualLocation" &&
+        Events::ResourcePublishability.new(Webpage.event_pages.where(id: stat.webpage_id)).usable_physical_location?)
 
     # Observation-only update: preserve value, review state and cache_changed.
     # Guard the loaded snapshot against a concurrent refresh or manual edit.

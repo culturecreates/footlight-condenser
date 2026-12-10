@@ -91,3 +91,21 @@ temporal classification and broader retry classification.
 
 Implementation and regression tests committed; local execution and staging
 deployment/verification pending. No staging or production data mutated.
+
+## December 10 follow-up — Danse Danse cycle #7
+
+Seven pending retries after cleanup, with cycle #7 at 11/18 completed.
+Operator identified the two repeating blank-result properties as Event Status
+and VirtualLocation. They were excluded from the original allowlist.
+The follow-up accepts an evidence-backed empty-to-empty Event Status check
+without asserting EventScheduled; VirtualLocation is accepted only when the
+same resolved Event page supplies usable selected physical Location under
+Events::ResourcePublishability's existing selection/value rules. This does
+not infer physical-only attendance, clear review flags, allow populated-to-empty,
+or relax the Title/Dates/Location-or-VirtualLocation publication requirement.
+No broader acceptance of empty physical Location in this tranche. Tests include
+missing/initial/unselected/empty/foreign-owned/duplicate Location evidence,
+unresolved identity and populated virtual value protection. Operator confirmation
+of actual staging cache/status and retry outcome remains necessary. First fix
+local results: 129 runs, 731 assertions, all passed; operator deployed and cleared
+retry set; earlier cycles remain blocked. Follow-up tests not executed here.
