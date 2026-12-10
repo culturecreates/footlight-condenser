@@ -7,6 +7,7 @@ module Statements
   class FetchProvenance
     MAX_DEPENDENCIES = 20
     MAX_EXECUTIONS = 20
+    MAX_ASSERTIONS = 20
 
     def self.document(url, result)
       metadata = result[:wringer].to_h.with_indifferent_access
@@ -62,6 +63,7 @@ module Statements
     def initialize
       @dependencies = []
       @executions = []
+      @assertions = []
     end
 
     def observe(document, primary:)
@@ -94,6 +96,16 @@ module Statements
       }.compact
     end
 
+    def record_assertion(instruction:, step:, outcome:, code:, source_id:, document_fingerprint:, match_count: nil)
+      if @assertions.size >= MAX_ASSERTIONS
+        @assertions_truncated = true
+        return
+      end
+      @assertions << { "instruction" => instruction, "step" => step, "outcome" => outcome,
+        "predicate_digest" => Digest::SHA256.hexdigest(code), "source_id" => source_id,
+        "document_fingerprint" => document_fingerprint, "match_count" => match_count }.compact
+    end
+
     def opaque_dependencies!
       @opaque_dependencies = true
     end
@@ -103,7 +115,9 @@ module Statements
         "primary" => @primary, "dependencies" => @dependencies,
         "dependencies_incomplete" => (@truncated || @opaque_dependencies || false),
         "executions" => (@executions.map(&:dup) if @executions.any?),
-        "executions_incomplete" => (true if @executions_truncated) }.compact
+        "executions_incomplete" => (true if @executions_truncated),
+        "assertions" => (@assertions.map(&:dup) if @assertions.any?),
+        "assertions_incomplete" => (true if @assertions_truncated) }.compact
     end
   end
 end

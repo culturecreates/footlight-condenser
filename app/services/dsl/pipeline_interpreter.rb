@@ -108,7 +108,7 @@ module Dsl
     def infer_primitive_from_type(type)
       t = type.to_s
 
-      return :branch if t.start_with?("if_xpath")
+      return :branch if t.start_with?("if_xpath") || %w[assert_xpath assert_ruby absent_if_xpath].include?(t)
       return :extract if t.include?("xpath")
       return :navigate if t.include?("url")
       return :transform if t.include?("ruby")

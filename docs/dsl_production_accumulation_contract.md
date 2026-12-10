@@ -17,6 +17,10 @@ unchanged in a regression fixture; no source migration or database update is nee
 | url, renderjs_url, json_url, post_url | Navigate while preserving collected results |
 | unless_xpath | Preserve results or halt with previously collected results |
 | api | Replace with the parsed response, as before |
+| assert_xpath, assert_ruby | Preserve results when the assertion passes; otherwise abort |
+| absent_if_xpath | Preserve results if unmatched; matching explicit empty accumulator halts, otherwise aborts |
+
+See [opt-in DSL assertions](dsl_assertions.md) for the evidence and refresh contract.
 
 `ruby=[$array]` creates a new outer array containing the previous results. The next
 extraction appends to that outer array; `.drop(1)` then discards the saved group.

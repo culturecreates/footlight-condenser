@@ -7,7 +7,7 @@ module Dsl
 
     HALT = Object.new
     CONTRACT_VERSION = "production_append_v1".freeze
-    SNAPSHOT_READ_ONLY_STEPS = %w[xpath url_xpath xpath_sanitize if_xpath unless_xpath css manual time_zone].freeze
+    SNAPSHOT_READ_ONLY_STEPS = %w[xpath url_xpath xpath_sanitize if_xpath unless_xpath assert_xpath absent_if_xpath css manual time_zone].freeze
 
     StepTrace = Struct.new(
       :step,
@@ -104,6 +104,8 @@ module Dsl
         step_index  = idx + 1
 
         @current_wringer_status = nil
+        @assertion_probe = nil
+        @assertion_step = step_index
         input_copy  = Marshal.load(Marshal.dump(results)) if tracing
         url_before  = @url
         start_time  = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -130,7 +132,7 @@ module Dsl
             output: [],
             input_full: input_copy,
             output_full: [],
-            probe: trace_probe_payload(nil),
+            probe: trace_probe_payload(@assertion_probe),
             error: out.last,           # error message details
             wringer: trace_wringer_payload,
             url_before: url_before,
@@ -161,7 +163,7 @@ module Dsl
             output: trace_preview(results),
             input_full: input_copy,
             output_full: results,
-            probe: trace_probe_payload(nil),
+            probe: trace_probe_payload(@assertion_probe),
             error: nil,
             wringer: trace_wringer_payload,
             url_before: url_before,
@@ -194,7 +196,7 @@ module Dsl
             output: [],
             input_full: input_copy,
             output_full: [],
-            probe: trace_probe_payload(nil),
+            probe: trace_probe_payload(@assertion_probe),
             error: probe.last,
             wringer: trace_wringer_payload,
             url_before: url_before,
@@ -214,7 +216,7 @@ module Dsl
           output: output,
           input_full: input_copy,
           output_full: out,
-          probe: trace_probe_payload(probe),
+          probe: trace_probe_payload(@assertion_probe || probe),
           error: nil,
           wringer: trace_wringer_payload,
           url_before: url_before,
@@ -238,7 +240,7 @@ module Dsl
           output: [],
           input_full: input_copy,
           output_full: [],
-          probe: trace_probe_payload(nil),
+          probe: trace_probe_payload(@assertion_probe),
           error: e,
           wringer: trace_wringer_payload,
           url_before: url_before,
@@ -375,6 +377,12 @@ module Dsl
                    attributes: %w[href])
         end
         append_results(arr, values)
+
+      when 'assert_xpath', 'absent_if_xpath'
+        execute_xpath_assertion(prefix, code, arr)
+
+      when 'assert_ruby'
+        execute_ruby_assertion(code, arr)
 
       when 'if_xpath'
         page_status = ensure_page!(step: 'if_xpath')
@@ -594,6 +602,67 @@ module Dsl
       key = uri.path.to_s.split("/").reject(&:empty?).last
       raise ArgumentError, "Cannot derive event identity from #{url}" if key.blank?
       key
+    end
+
+    # These instructions do not append extracted text. An absence match is
+    # terminal only with an explicitly empty accumulator; contradictory
+    # populated results are an error, never silently discarded.
+    def execute_xpath_assertion(prefix, code, arr)
+      page_status = ensure_page!(step: prefix)
+      return page_status if abort_structure?(page_status)
+
+      nodes = @page.xpath(code)
+      unless nodes.is_a?(Nokogiri::XML::NodeSet)
+        return abort_update(error: "Assertion XPath must select nodes", error_type: "DslAssertionInvalid", step: prefix)
+      end
+      if prefix == "assert_xpath"
+        outcome = nodes.any? ? "passed" : "failed"
+        record_assertion(prefix, code, outcome, match_count: nodes.size)
+        return arr if nodes.any?
+
+        return abort_update(error: "Expected document structure not found", error_type: "DslAssertionFailed", step: prefix)
+      end
+
+      if nodes.empty?
+        record_assertion(prefix, code, "not_matched", match_count: 0)
+        return arr
+      end
+      unless arr == []
+        record_assertion(prefix, code, "conflict", match_count: nodes.size)
+        return abort_update(error: "Absence predicate matched with nonempty or unknown accumulator", error_type: "DslAbsenceConflict", step: prefix)
+      end
+
+      record_assertion(prefix, code, "declared_absent", match_count: nodes.size)
+      [HALT, arr]
+    end
+
+    def execute_ruby_assertion(code, arr)
+      previous = snapshot_thread_locals
+      # Trusted Ruby as elsewhere in DSL, not a sandbox. Evaluate ordinary
+      # accumulator/JSON/URL access against copies; discard their mutations.
+      Thread.current[:dsl_array] = Marshal.load(Marshal.dump(arr))
+      Thread.current[:dsl_json] = Marshal.load(Marshal.dump(@json))
+      Thread.current[:dsl_url] = @url&.dup
+      result = evaluate_ruby(code, arr)
+      return result if abort_structure?(result)
+
+      outcome = result.equal?(true) ? "passed" : "failed"
+      record_assertion("assert_ruby", code, outcome)
+      return arr if result.equal?(true)
+
+      abort_update(error: "Ruby assertion must return true", error_type: "DslAssertionFailed", step: "assert_ruby")
+    ensure
+      restore_thread_locals(previous) if previous
+    end
+
+    def record_assertion(prefix, code, outcome, match_count: nil)
+      @page_fetch&.observation&.record_assertion(
+        instruction: prefix, step: @assertion_step, outcome: outcome, code: code,
+        source_id: @scrape_opts.dig(:log_context, :source_id),
+        document_fingerprint: (@html.is_a?(String) ? Digest::SHA256.hexdigest(@html) : nil),
+        match_count: match_count)
+      # Reuse compact trace probe transport; the accumulator remains unchanged.
+      @assertion_probe = { status: "ok", xpath: prefix, output: [outcome.tr("_", " ")] }
     end
 
     def execute_xpath(code)

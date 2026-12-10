@@ -237,6 +237,35 @@ class StatementsHelperRefreshTest < ActionView::TestCase
     end
   end
 
+  test "publisher absence assertion authorizes an empty required field check but never destroys a value" do
+    stat = empty_optional_fixture(label: "Location", status: "missing")
+    self.stubs(:trace_enabled_for_request?).returns(false)
+    run_declared_absence = lambda do |fingerprint:, source_id: stat.source_id, outcome: "declared_absent"|
+      self.expects(:run_dsl).with do |kwargs|
+        evidence = kwargs.fetch(:scrape_options).fetch(:page_fetch).observation
+        evidence.observe({ result: "ok", http_status: 200, fingerprint: "fixture-document" }, primary: true)
+        evidence.record_assertion(instruction: "absent_if_xpath", step: 2, outcome: outcome, code: "//p",
+          source_id: source_id, document_fingerprint: fingerprint)
+        true
+      end.returns([])
+      refresh_statement_helper(stat)
+    end
+    before = stat.cache_changed
+    result = run_declared_absence.call(fingerprint: "fixture-document")
+    assert_empty result[:errors]
+    assert result[:saved]
+    assert_equal "missing", stat.reload.status
+    assert_equal before, stat.cache_changed
+    assert_equal "declared_absent", stat.fetch_provenance.dig("attempt", "assertions", 0, "outcome")
+    assert_not run_declared_absence.call(fingerprint: "other-document")[:saved]
+    assert_not run_declared_absence.call(fingerprint: "fixture-document", source_id: -1)[:saved]
+    assert_not run_declared_absence.call(fingerprint: "fixture-document", outcome: "not_matched")[:saved]
+    stat.update_columns(cache: "Existing venue")
+    stat.reload
+    assert_not run_declared_absence.call(fingerprint: "fixture-document")[:saved]
+    assert_equal "Existing venue", stat.reload.cache
+  end
+
   test "an empty Event Status is a successful check without inferring Scheduled" do
     stat = empty_optional_fixture(label: "Event Status")
     before = stat.cache_changed

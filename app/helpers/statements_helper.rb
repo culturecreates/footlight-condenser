@@ -480,7 +480,17 @@ module StatementsHelper
     label = stat.source.property.label
     # Location is an alternative requirement. Only accept an absent virtual
     # location when the same resolved Event page supplies usable physical Location.
-    return false unless EMPTY_EVENT_CHECK_LABELS.include?(label) ||
+    # Opt-in publisher-specific absence evidence can complete a check even
+    # for a required property. It cannot make the Event publishable.
+    declared_absence = !proof[:assertions_incomplete] && Array(proof[:assertions]).any? do |assertion|
+      assertion[:instruction] == "absent_if_xpath" && assertion[:outcome] == "declared_absent" &&
+        assertion[:source_id] == stat.source_id && assertion[:document_fingerprint].present? &&
+        ([primary] + proof[:dependencies]).any? do |document|
+          document[:result] == "ok" && document[:http_status].to_i.between?(200, 299) &&
+            document[:fingerprint] == assertion[:document_fingerprint]
+        end
+    end
+    return false unless declared_absence || EMPTY_EVENT_CHECK_LABELS.include?(label) ||
       (label == "VirtualLocation" &&
         Events::ResourcePublishability.new(Webpage.event_pages.where(id: stat.webpage_id)).usable_physical_location?)
 
