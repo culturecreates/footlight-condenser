@@ -127,6 +127,32 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".cached-test-state summary", text: /Input to step 3/, count: 1
     assert_select "#cached-test-final-result .cached-test-state[open]", 1
     assert_select ".cached-test-state summary", text: "After step 3", count: 0
+    assert_select ".cached-test-start code", text: "[]"
+    assert_select ".cached-test-overview .cached-test-evidence:not([open])", 1
+    assert_select ".cached-test-code-line", 3
+    assert_select "#cached-test-final-result pre", text: '["final value"]'
+  end
+
+  test "long intermediate values and multiline instructions collapse but errors stay open" do
+    capture = SourceTests::CachedRun::ReceiptTracer.method(:capture)
+    empty = capture.call([])
+    large = capture.call(["x" * 300])
+    error = capture.call({ error: "Assertion failed" })
+    steps = [
+      { "step" => 1, "type" => "ruby", "code" => "\nvalue = 'x' * 300\n[value]", "input" => empty, "output" => large },
+      { "step" => 2, "type" => "assert_ruby", "code" => "\nfalse", "input" => large, "output" => empty, "error" => error }
+    ]
+    SourceTests::CachedRun.expects(:call).returns(
+      { "outcome" => "aborted", "result" => capture.call(["abort_update", { error: "Assertion failed" }]),
+        "steps" => steps, "planned_steps" => 2, "document_id" => 42,
+        "document_observed_at" => "2026-12-10T00:00:00Z", "document_namespace" => "shared_read_only", "document_fingerprint" => "fixture" })
+    post source_cached_test_path(@source), params: { webpage_id: @webpage.id, inline: "1" }
+    assert_response :success
+    assert_select ".cached-test-instruction[data-step='1'] details.cached-test-code:not([open])", 1
+    assert_select ".cached-test-instruction[data-step='2'] details.cached-test-code[open]", 1
+    assert_select ".cached-test-state:not([open]) summary", text: "After step 1", count: 1
+    assert_select ".cached-test-instruction[data-step='2'] .cached-test-state[open] summary", text: "Error", count: 1
+    assert_select "#cached-test-final-result .cached-test-state[open]", 1
   end
 
   test "POST displays receipt and repeat pins fingerprint without a session trace" do

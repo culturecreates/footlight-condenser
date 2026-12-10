@@ -2,12 +2,24 @@
 <% previous_output = nil %>
 <% steps.each_with_index do |step, index| %>
   <% if step["input"] && !source_test_same_value?(previous_output, step["input"]) %>
-    <%= render "source_tests/state", state: step["input"], label: (index.zero? ? "Initial accumulator" : "Input to step #{step.fetch("step")} (differs or not verifiable)") %>
+    <% if index.zero? && step["input"]["complete"] && step["input"]["value"] == [] %>
+      <div class="cached-test-start">Start <code>[]</code></div>
+    <% else %>
+      <%= render "source_tests/state", state: step["input"], label: (index.zero? ? "Initial accumulator" : "Input to step #{step.fetch("step")} (differs or not verifiable)") %>
+    <% end %>
   <% end %>
   <div class="cached-test-instruction" data-step="<%= step.fetch("step") %>">
-    <h3>↓ Step <%= step.fetch("step") %> — <%= step.fetch("type") %><%= " — error" if step["error"] %></h3>
-    <% if step["library"].present? %><p>Library: <%= step["library"].map { |origin| "#{origin.fetch("name")} r#{origin.fetch("revision")}" }.join(" → ") %></p><% end %>
-    <pre class="dsl-highlight"><%= highlighted_dsl(step.fetch("type") == "%%RL-URL%%" ? "%%RL-URL%%" : "#{step.fetch("type")}=#{step.fetch("code")}") %></pre>
+    <% instruction = step.fetch("type") == "%%RL-URL%%" ? "%%RL-URL%%" : "#{step.fetch("type")}=#{step.fetch("code")}" %>
+    <% multiline = instruction.lines.size > 1 || instruction.length > 160 %>
+    <% if multiline %>
+      <details class="cached-test-code" <%= "open" if step["error"] %>>
+        <summary><span class="cached-test-step-index"><%= step.fetch("step") %></span> <code class="dsl-highlight"><%= highlighted_dsl(instruction.lines.first.to_s.strip.truncate(120)) %></code> <span class="cached-test-secondary"><%= instruction.lines.size > 1 ? "#{instruction.lines.size} lines" : "Full instruction" %><%= " · error" if step["error"] %></span></summary>
+        <pre class="dsl-highlight"><%= highlighted_dsl(instruction) %></pre>
+      </details>
+    <% else %>
+      <div class="cached-test-code-line"><span class="cached-test-step-index"><%= step.fetch("step") %></span> <code class="dsl-highlight"><%= highlighted_dsl(instruction) %></code><%= " · error" if step["error"] %></div>
+    <% end %>
+    <% if step["library"].present? %><details class="cached-test-library"><summary>Library expansion</summary><p><%= step["library"].map { |origin| "#{origin.fetch("name")} r#{origin.fetch("revision")}" }.join(" → ") %></p></details><% end %>
     <% %w[probe error].each do |field| %>
       <% if step[field] %>
         <%= render "source_tests/state", state: step[field], label: field.humanize, force_open: true %>

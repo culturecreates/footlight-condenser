@@ -258,3 +258,21 @@
     max-height: 20rem;
   }
 }
+
+/* Dense execution flow: secondary evidence is disclosed on demand.
+   Keep error details and final output immediately inspectable. */
+.cached-test-overview { margin: .25rem 0 .5rem; }
+.cached-test-overview-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .65rem; }
+.cached-test-overview-line span, .cached-test-secondary, .cached-test-start { color: var(--operator-muted); font-size: .8125rem; }
+.cached-test-evidence, .cached-test-library { font-size: .8125rem; color: var(--operator-muted); margin: .25rem 0; }
+.cached-test-evidence summary, .cached-test-library summary, .cached-test-code summary { cursor: pointer; }
+.cached-test-evidence p, .cached-test-library p { margin: .25rem 0; }
+.cached-test-flow { min-width: 0; margin: .4rem 0; }
+.cached-test-flow .cached-test-instruction { border-top: 1px solid var(--operator-line); padding-top: .35rem; margin-top: .35rem; }
+.cached-test-code-line, .cached-test-code summary { line-height: 1.5; overflow-wrap: anywhere; }
+.cached-test-step-index { display: inline-block; min-width: 1.4rem; color: var(--operator-muted); font: 600 .8125rem var(--operator-font); }
+.cached-test-flow :is(.cached-test-code pre, .cached-test-state pre) { margin: .2rem 0; padding: .35rem .5rem; }
+.cached-test-flow .cached-test-state { margin: .25rem 0; }
+.cached-test-flow .cached-test-state summary { font-size: .875rem; }
+.cached-test-flow :is(#cached-test-final-result, #cached-test-dependency-result) { border-top: 1px solid var(--operator-line); margin-top: .45rem; padding-top: .25rem; }
+.cached-test-flow :is(#cached-test-final-result, #cached-test-dependency-result) summary { font-weight: 650; }

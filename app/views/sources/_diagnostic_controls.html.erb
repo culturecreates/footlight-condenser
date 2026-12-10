@@ -16,7 +16,7 @@
     <button type="button" class="operator-editor__button" data-diagnostic-mode="repeat_cached" hidden>Run pinned cache</button>
     <button type="button" class="operator-editor__button" data-diagnostic-mode="repeat_fresh" hidden>Run pinned fresh</button>
   </div>
-  <p class="operator-editor__muted">Tests use the current editor DSL and saved Source configuration. No Source save or Statement refresh. Fresh acquisition uses pacing; pinned inputs expire after 30 minutes.</p>
+  <details class="cached-test-evidence"><summary>Test behaviour</summary><p>Current editor DSL; saved Source configuration. No Source save or Statement refresh. Fresh acquisition uses pacing; pinned inputs expire after 30 minutes.</p></details>
   <% if samples.empty? %><p>No compatible sample webpages.</p><% end %>
   <p role="status" data-diagnostic-status></p>
   <div data-diagnostic-result role="region" aria-label="Execution trace" tabindex="0"></div>
