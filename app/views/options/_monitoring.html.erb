@@ -12,6 +12,9 @@
   <%= form.email_field :mailbox, placeholder: "monitoring@example.org" %>
   <%= form.check_box :weekly_pulse_enabled %>
   <%= form.label :weekly_pulse_enabled, "Send a weekly monitoring pulse, even with no open issues" %>
+  <p><%= form.check_box :maintenance_notifications_enabled %> <%= form.label :maintenance_notifications_enabled, 'Enable separate optional Place maintenance notifications' %></p>
+  <p><%= form.label :maintenance_threshold, 'New incomplete Places referenced by current Events before notification' %> <%= form.number_field :maintenance_threshold, min: 1, max: 10000 %></p>
+  <p>Initial/historical debt is not new debt. Monthly review is due only when current Event references remain; no known current references does not create automatic urgency.</p>
   <%= form.submit "Save monitoring settings" %>
 <% end %>
 <p>The optional daily digest lists open issues from Monitoring. Leave the mailbox blank to disable email.</p>

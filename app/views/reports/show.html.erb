@@ -1,0 +1,29 @@
+<h1>Monitoring report: <%= @report.week_on %> – <%= @report.week_on + 6.days %></h1>
+<p><%= link_to "All reports", reports_path %> · America/Toronto · <%= @report.closed? ? "Completed week" : "Current week" %></p>
+<p>Last captured: <%= @report.captured_at.in_time_zone(MonitoringWeeklyReport::TIME_ZONE) %>. Saved observations do not prove live provider availability or successful email delivery.</p>
+<% if !@report.closed? && @report.captured_at < 36.hours.ago %><p role="alert">Saved observations are stale; capture again to update the current week.</p><% end %>
+<% last_day = [@report.week_on + 6.days, Time.current.in_time_zone(MonitoringWeeklyReport::TIME_ZONE).to_date].min %>
+<% missing_days = (@report.week_on..last_day).reject { |date| @report.observations.key?(date.iso8601) } %>
+<% if missing_days.any? %><p>No saved observation for: <%= missing_days.join(", ") %>. Missing observations are unknown, not zero incidents.</p><% end %>
+<% @report.observations.sort.reverse_each do |day, observation| %>
+  <details <%= "open" if day == @report.observations.keys.max %>><summary><%= day %> · <%= observation['captured_at'] %></summary>
+    <p><%= observation.dig('scope', 'monitored_websites') %> monitored Websites · <%= observation.fetch('open_issues').size %> saved open monitoring issues.</p>
+    <h2>Operational monitoring</h2>
+    <% observation.fetch('open_issues').each do |issue| %><p><%= issue['seedurl'] %> · <%= issue['kind'].humanize %> · Last observed: <%= issue['last_seen_at'] || 'Unknown' %> · <%= link_to "Source ##{issue['source_id']}", source_path(issue['source_id']) if issue['source_id'] %></p><% end %>
+    <% observation.dig('operational', 'findings').to_a.each do |finding| %>
+      <p><strong>P<%= finding['priority'] %> · <%= finding['website_name'] %></strong> · <%= link_to finding['summary'], finding['path'] %></p>
+    <% end %>
+    <h2>Maintenance/enrichment</h2>
+    <p>This is separate from operational incidents.</p>
+    <% maintenance = observation.fetch('maintenance') %>
+    <% if maintenance['status'] == 'assessed' %>
+      <p><%= maintenance['incomplete_with_current_references'] %> incomplete Places affect <%= maintenance['affected_current_events'] %> distinct current Events.</p>
+      <p><%= maintenance['incomplete_without_known_current_references'] %> incomplete Places have no known current references: optional backlog, not automatic urgency.</p>
+      <p>Initial outstanding: <%= maintenance['initial_outstanding'] %> · New since previous capture: <%= maintenance['newly_discovered'] %> · Resolved: <%= maintenance['resolved_since_previous_capture'] %> · Unobserved: <%= maintenance['unobserved_outstanding'] %>.</p>
+      <p>New unnotified identities with current references: <%= maintenance['new_unnotified_current_identities'] %>. Notification eligibility: <%= maintenance['notification_reason'] || 'Not due' %>. Email delivery is separate from this saved report.</p>
+      <% unless maintenance['reference_scope_complete'] %><p>Current Event references have partial coverage; these are known lower bounds.</p><% end %>
+    <% else %><p>Maintenance assessment unavailable; no new obligation is inferred.</p><% end %>
+  </details>
+<% end %>
+
+<% @maintenance_deliveries.each do |receipt| %><p>Maintenance delivery: <%= receipt['status'] %> · <%= receipt['attempted_at'] %> · Attempts: <%= receipt['attempts'] %><%= ' · ' + receipt['error_class'] if receipt['error_class'] %></p><% end %>

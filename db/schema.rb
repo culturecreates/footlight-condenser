@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_10_031500) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_030000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -510,12 +510,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_031500) do
     t.index ["seedurl", "resolved_at"], name: "index_monitoring_issues_on_seedurl_and_resolved_at"
   end
 
+  create_table "monitoring_weekly_reports", force: :cascade do |t|
+    t.date "week_on", null: false
+    t.datetime "captured_at", null: false
+    t.jsonb "observations", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["week_on"], name: "index_monitoring_weekly_reports_on_week_on", unique: true
+  end
+
   create_table "monitoring_settings", force: :cascade do |t|
     t.string "mailbox"
     t.date "last_digest_on"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "weekly_pulse_enabled", default: true, null: false
+    t.integer "maintenance_threshold", default: 10, null: false
+    t.boolean "maintenance_notifications_enabled", default: false, null: false
+    t.date "last_maintenance_mail_on"
+    t.jsonb "maintenance_state", default: {}, null: false
     t.date "last_pulse_week_on"
     t.check_constraint "id = 1", name: "monitoring_settings_singleton"
   end
