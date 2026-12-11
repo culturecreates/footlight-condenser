@@ -18,8 +18,18 @@ module SourceTests
     class ReceiptTracer
       attr_reader :events
 
-      def initialize
+      # Keep intermediate payloads bounded across the complete diagnostic run,
+      # including any ResourceList dependency. Do not raise the sandbox IPC cap.
+      MAX_STEP_VALUE_BYTES = 8_000
+      STEP_VALUES_BUDGET = 56_000
+
+      def self.step_value_limit(planned_steps)
+        [MAX_STEP_VALUE_BYTES, STEP_VALUES_BUDGET / (2 * [planned_steps, 1].max)].min
+      end
+
+      def initialize(planned_steps: MAX_STEPS)
         @events = []
+        @step_value_limit = self.class.step_value_limit(planned_steps)
       end
 
       def self.capture(value, limit: 700)
@@ -27,7 +37,9 @@ module SourceTests
         return { "value" => JSON.parse(json), "complete" => true } if json.bytesize <= limit
 
         { "preview" => json.byteslice(0, limit).scrub, "complete" => false, "bytes" => json.bytesize,
-          "sha256" => Digest::SHA256.hexdigest(json) }
+          "sha256" => Digest::SHA256.hexdigest(json) }.tap do |state|
+          state["collection_count"] = value.size if value.is_a?(Array) || value.is_a?(Hash)
+        end
       rescue StandardError
         { "complete" => false, "unavailable" => true }
       end
@@ -35,7 +47,7 @@ module SourceTests
       def step(step:, type:, code:, input:, output:, input_full: input, output_full: output,
                probe: nil, error: nil, duration_ms: nil, **)
         @events << { step: step, type: type, code: code,
-          input: self.class.capture(input_full), output: self.class.capture(output_full),
+          input: self.class.capture(input_full, limit: @step_value_limit), output: self.class.capture(output_full, limit: @step_value_limit),
           probe: (self.class.capture(probe) if probe.present? && !probe[:skipped]),
           error: (self.class.capture(error.is_a?(Exception) ? { type: error.class.name, message: error.message } : error) if error),
           duration_ms: duration_ms }.compact
@@ -65,8 +77,8 @@ module SourceTests
       expansion
     end
 
-    def self.execute_snapshot(runner_class:, expansion:, html:, url:, render_js:, options:)
-      tracer = ReceiptTracer.new
+    def self.execute_snapshot(runner_class:, expansion:, html:, url:, render_js:, options:, planned_steps: expansion.fetch(:steps).size)
+      tracer = ReceiptTracer.new(planned_steps: planned_steps)
       runner = runner_class.new(url: url, render_js: render_js, tracer: tracer, scrape_options: options)
       runner.define_singleton_method(:fetch_result_for) do |**|
         raise Unavailable, "Cached Source test cannot fetch additional documents"
@@ -147,9 +159,10 @@ module SourceTests
       receipt = EventLifecycle::NoFetchSandbox.call do
         options = { seedurl: seedurl }
         dependency_receipt = nil
+        planned_steps = steps.size + (dependency_expansion ? dependency_expansion.fetch(:steps).size : 0)
         if dependency_expansion
           urls, dependency_receipt = execute_snapshot(runner_class: runner_class, expansion: dependency_expansion,
-            html: html, url: url, render_js: dependency_render_js, options: options)
+            html: html, url: url, render_js: dependency_render_js, options: options, planned_steps: planned_steps)
           dependency_receipt.merge!(source_id: dependency_source_id, statement_id: dependency_statement_id,
             algorithm_digest: dependency_digest)
           unless ResourceLists::DiagnosticExtraction.valid_url_dependency?(urls)
@@ -160,7 +173,7 @@ module SourceTests
           options = options.merge(rl_urls: urls)
         end
         _, target_receipt = execute_snapshot(runner_class: runner_class, expansion: expansion,
-          html: html, url: url, render_js: render_js, options: options)
+          html: html, url: url, render_js: render_js, options: options, planned_steps: planned_steps)
         target_receipt[:dependency] = dependency_receipt if dependency_receipt
         target_receipt
       end

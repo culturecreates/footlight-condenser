@@ -146,6 +146,24 @@ class SourceTests::CachedRunTest < ActiveSupport::TestCase
     assert_equal before_statement, statements(:one).reload.attributes
   end
 
+  test "short source traces retain intermediate URL lists and long traces keep a bounded value budget" do
+    tracer_class = SourceTests::CachedRun::ReceiptTracer
+    urls = (1..12).map { |i| "https://example.org/events/#{i}-#{'a' * 70}" }
+    tracer = tracer_class.new(planned_steps: 2)
+    tracer.step(step: 1, type: "ruby", code: "example", input: [], output: urls)
+    assert_equal urls, tracer.events.first.dig(:output, "value")
+    assert_equal 8_000, tracer_class.step_value_limit(2)
+    assert_equal 700, tracer_class.step_value_limit(40)
+
+    large = Array.new(1_000, "https://example.org/event")
+    state = tracer_class.capture(large, limit: 700)
+    refute state["complete"]
+    assert_equal 1_000, state["collection_count"]
+    assert_operator state.fetch("preview").bytesize, :<=, 700
+    refute state.key?("value")
+    refute tracer_class.capture("x" * 2_000).key?("collection_count")
+  end
+
   test "large values are explicitly incomplete and small nested results are retained" do
     tracer = SourceTests::CachedRun::ReceiptTracer
     assert_equal [["39"], ["Regular"], "Paid"], tracer.capture([["39"], ["Regular"], "Paid"]).fetch("value")

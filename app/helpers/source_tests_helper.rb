@@ -25,11 +25,17 @@ module SourceTestsHelper
     saved
   end
 
-  # Descriptive counts, not inferred correctness or cardinality of a partial preview.
+  # Counts come from complete values or explicit capture-time metadata,
+  # never by counting entries in a truncated preview.
   def source_test_value_count(state)
-    return unless state && state["complete"]
-    value = state["value"]
-    value.size if value.is_a?(Array) || value.is_a?(Hash)
+    return unless state && !state["unavailable"]
+    if state["complete"]
+      value = state["value"]
+      return value.size if value.is_a?(Array) || value.is_a?(Hash)
+    elsif state["collection_count"].is_a?(Integer) && state["collection_count"] >= 0
+      return state["collection_count"]
+    end
+    nil
   end
 
   # Exact complete comparison only for semantic summaries. A digest may
