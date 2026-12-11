@@ -15,6 +15,7 @@ Rails.application.routes.draw do
     get "items/:item_id/evidence", action: :evidence, on: :member, as: :evidence
   end
 
+  post "websites/:website_id/entity_linking/locations/refresh", to: "entity_linking/locations#create", as: :refresh_website_entity_locations
   match "websites/:website_id/entity_linking/statements/:statement_id", to: "entity_linking/decisions#show", via: :get, as: :website_entity_decision
   post "websites/:website_id/entity_linking/statements/:statement_id", to: "entity_linking/decisions#create"
   get "websites/:website_id/entity_linking/places/:id/edit", to: "entity_linking/places#edit", as: :edit_website_linked_place

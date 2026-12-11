@@ -1,0 +1,31 @@
+{
+  "status": "PASS_FOCUSED_EXISTING_DSL_BULK_WORKFLOW",
+  "source_sha256": {
+    "app/services/entity_linking/location_refresh.rb": "9c6f8e2a1de10c565f25e81d18d72967ff13c3a7e58425059a5c7e381e9fc691",
+    "app/controllers/entity_linking/locations_controller.rb": "d8fc1bd6a3548e8680f6129e459e7769558da2cc34b428e653a001a42361b5f9"
+  },
+  "tests": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking/location_refresh_test.rb test/controllers/entity_linking_locations_controller_test.rb test/controllers/entity_linking_controller_test.rb --seed 20261210",
+    "tests": 7,
+    "assertions": 51,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 3.07023
+  },
+  "contract": [
+    "Bounded explicit selection of1\u201350 current Event Location Statements",
+    "Existing DSL extraction/reconciliation helper is executed; no replacement matching engine",
+    "Stable per-item operation receipts avoid repeated work after submission retries",
+    "Manual/stale/non-current/uncertain ownership held; global automatic Place policy unchanged",
+    "Saved and freshly extracted homonyms require individual review; no ambiguous winner is selected",
+    "Failed, deferred or oversized names do not block unrelated successful Event refreshes",
+    "Real local DSL resolves one created alias for multiple Events; no duplicate Places",
+    "Local RDF Location references and publishability verified, including unrelated missing Title remaining unpublishable"
+  ],
+  "limitations": [
+    "Synchronous operator workflow; Redis/real-worker rescheduling not qualified",
+    "Deferred/failed outcomes are retained; retry explicitly from fresh evidence using a new operation request",
+    "Actual browser bulk control and final full regression pending"
+  ]
+}
