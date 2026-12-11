@@ -77,7 +77,34 @@ class Health::PlaceQualityTest < ActiveSupport::TestCase
     assert_equal 0, report[:places].sole[:current_events]
   end
 
-  test 'missing name ranks first and complete local metadata clears maintenance findings' do
+  test 'current-reference intersection counts distinct Events across incomplete Places and keeps historical debt secondary' do
+    historical = place('footlight:historical')
+    a = place('footlight:a')
+    b = place('footlight:b')
+    complete = place('footlight:complete', city: 'Montréal')
+    { 'Street Address' => '1 Local St', 'Address Region' => 'QC', 'Address Country' => 'CA', 'Latitude' => '45.5', 'Longitude' => '-73.5' }.each do |label, cache|
+      complete.statements.create!(source: @fields.fetch(label), cache: cache, status: 'ok', selected_individual: true)
+    end
+    first = health_event(1)
+    first.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(cache: ['Venues', 'Place', ['A', a.rdf_uri], ['B', b.rdf_uri]].to_json)
+    reference(health_event(2), b.rdf_uri)
+    reference(health_event(3), complete.rdf_uri)
+    past = health_event(4)
+    reference(past, historical.rdf_uri)
+    past.statements.find_by!(source: @sources.fetch(@date_property)).update_columns(cache: '["2020-01-01"]')
+    report = Health::PlaceQuality.call(websites: [@site])
+    assert_equal 3, report[:incomplete_identities]
+    assert_equal 2, report[:incomplete_with_current_references]
+    assert_equal 2, report[:affected_current_events], 'One Event referring to two incomplete Places must be counted once'
+    assert_equal 1, report[:incomplete_without_known_current_references]
+    assert_equal 2, report[:name_only_with_current_references]
+    assert_equal 2, report[:name_only_affected_current_events]
+    assert_equal 3, report[:distinct_current_events_referencing_local_places]
+    assert_equal 'http://kg.footlight.io/resource/b', report[:places].first[:identity]
+    assert_equal 'http://kg.footlight.io/resource/historical', report[:places].last[:identity]
+  end
+
+  test 'missing name breaks reference ties and complete local metadata clears maintenance findings' do
     complete = place('footlight:complete', city: 'Montréal')
     { 'Street Address' => '1 Local St', 'Address Region' => 'QC', 'Address Country' => 'CA', 'Latitude' => '45.5', 'Longitude' => '-73.5' }.each do |label, cache|
       complete.statements.create!(source: @fields.fetch(label), cache: cache, status: 'ok', selected_individual: true)

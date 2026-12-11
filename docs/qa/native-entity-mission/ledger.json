@@ -149,10 +149,20 @@
           "errors": 0,
           "skips": 0,
           "seconds": 2.357738
+        },
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/health/place_quality_test.rb test/controllers/entity_linking_controller_test.rb test/services/entity_linking/place_writer_test.rb test/services/entity_linking/place_writer_concurrency_test.rb test/controllers/entity_linking_places_controller_test.rb --seed 20261210",
+          "tests": 16,
+          "assertions": 114,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 3.402142
         }
       ],
       "database_rdf_evidence": [
-        "g7-place-census.json"
+        "g7-place-census.json",
+        "g7-current-reference-intersection.json"
       ],
       "browser_observations": [
         "g7-place-census.json"
@@ -163,7 +173,7 @@
         "Incomplete metadata is maintenance evidence, not a requirement to fetch or publish.",
         "Census PASS is limited to recovered evidence, not newer QA588/569 or live metadata. Final full regression still pending."
       ],
-      "recovery_next": "Integrate this read-only census into separate G10 maintenance reporting; preserve source fingerprint and detailed private evidence."
+      "recovery_next": "Use current-reference intersection and distinct affected Event counts in enrichment and G10 reports; unreferenced historical/unknown deficiencies must not create automatic urgency."
     },
     "G8": {
       "name": "Enrich existing Places",
@@ -181,7 +191,9 @@
       "status": "IN PROGRESS",
       "criteria": "brief.md#G9",
       "implementation_commits": [
-        "0e7e78f9a9c7095a94cb03f22ebc2c95203eca53"
+        "0e7e78f9a9c7095a94cb03f22ebc2c95203eca53",
+        "440cdbb7836c40fb0b9b7f4c590701027fd6401b",
+        "1b39f8290938bfc096279c9874a3e7ce30c5dc45"
       ],
       "tests": [
         {
@@ -193,15 +205,42 @@
           "seconds": 3.453094,
           "source": "440cdbb7836c40fb0b9b7f4c590701027fd6401b",
           "evidence": "PR71 docs/qa/weekly-monitoring-evidence.json"
+        },
+        {
+          "source": "440cdbb7836c40fb0b9b7f4c590701027fd6401b",
+          "tests": 3753,
+          "assertions": 24420,
+          "failures": 1,
+          "errors": 0,
+          "skips": 1,
+          "seconds": 272.199877,
+          "failure": "Exact Operations navigation expectation omitted new Reports link."
+        },
+        {
+          "source": "1b39f8290938bfc096279c9874a3e7ce30c5dc45",
+          "tests": 55,
+          "assertions": 367,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 3.770369,
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_lifecycle_reports_test -- test/controllers/options_controller_test.rb test/controllers/reports_controller_test.rb test/controllers/reports_weekly_controller_test.rb test/services/monitoring --seed 20261210",
+          "evidence": "PR71 docs/qa/weekly-monitoring-evidence.json"
         }
       ],
-      "database_rdf_evidence": [],
-      "browser_observations": [],
+      "database_rdf_evidence": [
+        "PR71 disposable migration down/up normalized schema-only comparison exited0."
+      ],
+      "browser_observations": [
+        "PR71 actual synchronous task + running-Puma/Chromium manual capture, reload and persistence passed; synthetic disposable database, no email or Redis."
+      ],
       "limitations": [
         "Separate draft PR71 based on PR67, not merged.",
-        "Actual report persistence browser check, down/up migration, broader/final regression and G10 integration remain pending."
+        "Task/browser and migration roundtrip passed on isolated synthetic data; real recovered portfolio reporting acceptance still pending.",
+        "Full suite at440cdbb had1 navigation expectation failure; corrected exact sequence and55-test focused rerun passed at1b39f829. Do not label the old full run green. Final broad rerun remains.",
+        "G10 maintenance and notification implementation remains pending."
       ],
-      "recovery_next": "Continue on feat/weekly-monitoring-mission-20261210 in ../mission-reports; consult docs/qa/weekly-monitoring-mission.md."
+      "recovery_next": "Resume ../mission-reports at remote1b39f829; integrate independently tested read-only census/current-reference contract for G10, then final broad regression."
     },
     "G10": {
       "name": "Maintenance reports and notifications",

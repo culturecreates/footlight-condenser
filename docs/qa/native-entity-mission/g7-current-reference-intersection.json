@@ -1,0 +1,45 @@
+{
+  "as_of": "2026-12-10T22:21:59.560617-05:00",
+  "basis": "saved_evidence",
+  "purpose": "maintenance_not_incidents",
+  "websites": 70,
+  "place_identities": 1500,
+  "incomplete_identities": 616,
+  "incomplete_with_current_references": 10,
+  "affected_current_events": 300,
+  "incomplete_without_known_current_references": 606,
+  "name_only_with_current_references": 1,
+  "name_only_affected_current_events": 1,
+  "distinct_current_events_referencing_local_places": 1199,
+  "current_reference_scope_complete": true,
+  "unclassified_location_statements": 0,
+  "limitations": [
+    "External-only Places without local Webpages are outside metadata coverage.",
+    "Current references use saved Dates/inventory evidence; unknown lifecycle is not assumed current.",
+    "Incomplete metadata is maintenance evidence, not a requirement to fetch or publish.",
+    "No known current references does not prove a Place is historical; do not infer urgency or require enrichment from incompleteness alone."
+  ],
+  "source": "2129ff5f plus recorded PlaceQuality implementation fingerprint",
+  "implementation_sha256": "9a38211eb060164c26771d5052713e5bc1a10023d2ea19cf06509d606df80451",
+  "finding_counts": {
+    "missing_or_invalid_coordinates": 589,
+    "incomplete_address": 549,
+    "name_only": 7,
+    "missing_name": 24,
+    "conflicting_metadata": 52
+  },
+  "identities_with_current_references": 82,
+  "identities_with_duplicate_suggestions": 9,
+  "network_attempts": [],
+  "detailed_evidence_sha256": "dca5760e684b0c8e170913f83f96c8ab59c45f2c08990fe2a783674b1058c101",
+  "tests": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/health/place_quality_test.rb test/controllers/entity_linking_controller_test.rb test/services/entity_linking/place_writer_test.rb test/services/entity_linking/place_writer_concurrency_test.rb test/controllers/entity_linking_places_controller_test.rb --seed 20261210",
+    "tests": 16,
+    "assertions": 114,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 3.402142
+  },
+  "interpretation": "Prioritize the10 incomplete Places with current Event references (300 distinct Events);606 with no known current references remain optional backlog, not automatically urgent. Only1 of7 name-only Places has a known current reference (1 Event). Snapshot evidence as of the original census time, not live-site qualification."
+}

@@ -11,7 +11,7 @@ ActiveJob::Base.queue_adapter = :test
 output = ENV.fetch('MISSION_PRIVATE_OUTPUT')
 raise 'Preserve previous evidence' if File.exist?(output)
 File.umask(0o077)
-report = Health::PlaceQuality.call
+report = Health::PlaceQuality.call(as_of: ENV['MISSION_AS_OF'] ? Time.iso8601(ENV.fetch('MISSION_AS_OF')) : Time.current)
 File.write(output, JSON.generate(report))
 summary = report.except(:places).merge(source: ENV.fetch('MISSION_SOURCE'),
   implementation_sha256: Digest::SHA256.file(Rails.root.join('app/services/health/place_quality.rb')).hexdigest,

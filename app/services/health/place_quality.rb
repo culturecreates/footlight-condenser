@@ -59,13 +59,23 @@ module Health
             (locality & other[:address]['Address Locality'].map(&:downcase)).any?
         end.map { |other| other[:identity] }.sort
       end
-      entries.sort_by! { |entry| [entry[:findings].include?('missing_name') ? 0 : 1, -entry[:current_events], entry[:names].first.to_s.downcase, entry[:identity]] }
+      entries.sort_by! { |entry| [-entry[:current_events], entry[:findings].include?('missing_name') ? 0 : 1, entry[:names].first.to_s.downcase, entry[:identity]] }
+      incomplete = entries.select { |entry| entry[:findings].any? }
+      referenced_incomplete = incomplete.select { |entry| entry[:current_events].positive? }
+      affected_events = referenced_incomplete.flat_map { |entry| references.fetch(entry[:identity], []) }.uniq
+      referenced_name_only = referenced_incomplete.select { |entry| entry[:findings].include?('name_only') }
       { as_of: @as_of.iso8601(6), basis: 'saved_evidence', purpose: 'maintenance_not_incidents', websites: @websites.size,
-        place_identities: entries.size, incomplete_identities: entries.count { |entry| entry[:findings].any? },
+        place_identities: entries.size, incomplete_identities: incomplete.size,
+        incomplete_with_current_references: referenced_incomplete.size, affected_current_events: affected_events.size,
+        incomplete_without_known_current_references: incomplete.size - referenced_incomplete.size,
+        name_only_with_current_references: referenced_name_only.size,
+        name_only_affected_current_events: referenced_name_only.flat_map { |entry| references.fetch(entry[:identity], []) }.uniq.size,
+        distinct_current_events_referencing_local_places: entries.flat_map { |entry| references.fetch(entry[:identity], []) }.uniq.size,
         current_reference_scope_complete: complete, unclassified_location_statements: unknown, places: entries,
         limitations: ['External-only Places without local Webpages are outside metadata coverage.',
           'Current references use saved Dates/inventory evidence; unknown lifecycle is not assumed current.',
-          'Incomplete metadata is maintenance evidence, not a requirement to fetch or publish.'] }
+          'Incomplete metadata is maintenance evidence, not a requirement to fetch or publish.',
+          'No known current references does not prove a Place is historical; do not infer urgency or require enrichment from incompleteness alone.'] }
     end
 
     private

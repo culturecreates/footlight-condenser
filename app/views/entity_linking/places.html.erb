@@ -1,11 +1,14 @@
 <h1>Portfolio Place quality</h1>
 <p><%= link_to "Back to entity linking", website_entity_linking_path(@website) %> · Maintenance/enrichment, separate from operational incidents.</p>
 <p><%= @quality[:place_identities] %> distinct local RDF Place identities · <%= @quality[:incomplete_identities] %> with maintenance findings · <%= @quality[:websites] %> Websites (QA copies excluded). As of <%= @quality[:as_of] %>.</p>
-<p>Ranked by missing name, current Event references descending, then name. Duplicate suggestions require review; no identities are merged.</p>
+<p><strong><%= @quality[:incomplete_with_current_references] %> incomplete Place identities are referenced by <%= @quality[:affected_current_events] %> distinct current Events.</strong>
+  <%= @quality[:incomplete_without_known_current_references] %> incomplete Places have no known current references; they do not automatically require urgent enrichment.</p>
+<p><%= @quality[:name_only_with_current_references] %> name-only Places affect <%= @quality[:name_only_affected_current_events] %> distinct current Events. Event populations overlap; counts are not added.</p>
+<p>Ranked by current Event references descending, then missing name and name. Duplicate suggestions require review; no identities are merged.</p>
 <% unless @quality[:current_reference_scope_complete] %><p role="alert">Current Event reference counts are partial: Event webpage limits were reached.</p><% end %>
 <p><%= @quality[:unclassified_location_statements] %> unclassified Location Statements. Unknown is not zero.</p>
 <table class="health-dimensions" data-health-sortable data-table-density-key="place-quality">
-  <thead><tr><%= health_sort_header "Place" %><%= health_sort_header "RDF identity" %><%= health_sort_header "Current Events", type: "number", descending: true %><%= health_sort_header "Maintenance findings" %><%= health_sort_header "Potential duplicates" %></tr></thead>
+  <thead><tr><%= health_sort_header "Place" %><%= health_sort_header "RDF identity" %><%= health_sort_header "Current Events", type: "number", descending: true, initial: true %><%= health_sort_header "Maintenance findings" %><%= health_sort_header "Potential duplicates" %></tr></thead>
   <tbody><% @quality[:places].each do |place| %><tr>
     <td><%= place[:names].presence&.join(" / ") || "Unknown name" %><br><%= place[:address].values.flatten.join(", ") %></td>
     <td><%= place[:identity] %> · <%= link_to "Saved evidence", webpage_path(place[:webpage_ids].first) %></td>
