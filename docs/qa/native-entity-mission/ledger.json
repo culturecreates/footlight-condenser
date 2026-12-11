@@ -120,7 +120,9 @@
       "name": "Individual entity linking",
       "status": "IN PROGRESS",
       "criteria": "brief.md#G5",
-      "implementation_commits": [],
+      "implementation_commits": [
+        "b39d6a691ab4d2b72fabee75c4b249477d1c4711"
+      ],
       "tests": [
         {
           "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_controller_test.rb test/controllers/entity_linking_decisions_controller_test.rb test/controllers/entity_linking_places_controller_test.rb test/controllers/entity_linking_enrichment_controller_test.rb test/controllers/entity_linking_google_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
@@ -135,13 +137,15 @@
       "database_rdf_evidence": [
         "g5-g8-reviewed-workflows.json"
       ],
-      "browser_observations": [],
+      "browser_observations": [
+        "interruption-recovery-2026-12-11.json"
+      ],
       "limitations": [
         "Actual browser link/undo/enrichment acceptance pending",
         "Final full-suite regression pending on this source",
         "Live providers, Redis workers and unavailable QA588/569 remain unqualified"
       ],
-      "recovery_next": "Exercise actual browser edits on the isolated operations clone, then final integrated regression and RDF/Statement preservation checks."
+      "recovery_next": "Browser workflow passed and every original record was preserved. Final stable combined-source regression still required; preserve local QA harness sources."
     },
     "G6": {
       "name": "Bulk Location resolution",
@@ -214,7 +218,9 @@
       "name": "Enrich existing Places",
       "status": "IN PROGRESS",
       "criteria": "brief.md#G8",
-      "implementation_commits": [],
+      "implementation_commits": [
+        "b39d6a691ab4d2b72fabee75c4b249477d1c4711"
+      ],
       "tests": [
         {
           "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_controller_test.rb test/controllers/entity_linking_decisions_controller_test.rb test/controllers/entity_linking_places_controller_test.rb test/controllers/entity_linking_enrichment_controller_test.rb test/controllers/entity_linking_google_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
@@ -229,13 +235,15 @@
       "database_rdf_evidence": [
         "g5-g8-reviewed-workflows.json"
       ],
-      "browser_observations": [],
+      "browser_observations": [
+        "interruption-recovery-2026-12-11.json"
+      ],
       "limitations": [
         "Actual browser link/undo/enrichment acceptance pending",
         "Final full-suite regression pending on this source",
         "Live providers, Redis workers and unavailable QA588/569 remain unqualified"
       ],
-      "recovery_next": "Exercise actual browser edits on the isolated operations clone, then final integrated regression and RDF/Statement preservation checks."
+      "recovery_next": "Browser workflow passed and every original record was preserved. Final stable combined-source regression still required; preserve local QA harness sources."
     },
     "G9": {
       "name": "Persistent weekly monitoring reports",
@@ -244,7 +252,8 @@
       "implementation_commits": [
         "0e7e78f9a9c7095a94cb03f22ebc2c95203eca53",
         "440cdbb7836c40fb0b9b7f4c590701027fd6401b",
-        "1b39f8290938bfc096279c9874a3e7ce30c5dc45"
+        "1b39f8290938bfc096279c9874a3e7ce30c5dc45",
+        "e26a1472a81425c332ccffb4411006583bbd015c"
       ],
       "tests": [
         {
@@ -280,29 +289,65 @@
         }
       ],
       "database_rdf_evidence": [
-        "PR71 disposable migration down/up normalized schema-only comparison exited0."
+        "PR71 disposable migration down/up normalized schema-only comparison exited0.",
+        "interruption-recovery-2026-12-11.json"
       ],
       "browser_observations": [
         "PR71 actual synchronous task + running-Puma/Chromium manual capture, reload and persistence passed; synthetic disposable database, no email or Redis."
       ],
       "limitations": [
-        "Separate draft PR71 based on PR67, not merged.",
-        "Task/browser and migration roundtrip passed on isolated synthetic data; real recovered portfolio reporting acceptance still pending.",
-        "Full suite at440cdbb had1 navigation expectation failure; corrected exact sequence and55-test focused rerun passed at1b39f829. Do not label the old full run green. Final broad rerun remains.",
-        "G10 maintenance and notification implementation remains pending."
+        "PR71 remains separate and draft. Earlier task/browser persistence and migration roundtrip evidence preserved.",
+        "Latest settings upgrade preserved synthetic pre-existing mailbox/digest configuration and safe defaults.",
+        "Final full/integrated runs are INCONCLUSIVE due ENOSPC and source changes; no old green result qualifies the new implementation."
       ],
       "recovery_next": "Resume ../mission-reports at remote1b39f829; integrate independently tested read-only census/current-reference contract for G10, then final broad regression."
     },
     "G10": {
       "name": "Maintenance reports and notifications",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "criteria": "brief.md#G10",
-      "implementation_commits": [],
-      "tests": [],
-      "database_rdf_evidence": [],
+      "implementation_commits": [
+        "e26a1472a81425c332ccffb4411006583bbd015c"
+      ],
+      "tests": [
+        {
+          "tests": 65,
+          "assertions": 448,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 9.619486
+        },
+        {
+          "tests": 32,
+          "assertions": 193,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 3.666608,
+          "evidence": "A second PostgreSQL connection observed delivering intent before SMTP mock; hard interruption holds instead of blind resend."
+        }
+      ],
+      "database_rdf_evidence": [
+        "PR71 docs/qa/place-maintenance-evidence.json",
+        "interruption-recovery-2026-12-11.json"
+      ],
       "browser_observations": [],
-      "limitations": [],
-      "recovery_next": "Establish baseline before implementation"
+      "limitations": [
+        "Backend current-reference prioritization, initial/new debt, configurable count threshold, monthly eligibility and safe opt-in delivery tested.",
+        "Pushed report view does not yet expose saved metric counts; local correction/rendering test needs recovery and validation.",
+        "Monthly cadence is fixed; deltas are since previous capture. Uncertain SMTP outcomes require review.",
+        "No completed final integrated regression or real SMTP/provider qualification."
+      ],
+      "recovery_next": "Resume PR71 at e26a1472a81425c332ccffb4411006583bbd015c; preserve pending report view/test patch and inspect its log. Verify actual metric rendering and stable combined-source regression."
     }
+  },
+  "latest_native_implementation": "b39d6a691ab4d2b72fabee75c4b249477d1c4711",
+  "latest_reports_implementation": "e26a1472a81425c332ccffb4411006583bbd015c",
+  "execution_checkpoint": {
+    "status": "IN_PROGRESS_EXECUTION_ENVIRONMENT_OFFLINE",
+    "evidence": "interruption-recovery-2026-12-11.json",
+    "final_integrated_acceptance": "INCONCLUSIVE",
+    "reason": "Execution environment offline; ENOSPC-invalidated broad runs must not be counted as passes."
   }
 }
