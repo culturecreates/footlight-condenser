@@ -1,0 +1,127 @@
+{
+  "source_pr70": "30acf2c11297627c10f16130e040f83d3f1743eb",
+  "source_pr67": "c868864d8a433c5f3b8c85d11adb450f3cee2090",
+  "specification": "brief.md",
+  "goals": {
+    "G1": {
+      "name": "Reproducible integration environment",
+      "status": "IN PROGRESS",
+      "criteria": "brief.md#G1",
+      "implementation_commits": [],
+      "tests": [
+        {
+          "command": "ruby -rbundler/setup -r/tmp/mission-no-network.rb bin/rails db:migrate (explicit isolated environment)",
+          "exit_status": 0
+        }
+      ],
+      "database_rdf_evidence": [
+        "g1-migration.json"
+      ],
+      "browser_observations": [],
+      "limitations": [
+        "RDF baseline comparison pending; not a G1 PASS yet",
+        "RAM-only database copy must be reconstructed after environment loss"
+      ],
+      "recovery_next": "Recover runtime clone if needed; compare generated RDF with frozen inputs before features."
+    },
+    "G2": {
+      "name": "Native entity reconciliation",
+      "status": "IN PROGRESS",
+      "criteria": "brief.md#G2",
+      "implementation_commits": [],
+      "tests": [],
+      "database_rdf_evidence": [],
+      "browser_observations": [],
+      "limitations": [],
+      "recovery_next": "Run existing search/backlog regression and actual Puma/CDP interaction; preserve automatic reconciliation policy."
+    },
+    "G3": {
+      "name": "Google Places integration",
+      "status": "NOT STARTED",
+      "criteria": "brief.md#G3",
+      "implementation_commits": [],
+      "tests": [],
+      "database_rdf_evidence": [],
+      "browser_observations": [],
+      "limitations": [],
+      "recovery_next": "Establish baseline before implementation"
+    },
+    "G4": {
+      "name": "Safe Footlight Place creation",
+      "status": "NOT STARTED",
+      "criteria": "brief.md#G4",
+      "implementation_commits": [],
+      "tests": [],
+      "database_rdf_evidence": [],
+      "browser_observations": [],
+      "limitations": [],
+      "recovery_next": "Establish baseline before implementation"
+    },
+    "G5": {
+      "name": "Individual entity linking",
+      "status": "NOT STARTED",
+      "criteria": "brief.md#G5",
+      "implementation_commits": [],
+      "tests": [],
+      "database_rdf_evidence": [],
+      "browser_observations": [],
+      "limitations": [],
+      "recovery_next": "Establish baseline before implementation"
+    },
+    "G6": {
+      "name": "Bulk Location resolution",
+      "status": "NOT STARTED",
+      "criteria": "brief.md#G6",
+      "implementation_commits": [],
+      "tests": [],
+      "database_rdf_evidence": [],
+      "browser_observations": [],
+      "limitations": [],
+      "recovery_next": "Establish baseline before implementation"
+    },
+    "G7": {
+      "name": "Place quality audit",
+      "status": "NOT STARTED",
+      "criteria": "brief.md#G7",
+      "implementation_commits": [],
+      "tests": [],
+      "database_rdf_evidence": [],
+      "browser_observations": [],
+      "limitations": [],
+      "recovery_next": "Establish baseline before implementation"
+    },
+    "G8": {
+      "name": "Enrich existing Places",
+      "status": "NOT STARTED",
+      "criteria": "brief.md#G8",
+      "implementation_commits": [],
+      "tests": [],
+      "database_rdf_evidence": [],
+      "browser_observations": [],
+      "limitations": [],
+      "recovery_next": "Establish baseline before implementation"
+    },
+    "G9": {
+      "name": "Persistent weekly monitoring reports",
+      "status": "NOT STARTED",
+      "criteria": "brief.md#G9",
+      "implementation_commits": [],
+      "tests": [],
+      "database_rdf_evidence": [],
+      "browser_observations": [],
+      "limitations": [],
+      "recovery_next": "Establish baseline before implementation"
+    },
+    "G10": {
+      "name": "Maintenance reports and notifications",
+      "status": "NOT STARTED",
+      "criteria": "brief.md#G10",
+      "implementation_commits": [],
+      "tests": [],
+      "database_rdf_evidence": [],
+      "browser_observations": [],
+      "limitations": [],
+      "recovery_next": "Establish baseline before implementation"
+    }
+  }
+}
