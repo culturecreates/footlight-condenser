@@ -70,6 +70,20 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_equal before, @source.reload.attributes
   end
 
+  test "formatting-only draft receipt identifies unchanged saved instructions" do
+    draft = "xpath=//h1\n"
+    SourceTests::CachedRun.expects(:call).with(source: @source, webpage: @webpage, expected_fingerprint: nil,
+      document_mode: "cached", snapshot_token: nil, retain_document: true, draft_algorithm: draft).returns(
+      { "outcome" => "completed", "result" => { "complete" => true, "value" => ["Title"] }, "steps" => [],
+        "planned_steps" => 1, "document_id" => 42, "document_observed_at" => "2026-12-10T00:00:00Z",
+        "document_namespace" => "shared_read_only", "document_fingerprint" => "fixture",
+        "document_mode" => "cached", "algorithm_mode" => "draft", "same_saved_instructions" => true })
+    post source_cached_test_path(@source), params: { webpage_id: @webpage.id, draft_algorithm: draft, inline: "1" }
+    assert_response :success
+    assert_select ".cached-test-overview span", text: "same saved instructions (formatting differs)", count: 1
+    refute_includes response.body, "unsaved draft DSL"
+  end
+
   test "inline test returns only trace and snapshot handles, never another editor or save form" do
     draft = "xpath=//h2"
     before = @source.reload.attributes

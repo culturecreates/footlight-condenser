@@ -135,6 +135,7 @@ class SourceTests::CachedRunTest < ActiveSupport::TestCase
       receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage, draft_algorithm: draft)
       assert_equal ["PRICE"], receipt.dig("result", "value")
       assert_equal "draft", receipt.fetch("algorithm_mode")
+      assert_equal false, receipt.fetch("same_saved_instructions")
       assert_equal Digest::SHA256.hexdigest(draft), receipt.fetch("algorithm_digest")
       assert_equal Digest::SHA256.hexdigest(@source.algorithm_value), receipt.fetch("saved_algorithm_digest")
       assert_equal ["Title"], SourceTests::CachedRun.call(source: @source, webpage: @webpage).dig("result", "value")
@@ -144,6 +145,22 @@ class SourceTests::CachedRunTest < ActiveSupport::TestCase
     end
     assert_equal before_source, @source.reload.attributes
     assert_equal before_statement, statements(:one).reload.attributes
+  end
+
+  test "diagnostic distinguishes instruction boundary whitespace from an actual draft change" do
+    @source.update!(algorithm_value: "xpath=//h1;\r\nruby=$array.map(&:upcase)")
+    saved = @source.algorithm_value
+    draft = "xpath=//h1\n;ruby=$array.map(&:upcase)\n"
+    receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage, draft_algorithm: draft)
+    assert_equal "draft", receipt.fetch("algorithm_mode")
+    assert_equal true, receipt.fetch("same_saved_instructions")
+    refute_equal receipt.fetch("saved_algorithm_digest"), receipt.fetch("algorithm_digest")
+    assert_equal ["TITLE"], receipt.dig("result", "value")
+    assert_equal saved, @source.reload.algorithm_value
+
+    changed = SourceTests::CachedRun.call(source: @source, webpage: @webpage, draft_algorithm: "xpath=//h1;ruby=$array.map(&:downcase)")
+    assert_equal false, changed.fetch("same_saved_instructions")
+    assert_equal ["title"], changed.dig("result", "value")
   end
 
   test "short source traces retain intermediate URL lists and long traces keep a bounded value budget" do

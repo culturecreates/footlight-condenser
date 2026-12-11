@@ -179,6 +179,9 @@ module SourceTests
       end
       receipt.merge("source_id" => source.id, "webpage_id" => webpage.id,
         "algorithm_mode" => algorithm == saved_algorithm ? "saved" : "draft",
+        # Match LibraryExpander's raw instruction boundaries, without expanding
+        # the saved library again or normalizing whitespace inside instructions.
+        "same_saved_instructions" => algorithm.split(";").map(&:strip).reject(&:empty?) == saved_algorithm.split(";").map(&:strip).reject(&:empty?),
         "saved_algorithm_digest" => Digest::SHA256.hexdigest(saved_algorithm),
         "source_updated_at" => source.updated_at&.iso8601(6),
         "algorithm_digest" => Digest::SHA256.hexdigest(algorithm),
