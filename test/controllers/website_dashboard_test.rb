@@ -16,7 +16,7 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "nav[aria-label='Dashboard perspective'] [aria-current=page]", text: "Information"
     assert_select "nav[aria-label='Dashboard perspective'] a[href=?]", websites_path(options.merge(dashboard: "action")), text: "Action"
-    assert_select "nav[aria-label='Website lists'] [aria-current=page]", text: /Preferred/
+    assert_select "select[name=view] option[value=preferred][selected]", text: /Preferred/
     assert_select "th", text: "Discovery / stored Events"
     assert_select "a[href=?]", websites_path(options.merge(metrics: "full")), text: "Show all metrics"
     assert_select "th", text: "Inventory freshness", count: 0
@@ -74,6 +74,7 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[data-transition-site]", count: 1
     assert_select "input[data-transition-site][value='#{site.id}'][checked][form=website-transition-batch]"
+    assert_select "details#website-transition-panel[open]", count: 1
     assert_select "form#website-transition-batch[action=?]", distillator_transition_batches_path do
       assert_select "input[type=hidden][name=check_profile][value=thorough]"
       assert_select "select[name=check_profile]", count: 0
@@ -83,7 +84,7 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     assert_match(/may move Active sites to Shadow/, response.body)
 
     get websites_path, params: { view: "all", dashboard: "action" }
-    assert_select "form#website-transition-batch select[name=check_profile] option[value=light]"
+    assert_select "details#website-transition-panel:not([open]) form#website-transition-batch select[name=check_profile] option[value=light]"
   end
 
   test "active workflow progress is available even when other findings exist" do

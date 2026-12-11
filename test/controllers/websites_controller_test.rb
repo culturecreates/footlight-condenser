@@ -186,7 +186,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_select '.website-index-category', count: 0
     assert_select '.website-index-preference input[type="checkbox"][checked]', count: 2
     assert_operator @response.body.index(other.name), :<, @response.body.index(@website.name)
-    assert_select 'form[action="/websites"] input[name="view"][value="preferred"]', count: 1
+    assert_select 'form[action="/websites"] select[name="view"] option[value="preferred"][selected]', count: 1
     get websites_url, params: { view: "preferred", q: "Alpha preferred", site_scope: "inventory" }
     assert_select '.website-index-row', count: 1
     assert_select 'a[href=?]', websites_path(view: "preferred", site_scope: "inventory"), text: "Reset filters"
@@ -235,7 +235,10 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_select '.website-index-row', count: OperatorWebsiteScope.relation.count
     assert_select 'tr.website-index-detail-row[hidden]', count: OperatorWebsiteScope.relation.count
     assert_select 'button[data-website-details][aria-expanded="false"][hidden]', count: OperatorWebsiteScope.relation.count
-    assert_select 'select[name="distillator_mode"]', count: 1
+    assert_select 'select[name="distillator_mode"]', count: 0
+    assert_select "details.website-index-preferences:not([open]) #website-default-preferred", count: 1
+    assert_select "details.website-index-advanced select[name=validation]", count: 1
+    assert_select "details#website-transition-panel:not([open])", count: 1
     assert_select 'select[name="cohort"]', count: 1
     assert_select '.website-index-advanced:not([open])', count: 1
     assert_select '.website-index-row .webpage-summary-cell', count: 0

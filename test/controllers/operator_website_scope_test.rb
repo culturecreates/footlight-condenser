@@ -25,7 +25,7 @@ class OperatorWebsiteScopeTest < ActionDispatch::IntegrationTest
   test "dashboard defaults to operational websites but management scopes retain edit access" do
     get websites_path
     assert_response :success
-    assert_select "nav[aria-label='Website operational scope'] [aria-current='page']", text: "Active websites"
+    assert_select "select[name=site_scope] option[selected]", text: "Active websites"
     assert_select "tr[data-website-id='#{@active.id}']", count: 1
     [@inactive, @template, @test_site, @qa].each do |site|
       assert_select "tr[data-website-id='#{site.id}']", count: 0
@@ -35,7 +35,7 @@ class OperatorWebsiteScopeTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "tr[data-website-id='#{site.id}'] a[href=?]", website_path(site), minimum: 1
       assert_select "tr[data-website-id='#{@active.id}']", count: 0
-      assert_select "input[name=site_scope][value=?]", scope, minimum: 1
+      assert_select "select[name=site_scope] option[value=?][selected]", scope, count: 1
       get edit_website_path(site)
       assert_response :success
     end
@@ -57,15 +57,21 @@ class OperatorWebsiteScopeTest < ActionDispatch::IntegrationTest
     assert_select "tr[data-website-id='#{@active.id}']", count: 1
     assert_select "tr[data-website-id='#{other_client.id}']", count: 0
     assert_select "tr[data-website-id='#{nonclient.id}']", count: 0
-    assert_select "nav[aria-label='Website lists'] [aria-current=page]", text: "Preferred (1)"
+    assert_select "select[name=view] option[value=preferred][selected]", text: "Preferred (1)"
     assert_select "nav[aria-label='Website rollout filters'] a", text: "All modes: 1"
     inactive_path = websites_path(options.merge(site_scope: "inactive"))
-    assert_select "nav[aria-label='Website operational scope'] a[href=?]", inactive_path, text: "Inactive websites"
+    assert_select "form.website-index-filters" do
+      assert_select "select[name=site_scope][data-website-filter-auto-submit] option[value=inactive]"
+      assert_select "select[name=view] option[value=preferred][selected]"
+      assert_select "select[name=cohort] option[value=client_sites][selected]"
+      assert_select "input[name=sort][value=name]"
+      assert_select "input[name=direction][value=desc]"
+    end
     get inactive_path
     assert_response :success
     assert_select "tr.website-index-row", count: 1
     assert_select "tr[data-website-id='#{@inactive.id}']", count: 1
-    assert_select "nav[aria-label='Website lists'] [aria-current=page]", text: "Preferred (1)"
+    assert_select "select[name=view] option[value=preferred][selected]", text: "Preferred (1)"
     assert_select "select[name=cohort] option[value=client_sites][selected]", count: 1
     assert_select "nav[aria-label='Website rollout filters'] a", text: "All modes: 1"
     get websites_path, params: options.merge(site_scope: "tests")
