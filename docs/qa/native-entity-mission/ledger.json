@@ -51,15 +51,29 @@
       "status": "IN PROGRESS",
       "criteria": "brief.md#G3",
       "implementation_commits": [],
-      "tests": [],
-      "database_rdf_evidence": [],
-      "browser_observations": [],
-      "limitations": [
-        "User confirmed standard-terms-safe behavior: transient Google results, permitted identifiers only, independently sourced published metadata.",
-        "Console issue61/merge25c1a03e reviewed; adapter/session/persistence tests and implementation pending.",
-        "No live paid API calls authorized."
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_controller_test.rb test/controllers/entity_linking_google_controller_test.rb test/services/health/place_quality_test.rb test/services/health/entity_backlog_test.rb --seed 20261210",
+          "tests": 21,
+          "assertions": 146,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 2.955155
+        }
       ],
-      "recovery_next": "Implement fixture-backed transient Google adapter and explicit field-provenance boundary; do not copy Google metadata into permanent RDF."
+      "database_rdf_evidence": [
+        "g3-google-fixture.json"
+      ],
+      "browser_observations": [
+        "g3-google-fixture.json"
+      ],
+      "limitations": [
+        "No paid/live Google requests; credentials/quota/provider operations unverified.",
+        "Creation and enrichment persistence boundaries remain G4/G8 implementation obligations.",
+        "Fixture browser uses explicit synthetic transport; it does not qualify live provider availability."
+      ],
+      "recovery_next": "Implement independently sourced permanent Place metadata in G4/G8; retain transient Google UI and one-time session lifecycle. Live provider qualification remains separate."
     },
     "G4": {
       "name": "Safe Footlight Place creation",

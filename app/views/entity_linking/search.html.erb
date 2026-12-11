@@ -38,4 +38,5 @@
     <% end %>
   </section>
 <% end %>
+<% if @property == "Location" %><p><%= link_to "Google-assisted Place inspection", google_website_entity_linking_path(@website) %> · Transient provider content; permanent metadata requires an independent source.</p><% end %>
 <p>Candidate inspection only. Linking and Footlight resource creation are not enabled yet.</p>

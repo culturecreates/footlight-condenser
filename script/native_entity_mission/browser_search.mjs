@@ -23,11 +23,21 @@ try {
   socket.onmessage=event=>{const message=JSON.parse(event.data);if(!message.id)return;const item=pending.get(message.id);pending.delete(message.id);message.error?item.reject(Error(JSON.stringify(message.error))):item.resolve(message.result);};
   await call('Page.enable');await call('Network.enable');
   await call('Network.setBlockedURLs',{urls:['http://*','https://*']});
-  const origin='http://127.0.0.1:3192';
+  const origin=process.env.MISSION_BROWSER_MODE==='google'?'http://127.0.0.1:3194':'http://127.0.0.1:3192';
   const evaluate=async(expression)=>{const x=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(x.exceptionDetails)throw Error('Browser evaluation failed');return x.result.value;};
   const wait=async(selector)=>{for(let i=0;i<600;i++){if(await evaluate('!!document.querySelector('+JSON.stringify(selector)+')'))return;await delay(100);}console.error(await evaluate(`JSON.stringify({title:document.title,path:location.pathname,text:document.body?.innerText.slice(0,350)})`));throw Error('Missing UI '+selector);};
   await call('Network.setBlockedURLs',{urls:['https://*','http://localhost:*/*','http://127.0.0.1:3009/*']});
-  if(process.env.MISSION_BROWSER_MODE==='quality') {
+  if(process.env.MISSION_BROWSER_MODE==='google') {
+    await call('Page.navigate',{url:origin+'/websites/114/entity_linking/google'});await wait('input[name="google_query"]');
+    await evaluate(`document.querySelector('input[name="google_query"]').value='Synthetic venue';document.querySelector('form').requestSubmit()`);
+    await wait('input[name="place_id"]');
+    const suggestions=await evaluate(`({count:document.querySelectorAll('input[name="place_id"]').length,attribution:document.querySelector('[translate=no]').textContent})`);
+    await evaluate(`document.querySelector('input[name="place_id"]').form.requestSubmit()`);await wait('.google-place-inspection h2');
+    const details=await evaluate(`({heading:document.querySelector('h2').textContent,incomplete:document.body.innerText.includes('Provider details are incomplete'),boundary:document.body.innerText.includes('Only the Google Place ID may be retained')})`);
+    const repeated=await evaluate(`(async()=>{const token=document.querySelector('meta[name="csrf-token"]').content;const response=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRF-Token':token},body:new URLSearchParams({google_query:'Synthetic venue',place_id:'synthetic-venue'})});return response.status;})()`);
+    if(suggestions.count!==1||suggestions.attribution!=='Google Maps'||!details.incomplete||!details.boundary||repeated!==409)throw Error('Google transient workflow contract failed');
+    console.log(JSON.stringify({status:'PASS_BROWSER_GOOGLE_FIXTURE',source:process.env.MISSION_SOURCE||'unrecorded',suggestions,details,repeated_status:repeated,scope:'Actual Puma and read-only recovered database; synthetic provider transport, no paid/live request'}));
+  } else if(process.env.MISSION_BROWSER_MODE==='quality') {
     await call('Page.navigate',{url:origin+'/websites/114/entity_linking/places'});await wait('table[data-table-density-key="place-quality"]');
     const quality=await evaluate(`({heading:document.querySelector('h1').textContent,rows:document.querySelectorAll('tbody tr').length,maintenance:document.body.innerText.includes('separate from operational incidents'),scope:document.body.innerText.includes('QA copies excluded'),density:!!document.querySelector('[data-table-density-key="place-quality"]')})`);
     if(quality.heading!=='Portfolio Place quality'||!quality.rows||!quality.maintenance||!quality.scope||!quality.density)throw Error('Place quality census UI failed');

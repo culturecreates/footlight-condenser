@@ -68,7 +68,10 @@ class Health::PlaceQualityTest < ActiveSupport::TestCase
     copy.webpages.create!(url: 'footlight:qa-place', rdf_uri: 'footlight:qa-place', language: 'fr', rdfs_class: @place_class)
     page = health_event(1)
     page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(cache: '{broken')
-    report = Health::PlaceQuality.call
+    portfolio = Health::PlaceQuality.call
+    assert_includes portfolio[:places].pluck(:identity), 'http://kg.footlight.io/resource/real'
+    refute_includes portfolio[:places].pluck(:identity), 'http://kg.footlight.io/resource/qa-place'
+    report = Health::PlaceQuality.call(websites: [@site])
     assert_equal 1, report[:place_identities]
     assert_equal 1, report[:unclassified_location_statements]
     assert_equal 0, report[:places].sole[:current_events]

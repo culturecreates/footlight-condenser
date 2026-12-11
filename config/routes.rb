@@ -15,6 +15,7 @@ Rails.application.routes.draw do
     get "items/:item_id/evidence", action: :evidence, on: :member, as: :evidence
   end
 
+  match "websites/:website_id/entity_linking/google", to: "entity_linking#google", via: [:get, :post], as: :google_website_entity_linking
   get "websites/:website_id/entity_linking/places", to: "entity_linking#places", as: :places_website_entity_linking
   get "websites/:website_id/entity_linking/search", to: "entity_linking#search", as: :search_website_entity_linking
   get "websites/:website_id/entity_linking", to: "entity_linking#index", as: :website_entity_linking
