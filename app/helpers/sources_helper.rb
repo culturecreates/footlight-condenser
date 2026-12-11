@@ -44,7 +44,7 @@ module SourcesHelper
       counts = properties.group_by { |property| property.label.to_s.downcase }.transform_values(&:size)
       choices = properties.map do |property|
         label = property.label.presence || "Unnamed property"
-        label = "#{label} (#{property.id})" if counts.fetch(property.label.to_s.downcase) > 1
+        label = "#{label} (##{property.id})" if counts.fetch(property.label.to_s.downcase) > 1
         [label, property.id.to_s]
       end
       content_tag(:optgroup, options_for_select(choices, selected_property.to_s),
