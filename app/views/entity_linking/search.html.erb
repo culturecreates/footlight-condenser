@@ -1,0 +1,41 @@
+<h1>Search entities — <%= @website.name %></h1>
+<p><%= link_to "Back to entity linking", website_entity_linking_path(@website) %></p>
+<% unless @property == "Location" %><p>Optional enrichment · The extracted search term may not be an actual entity name.</p><% end %>
+<%= form_with url: search_website_entity_linking_path(@website), method: :get, local: true do %>
+  <%= hidden_field_tag :property, @property %>
+  <%= hidden_field_tag :search, "1" %>
+  <p><%= label_tag :query, "Search name" %> <%= text_field_tag :query, @query, maxlength: 200, required: true %>
+    <%= label_tag :entity_class, "Class" %> <%= select_tag :entity_class, options_for_select(@classes, @entity_class) %>
+    <%= label_tag :provider, "Provider" %> <%= select_tag :provider, options_for_select(EntityLinking::Search::PROVIDERS, @provider) %></p>
+  <% if @property == "Location" %>
+    <p><%= label_tag :city, "City" %> <%= text_field_tag :city, @city, maxlength: 100 %>
+      <%= label_tag :province, "Province" %> <%= text_field_tag :province, @province, maxlength: 100 %>
+      <%= submit_tag "Search", name: nil %></p>
+    <p>Defaults from Website. Clear or change for individual Events. Footlight uses geography to rank, not exclude; Artsdata requests address properties; Wikidata includes context in the search text.</p>
+  <% else %>
+    <%= submit_tag "Search", name: nil %>
+  <% end %>
+<% end %>
+<% if @error %><p role="alert"><%= @error %></p><% end %>
+<% if @result %>
+  <section id="entity-search-results">
+    <% if @result[:status] == "failed" %>
+      <p role="alert">Search failed. Entity availability is unknown; retry or choose another provider.</p>
+    <% elsif @result[:candidates].empty? %>
+      <p>No candidates returned for this search. Try a different name or geographic context before creating an entity.</p>
+    <% else %>
+      <p><%= @result[:candidates].size %> candidates<%= " — result limit reached; refine search" if @result[:truncated] %>. Provider match and score are evidence, not a decision.</p>
+      <table class="health-dimensions" data-health-sortable data-table-density-key="entity-candidates">
+        <thead><tr><%= health_sort_header "Name" %><%= health_sort_header "Description / address" %><%= health_sort_header "URI" %><%= health_sort_header "Provider match" %><%= health_sort_header "Score", type: "number", descending: true %></tr></thead>
+        <tbody>
+          <% @result[:candidates].each do |candidate| %>
+            <tr><td><%= candidate[:name] %><% if candidate[:matched_names].present? && candidate[:matched_names] != [candidate[:name]] %><br>Matched: <%= candidate[:matched_names].join(", ") %><% end %></td>
+              <td><%= candidate[:description] %></td><td><%= candidate[:uri] %></td>
+              <td><%= candidate[:match].nil? ? "—" : candidate[:match] ? "Yes" : "No" %></td><td><%= candidate[:score] || "—" %></td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </section>
+<% end %>
+<p>Candidate inspection only. Linking and Footlight resource creation are not enabled yet.</p>

@@ -1,37 +1,29 @@
 <h1>Entity linking — <%= @website.name %></h1>
 <p><%= link_to "Back to Health", website_health_path(@website) %> · <%= link_to "Statements", statements_path(seedurl: @website.seedurl, event_state: "active") %></p>
 <section id="entity-backlog">
-  <p><strong><%= @report[:groups].size %> name/context review groups · <%= @report[:affected_events] %> affected Event identities · <%= @report[:affected_statements] %> Statements</strong></p>
-  <p>Saved evidence from <%= @report[:current_events] %> current Event identities and <%= @report[:examined_statements] %> effective selected entity Statements.
-    <%= @report[:inspected_webpages] %>/<%= @report[:scope_webpages] %> saved webpages inspected.
+  <p><%= @report[:current_events] %> current Event identities · <%= @report[:inspected_webpages] %>/<%= @report[:scope_webpages] %> saved webpages inspected.
     <% unless @report[:complete_scope] %><strong>Partial scope — not a full-site count.</strong><% end %>
     <% if @report[:unclassified_statements].positive? %><%= @report[:unclassified_statements] %> unclassified Statement values require separate inspection.<% end %>
   </p>
-  <p>Website search context: <%= [@website.city, @website.province].compact_blank.join(", ").presence || "Not configured" %>. This is not necessarily the Event location.</p>
-  <p>Read-only inventory. Names are grouped within this Website, not assumed to identify the same entity. Existing links are not checked against external providers. No fetch, reconciliation, refresh or write is performed. Empty extraction is not an entity-linking task.</p>
-  <% if @report[:groups].empty? %>
-    <p>No unlinked names or flagged multiple Place links in the inspected scope.</p>
+  <p>Website search context: <%= [@website.city, @website.province].compact_blank.join(", ").presence || "Not configured" %>. <%= link_to "Edit Website", edit_website_path(@website) %></p>
+  <h2>Locations</h2>
+  <% locations = @report[:by_property].fetch("Location") %>
+  <p><strong><%= locations[:groups] %> review groups · <%= locations[:events] %> affected Events · <%= locations[:statements] %> Statements</strong></p>
+  <% if locations[:groups].zero? %>
+    <p>No unlinked Location names or flagged multiple Place links in the inspected scope.</p>
   <% else %>
-    <table class="health-dimensions" data-health-sortable data-table-density-key="entity-backlog">
-      <thead><tr><%= health_sort_header "Extracted name" %><%= health_sort_header "Class" %><%= health_sort_header "Finding" %><%= health_sort_header "Events", type: "number", descending: true, initial: true %><%= health_sort_header "Statements", type: "number", descending: true %><%= health_sort_header "Protected", type: "number", descending: true %><th>Inspect evidence</th></tr></thead>
-      <tbody>
-        <% @report[:groups].each do |group| %>
-          <tr data-entity-backlog-kind="<%= group[:kind] %>">
-            <td><%= group[:name] %></td><td><%= group[:entity_class] %></td>
-            <td><%= { "unlinked" => "No saved effective link", "multiple_links" => "Multiple Place links — review", "manual_review" => "Manual links present — review attribution" }.fetch(group[:kind]) %></td>
-            <td><%= group[:events] %></td><td><%= group[:statements] %></td><td><%= group[:protected_statements] %></td>
-            <td><details><summary>Inspect <%= group[:members].size %> Statements</summary>
-              <% group[:members].each do |member| %>
-                <p><%= link_to "Statement ##{member[:statement_id]}", statement_path(member[:statement_id]) %> · <%= link_to "Webpage ##{member[:webpage_id]}", webpage_path(member[:webpage_id]) %> · <%= link_to "Source ##{member[:source_id]}", edit_source_path(member[:source_id], representative_samples: 1) %><br>
-                <%= member[:property] %> · <%= member[:status] %><%= " · Manual" if member[:manual] %><br>
-                <%= member[:url] %>
-                <% member[:links].each do |uri| %><br><%= uri %><% end %></p>
-              <% end %>
-            </details></td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
+    <%= render "groups", groups: @report[:groups].select { |g| g[:property] == "Location" }, property: "Location" %>
   <% end %>
-  <p>Event and Statement totals are distinct across groups; individual groups can overlap. Multiple links may be intentional for multi-venue Events.</p>
+  <% ["Performed by", "Organized by"].each do |property| %>
+    <% summary = @report[:by_property].fetch(property) %>
+    <details class="health-evidence-details" data-entity-enrichment="<%= property %>">
+      <summary><%= property == "Performed by" ? "Performers" : "Organizers" %> — optional enrichment · <%= summary[:groups] %> review groups · <%= summary[:events] %> Events</summary>
+      <p>Best effort. Extracted values can be search suggestions rather than entity names. Unresolved suggestions do not establish a Health failure or an obligation to create entities.</p>
+      <% if summary[:groups].positive? %><%= render "groups", groups: @report[:groups].select { |g| g[:property] == property }, property: property %><% end %>
+    </details>
+  <% end %>
+  <details class="health-evidence-details"><summary>Scope and interpretation</summary>
+    <p><%= @report[:examined_statements] %> effective selected entity Statements; <%= @report[:affected_statements] %> affected Statements across <%= @report[:affected_events] %> distinct Event identities. Populations overlap.</p>
+    <p>Read-only inventory; names grouped within a Website are not assumed to identify the same entity. Website geography is not necessarily Event geography. Multiple Place links may be intentional. Empty extraction is not an entity-linking task. No fetch, reconciliation, refresh or write is performed on this page.</p>
+  </details>
 </section>

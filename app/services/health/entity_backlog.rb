@@ -57,13 +57,19 @@ module Health
             manual: statement.manual?, links: effective, url: statement.webpage.url }
         end
       end
-      groups = findings.group_by { |row| row.values_at(:entity_class, :name, :kind) }.map do |(klass, name, kind), members|
+      groups = findings.group_by { |row| row.values_at(:property, :entity_class, :name, :kind) }.map do |(property, klass, name, kind), members|
         members = members.uniq { |row| row[:statement_id] }.sort_by { |row| [row[:identity], row[:statement_id]] }
-        { entity_class: klass, name: name, kind: kind, members: members,
+        { property: property, entity_class: klass, name: name, kind: kind, members: members,
           events: members.map { |row| row[:identity] }.uniq.size,
           statements: members.size, protected_statements: members.count { |row| row[:manual] } }
       end.sort_by { |group| [-group[:events], -group[:statements], group[:entity_class], group[:name], group[:kind]] }
-      { groups: groups, affected_events: findings.map { |row| row[:identity] }.uniq.size,
+      by_property = PROPERTIES.index_with do |property|
+        members = findings.select { |row| row[:property] == property }
+        { groups: groups.count { |group| group[:property] == property },
+          events: members.map { |row| row[:identity] }.uniq.size,
+          statements: members.map { |row| row[:statement_id] }.uniq.size }
+      end
+      { groups: groups, by_property: by_property, affected_events: findings.map { |row| row[:identity] }.uniq.size,
         affected_statements: findings.map { |row| row[:statement_id] }.uniq.size,
         examined_statements: examined, unclassified_statements: unclassified,
         current_events: @evidence.current_resolved.size, inspected_webpages: @evidence.pages.size,

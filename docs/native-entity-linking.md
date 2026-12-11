@@ -15,3 +15,7 @@ Website Health links to a read-only workspace. Group effective selected Location
 5. Compact Health summary with drill-down, then review actual backlog to decide if further bulk writes are needed.
 
 Acceptance: same name in two cities; distinct venue aliases; same venue on many events; one Event with multiple venues; bilingual representations; manual add/delete and changed venue; no candidate vs lookup failure; failed Google Details; duplicate creation retry. No staging/production data changes or automatic match policy changes.
+
+## Increment 2 — candidate discovery
+
+Location work first; performer and organizer enrichment collapsed by default, not a Health penalty or mandatory queue. Group by property as well as exact name/class/finding; preserve distinct Event accounting. Clicking a name opens a native search page with editable provider, class and term. No provider call until Search is submitted. Footlight searches effective selected local names/aliases, keeps separate URIs and ranks geographic evidence, not a restriction. Artsdata Place context is sent as structured address properties; Wikidata Place context is appended to search text; either can be cleared. Person/Organization are unrestricted geographically. Provider errors are not empty results. No linking/creation yet. No changes to automatic reconciliation or Console. Local tests pending; live provider contract and geography behavior need acceptance against actual data.
