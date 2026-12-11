@@ -7,7 +7,10 @@
       "name": "Reproducible integration environment",
       "status": "IN PROGRESS",
       "criteria": "brief.md#G1",
-      "implementation_commits": [],
+      "implementation_commits": [
+        "ee603376453e1f091addaabacb230167687f4b7f",
+        "577b7440c1f0f7ad7bacc370088afc83b7a4fab9"
+      ],
       "tests": [
         {
           "command": "ruby -rbundler/setup -r/tmp/mission-no-network.rb bin/rails db:migrate (explicit isolated environment)",
@@ -29,7 +32,9 @@
       "name": "Native entity reconciliation",
       "status": "IN PROGRESS",
       "criteria": "brief.md#G2",
-      "implementation_commits": [],
+      "implementation_commits": [
+        "577b7440c1f0f7ad7bacc370088afc83b7a4fab9"
+      ],
       "tests": [],
       "database_rdf_evidence": [],
       "browser_observations": [
@@ -50,11 +55,11 @@
       "database_rdf_evidence": [],
       "browser_observations": [],
       "limitations": [
-        "Reviewed Console issue61 and merge25c1a03e helper/controller/tests.",
-        "Official Google policies restrict storage/redistribution; custom agreement question pending. Use transient Google data and independently sourced metadata meanwhile.",
+        "User confirmed standard-terms-safe behavior: transient Google results, permitted identifiers only, independently sourced published metadata.",
+        "Console issue61/merge25c1a03e reviewed; adapter/session/persistence tests and implementation pending.",
         "No live paid API calls authorized."
       ],
-      "recovery_next": "Establish baseline before implementation"
+      "recovery_next": "Implement fixture-backed transient Google adapter and explicit field-provenance boundary; do not copy Google metadata into permanent RDF."
     },
     "G4": {
       "name": "Safe Footlight Place creation",
@@ -113,14 +118,29 @@
     },
     "G9": {
       "name": "Persistent weekly monitoring reports",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "criteria": "brief.md#G9",
-      "implementation_commits": [],
-      "tests": [],
+      "implementation_commits": [
+        "0e7e78f9a9c7095a94cb03f22ebc2c95203eca53"
+      ],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_lifecycle_reports_test -- test/services/monitoring test/controllers/reports_controller_test.rb test/controllers/reports_weekly_controller_test.rb test/controllers/monitoring_controller_test.rb --seed 20261210",
+          "tests": 40,
+          "assertions": 292,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "duration_seconds": 3.421628
+        }
+      ],
       "database_rdf_evidence": [],
       "browser_observations": [],
-      "limitations": [],
-      "recovery_next": "Establish baseline before implementation"
+      "limitations": [
+        "Separate draft PR71 based on PR67, not merged.",
+        "Actual report persistence browser check, down/up migration, broader/final regression and G10 integration remain pending."
+      ],
+      "recovery_next": "Continue on feat/weekly-monitoring-mission-20261210 in ../mission-reports; consult docs/qa/weekly-monitoring-mission.md."
     },
     "G10": {
       "name": "Maintenance reports and notifications",
