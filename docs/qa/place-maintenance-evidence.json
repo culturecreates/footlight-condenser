@@ -1,0 +1,47 @@
+{
+  "status": "PASS_FOCUSED_G10",
+  "base_commit": "1b39f8290938bfc096279c9874a3e7ce30c5dc45",
+  "source_sha256": {
+    "app/services/monitoring/place_maintenance.rb": "b0fd2163d236e5852359d074024f0ca3994ecec7127b64beccd88cbf7e28ccbe",
+    "app/services/monitoring/weekly_report_capture.rb": "04653ea5e3aa1741eeff5c1e3d791cd0c92b8d52cabf49d3d3a1947702132353",
+    "app/services/monitoring/daily_digest.rb": "bb0328ad19ebb607c57104cebc9051be4e5ce78ff92ec02c6cc23bfc977c297e",
+    "app/services/health/place_quality.rb": "5ae066ee4d322794a1e7880233288ef1f2e6fddedab3a793d18646f28a339fb3",
+    "db/schema.rb": "2c2b3b29f3eca705ed0934cf6e228072ef5d42ce8c2780d62022fe4487af3295"
+  },
+  "focused": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_lifecycle_reports_test -- test/services/monitoring test/controllers/reports_weekly_controller_test.rb test/controllers/reports_controller_test.rb test/controllers/options_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
+    "tests": 65,
+    "assertions": 448,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 9.619486
+  },
+  "delivery_boundary": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_lifecycle_reports_test -- test/services/monitoring/place_maintenance_test.rb test/services/monitoring/weekly_report_capture_test.rb test/controllers/options_controller_test.rb --seed 20261210",
+    "tests": 32,
+    "assertions": 193,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 3.666608,
+    "evidence": "Separate PostgreSQL connection observes committed delivering intent before SMTP mock; interruption remains uncertain and is not resent."
+  },
+  "contracts": [
+    "Initial inherited backlog remains distinct from new identities",
+    "Only incomplete Places with current Event references qualify for threshold10; count threshold configurable",
+    "Monthly review requires unresolved currently referenced Places; unreferenced debt does not create urgency",
+    "Explicit complete metadata resolves debt; missing identity observation remains unknown",
+    "No MonitoringIssue incident is created for optional maintenance",
+    "Existing scheduler/mail provider reused; delivery opt-in defaults off",
+    "Report persistence and failed delivery retry are independent; success prevents duplicate unchanged-population notification",
+    "Crash after delivery intent leaves an uncertain receipt requiring review, without blind retry"
+  ],
+  "limitations": [
+    "Final full regression, migration upgrade and running-Puma G10 acceptance pending",
+    "Count threshold configurable; monthly cadence is fixed in this increment",
+    "Delta counts are since previous successful capture; latest observation per day is retained",
+    "Uncertain delivery requires external delivery evidence/manual review; automatic retry is intentionally withheld",
+    "No real email or live provider validation"
+  ]
+}

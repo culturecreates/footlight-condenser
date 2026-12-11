@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_11_010000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_030000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -525,6 +525,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_010000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "weekly_pulse_enabled", default: true, null: false
+    t.integer "maintenance_threshold", default: 10, null: false
+    t.boolean "maintenance_notifications_enabled", default: false, null: false
+    t.date "last_maintenance_mail_on"
+    t.jsonb "maintenance_state", default: {}, null: false
     t.date "last_pulse_week_on"
     t.check_constraint "id = 1", name: "monitoring_settings_singleton"
   end

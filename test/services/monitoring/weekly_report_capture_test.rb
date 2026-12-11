@@ -7,7 +7,7 @@ class MonitoringWeeklyReportCaptureTest < ActiveSupport::TestCase
       row = Monitoring::WeeklyReportCapture.call
       assert_equal Date.new(2027,3,8), row.week_on
       assert_equal ['2027-03-14'], row.observations.keys
-      assert_equal 'not_assessed', row.observations.values.first.dig('maintenance','status')
+      assert_equal 'assessed', row.observations.values.first.dig('maintenance','status')
       travel 30.seconds
       again = Monitoring::WeeklyReportCapture.call
       assert_equal row.id, again.id
@@ -32,10 +32,12 @@ class MonitoringWeeklyReportCaptureTest < ActiveSupport::TestCase
   end
 
   test 'a write failure rolls back the new week and can be retried' do
+    before_maintenance = MonitoringSetting.current.maintenance_state.deep_dup
     MonitoringWeeklyReport.any_instance.stubs(:update!).raises(ActiveRecord::RecordNotSaved, 'fixture failure')
     assert_no_difference 'MonitoringWeeklyReport.count' do
       assert_raises(ActiveRecord::RecordNotSaved) { Monitoring::WeeklyReportCapture.call }
     end
+    assert_equal before_maintenance, MonitoringSetting.current.reload.maintenance_state
     MonitoringWeeklyReport.any_instance.unstub(:update!)
     assert Monitoring::WeeklyReportCapture.call.observations.present?
   end

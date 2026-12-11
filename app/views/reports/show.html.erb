@@ -16,3 +16,5 @@
     <p>Maintenance/enrichment: <%= observation.dig('maintenance', 'status').humanize %>. This is separate from operational incidents.</p>
   </details>
 <% end %>
+
+<% @maintenance_deliveries.each do |receipt| %><p>Maintenance delivery: <%= receipt['status'] %> · <%= receipt['attempted_at'] %> · Attempts: <%= receipt['attempts'] %><%= ' · ' + receipt['error_class'] if receipt['error_class'] %></p><% end %>

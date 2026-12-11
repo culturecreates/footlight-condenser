@@ -6,6 +6,7 @@ class ReportsController < ApplicationController
 
   def show
     @report = MonitoringWeeklyReport.find(params[:id])
+    @maintenance_deliveries = MonitoringSetting.find_by(id: 1)&.maintenance_state&.fetch('deliveries', {})&.values&.select { |receipt| receipt['report_id'] == @report.id } || []
   end
 
   def create
