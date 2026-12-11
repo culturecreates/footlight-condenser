@@ -268,6 +268,7 @@ module StatementsHelper
     error_messages = []
     saved = false
     observation = nil
+    trace_formatted_candidate = nil
     build_result = -> do
       errors = (error_messages + stat.errors.full_messages).compact.uniq
       record_failed_statement_attempt(stat, observation) if observation && errors.any?
@@ -276,7 +277,7 @@ module StatementsHelper
         trace: @dsl_trace,
         saved: saved,
         errors: errors
-      }
+      }.tap { |result| result[:trace_formatted_candidate] = trace_formatted_candidate if trace_formatted_candidate }
     end
 
     if stat.manual?
@@ -412,6 +413,9 @@ module StatementsHelper
         error_messages << error.message
         return build_result.call
       end
+    end
+    if trace_enabled
+      trace_formatted_candidate = SourceTests::CachedRun::ReceiptTracer.capture(formatted, limit: 8_000)
     end
     if abort_update_structure?(formatted)
       info = formatted.second || {}
@@ -656,11 +660,11 @@ module StatementsHelper
 
     # ### TRACE IS ENABLED ###
     raw_events = tracer.to_h
-    Rails.logger.debug ">>> tracer.to_h returned array: #{raw_events.inspect}"
+    Rails.logger.debug { ">>> trace collected #{raw_events.size} steps" }
 
     normalized_events = Dsl::Tracing::TraceFormatter.normalize(raw_events)
 
-    Rails.logger.debug ">>> normalized_events: #{normalized_events.inspect}"
+    Rails.logger.debug { ">>> normalized #{normalized_events.size} trace steps" }
 
     [result, normalized_events]
   end

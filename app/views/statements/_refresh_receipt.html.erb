@@ -1,0 +1,30 @@
+<section class="cached-test-overview">
+  <div class="cached-test-overview-line">
+    <strong>Refresh outcome — <%= receipt.fetch("decision").humanize %></strong>
+    <span>Extraction — <%= receipt.fetch("outcome") %></span>
+    <span><%= receipt.fetch("recorded_steps") %> recorded steps · <%= receipt.fetch("captured_at") %></span>
+  </div>
+</section>
+<% if receipt.fetch("omitted_steps").positive? %>
+  <p class="operator-editor__muted"><%= receipt.fetch("omitted_steps") %> steps omitted by the receipt limit. A later recorded failure is prioritized.</p>
+<% end %>
+<% if receipt["steps"].any? { |step| step["code_partial"] } %>
+  <p class="operator-editor__muted">Some executed instructions exceed the retained code limit.</p>
+<% end %>
+<% if receipt["steps"].empty? %>
+  <p>No DSL steps captured. A refresh may have been blocked before extraction or delegated to coordinated ResourceList processing.</p>
+<% else %>
+  <h3>Algorithm Trace</h3>
+  <section class="cached-test-flow">
+    <%= render "source_tests/pipeline", receipt: receipt %>
+  </section>
+<% end %>
+<% if receipt["formatted_candidate"] %>
+  <%= render "source_tests/state", state: receipt["formatted_candidate"], label: "Formatted candidate before manual-link preservation", force_open: false %>
+<% end %>
+<% if receipt["saved_value"] %>
+  <%= render "source_tests/state", state: receipt["saved_value"], label: "Persisted value at refresh completion (#{receipt["saved_status"]})" %>
+<% end %>
+<% if receipt["errors"] && receipt["errors"]["value"] != [] %>
+  <%= render "source_tests/state", state: receipt["errors"], label: "Refresh errors", force_open: true %>
+<% end %>

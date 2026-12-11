@@ -29,7 +29,8 @@ module Dsl
             duration_ms: evt[:duration_ms] || 0,
             error_class: evt[:error_class],
             error_message: evt[:error_message],
-            wringer: evt[:wringer]
+            wringer: evt[:wringer],
+            library: evt[:library]
           }
         end
       end
