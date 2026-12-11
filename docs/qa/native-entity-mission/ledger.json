@@ -345,9 +345,19 @@
   "latest_native_implementation": "b39d6a691ab4d2b72fabee75c4b249477d1c4711",
   "latest_reports_implementation": "e26a1472a81425c332ccffb4411006583bbd015c",
   "execution_checkpoint": {
-    "status": "IN_PROGRESS_EXECUTION_ENVIRONMENT_OFFLINE",
-    "evidence": "interruption-recovery-2026-12-11.json",
+    "status": "ENVIRONMENT_RECOVERED_REDUCED_QA_READY",
+    "evidence": "reduced-dataset-results.json",
     "final_integrated_acceptance": "INCONCLUSIVE",
-    "reason": "Execution environment offline; ENOSPC-invalidated broad runs must not be counted as passes."
+    "reason": "QA reduction and offline Health census verified. Prior ENOSPC broad runs remain inconclusive; final integrated regression pending.",
+    "latest_reports_implementation": "e26a1472a81425c332ccffb4411006583bbd015c",
+    "reports_display_local_result": "2 tests, 25 assertions passed; source change remains uncommitted on reports branch."
+  },
+  "reduced_dataset": {
+    "evidence": "reduced-dataset-results.json",
+    "database": "footlight_condenser_native_reduced_qa",
+    "port": 55450,
+    "baseline_manifest_sha256": "73eead59d4dc7a01104e599d26d15b8def733ccef13be89c376c06cd4ba8112a",
+    "use_for_future_preservation": true,
+    "original_rdf_baseline_retained": true
   }
 }
