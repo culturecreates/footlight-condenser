@@ -64,6 +64,8 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "textarea[name=draft_algorithm]", text: draft
     assert_select "input[name=fresh_snapshot_token][value=pinned-fresh]"
+    assert_select "input[name=snapshot_token][value=pinned-cache]"
+    assert_select "button[name=document_mode][value=repeat]", text: "Rerun same document", count: 1
     assert_includes response.body, "unsaved draft DSL"
     assert_equal before, @source.reload.attributes
   end
@@ -80,7 +82,7 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     post source_cached_test_path(@source), params: { webpage_id: @webpage.id, draft_algorithm: draft,
       inline: "1", document_mode: "cached", fresh_snapshot_token: "pinned-fresh" }
     assert_response :success
-    assert_select "[data-source-test-response][data-cached-token=pinned-cache][data-fresh-token=pinned-fresh]", 1
+    assert_select "[data-source-test-response][data-cached-token=pinned-cache][data-fresh-token=pinned-fresh][data-active-token=pinned-cache][data-document-fingerprint=fixture]", 1
     assert_select "#cached-test-final-result", 1
     # Rails' HTML assertion parser may synthesize html/body around a fragment.
     assert_select "form, textarea", 0

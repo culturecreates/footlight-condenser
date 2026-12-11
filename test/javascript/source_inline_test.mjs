@@ -20,7 +20,7 @@ test("inline runs submit only current DSL and sample, keep snapshots per sample,
   } });
   const result = element(), status = element(), overview = element();
   const receiptOverview = element();
-  const buttons = ["cached", "fresh", "repeat_cached", "repeat_fresh"].map(diagnosticMode => element({ diagnosticMode }));
+  const buttons = ["cached", "fresh", "repeat"].map(diagnosticMode => element({ diagnosticMode }));
   const panel = Object.assign(element({ inlineSourceTest: "/sources/1/cached_test" }), {
     querySelector: selector => ({ "[data-diagnostic-sample]": sample, "[data-diagnostic-status]": status, "[data-diagnostic-result]": result, "[data-diagnostic-overview]": overview })[selector],
     querySelectorAll: () => buttons
@@ -38,8 +38,8 @@ test("inline runs submit only current DSL and sample, keep snapshots per sample,
     const fields = Object.fromEntries(options.body);
     requests.push({ url, fields, options });
     return { ok: true, text: async () => JSON.stringify({
-      cachedToken: fields.document_mode === "cached" ? "cache-" + fields.webpage_id : fields.cached_snapshot_token || "",
-      freshToken: fields.document_mode === "fresh" ? "fresh-" + fields.webpage_id : fields.fresh_snapshot_token || ""
+      activeToken: fields.document_mode === "repeat" ? fields.snapshot_token : fields.document_mode + "-" + fields.webpage_id,
+      documentFingerprint: fields.document_mode === "repeat" ? fields.document_fingerprint : fields.document_mode + "-fingerprint-" + fields.webpage_id
     }) };
   };
   try {
@@ -56,19 +56,20 @@ test("inline runs submit only current DSL and sample, keep snapshots per sample,
     assert.match(status.textContent, /previous draft/);
     assert.equal(linkStates.at(-1), false);
     await buttons[1].emit("click");
-    assert.equal(requests[1].fields.cached_snapshot_token, "cache-12");
+    assert.equal(requests[1].fields.snapshot_token, "cached-12");
     assert.equal(requests[1].fields.draft_algorithm, "xpath=//h2");
-    assert.equal(buttons[3].hidden, false);
+    assert.equal(buttons[2].hidden, false);
     sample.value = "13";
     sample.emit("change");
     assert.equal(buttons[2].hidden, true);
     await buttons[0].emit("click");
-    assert.equal(requests[2].fields.cached_snapshot_token, undefined);
+    assert.equal(requests[2].fields.snapshot_token, undefined);
     sample.value = "12";
     sample.emit("change");
     await buttons[2].emit("click");
-    assert.equal(requests[3].fields.cached_snapshot_token, "cache-12");
-    assert.equal(requests[3].fields.fresh_snapshot_token, "fresh-12");
+    assert.equal(requests[3].fields.document_mode, "repeat");
+    assert.equal(requests[3].fields.snapshot_token, "fresh-12");
+    assert.equal(requests[3].fields.document_fingerprint, "fresh-fingerprint-12");
     assert.equal(editor.value, "xpath=//h2");
     assert.equal(settled, 4);
     assert.equal(result.children.length, 1);

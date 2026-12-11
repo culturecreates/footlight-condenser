@@ -17,10 +17,9 @@
           data: { diagnostic_sample: true }, disabled: samples.empty? %>
   </div>
   <div class="operator-editor__actions">
-    <button type="button" class="operator-editor__button operator-editor__button--primary" data-diagnostic-mode="cached" <%= "disabled" if samples.empty? %>>Run cached</button>
+    <button type="button" class="operator-editor__button" data-diagnostic-mode="cached" <%= "disabled" if samples.empty? %>>Load cache &amp; run</button>
     <button type="button" class="operator-editor__button" data-diagnostic-mode="fresh" <%= "disabled" if samples.empty? %>>Fetch fresh &amp; run</button>
-    <button type="button" class="operator-editor__button" data-diagnostic-mode="repeat_cached" hidden>Run pinned cache</button>
-    <button type="button" class="operator-editor__button" data-diagnostic-mode="repeat_fresh" hidden>Run pinned fresh</button>
+    <button type="button" class="operator-editor__button operator-editor__button--primary" data-diagnostic-mode="repeat" title="Run the current DSL against the last retained document for this webpage, without fetching" hidden>Rerun same document</button>
   </div>
   <% if samples.empty? %><p>No compatible sample webpages.</p><% end %>
   <p role="status" data-diagnostic-status></p>

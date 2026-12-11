@@ -26,6 +26,8 @@ class SourceTestsController < ApplicationController
     mode = params[:document_mode].presence || "cached"
     @cached_snapshot_token = params[:cached_snapshot_token].presence
     @fresh_snapshot_token = params[:fresh_snapshot_token].presence
+    @active_snapshot_token = params[:snapshot_token].presence
+    @active_document_fingerprint = params[:document_fingerprint].presence
     token = case mode
     when "repeat" then params[:snapshot_token].presence
     when "repeat_cached" then @cached_snapshot_token
@@ -36,6 +38,8 @@ class SourceTestsController < ApplicationController
       expected_fingerprint: (params[:document_fingerprint] if mode == "repeat"),
       document_mode: mode, snapshot_token: token, retain_document: true,
       draft_algorithm: (params.key?(:draft_algorithm) ? @algorithm : nil))
+    @active_snapshot_token = @receipt["snapshot_token"]
+    @active_document_fingerprint = @receipt["document_fingerprint"]
     if @receipt["document_mode"] == "cached"
       @cached_snapshot_token = @receipt["snapshot_token"]
     elsif @receipt["document_mode"] == "fresh"
@@ -49,6 +53,9 @@ class SourceTestsController < ApplicationController
     when SourceTests::CachedRun::SnapshotUnavailable then "snapshot"
     when SourceTests::CachedRun::AcquisitionUnavailable then "acquisition"
     else "diagnostic"
+    end
+    if @failure_kind == "snapshot" && params[:document_mode] == "repeat"
+      @active_snapshot_token = @active_document_fingerprint = nil
     end
     render_test_result(status: :unprocessable_entity)
   end

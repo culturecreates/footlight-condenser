@@ -511,8 +511,8 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-inline-source-test=?]", source_cached_test_path(@source)
     assert_select "button[data-diagnostic-mode=cached][type=button]", 1
     assert_select "button[data-diagnostic-mode=fresh][type=button]", 1
-    assert_select "button[data-diagnostic-mode=repeat_cached][hidden]", 1
-    assert_select "button[data-diagnostic-mode=repeat_fresh][hidden]", 1
+    assert_select "button[data-diagnostic-mode=repeat][hidden]", text: "Rerun same document", count: 1
+    assert_select "button[data-diagnostic-mode^=repeat_]", 0
     assert_select ".source-algorithm-card > .source-editor-pane textarea#source_algorithm_value", 1
     assert_select ".source-algorithm-card > .source-inline-diagnostic [data-diagnostic-result][role=region][aria-label='Execution trace']", 1
     assert_select ".source-editor-pane [data-diagnostic-result]", 0
