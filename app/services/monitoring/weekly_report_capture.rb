@@ -5,10 +5,10 @@ module Monitoring
       now = Time.current
       local = now.in_time_zone(MonitoringWeeklyReport::TIME_ZONE)
       scope = Health::PortfolioScope.select(Website.where(monitorable: true).order(:id))
-      issues = MonitoringIssue.open_issues.order(:seedurl, :source_id, :id)
-      snapshot = { 'captured_at' => now.iso8601(6), 'basis' => 'saved_evidence',
+      issues = MonitoringIssue.open_issues.order(last_seen_at: :desc, id: :desc)
+      snapshot = { 'schema_version' => 1, 'captured_at' => now.iso8601(6), 'basis' => 'saved_evidence',
         'scope' => { 'monitored_websites' => scope.count, 'issues' => 'all saved open MonitoringIssues' },
-        'open_issues' => issues.pluck(:id, :seedurl, :source_id, :kind).map { |id, seed, source, kind| { 'id' => id, 'seedurl' => seed, 'source_id' => source, 'kind' => kind } },
+        'open_issues' => issues.pluck(:id, :seedurl, :source_id, :kind, :last_seen_at).map { |id, seed, source, kind, seen| { 'id' => id, 'seedurl' => seed, 'source_id' => source, 'kind' => kind, 'last_seen_at' => seen&.iso8601(6) } },
         'operational' => Health::PortfolioOperations.call(websites: scope.to_a, as_of: now),
         'maintenance' => { 'status' => 'not_assessed' } }
       MonitoringWeeklyReport.transaction(requires_new: true) do

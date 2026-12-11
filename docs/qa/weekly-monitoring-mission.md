@@ -14,4 +14,10 @@ bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_
 
 Observed **40 tests /292 assertions /zero failures/errors/skips**,3.421628 seconds, ../runtime/mission-reports-preservation.log. Existing Source report tests are unchanged and included. Tests cover Toronto/DST-adjacent week boundaries, current-week replacement, closed-week preservation, failed capture rollback/retry, disabled mailbox persistence, email failure persistence and existing daily/weekly delivery semantics. Initial nested time-helper use was corrected in the new test only. Intermediate runs before restoring the overlapping existing Source-report tests are not the preservation checkpoint.
 
-Remaining G9 gates: actual synchronous task + Puma/browser persistence check; migration down/up and schema comparison; broad/final regression; draft PR. No live email, new provider, worker, publication, deployment or merge. G9 remains IN PROGRESS.
+Draft PR: https://github.com/culturecreates/footlight-condenser/pull/71. Follow-up source fingerprints and results are recorded in weekly-monitoring-evidence.json. The latest focused run passed 40 tests /292 assertions with zero failures/errors/skips in3.453094s. Actual synchronous footlight:monitoring_report exited0 and saved report108 in a new synthetic disposable runtime database. Running Puma + headless Chromium submitted the manual capture form, checked operational/maintenance separation and reloaded the persisted report. This is fixture-backed runtime acceptance, not a real PdA report census.
+
+Migration down/up completed only on the disposable test database. Schema-only dumps were identical after removing pg_dump random restrict/unrestrict tokens; diff exited0. Down migration drops report history: do not apply it to retained report data without backup/recovery planning.
+
+Missing calendar-day observations are explicitly unknown, not zero. Saved issues retain last-observed times and newest-first order. Completed historical weeks remain immutable through the capture/model path.
+
+Remaining G9 gate: broad/final regression on final source. G10 maintenance and notification behavior remains separate and unimplemented. No live email, new provider, worker, publication, deployment or merge. G9 remains IN PROGRESS.

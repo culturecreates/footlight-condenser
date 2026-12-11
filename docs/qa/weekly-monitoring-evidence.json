@@ -1,0 +1,61 @@
+{
+  "status": "PASS_FOCUSED_AND_BROWSER",
+  "base_remote_commit": "0e7e78f9a9c7095a94cb03f22ebc2c95203eca53",
+  "implementation_sha256": {
+    "app/services/monitoring/weekly_report_capture.rb": "7f289667016d2eff0623fb3bd96ec1ff0e953b328c27d2574da4d65531cfd93d",
+    "app/views/reports/show.html.erb": "ce3e276d42022360346980e1f3e8c114bdc51b7321cd2675cba64166fbe39bed",
+    "script/qa/monitoring_reports_browser.mjs": "494c307bb1c94670b954d91b6aafef0d8e4a2c37b5a3f8fe91d7502023c8be50"
+  },
+  "environment": {
+    "ruby": "3.4.12",
+    "rails": "8.0.2",
+    "postgresql": "17.12",
+    "test_database": "footlight_condenser_lifecycle_reports_test",
+    "runtime_database": "footlight_condenser_weekly_runtime_qa",
+    "port": 55449
+  },
+  "focused": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_lifecycle_reports_test -- test/services/monitoring test/controllers/reports_controller_test.rb test/controllers/reports_weekly_controller_test.rb test/controllers/monitoring_controller_test.rb --seed 20261210",
+    "tests": 40,
+    "assertions": 292,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 3.453094,
+    "log_sha256": "be9807fb0880b57c40e0fb8dd56433ffa37c6ec9aff0e126d2524130d44e818d"
+  },
+  "browser": {
+    "status": "PASS_BROWSER_REPORT_CAPTURE",
+    "before": {
+      "heading": "Reports",
+      "reports": 1
+    },
+    "result": {
+      "path": "/reports/108",
+      "heading": "Monitoring report: 2026-12-07 \u2013 2026-12-13",
+      "operations": true,
+      "maintenance": true,
+      "noMail": true
+    },
+    "persisted": true,
+    "scope": "Actual Puma, synthetic disposable runtime QA database. No email or Redis."
+  },
+  "migration": {
+    "version": "20261211010000",
+    "disposable_down_up_schema_diff_exit": 0,
+    "normalization": "Only randomized pg_dump restrict/unrestrict tokens removed"
+  },
+  "task": {
+    "command": "RAILS_ENV=development bundle exec rails footlight:monitoring_report",
+    "exit": 0,
+    "report_id": 108,
+    "email_sent": false,
+    "redis_required": false
+  },
+  "limitations": [
+    "Synthetic disposable runtime database; not a real PdA report census",
+    "Final full-suite qualification pending",
+    "Maintenance audit and notifications not implemented",
+    "Rollback drops report history and requires preservation planning outside disposable tests"
+  ]
+}

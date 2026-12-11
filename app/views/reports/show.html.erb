@@ -2,11 +2,14 @@
 <p><%= link_to "All reports", reports_path %> · America/Toronto · <%= @report.closed? ? "Completed week" : "Current week" %></p>
 <p>Last captured: <%= @report.captured_at.in_time_zone(MonitoringWeeklyReport::TIME_ZONE) %>. Saved observations do not prove live provider availability or successful email delivery.</p>
 <% if !@report.closed? && @report.captured_at < 36.hours.ago %><p role="alert">Saved observations are stale; capture again to update the current week.</p><% end %>
+<% last_day = [@report.week_on + 6.days, Time.current.in_time_zone(MonitoringWeeklyReport::TIME_ZONE).to_date].min %>
+<% missing_days = (@report.week_on..last_day).reject { |date| @report.observations.key?(date.iso8601) } %>
+<% if missing_days.any? %><p>No saved observation for: <%= missing_days.join(", ") %>. Missing observations are unknown, not zero incidents.</p><% end %>
 <% @report.observations.sort.reverse_each do |day, observation| %>
   <details <%= "open" if day == @report.observations.keys.max %>><summary><%= day %> · <%= observation['captured_at'] %></summary>
     <p><%= observation.dig('scope', 'monitored_websites') %> monitored Websites · <%= observation.fetch('open_issues').size %> saved open monitoring issues.</p>
     <h2>Operational monitoring</h2>
-    <% observation.fetch('open_issues').each do |issue| %><p><%= issue['seedurl'] %> · <%= issue['kind'].humanize %> · <%= link_to "Source ##{issue['source_id']}", source_path(issue['source_id']) if issue['source_id'] %></p><% end %>
+    <% observation.fetch('open_issues').each do |issue| %><p><%= issue['seedurl'] %> · <%= issue['kind'].humanize %> · Last observed: <%= issue['last_seen_at'] || 'Unknown' %> · <%= link_to "Source ##{issue['source_id']}", source_path(issue['source_id']) if issue['source_id'] %></p><% end %>
     <% observation.dig('operational', 'findings').to_a.each do |finding| %>
       <p><strong>P<%= finding['priority'] %> · <%= finding['website_name'] %></strong> · <%= link_to finding['summary'], finding['path'] %></p>
     <% end %>
