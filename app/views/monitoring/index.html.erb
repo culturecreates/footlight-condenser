@@ -29,10 +29,9 @@
       <table class="cache-table monitoring-table">
         <thead>
           <tr>
-            <th scope="col">Site</th>
-            <th scope="col">Issue</th>
-            <th scope="col" aria-sort="descending">Last seen</th>
-            <th scope="col" class="monitoring-table__count">Occurrences</th>
+            <% [["seedurl", "Site"], ["kind", "Issue"], ["last_seen_at", "Last seen"], ["occurrences", "Occurrences"]].each do |key, label| %>
+              <th scope="col" aria-sort="<%= @sort == key ? (@direction == "desc" ? "descending" : "ascending") : "none" %>"><%= harmonized_sortable_header(key, label, filters: @sortable_filters, current_sort: @sort, current_direction: @direction) %></th>
+            <% end %>
             <th scope="col">Status</th>
             <th scope="col">Diagnostics</th>
           </tr>
@@ -42,6 +41,6 @@
         </tbody>
       </table>
     </div>
-    <%= will_paginate @issues, params: { seedurl: @seedurl || "all", status: @status } %>
+    <%= will_paginate @issues, params: @sortable_filters.merge(sort: @sort, direction: @direction) %>
   <% end %>
 </main>

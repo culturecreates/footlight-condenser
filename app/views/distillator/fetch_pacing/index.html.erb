@@ -4,16 +4,18 @@
 <%= form_with url: distillator_fetch_pacing_index_path, method: :get do |form| %>
   <%= form.label :host, "Find a host" %><%= form.text_field :host, value: @host_query %><%= form.submit "Search hosts" %>
 <% end %>
-<table>
-  <thead><tr><th>Host / websites</th><th>Learned delay</th><th>Outcome</th><th>Next eligible / cooldown</th><th>Restriction</th><th>Override</th></tr></thead>
+<% now = Time.current %>
+<% restriction_rank = ->(profile) { profile.suspended_at ? 0 : (profile.cooldown_until && profile.cooldown_until > now) ? 1 : 2 } %>
+<table data-health-sortable>
+  <thead><tr><%= health_sort_header "Host / websites" %><%= health_sort_header "Learned delay", type: "number" %><%= health_sort_header "Outcome", type: "number" %><%= health_sort_header "Next eligible / cooldown", type: "date" %><%= health_sort_header "Restriction", type: "number", descending: false, initial: true %><th>Override</th></tr></thead>
   <tbody>
-    <% @profiles.each do |profile| %>
+    <% @profiles.sort_by { |profile| [restriction_rank.call(profile), -profile.delay_ms.to_i, profile.host] }.each do |profile| %>
       <tr>
-        <td><strong><%= profile.host %></strong><% profile.sites.each do |site| %><p><%= link_to site.website.name, website_path(site.website) %>: <%= site.requests_count %> observed; <%= site.last_outcome %></p><% end %></td>
-        <td><%= profile.delay_ms %> ms; latency <%= profile.latency_ema_ms&.round %> ms</td>
-        <td><%= profile.last_status %> <%= profile.last_outcome %>; <%= profile.requests_count %> observations<br>Last throttled: <%= profile.last_throttled_at || "—" %></td>
-        <td><%= profile.next_request_at || "—" %><br><%= profile.cooldown_until || "—" %></td>
-        <td><%= profile.suspension_reason || "—" %><% if profile.suspended_at %><%= button_to "Resume after investigation", resume_distillator_fetch_pacing_path(profile), method: :post %><% end %></td>
+        <td data-sort-value="<%= profile.host %>"><strong><%= profile.host %></strong><% profile.sites.each do |site| %><p><%= link_to site.website.name, website_path(site.website) %>: <%= site.requests_count %> observed; <%= site.last_outcome %></p><% end %></td>
+        <td data-sort-value="<%= profile.delay_ms %>"><%= profile.delay_ms %> ms; latency <%= profile.latency_ema_ms&.round %> ms</td>
+        <td data-sort-value="<%= profile.last_status %>"><%= profile.last_status %> <%= profile.last_outcome %>; <%= profile.requests_count %> observations<br>Last throttled: <%= profile.last_throttled_at || "—" %></td>
+        <td data-sort-value="<%= [profile.next_request_at, profile.cooldown_until].compact.max&.iso8601 %>"><%= profile.next_request_at || "—" %><br><%= profile.cooldown_until || "—" %></td>
+        <td data-sort-value="<%= restriction_rank.call(profile) %>"><%= profile.suspension_reason || "—" %><% if profile.suspended_at %><%= button_to "Resume after investigation", resume_distillator_fetch_pacing_path(profile), method: :post %><% end %></td>
         <td><%= form_with url: distillator_fetch_pacing_path(profile), method: :patch, scope: :profile do |form| %>
           <%= form.select :mode, %w[inherit observe enforce], selected: profile.mode, aria: { label: "Host policy for #{profile.host}" } %>
           <%= form.number_field :min_delay_ms, value: profile.min_delay_ms, min: 1000, max: 60000, aria: { label: "Minimum delay milliseconds" } %>
@@ -26,8 +28,8 @@
 </table>
 <h2>Deferred work</h2>
 <p>Investigate access restrictions before resuming a host. Restarting a job discards its saved continuation and repeats its original refresh; cooldowns still apply.</p>
-<table><thead><tr><th>Job</th><th>Status / reason</th><th>Retry at</th><th>Action</th></tr></thead><tbody>
-  <% @jobs.each do |job| %><tr><td><%= job.job_class %> <%= job.active_job_id %></td><td><%= job.status %>: <%= job.reason %></td><td><%= job.retry_at || "Review required" %></td><td><%= button_to "Restart after review", restart_job_distillator_fetch_pacing_index_path(job_id: job.id), method: :post if job.status == "suspended" %></td></tr><% end %>
+<table data-health-sortable><thead><tr><%= health_sort_header "Job" %><%= health_sort_header "Status / reason", type: "number", descending: false, initial: true %><%= health_sort_header "Retry at", type: "date" %><th>Action</th></tr></thead><tbody>
+  <% @jobs.sort_by { |job| [job.status == "suspended" ? 0 : 1, -job.updated_at.to_f, job.id] }.each do |job| %><tr><td><%= job.job_class %> <%= job.active_job_id %></td><td data-sort-value="<%= job.status == "suspended" ? 0 : 1 %>"><%= job.status %>: <%= job.reason %></td><td data-sort-value="<%= job.retry_at&.iso8601 %>"><%= job.retry_at || "Review required" %></td><td><%= button_to "Restart after review", restart_job_distillator_fetch_pacing_index_path(job_id: job.id), method: :post if job.status == "suspended" %></td></tr><% end %>
 </tbody></table>
 <h2>Refresh and publishing</h2>
 <p>Publishing waits for every tracked refresh task and its discovered work. Failed, suspended, or unconfirmed work blocks publication. Exports left in progress require investigation before any manual repeat.</p>

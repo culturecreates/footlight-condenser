@@ -2,6 +2,8 @@ class MessagesController < ApplicationController
   include HarmonizedIndexParams
   PER_PAGE = 100
   skip_before_action :verify_authenticity_token, :authenticate
+  # Global delivery history is independent of the remembered editor Website.
+  skip_before_action :set_sticky_seedurl, only: :index
   before_action :set_message, only: [:show, :edit, :update, :destroy]
 
   # GET /messages
@@ -14,15 +16,22 @@ class MessagesController < ApplicationController
     scope = Message.order(created_at: options[:direction], id: options[:direction])
     scope = scope.where(artifact: @seedurl) if @seedurl
     @messages = scope.paginate(page: options[:page], per_page: options[:per_page])
-    @pagination_params = { seedurl: @seedurl, per_page: options[:per_page], direction: options[:direction] }.compact
+    @pagination_params = { seedurl: @seedurl || "all", per_page: options[:per_page], direction: options[:direction] }
 
-    # Databus callback artifacts are website seedurls. Include historical
-    # artifacts as well, so deleting a website does not hide its message history.
-    sites = Website.where.not(seedurl: [nil, ""]).order(:name, :id).pluck(:name, :seedurl).uniq { |_, seedurl| seedurl }
-    artifacts = Message.where.not(artifact: [nil, ""]).distinct.pluck(:artifact)
-    known = sites.map(&:last)
-    @site_options = sites.map { |name, seedurl| [name.present? ? "#{name} (#{seedurl})" : seedurl, seedurl] }
-    @site_options.concat((artifacts - known).sort.map { |artifact| [artifact, artifact] })
+    # Keep the picker focused on ordinary Event sites and genuine delivery
+    # ResourceLists (e.g. Gatineau). Do not hide historical raw Messages or
+    # invalidate explicit artifact links from diagnostic pages.
+    sites = Website.where.not(seedurl: [nil, ""]).order(:name, :id).to_a
+    event_sites = sites.select { |site| Distillator::WebsiteIndexGroups.category(site).in?(%i[scheduled unscheduled]) }
+    event_ids = Distillator::EventSiteSelection.event_content_ids(event_sites.map(&:id)).to_set
+    list_seeds = sites.select { |site| Distillator::WebsiteIndexGroups.category(site) == :resource_lists }.map(&:seedurl)
+    delivery_lists = Message.where(artifact: list_seeds).distinct.pluck(:artifact).to_set
+    eligible = sites.select { |site| event_ids.include?(site.id) ||
+      (Distillator::WebsiteIndexGroups.category(site) == :resource_lists && delivery_lists.include?(site.seedurl)) }
+    @site_options = eligible.uniq(&:seedurl).map do |site|
+      [site.name.present? ? "#{site.name} (#{site.seedurl})" : site.seedurl, site.seedurl]
+    end
+    @outside_site_picker = @seedurl.present? && @site_options.none? { |_, seed| seed == @seedurl }
   end
 
   # GET /messages/1

@@ -66,7 +66,7 @@ class Distillator::CachedDocumentResolverTest < ActiveSupport::TestCase
     legacy = Distillator::CachedDocumentResolver::Key.new(kind: "legacy",
       uri_key: Distillator::WringerUrlKey.legacy(url).uri_key, normalized_url: Distillator::WringerUrlKey.legacy(url).normalized_url)
     @wringer.expects(:enabled?).returns(true)
-    @wringer.expects(:lookup).with do |keys:|
+    @wringer.expects(:lookup).with do |keys:, max_age_days:|
       max_age_days == 21 && keys.map(&:kind) == %w[normalized legacy] && keys.last.uri_key == legacy.uri_key && keys.first.uri_key != legacy.uri_key
     end.returns({ row: wringer_row(legacy), key: legacy, provenance: {} })
     result = resolve(url: url)
@@ -85,6 +85,13 @@ class Distillator::CachedDocumentResolverTest < ActiveSupport::TestCase
     assert_equal "qa_private", result.provenance[:namespace]
     assert_equal private_key, result.provenance[:provider_uri]
     assert_equal 503, result.http_response_code
+  end
+
+  test "explicit local-only miss never checks or invokes Wringer fallback" do
+    Distillator::FetchCache.stubs(:find_by).returns(nil)
+    @wringer.expects(:enabled?).never
+    @wringer.expects(:lookup).never
+    assert_nil Distillator::CachedDocumentResolver.call(website: @site, url: @url, wringer: @wringer, local_only: true)
   end
 
   test "missing configured Wringer HTTP fallback leaves cache misses unavailable" do

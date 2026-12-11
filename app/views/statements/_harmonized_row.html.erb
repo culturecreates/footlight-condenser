@@ -1,6 +1,13 @@
 <% show_seedurl_col = @filters[:seedurl].blank? || @filters[:seedurl] == "all" %>
 <tr>
-  <td class="statement-list-secondary"><%= link_to statement.id, statement %></td>
+  <td class="statement-list-secondary">
+    <% if Rails.env.test? || (Rails.env.development? && request.local?) %>
+      <input type="checkbox" data-source-comparison-choice data-source-id="<%= statement.source_id %>"
+        data-webpage-id="<%= statement.webpage_id %>" data-editor-path="<%= edit_source_path(statement.source) %>"
+        aria-label="Select Statement <%= statement.id %> for Source comparison" hidden>
+    <% end %>
+    <%= link_to statement.id, statement %>
+  </td>
   <% if show_seedurl_col %><td><%= statement.webpage.website.seedurl %></td><% end %>
   <td>
     <strong><%= statement.source.property.label %></strong>
@@ -33,6 +40,13 @@
       <% end %>
       <%= link_to "Show", statement %>
       <%= link_to "Edit", edit_statement_path(statement) %>
+      <%= link_to ((Rails.env.test? || (Rails.env.development? && request.local?)) ? "Debug Source" : "Edit Source"),
+            edit_source_path(statement.source, webpage_id: statement.webpage_id),
+            title: "Open the Source with this Statement's webpage selected; does not execute or save" %>
+      <% unless statement.manual? || statement.webpage.archived_event? %>
+        <%= button_to "Refresh", refresh_statement_path(statement, @filters.merge(@pagination).merge(sort: @sort, direction: @direction, return_to_list: "1")),
+              method: :patch, form_class: "inline", class: "as-link", title: "Refresh this Statement using its saved Source and return to the filtered list" %>
+      <% end %>
     </div>
     <details>
       <summary>More actions</summary>

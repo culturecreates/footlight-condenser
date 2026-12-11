@@ -1,0 +1,26 @@
+<section id="health-portfolio-operations">
+  <h2>Operational attention</h2>
+  <p><%= pluralize(report[:websites], "Website") %> · <%= pluralize(report[:findings].size, "recorded finding") %> · Highest priority first; client status breaks otherwise equal ties.</p>
+  <p>Lightweight receipt review of active Websites, excluding templates and tests, not a complete assessment. Delivery callbacks since <%= report[:delivery_from].iso8601 %>; other latest receipts and open incidents may be older. No live fetches or graph verification. System-wide availability, current Event exposure and Statement health are not assessed here.</p>
+  <% if report[:findings].empty? %><p>No attention findings in inspected receipts. This does not certify a healthy portfolio.</p><% else %>
+    <div class="operator-table-scroll" role="region" aria-label="Recorded operational findings" tabindex="0">
+      <table class="cache-table cache-table-compact" data-health-sortable>
+        <thead><tr><%= health_sort_header "Website" %><%= health_sort_header "Priority", type: "number", descending: false, initial: true %><%= health_sort_header "Recorded finding" %><%= health_sort_header "Observed", type: "date", descending: true %><th>Inspect</th></tr></thead>
+        <tbody>
+          <% report[:findings].each do |row| %>
+            <tr data-portfolio-finding="<%= row[:code] %>" data-risk-priority="<%= row[:priority] %>">
+              <td><%= link_to row[:website_name], website_health_path(row[:website_id]) %><% if row[:client] %> · Client<% end %></td>
+              <td data-sort-value="<%= row[:priority] %>"><%= row[:priority] %> · <%= Health::PortfolioOperations::LEVELS.fetch(row[:priority]) %></td>
+              <td class="health-traffic--<%= row[:state] %>"><%= row[:summary] %></td>
+              <td data-sort-value="<%= row[:observed_at]&.iso8601(6) %>"><% if row[:observed_at] %><time datetime="<%= row[:observed_at].iso8601(6) %>"><%= row[:observed_at].strftime("%d %b %Y %H:%M:%S %z") %></time><% else %>Open recorded incidents<% end %></td>
+              <td><%= link_to "Evidence", row[:path] %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+  <details><summary>Scope and limitations</summary>
+    <p>Priorities: system disruption, delivery, discovery, Event identity/lifecycle, publication-critical Statements, other Statements, other findings. This first projection covers only recorded delivery, collection, lifecycle, schedule and fetch-block evidence. The absence of a row does not establish recovery or a missing publication obligation. Full Website assessments remain on their respective pages; historical and migration evidence are separate.</p>
+  </details>
+</section>

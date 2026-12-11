@@ -1,4 +1,4 @@
-<%= form_with(model: source, local: true) do |form| %>
+<%= form_with(model: source, local: true, data: { source_save_state: source.errors.any? ? "failed" : (source.new_record? ? "new" : "saved") }) do |form| %>
   <% if source.errors.any? %>
     <div id="error_explanation">
       <h2><%= pluralize(source.errors.count, "error") %> prohibited this source from being saved:</h2>
@@ -11,6 +11,111 @@
     </div>
   <% end %>
 
+  <% if source.persisted? && params[:webpage_id].present? %>
+    <%= hidden_field_tag :webpage_id, params[:webpage_id] %>
+  <% end %>
+
+  <% if params[:representative_samples] == "1" %>
+    <%= hidden_field_tag :representative_samples, "1" %>
+  <% end %>
+  <% Array(@comparison_pages).each do |page| %>
+    <%= hidden_field_tag "comparison_webpage_ids[]", page.id, id: nil %>
+  <% end %>
+  <section class="cache-detail-card source-algorithm-card operator-workspace"
+           data-dsl-editor data-dsl-editor-kinds="<%= dsl_highlight_kinds.to_json %>">
+    <div class="source-editor-pane">
+    <div class="field source-editor-code-field">
+      <div class="source-algorithm-toolbar">
+        <h2>Extraction algorithm</h2>
+        <%= form.label :algorithm_value, "Raw extraction DSL", class: "source-dsl-label" %>
+        <div class="source-editor-mode-actions">
+          <span class="source-save-state" data-source-dirty-status role="status" hidden></span>
+          <%= form.submit(source.persisted? ? "Save Source" : "Create Source", class: "operator-editor__button operator-editor__button--primary source-toolbar-save", data: { source_toolbar_save: true }, hidden: true) %>
+          <% if source.persisted? %>
+            <%= button_tag "Save & view Statements", type: "submit", name: "after_save", value: "statements", class: "operator-editor__button",
+                  title: "Save Source, then open active non-manual Statements for its website and property. Does not refresh." %>
+            <% if (validation_path = source_validation_statements_path(source)) %>
+              <%= link_to "Statements", validation_path, class: "operator-editor__button", title: "Inspect active non-manual Statements for this property (all Sources); does not save or refresh" %>
+            <% end %>
+          <% end %>
+          <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
+            <span data-dsl-mode-controls hidden>
+              <button type="button" class="operator-editor__button operator-editor__button--small" data-dsl-mode="raw" aria-pressed="true">Raw DSL</button>
+              <button type="button" class="operator-editor__button operator-editor__button--small" data-dsl-mode="blocks" aria-pressed="false">Blocks</button>
+            </span>
+          <% end %>
+          <button type="button" class="operator-editor__button operator-editor__button--small" data-dsl-tokenize hidden>Tokenize</button>
+        </div>
+      </div>
+      <div class="source-dsl-editor-shell">
+        <div class="source-dsl-editor-layer" data-dsl-editor-layer aria-hidden="true" hidden>
+          <pre class="dsl-highlight" data-dsl-editor-output></pre>
+        </div>
+        <%= form.text_area :algorithm_value, id: :source_algorithm_value, rows: 12, class: "source-algorithm-editor",
+              wrap: "off", spellcheck: false, autocapitalize: "off", autocomplete: "off" %>
+      </div>
+    </div>
+
+    </div>
+    <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
+      <section class="source-block-editor" data-dsl-blocks hidden>
+        <div class="source-block-tools">
+          <label for="dsl_block_template">Add instruction</label>
+          <select id="dsl_block_template" data-block-template>
+            <optgroup label="Extract"><option value="xpath=">XPath</option><option value="xpath_sanitize=">XPath sanitize</option><option value="css=">CSS</option><option value="json=">JSON</option><option value="url_xpath=">URL XPath</option></optgroup>
+            <optgroup label="Transform"><option value="ruby=">Ruby</option><option value="accumulate=">Accumulate</option><option value="manual=">Manual</option></optgroup>
+            <optgroup label="Navigate"><option value="url=">URL</option><option value="%%RL-URL%%">ResourceList URLs</option><option value='uri="footlight"'>Footlight URI</option></optgroup>
+            <optgroup label="Validate"><option value="assert_xpath=">Assert XPath</option><option value="assert_ruby=">Assert Ruby</option><option value="absent_if_xpath=">Declare absence</option></optgroup>
+            <optgroup label="Library"><% DslLibraryEntry.order(:name).pluck(:name).each do |name| %><option value="<%= "$$#{name}$$" %>"><%= name %></option><% end %></optgroup>
+          </select>
+          <button type="button" class="operator-editor__button operator-editor__button--small" data-block-add>Add after selection</button>
+          <button type="button" class="operator-editor__button operator-editor__button--small" data-block-undo disabled>Undo block edit</button>
+          <%= render "source_tests/info", hint: "The raw DSL remains the saved format. Drag a handle or use the arrows to reorder. Semicolons separate instructions. Results require a matching test run." %>
+        </div>
+        <div class="source-block-columns" aria-hidden="true"><strong>Instructions</strong><strong>Results</strong></div>
+        <div class="source-block-list" data-block-list role="region" aria-label="Editable DSL instruction and result blocks"></div>
+        <% if Array(@comparison_pages).size >= 2 %>
+          <div class="source-comparison-final source-code-block" data-comparison-final aria-label="Final results across selected webpages"></div>
+          <div class="source-comparison-final source-code-block" data-comparison-saved aria-label="Saved Statements at editor open"></div>
+        <% end %>
+      </section>
+    <% end %>
+    <div class="source-editor-footer">
+    <div class="field">
+      <%= label_tag :dsl_library_choice, "Library instruction" %>
+      <%= select_tag :dsl_library_choice, options_for_select(DslLibraryEntry.order(:name).pluck(:name).map { |name| ["$$#{name}$$", "$$#{name}$$"] }), include_blank: "Choose an instruction" %>
+      <button type="button" onclick="const choice=document.getElementById('dsl_library_choice').value; const field=document.getElementById('source_algorithm_value'); if(choice){const current=field.value.replace(/[;\s]*$/, ''); field.value=current+(current ? ';\n' : '')+choice; field.dispatchEvent(new Event('input',{bubbles:true})); field.focus();}">Append instruction</button>
+    </div>
+    <details class="source-editor-help">
+      <summary>DSL help</summary>
+      <p class="sources-secondary-text">Use pipeline steps such as <code>url=</code>, <code>xpath=</code>, <code>ruby=</code>.</p>
+    <p class="sources-secondary-text"><%= link_to "DSL Library", dsl_library_entries_path %>: use complete steps such as <code>$$META_TITLE$$;$$A_UNIQ$$</code>. Shared edits apply on the next run.</p>
+    <p class="sources-secondary-text">Use <code>api="$$SELF_URL$$/statements.json?..."</code> for this Condenser environment. Defaults to this app’s origin (no trailing slash); <code>CONDENSER_PUBLIC_URL</code> optionally overrides it. Also supported by URL navigation steps.</p>
+    <details class="sources-secondary-text"><summary>Verify structure or explicitly declare absence</summary>
+      <p><code>assert_xpath=//main</code> requires a matching node without appending text.
+        <code>assert_ruby=$array.is_a?(Array)</code> requires literal true and preserves accumulated results.
+        <code>absent_if_xpath=//main[.//*[@class='venue-tbd']]</code> declares absence and stops only if the accumulator is empty; a conflicting value fails.</p>
+      <p>Run the extraction first when checking absence, and use a publisher-specific predicate. Structure alone does not prove absence. Existing populated values and ResourceList publication safeguards remain protected.</p>
+    </details>
+    <details class="sources-secondary-text"><summary>Monitor a specific DSL error</summary>
+      <p>Return <code>['abort_update', { error: 'Audience mapping is stale', notify: 'daily' }]</code> to show that error in Monitoring and the optional daily email. Other errors retain their existing behavior.</p>
+    </details>
+    </details>
+    <div class="operator-editor__actions source-editor-save">
+      <%= form.submit (source.persisted? ? "Save Source" : "Create Source"), class: "operator-editor__button operator-editor__button--primary" %>
+      <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
+        <%= link_to "Standalone test", source_cached_test_path(source, webpage_id: params[:webpage_id].presence),
+              target: "_blank", rel: "noopener", class: "operator-editor__button", title: "Independent test workspace (saved DSL)" %>
+      <% end %>
+    </div>
+    </div>
+    <% if source.persisted? && (Rails.env.test? || (Rails.env.development? && request.local?)) %>
+      <%= render "diagnostic_controls", source: source %>
+    <% end %>
+  </section>
+
+  <details class="source-editor-configuration" <%= "open" if source.new_record? || source.errors.any? %>>
+    <summary>Configuration — Identity, activation &amp; fetch strategy</summary>
   <div class="cache-detail-cards source-form-cards">
     <section class="cache-detail-card">
       <h2>Identity</h2>
@@ -77,55 +182,15 @@
     </section>
   </div>
 
-  <section class="cache-detail-card source-algorithm-card operator-workspace"
-           data-dsl-preview data-dsl-preview-kinds="<%= dsl_highlight_kinds.to_json %>"
-           data-dsl-preview-on-load="<%= source.persisted? %>">
-    <h2>Extraction algorithm</h2>
+  </details>
 
-    <div class="field">
-      <div class="source-algorithm-toolbar">
-        <%= form.label :algorithm_value, "Raw extraction DSL" %>
-        <div class="source-algorithm-actions" data-dsl-preview-actions hidden>
-          <span data-dsl-preview-status role="status"></span>
-          <button type="button" class="operator-editor__button operator-editor__button--small"
-                  aria-controls="source_dsl_preview" data-dsl-preview-refresh>Colorize preview</button>
-          <button type="button" class="operator-editor__button operator-editor__button--small"
-                  aria-controls="source_dsl_preview" data-dsl-preview-hide hidden>Hide preview</button>
-        </div>
-      </div>
-      <div class="source-algorithm-panes">
-        <%= form.text_area :algorithm_value, id: :source_algorithm_value, rows: 12, class: "source-algorithm-editor" %>
-        <section id="source_dsl_preview" class="source-algorithm-preview" aria-labelledby="source_dsl_preview_label" hidden>
-          <h3 id="source_dsl_preview_label">Colorized DSL</h3>
-          <pre class="dsl-highlight" aria-labelledby="source_dsl_preview_label" tabindex="0" data-dsl-preview-output></pre>
-        </section>
-      </div>
-    </div>
-
-    <p class="sources-secondary-text">Use pipeline steps such as <code>url=</code>, <code>xpath=</code>, <code>ruby=</code>. Test with trace before activating.</p>
-    <div class="field">
-      <%= label_tag :dsl_library_choice, "Library instruction" %>
-      <%= select_tag :dsl_library_choice, options_for_select(DslLibraryEntry.order(:name).pluck(:name).map { |name| ["$$#{name}$$", "$$#{name}$$"] }), include_blank: "Choose an instruction" %>
-      <button type="button" onclick="const choice=document.getElementById('dsl_library_choice').value; const field=document.getElementById('source_algorithm_value'); if(choice){const current=field.value.replace(/[;\s]*$/, ''); field.value=current+(current ? ';\n' : '')+choice; field.dispatchEvent(new Event('input',{bubbles:true})); field.focus();}">Append instruction</button>
-    </div>
-    <p class="sources-secondary-text"><%= link_to "DSL Library", dsl_library_entries_path %>: use complete steps such as <code>$$META_TITLE$$;$$A_UNIQ$$</code>. Shared edits apply on the next run.</p>
-    <p class="sources-secondary-text">Use <code>api="$$SELF_URL$$/statements.json?..."</code> for this Condenser environment. Defaults to this app’s origin (no trailing slash); <code>CONDENSER_PUBLIC_URL</code> optionally overrides it. Also supported by URL navigation steps.</p>
-    <details class="sources-secondary-text"><summary>Monitor a specific DSL error</summary>
-      <p>Return <code>['abort_update', { error: 'Audience mapping is stale', notify: 'daily' }]</code> to show that error in Monitoring and the optional daily email. Other errors retain their existing behavior.</p>
-    </details>
-  </section>
-
-  <section class="cache-detail-card source-diagnostics-card">
-    <h2>Diagnostics</h2>
+  <details class="cache-detail-card source-diagnostics-card">
+    <summary>Diagnostics</summary>
     <dl class="sources-detail-list">
-      <% source_diagnostics_pairs(source).each do |label, value| %>
+      <% source_diagnostics_pairs(source).reject { |label, _| label == "Raw DSL" }.each do |label, value| %>
         <dt><%= label %></dt>
         <dd><%= value %></dd>
       <% end %>
     </dl>
-  </section>
-
-  <div class="actions">
-    <%= form.submit %>
-  </div>
+  </details>
 <% end %>

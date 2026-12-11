@@ -1,0 +1,66 @@
+<h1><%= @population[:label] %> — <%= @health_website.name %></h1>
+<p><%= link_to "Back to Health", health_path_for(@health_website, @health_webpage) %></p>
+<section id="health-affected-population" aria-label="Affected saved evidence population">
+  <p><strong data-population-count><%= @population[:total].nil? ? "Unverified population" : "#{@population[:total]} #{@population[:unit]}" %></strong>
+    <% if @population[:filters][:population_field] %> · <%= @population[:filters][:population_field] %><% end %>
+    <% if @population[:filters][:population_attempt] %> · <%= @population[:filters][:population_attempt].humanize %><% end %>
+    <% if @population[:filters][:population_type] %> · <%= @population[:filters][:population_type].humanize %><% end %>
+    <% if @population[:filters][:population_webpage_id] %> · Webpage #<%= @population[:filters][:population_webpage_id] %><% end %>
+    <% if @population[:filters][:population_source_id] %> · Source #<%= @population[:filters][:population_source_id] %><% end %>
+    · <%= @population[:inspected_webpages] %>/<%= @population[:scope_webpages] %> saved webpages inspected.
+    <% unless @population[:complete_scope] %><strong>Partial scope — not a full-site count.</strong><% end %>
+  </p>
+  <p>Recalculated from saved evidence at <time datetime="<%= @population[:as_of] %>"><%= @population[:as_of] %></time>. Counts can change between page visits. Header sorting applies to the displayed page only. No refresh, repair or publication.</p>
+  <% if @population[:discovery] %>
+    <% if (capture = @population[:capture]) %><p>Capture: <%= capture[:kind] %> #<%= capture[:run_id] %> · <%= capture[:observed_at] || "Unknown observation time" %>.</p><% end %>
+    <p>Configured capture, not a complete live publisher catalogue. A URL may have multiple saved webpages.</p>
+  <% end %>
+  <% if @population[:discovery] && !@population[:verified] %>
+    <p>No verified comparable configured capture establishes this population. Inspect ResourceList evidence.</p>
+  <% elsif @population[:rows].empty? %>
+    <p>No matching records in the inspected scope.</p>
+  <% elsif @population[:discovery] %>
+    <table class="health-dimensions" data-health-sortable>
+      <thead><tr><%= health_sort_header "Source URL" %><%= health_sort_header "Saved Event webpages", type: "number", descending: true %></tr></thead>
+      <tbody>
+        <% @population[:rows].each do |row| %>
+          <tr data-population-url><td><%= row[:url] %></td><td data-sort-value="<%= row[:webpage_ids].size %>"><%= row[:webpage_ids].empty? ? "None" : safe_join(row[:webpage_ids].map { |id| link_to "##{id}", webpage_path(id) }, ", ") %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% elsif @population[:unit] == "Statements" %>
+    <table class="health-dimensions" data-health-sortable>
+      <thead><tr><%= health_sort_header "Statement" %><%= health_sort_header "Webpage" %><%= health_sort_header "Source / Property" %><%= health_sort_header "Saved status" %><% if @population[:failed_attempts] %><%= health_sort_header "Latest failed attempt", type: "date", descending: true %><%= health_sort_header "Primary result" %><%= health_sort_header "Saved primary evidence" %><% else %><%= health_sort_header "Extraction recorded", type: "date", descending: true %><%= health_sort_header "Source updated", type: "date", descending: true %><% end %></tr></thead>
+      <tbody>
+        <% @population[:rows].each do |row| %>
+          <tr data-population-statement="<%= row[:statement_id] %>">
+            <td><%= link_to "##{row[:statement_id]}", statement_path(row[:statement_id]) %></td>
+            <td><%= link_to "##{row[:webpage_id]}", webpage_path(row[:webpage_id]) %></td>
+            <td><%= link_to "#{row[:property].presence || 'Source'} ##{row[:source_id]} #{row[:language]}", source_path(row[:source_id]) %></td>
+            <td><%= row[:status] %></td><% if @population[:failed_attempts] %><td><%= row[:attempted_at] %></td><td><%= Health::AttemptBreakdown.category(row[:primary_result]).humanize %></td><td><%= row[:saved_primary] ? "Recorded" : "Not recorded" %></td><% else %><td><%= row[:extracted_at] || "Unknown" %></td><td><%= row[:source_updated_at] || "Unknown" %></td><% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <table class="health-dimensions" data-health-sortable>
+      <thead><tr><%= health_sort_header "Event identity" %><%= health_sort_header "Cohort" %><%= health_sort_header "Missing current requirements" %><%= health_sort_header "Representations", type: "number", descending: true %></tr></thead>
+      <tbody>
+        <% @population[:rows].each do |row| %>
+          <tr data-population-identity>
+            <td><%= row[:identity] %></td><td><%= row[:cohort] %></td>
+            <td><%= row[:cohort] == "Current" ? (row[:missing_fields].presence&.join(", ") || "None") : "Not assessed as current" %></td>
+            <td data-sort-value="<%= row[:webpages].size %>"><%= safe_join(row[:webpages].map { |page| link_to "##{page[:id]} #{page[:language]}#{' (outside horizon)' if page[:outside_horizon]}", webpage_path(page[:id]) }, ", ") %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+  <% if @population[:last_page] > 1 %>
+    <nav aria-label="Affected population pages">
+      <% if @population[:page] > 1 %><%= link_to "Previous", health_path_for(@health_website, @health_webpage, **@population[:filters].merge(population_page: @population[:page] - 1)) %> · <% end %>
+      Page <%= @population[:page] %> of <%= @population[:last_page] %>
+      <% if @population[:page] < @population[:last_page] %> · <%= link_to "Next", health_path_for(@health_website, @health_webpage, **@population[:filters].merge(population_page: @population[:page] + 1)) %><% end %>
+    </nav>
+  <% end %>
+</section>

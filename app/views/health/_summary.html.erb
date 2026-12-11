@@ -1,18 +1,21 @@
 <% latest = HealthDiagnosticRun.for_scope(website, webpage).order(id: :desc).first %>
 <% completed = HealthDiagnosticRun.for_scope(website, webpage).where(status: "completed").order(id: :desc).first %>
 <% detail_view = local_assigns.fetch(:detail_view, false) %>
+<% compact_detail = local_assigns.fetch(:compact_detail, false) %>
 <section class="website-show-section health-summary" id="<%= webpage ? 'event-health' : 'website-health' %>" aria-label="<%= webpage ? 'Event health' : 'Website health' %>">
   <h2><%= webpage ? "Event health" : "Website Health" %></h2>
+  <% unless webpage || detail_view %><%= render "health/schedule_observation", schedule: assessment[:schedule_observation] %><% end %>
   <% traffic = health_traffic_state(assessment) %>
   <% traffic_label = {"good" => "No material problem detected in inspected saved data",
-    "neutral" => "Insufficient saved evidence for a health verdict",
-    "caution" => "Refresh or review recommended",
+    "neutral" => "Overall Health not established",
+    "caution" => (assessment.dig(:schedule_observation, :state).in?(%w[inactive qa configuration_incomplete]) ? "Saved evidence or configuration needs review" : "Refresh or review recommended"),
     "danger" => "Recorded serious problems need attention"}.fetch(traffic) %>
   <p class="health-traffic-headline health-traffic--<%= traffic %>" role="status">
     <strong><%= health_metric_hint(traffic_label, "Combined saved-evidence attention, not live publisher certification. Inspect acquisition, required fields, freshness, consistency and export separately; unknown evidence is not a failure.") %></strong>
-    <span>Existence, validity and freshness are assessed separately. This does not certify the live publisher or Artsdata delivery.</span>
+    <% unless compact_detail %><span>Existence, validity and freshness are assessed separately. This does not certify the live publisher or Artsdata delivery.</span><% end %>
   </p>
   <% if webpage %><p>This Event and its known language representations; not a site-wide verdict.</p><% end %>
+  <% unless compact_detail %>
   <div class="health-traffic-items" aria-label="Independent existence, validity and freshness checks">
     <% health_traffic_items(assessment).each do |item| %>
       <div class="health-traffic-item health-traffic--<%= item[:state] %>" data-health-signal="<%= item[:title].split.first.downcase %>">
@@ -21,6 +24,7 @@
       </div>
     <% end %>
   </div>
+  <% end %>
   <% if Array(assessment[:operational_issues]).any? %>
     <section class="health-operational-issues" aria-label="Operational issues by impact">
       <h3>Operational attention — highest site impact first</h3>
@@ -30,7 +34,7 @@
             <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
             <%= health_operational_issue_text(issue) %>
             <%# The detail page already links to its next diagnostic below the summary. %>
-            <% unless detail_view && issue[:path] == assessment.dig(:next_diagnostic, :path) %>
+            <% unless detail_view && !compact_detail && issue[:path] == assessment.dig(:next_diagnostic, :path) %>
               <%= link_to "Inspect", issue[:path] %>
             <% end %>
           </li>
@@ -38,6 +42,7 @@
       </ol>
     </section>
   <% end %>
+  <% if compact_detail %><details class="health-existing-assessment"><summary>Assessment details and diagnostic controls</summary><% end %>
   <% if !webpage && (cleanup = Health::HistoricalCleanup.call(website: website)) %>
     <section class="health-traffic-item health-traffic--<%= cleanup[:state] %>" id="historical-cleanup-status" aria-label="Historical cleanup status">
       <strong>Historical cleanup · <%= health_metric_hint(cleanup[:headline], "Historical cleanup workflow status for this capture only. No action required means no eligible backlog currently needs checking; it does not mean all retained Event histories are resolved.") %></strong>
@@ -66,8 +71,8 @@
   <details class="health-evidence-details">
     <summary>Five-dimensional evidence, uncertainty and diagnostic details</summary>
     <p>Unverified means required independent evidence is absent. It is not a detected failure.</p>
-  <table class="health-dimensions">
-    <thead><tr><th>Dimension</th><th>Evidence state</th><th>Finding</th></tr></thead>
+  <table class="health-dimensions" data-health-sortable>
+    <thead><tr><%= health_sort_header "Dimension" %><%= health_sort_header "Evidence state" %><%= health_sort_header "Finding" %></tr></thead>
     <tbody>
       <% assessment[:dimensions].each do |name, item| %>
         <tr data-health-dimension="<%= name %>"><th scope="row"><%= name.capitalize %></th><td><%= health_metric_hint(health_state_label(item[:state]), health_status_explanation(item[:state])) %></td><td><%= health_dimension_finding(name, item) %></td></tr>
@@ -96,4 +101,5 @@
     <% if latest %> · <%= link_to "Run ##{latest.id}", health_path_for(website, webpage, run_id: latest.id) %><% end %>
     <% if completed && completed.id != latest&.id %> · <%= link_to "Prior completed result ##{completed.id}", health_path_for(website, webpage, run_id: completed.id) %><% end %>
   </p>
+  <% if compact_detail %></details><% end %>
 </section>

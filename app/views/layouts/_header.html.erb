@@ -8,6 +8,7 @@
       <details class="condenser-header__menu" name="condenser-navigation" data-header-menu>
         <summary>Operations</summary>
         <div class="condenser-header__dropdown">
+          <%= header_navigation_link "Health", health_dashboard_path, section: "health_dashboard" %>
           <%= header_navigation_link "Monitoring", monitoring_path(seedurl: "all"), section: "monitoring" %>
           <%= header_navigation_link "Transition report", distillator_shadow_report_path,
                 section: %w[distillator/shadow_reports distillator/transition_checks distillator/transition_batches distillator/site_transitions] %>
@@ -55,7 +56,7 @@
       <% else %>
         <span title="Missing or invalid Wringer URL">Wringer · Not configured</span>
       <% end %>
-      <% if cookies[:dsl_trace] == "true" %>
+      <% if cookies[:dsl_trace] == "true" && !content_for?(:source_diagnostic_workspace) %>
         <%= link_to "Trace on", options_path(tab: "trace"), class: "condenser-header__trace" %>
       <% end %>
       <select class="condenser-header__theme" data-theme-select aria-label="Appearance" hidden>

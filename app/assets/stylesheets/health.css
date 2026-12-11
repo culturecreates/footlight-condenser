@@ -35,3 +35,111 @@
 .health-traffic-item.health-traffic--caution strong::before { content: "! "; color: var(--operator-review, #bc7c20); }
 .health-traffic-item.health-traffic--danger strong::before { content: "! "; color: var(--operator-blocked, #be3645); }
 .health-traffic-item.health-traffic--neutral strong::before { content: "– "; color: var(--operator-muted, #7c858c); }
+
+
+/* Website Health perspectives and branching evidence map. No JavaScript needed. */
+.health-perspective-tabs { display: flex; flex-wrap: wrap; gap: .35rem; border-bottom: 1px solid var(--border-color, #8888); margin: 1rem 0; }
+.health-perspective-tab { display: inline-block; padding: .6rem .9rem; border: 1px solid transparent; border-radius: .35rem .35rem 0 0; text-decoration: none; }
+.health-perspective-tab.is-active { border-color: var(--border-color, #8888); border-bottom-color: transparent; font-weight: 700; }
+.health-perspective-tab:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.health-pipeline, .health-artsdata-report { max-width: 72rem; margin: 1rem 0; }
+.health-pipeline-note { font-size: .87rem; color: var(--operator-muted, inherit); }
+.health-pipeline-flow, .health-export-flow { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: 1.2rem; }
+.health-pipeline-stage, .health-export-stage { position: relative; border: 1px solid var(--border-color, #8888); border-inline-start: .3rem solid var(--operator-muted, #7c858c); border-radius: .45rem; padding: .8rem 1rem; min-width: 0; }
+.health-pipeline-stage:not(:last-child)::after, .health-export-stage:not(:last-child)::after {
+  content: "↓"; position: absolute; bottom: -1.18rem; left: 50%; transform: translateX(-50%); color: var(--operator-muted, #7c858c);
+}
+.health-pipeline-stage.health-traffic--good, .health-export-stage.health-traffic--good { border-inline-start-color: var(--operator-ready, #25845e); }
+.health-pipeline-stage.health-traffic--caution, .health-export-stage.health-traffic--caution { border-inline-start-color: var(--operator-review, #bc7c20); }
+.health-pipeline-stage.health-traffic--danger, .health-export-stage.health-traffic--danger { border-inline-start-color: var(--operator-blocked, #be3645); }
+.health-pipeline-stage-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .4rem 1rem; }
+.health-pipeline-stage-heading > strong { font-size: 1.05rem; }
+.health-pipeline-stage > p, .health-export-stage > p { font-size: .9rem; margin: .5rem 0; }
+.health-pipeline-branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .5rem; margin-top: .7rem; }
+.health-pipeline-branch { border: 1px solid var(--border-color, #8888); border-inline-start: .25rem solid var(--operator-muted, #7c858c); border-radius: .3rem; padding: .5rem .7rem; display: grid; gap: .15rem; }
+.health-pipeline-branch > span { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.health-pipeline-branch > small { font-size: .76rem; color: var(--operator-muted, inherit); }
+.health-pipeline-branch.health-traffic--good { border-inline-start-color: var(--operator-ready, #25845e); }
+.health-pipeline-branch.health-traffic--caution { border-inline-start-color: var(--operator-review, #bc7c20); }
+.health-pipeline-branch.health-traffic--danger { border-inline-start-color: var(--operator-blocked, #be3645); }
+.health-pipeline-archived { border-inline-start-color: var(--operator-muted, #7c858c); background: var(--operator-subtle, transparent); }
+.health-pipeline-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .6rem; margin: 1rem 0; }
+.health-pipeline-check { padding: .65rem .75rem; border: 1px solid var(--border-color, #8888); border-radius: .4rem; display: grid; gap: .2rem; border-inline-start: .3rem solid var(--operator-muted, #7c858c); }
+.health-pipeline-check.health-traffic--good { border-inline-start-color: var(--operator-ready, #25845e); }
+.health-pipeline-check.health-traffic--caution { border-inline-start-color: var(--operator-review, #bc7c20); }
+.health-pipeline-check.health-traffic--danger { border-inline-start-color: var(--operator-blocked, #be3645); }
+.health-pipeline-check > span { font-size: .9rem; }
+.health-existing-assessment { margin: 1rem 0; }
+.health-existing-assessment > summary { padding: .5rem 0; cursor: pointer; font-weight: 600; }
+.health-export-status { font-weight: 600; }
+.health-export-stage.health-traffic--danger .health-export-status { color: var(--operator-blocked, #be3645); }
+.health-export-stage.health-traffic--good .health-export-status { color: var(--operator-ready, #25845e); }
+.health-export-nodes code, .health-export-stage code { overflow-wrap: anywhere; }
+.health-export-nodes ul { max-height: 20rem; overflow: auto; }
+@media (max-width: 700px) { .health-pipeline-checks { grid-template-columns: 1fr; } }
+
+.health-pipeline-check small { display: block; font-size: .79rem; line-height: 1.35; color: var(--operator-muted, inherit); }
+.health-export-currency { margin: .75rem 0 1.1rem; padding: .7rem .85rem; border: 1px solid var(--border-color, #8888); border-inline-start: .3rem solid var(--operator-muted, #7c858c); border-radius: .35rem; }
+.health-export-currency p { margin: .4rem 0 0; font-size: .9rem; }
+
+/* One source-cohort funnel. Distinct conversion/grouping counts determine the
+   central spine; exclusions and review holds branch to the side. */
+.health-funnel { list-style: none; padding: 0; margin: 1.1rem 0; display: grid; gap: 1.5rem; max-width: 65rem; }
+.health-funnel-origin { font-size: .9rem; margin: .75rem 0; }
+.health-funnel-origin time { color: var(--operator-muted, inherit); }
+.health-funnel-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: .85rem; align-items: center; min-height: 5.5rem; }
+.health-funnel-track { display: flex; justify-content: center; min-width: 0; }
+.health-funnel-node { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .22rem; text-align: center;
+  width: var(--health-funnel-share, 100%); min-width: 12rem; max-width: 100%; min-height: 5.2rem; padding: .6rem .8rem;
+  box-sizing: border-box; border: 1px solid var(--border-color, #8888); border-inline-start: .3rem solid var(--operator-ready, #25845e);
+  border-radius: .45rem; }
+.health-funnel-node--attention { border-inline-start-color: var(--operator-review, #bc7c20); }
+.health-funnel-node .health-funnel-value { font-size: 1.8rem; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.health-funnel-node strong { font-size: .96rem; }
+.health-funnel-node small { font-size: .74rem; color: var(--operator-muted, inherit); }
+.health-funnel-row:not(:last-child) .health-funnel-node::after {
+  content: "↓"; position: absolute; bottom: -1.58rem; left: 50%; transform: translateX(-50%);
+  font-size: 1.4rem; line-height: 1.35; color: var(--operator-muted, #7c858c); }
+.health-funnel-branches { display: grid; gap: .35rem; min-width: 0; }
+.health-funnel-offshoot { position: relative; display: flex; align-items: baseline; gap: .5rem; font-size: .85rem; padding: .43rem .58rem;
+  border-inline-start: .24rem solid var(--operator-muted, #7c858c); background: var(--operator-subtle, transparent); }
+.health-funnel-offshoot::before { content: ""; position: absolute; top: 50%; left: -.85rem; border-top: 1px solid var(--border-color, #8888); width: .61rem; }
+.health-funnel-offshoot strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.health-funnel-offshoot--caution { border-inline-start-color: var(--operator-review, #bc7c20); }
+.health-funnel-offshoot--history { border-inline-start-color: var(--operator-muted, #7c858c); }
+.health-funnel-note { font-size: .78rem; color: var(--operator-muted, inherit); line-height: 1.35; }
+.health-funnel-unverified, .health-funnel-outside { padding: .65rem .8rem; border-inline-start: .3rem solid var(--operator-muted, #7c858c);
+  margin: 1rem 0; background: var(--operator-subtle, transparent); }
+.health-funnel-unverified p, .health-funnel-outside p { margin: .35rem 0; font-size: .87rem; line-height: 1.4; }
+@media (max-width: 620px) {
+  .health-funnel-row { grid-template-columns: 1fr; gap: .35rem; }
+  .health-funnel-branches { margin: .12rem auto 0; width: 100%; max-width: 22rem; }
+  .health-funnel-node { min-width: 0; }
+  .health-funnel-offshoot::before { display: none; }
+  .health-funnel-row:not(:last-child) { padding-bottom: .65rem; }
+}
+
+/* Type-specific lifecycle tabs. These supplement, rather than replace,
+   the top-level Condenser vs Artsdata perspectives. */
+.health-type-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .75rem 0 1rem; border-bottom: 1px solid var(--border-color, #8888); }
+.health-type-tab { padding: .5rem .7rem; border: 1px solid var(--border-color, #8888);
+  border-bottom: 0; border-radius: .3rem .3rem 0 0; text-decoration: none; font-size: .9rem; }
+.health-type-tab.is-active { font-weight: 700; background: var(--operator-subtle, transparent); }
+.health-type-tab span { margin-left: .3rem; color: var(--operator-muted, inherit); font-variant-numeric: tabular-nums; }
+.health-type-tab:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.health-funnel-context { padding: .5rem .7rem; border-inline-start: .25rem solid var(--operator-muted, #7c858c); font-size: .88rem; }
+.health-funnel-handoff { border: 1px solid var(--border-color, #8888); border-inline-start: .3rem solid var(--operator-muted, #7c858c);
+  padding: .75rem 1rem; border-radius: .35rem; margin: .7rem 0 1rem; }
+.health-funnel-handoff p { font-size: .87rem; margin: .35rem 0; }
+.health-type-inventory { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .6rem; margin: 1rem 0; }
+.health-type-inventory > div { display: grid; align-content: start; gap: .25rem; border: 1px solid var(--border-color, #8888);
+  padding: .75rem; border-radius: .3rem; }
+.health-type-inventory strong { font-size: .85rem; }
+
+.health-sort-header { border: 0; background: transparent; color: inherit; font: inherit; padding: 0; text-align: start; cursor: pointer; }
+.health-sort-header:hover { text-decoration: underline; }
+.health-sort-header:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+th[aria-sort="ascending"] > .health-sort-header::after { content: " ↑"; }
+th[aria-sort="descending"] > .health-sort-header::after { content: " ↓"; }
+th[aria-sort="none"] > .health-sort-header::after { content: " ↕"; opacity: .55; }

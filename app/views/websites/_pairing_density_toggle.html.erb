@@ -4,7 +4,7 @@
     q: params[:q], status_filter: params[:status_filter], page: table.page,
     density: (target_density == "tight" ? "tight" : nil),
     visual_order: visual_order, anchor: anchor),
-  class: "pairing-density-switch", title: switch_label,
+  class: "pairing-density-switch table-density-switch", title: switch_label,
   aria: { label: switch_label } do %>
   <span aria-hidden="true">⚙</span><span><%= target_density.capitalize %></span>
 <% end %>

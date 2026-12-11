@@ -43,6 +43,9 @@
       <strong>Actions</strong>
       <%= link_to "Show", source_path(source, from: params[:from], seedurl: params[:seedurl]) %>
       <%= link_to "Edit", edit_source_path(source) %>
+      <% if Rails.env.test? || (Rails.env.development? && request.local?) %>
+        <%= link_to "Samples", edit_source_path(source, representative_samples: "1"), title: "Debug representative current webpages of this Source" %>
+      <% end %>
       <%= source_inline_test_action(source) %>
       <%= source_inline_trace_action(source) %>
     </div>

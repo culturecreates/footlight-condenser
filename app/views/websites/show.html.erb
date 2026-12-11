@@ -21,6 +21,7 @@
     <% end %>
   </dl>
 
+  <% if @website.operational_status == "inactive" %><p>Inactive for portfolio Health · <%= link_to "Change status", edit_website_path(@website, anchor: "website-settings-operations") %></p><% end %>
   <p class="website-debug-id"><%= website_debug_id_label(@website) %></p>
 </section>
 

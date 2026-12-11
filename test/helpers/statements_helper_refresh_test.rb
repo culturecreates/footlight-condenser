@@ -157,6 +157,213 @@ class StatementsHelperRefreshTest < ActionView::TestCase
     assert_no_match "phantomjs_iframe_extraction", combined
   end
 
+  def empty_optional_fixture(cache: "[]", label: "Buy URL", status: "updated")
+    stat = statements(:one_photo)
+    stat.source.property.update!(label: label)
+    stat.update_columns(cache: cache, status: status, manual: false, selected_individual: true)
+    stat.reload
+  end
+
+  def stub_empty_observed_dsl(data: [], primary: "ok", dependency: nil)
+    self.stubs(:trace_enabled_for_request?).returns(false)
+    self.expects(:run_dsl).with do |kwargs|
+      evidence = kwargs.fetch(:scrape_options).fetch(:page_fetch).observation
+      if primary
+        evidence.observe({ result: primary, http_status: primary == "ok" ? 200 : 503,
+          fingerprint: "fixture-document" }, primary: true)
+      end
+      evidence.observe({ result: dependency }, primary: false) if dependency
+      true
+    end.returns(data)
+  end
+
+  test "explicit empty optional Event check preserves empty representation review and value age" do
+    [nil, "", "[]"].each do |cache|
+      stat = empty_optional_fixture(cache: cache)
+      before = stat.attributes
+      stub_empty_observed_dsl
+      result = refresh_statement_helper(stat)
+      assert_empty result[:errors]
+      assert result[:saved]
+      stat.reload
+      assert_equal cache, stat.cache
+      assert_equal before["cache_changed"], stat.cache_changed
+      assert_equal before["status"], stat.status
+      assert_equal before["status_origin"], stat.status_origin
+      assert_operator stat.cache_refreshed, :>, before["cache_refreshed"]
+      assert_equal "empty", stat.fetch_provenance.dig("attempt", "result")
+      assert_equal "empty", stat.fetch_provenance.dig("saved", "result")
+      assert_equal "ok", stat.fetch_provenance.dig("attempt", "primary", "result")
+    end
+  end
+
+  test "optional Event empty result after initial creation remains a successful check" do
+    original = empty_optional_fixture
+    source = original.source
+    page = original.webpage
+    original.destroy!
+    stat = Statement.new(source: source, webpage: page, status: "initial", status_origin: "condenser_refresh",
+      selected_individual: true, manual: false)
+    stub_empty_observed_dsl
+    assert refresh_statement_helper(stat)[:saved]
+    stat.reload
+    assert_equal "[]", stat.cache
+    before = stat.cache_changed
+    travel 1.minute do
+      stub_empty_observed_dsl
+      result = refresh_statement_helper(stat)
+      assert_empty result[:errors]
+      assert result[:saved]
+      assert_equal before, stat.reload.cache_changed
+      assert_equal "initial", stat.status
+    end
+  end
+
+  test "optional empty checks still reject populated values required fields and unknown results" do
+    [
+      { cache: "https://example.org/tickets" },
+      { label: "Title" }, { label: "Dates" }, { label: "Location" },
+      { label: "VirtualLocation" }, { status: "problem" }
+    ].each do |attrs|
+      stat = empty_optional_fixture(**attrs)
+      before = stat.attributes
+      stub_empty_observed_dsl
+      result = refresh_statement_helper(stat)
+      assert_includes result[:errors].join, "blank result"
+      assert_not result[:saved]
+      stat.reload
+      assert_equal before["cache"], stat.cache
+      assert_equal before["cache_refreshed"], stat.cache_refreshed
+    end
+  end
+
+  test "publisher absence assertion authorizes an empty required field check but never destroys a value" do
+    stat = empty_optional_fixture(label: "Location", status: "missing")
+    self.stubs(:trace_enabled_for_request?).returns(false)
+    # A Mocha matcher may be evaluated for earlier expectations as well.
+    # Use one expectation with per-invocation evidence, not competing side-effecting matchers.
+    assertion = nil
+    last_observation = nil
+    self.expects(:run_dsl).times(5).with do |kwargs|
+      evidence = kwargs.fetch(:scrape_options).fetch(:page_fetch).observation
+      unless evidence.equal?(last_observation)
+        evidence.observe({ result: "ok", http_status: 200, fingerprint: "fixture-document" }, primary: true)
+        evidence.record_assertion(instruction: "absent_if_xpath", step: 2, code: "//p", **assertion)
+        last_observation = evidence
+      end
+      true
+    end.returns([])
+    run_declared_absence = lambda do |fingerprint:, source_id: stat.source_id, outcome: "declared_absent"|
+      assertion = { outcome: outcome, source_id: source_id, document_fingerprint: fingerprint }
+      refresh_statement_helper(stat)
+    end
+    before = stat.cache_changed
+    result = run_declared_absence.call(fingerprint: "fixture-document")
+    assert_empty result[:errors]
+    assert result[:saved]
+    assert_equal "missing", stat.reload.status
+    assert_equal before, stat.cache_changed
+    assert_equal "declared_absent", stat.fetch_provenance.dig("attempt", "assertions", 0, "outcome")
+    assert_not run_declared_absence.call(fingerprint: "other-document")[:saved]
+    assert_not run_declared_absence.call(fingerprint: "fixture-document", source_id: -1)[:saved]
+    assert_not run_declared_absence.call(fingerprint: "fixture-document", outcome: "not_matched")[:saved]
+    stat.update_columns(cache: "Existing venue")
+    stat.reload
+    assert_not run_declared_absence.call(fingerprint: "fixture-document")[:saved]
+    assert_equal "Existing venue", stat.reload.cache
+  end
+
+  test "an empty Event Status is a successful check without inferring Scheduled" do
+    stat = empty_optional_fixture(label: "Event Status")
+    before = stat.cache_changed
+    stub_empty_observed_dsl
+    result = refresh_statement_helper(stat)
+    assert_empty result[:errors]
+    assert result[:saved]
+    assert_equal "[]", stat.reload.cache
+    assert_equal before, stat.cache_changed
+    assert_equal "empty", stat.fetch_provenance.dig("attempt", "result")
+  end
+
+  test "empty VirtualLocation can complete when same resolved page supplies usable physical Location" do
+    stat = empty_optional_fixture(label: "VirtualLocation", status: "missing")
+    location = Property.create!(label: "Location", uri: "http://schema.org/location", value_datatype: "xsd:anyURI",
+      rdfs_class: stat.webpage.rdfs_class)
+    source = Source.create!(property: location, website: stat.webpage.website, language: stat.webpage.language,
+      algorithm_value: "manual=Main Hall", selected: true)
+    physical = Statement.create!(source: source, webpage: stat.webpage,
+      cache: '[["Main Hall","Place",["Main Hall","footlight:main-hall"]]]', status: "initial", status_origin: "condenser_refresh",
+      selected_individual: true)
+    physical.update_columns(status: "ok")
+    before = stat.cache_changed
+    stub_empty_observed_dsl
+    result = refresh_statement_helper(stat)
+    assert_empty result[:errors]
+    assert result[:saved]
+    assert_equal "missing", stat.reload.status
+    assert_equal before, stat.cache_changed
+    assert_equal "[]", stat.cache
+
+    # Reject unreviewed, unselected, empty, foreign-owned, duplicate or
+    # unresolved physical location evidence; never erase a saved virtual URL.
+    valid = physical.attributes.slice("status", "selected_individual", "cache")
+    [{ status: "initial" }, { selected_individual: false }, { cache: "[]" }].each do |attrs|
+      physical.update_columns(valid.merge(attrs.stringify_keys))
+      stub_empty_observed_dsl
+      result = refresh_statement_helper(stat)
+      assert_not result[:saved]
+      assert_includes result[:errors].join, "blank result"
+    end
+    physical.update_columns(valid)
+    source.update_columns(website_id: websites(:two).id)
+    stub_empty_observed_dsl
+    assert_not refresh_statement_helper(stat)[:saved]
+    source.update_columns(website_id: stat.webpage.website_id)
+
+    duplicate_source = Source.create!(property: location, website: stat.webpage.website, language: source.language,
+      algorithm_value: "manual=Other Hall", selected: true)
+    duplicate = Statement.create!(source: duplicate_source, webpage: stat.webpage, cache: physical.cache,
+      status: "initial", status_origin: "condenser_refresh", selected_individual: true)
+    duplicate.update_columns(status: "ok")
+    stub_empty_observed_dsl
+    assert_not refresh_statement_helper(stat)[:saved]
+    duplicate.destroy!
+
+    stat.webpage.update_columns(resource_list_identity_pending: true)
+    stub_empty_observed_dsl
+    assert_not refresh_statement_helper(stat)[:saved]
+    stat.webpage.update_columns(resource_list_identity_pending: false)
+    stat.update_columns(cache: "https://example.org/stream")
+    stat.reload
+    stub_empty_observed_dsl
+    assert_not refresh_statement_helper(stat)[:saved]
+    assert_equal "https://example.org/stream", stat.reload.cache
+  end
+
+  test "optional empty checks require successful primary document and observed dependencies" do
+    [{ primary: nil }, { primary: "abort" }, { dependency: "abort" }, { data: nil }].each do |opts|
+      stat = empty_optional_fixture
+      before = stat.cache_refreshed
+      stub_empty_observed_dsl(**opts)
+      result = refresh_statement_helper(stat)
+      assert_includes result[:errors].join, "blank result"
+      assert_not result[:saved]
+      assert_equal before, stat.reload.cache_refreshed
+    end
+  end
+
+  test "ResourceList empty result does not use optional Event exception" do
+    stat = empty_optional_fixture
+    resource_list = RdfsClass.find_or_create_by!(name: "ResourceList")
+    stat.webpage.update_columns(rdfs_class_id: resource_list.id)
+    stat.reload
+    before = stat.cache_refreshed
+    stub_empty_observed_dsl
+    result = refresh_statement_helper(stat)
+    assert_includes result[:errors].join, "blank result"
+    assert_equal before, stat.reload.cache_refreshed
+  end
+
   test "blank DSL result produces explicit error" do
     stat = statements(:one)
 

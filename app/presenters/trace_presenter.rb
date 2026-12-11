@@ -52,6 +52,7 @@ class TracePresenter
 
   def compute_warning_type(step)
     step = normalize_step(step)
+    return nil if %w[assert_xpath assert_ruby absent_if_xpath].include?(step[:type].to_s)
     return :empty if empty_step_output?(step)
 
     probe = step[:probe].is_a?(Hash) ? step[:probe].with_indifferent_access : {}
@@ -82,6 +83,10 @@ class TracePresenter
       "Navigation"
     when "if_xpath"
       "Condition"
+    when "assert_xpath", "assert_ruby"
+      "Assertion"
+    when "absent_if_xpath"
+      "Absence check"
     when "json"
       "JSON parse"
     else
@@ -197,7 +202,11 @@ class TracePresenter
     output_value = output_value.first if output_value.is_a?(Array)
     output_preview = output_value.to_s
     output_preview = "#{output_preview[0, 60]}..." if output_preview.length > 60
-    "Probe: page loaded (#{output_preview})"
+    if %w[assert_xpath assert_ruby absent_if_xpath].include?(step[:type].to_s)
+      "Assertion: #{output_preview}"
+    else
+      "Probe: page loaded (#{output_preview})"
+    end
   end
 
   def interactive_wringer_meta(step)

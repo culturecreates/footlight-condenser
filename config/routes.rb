@@ -10,6 +10,11 @@ Rails.application.routes.draw do
 
   get "websites/wring", to: "wringer_compatibility#show", as: :wring_websites
 
+  get "health", to: "health_dashboard#index", as: :health_dashboard
+  resources :health_portfolio_reports, only: %i[index create show update] do
+    get "items/:item_id/evidence", action: :evidence, on: :member, as: :evidence
+  end
+
   get "websites/:website_id/health", to: "health#show", as: :website_health
   post "websites/:website_id/health", to: "health#create"
   get "webpages/:webpage_id/health", to: "health#show", as: :webpage_health
@@ -152,6 +157,9 @@ Rails.application.routes.draw do
       post 'batch_update'            # Internal Webpages Only
     end
   end
+
+  get "sources/:source_id/cached_test", to: "source_tests#show", as: :source_cached_test
+  post "sources/:source_id/cached_test", to: "source_tests#create"
 
   resources :sources do
     # API: get /sources

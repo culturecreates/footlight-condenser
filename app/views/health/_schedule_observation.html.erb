@@ -1,0 +1,15 @@
+<% if schedule %>
+  <p class="health-pipeline-note" data-health-schedule-state="<%= schedule[:state] %>">
+    <% if schedule[:state] == "active" %>
+      <strong>Scheduled every <%= pluralize(schedule[:interval_days], "day") %></strong> · <%= schedule[:scheduled_time_utc] %> UTC ·
+      <%= schedule[:scheduler_due].nil? ? "Due state unverified" : schedule[:scheduler_due] ? "Due for scheduling" : "Not due for scheduling" %>.
+      <% if schedule[:last_scheduled_refresh_at] %>Last scheduling marker <time datetime="<%= schedule[:last_scheduled_refresh_at] %>"><%= l(Time.iso8601(schedule[:last_scheduled_refresh_at]).in_time_zone, format: :short) %></time> (not completion).<% end %>
+    <% elsif schedule[:state] == "inactive" %>
+      <strong>Inactive — no refresh schedule.</strong> No automatic freshness obligation; saved-data findings remain inspectable.
+    <% elsif schedule[:state] == "qa" %>
+      <strong>QA copy — no automatic refresh or delivery obligation.</strong> Recorded diagnostic evidence remains inspectable.
+    <% else %>
+      <strong>Refresh schedule incomplete.</strong> Review scheduling prerequisites; no automatic freshness obligation until configured.
+    <% end %>
+  </p>
+<% end %>

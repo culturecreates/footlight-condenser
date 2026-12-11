@@ -1,0 +1,57 @@
+require "test_helper"
+
+class HealthDashboardControllerTest < ActionDispatch::IntegrationTest
+  self.fixture_table_names = []
+
+  test "portfolio operations reads receipts without full assessments or enqueuing work" do
+    site = Website.create!(name: "Co-motion Laval", seedurl: "co-motion-ca", default_language: "fr")
+    site.resource_list_refresh_runs.create!(status: "failed")
+    Health::Assessment.expects(:routine).never
+    Health::Assessment.expects(:call).never
+    Health::ArtsdataAccounting.expects(:call).never
+    assert_no_difference("HealthDiagnosticRun.count") do
+      get health_dashboard_path(tab: "operations", cohort: "all", days: 90)
+      assert_response :success
+      assert_select "#health-portfolio-operations [data-portfolio-finding='collection_failed'][data-risk-priority='2']", count: 1
+      assert_select "#health-artsdata-accounting", count: 0
+    end
+  end
+
+  test "reporting period is carried into Website drill-down and back" do
+    site = Website.create!(name: "Co-motion Laval", seedurl: "co-motion-ca", default_language: "fr")
+    Message.create!(artifact: site.seedurl, message: "Artsdata import result: {:code=>422}", created_at: 40.days.ago)
+    get health_dashboard_path(cohort: "all", days: 90)
+    assert_response :success
+    assert_select "a[href='#{website_health_path(site, tab: "artsdata", days: 90, cohort: "all")}']", count: 1
+    get website_health_path(site, tab: "artsdata", days: 90, cohort: "all")
+    assert_response :success
+    assert_select "#health-artsdata-accounting", text: /1 import callbacks not confirmed/
+    assert_select "select[name='days'] option[value='90'][selected]", count: 1
+    assert_select "a[href='#{health_dashboard_path(days: 90, cohort: "all")}']", count: 1
+    get website_health_path(site, tab: "artsdata", days: 7)
+    assert_response :success
+    assert_select "#health-artsdata-no-messages [data-artsdata-artifact='#{site.seedurl}']", count: 1
+    get website_health_path(site, tab: "artsdata", days: "999")
+    assert_response :bad_request
+  end
+
+  test "client cohort is default and all sites are available without sticky Website context" do
+    client = Website.create!(name: "Co-motion Laval", seedurl: "co-motion-ca", default_language: "fr")
+    other = Website.create!(name: "Other Health artifact", seedurl: "other-health-artifact", default_language: "fr")
+    cookies[:seedurl] = other.seedurl
+    Message.create!(artifact: client.seedurl, message: "Passed SHACL")
+    Message.create!(artifact: other.seedurl, message: "Unknown callback")
+    assert_no_difference("Message.count") do
+      get health_dashboard_path
+      assert_response :success
+      assert_select "[data-artsdata-artifact='#{client.seedurl}']", count: 1
+      assert_select "[data-artsdata-artifact='#{other.seedurl}']", count: 0
+      assert_select ".condenser-header__website", count: 0
+      get health_dashboard_path(cohort: "all", days: 7)
+      assert_response :success
+      assert_select "[data-artsdata-artifact='#{other.seedurl}']", count: 1
+      get health_dashboard_path(cohort: "unknown")
+      assert_response :bad_request
+    end
+  end
+end

@@ -149,6 +149,7 @@ module ApplicationHelper
   end
 
   def transition_context_website
+    return nil if %w[health_dashboard health_portfolio_reports].include?(controller_path)
     # A cache URL can belong to another site than the last navigation cookie.
     # Unknown or ambiguous ownership must not inherit that unrelated context.
     return current_transition_website if controller_path == "distillator/cache"
@@ -234,6 +235,7 @@ module ApplicationHelper
   end
 
   def current_transition_website
+    return @health_website if instance_variable_defined?(:@health_website) && @health_website&.persisted?
     return @website if instance_variable_defined?(:@website) && @website&.persisted?
     return @webpage.website if instance_variable_defined?(:@webpage) && @webpage&.website&.persisted?
     return @source.website if instance_variable_defined?(:@source) && @source&.website&.persisted?

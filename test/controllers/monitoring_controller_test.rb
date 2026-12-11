@@ -73,6 +73,20 @@ class MonitoringControllerTest < ActionDispatch::IntegrationTest
     assert_select ".monitoring-table dt", text: "Last verified ResourceList refresh"
   end
 
+  test "occurrence sort ranks the full filtered population before pagination" do
+    first = MonitoringIssue.first
+    first.update!(occurrences: 2)
+    attrs = first.attributes.except("id", "created_at", "updated_at")
+    larger = MonitoringIssue.create!(attrs.merge("fingerprint" => "many-occurrences", "occurrences" => 15))
+    get monitoring_path, params: { seedurl: "all" }
+    assert_response :success
+    assert_select "th a[href*='sort=occurrences'][href*='direction=desc']"
+    get monitoring_path(format: :json), params: { seedurl: "all", sort: "occurrences" }
+    assert_equal [larger.id, first.id], response.parsed_body["issues"].map { |row| row["id"] }
+    get monitoring_path(format: :json), params: { seedurl: "all", sort: "occurrences", direction: "asc" }
+    assert_equal [first.id, larger.id], response.parsed_body["issues"].map { |row| row["id"] }
+  end
+
   test "pagination caps results at 100" do
     attrs = MonitoringIssue.first.attributes.except("id", "created_at", "updated_at")
     100.times { |i| MonitoringIssue.create!(attrs.merge("fingerprint" => "extra-#{i}")) }

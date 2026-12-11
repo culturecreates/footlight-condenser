@@ -19,6 +19,21 @@ module ResourceLists
       raise Invalid, error.message
     end
 
+    # Shared selection and raw URL contract for single-page URI extraction.
+    # Coordinated discovery retains its own collection-level validation.
+    def self.url_dependency_statement(webpage:, source:)
+      siblings = webpage.statements.joins(source: :property)
+        .where(selected_individual: true, sources: { selected: true, website_id: webpage.website_id },
+          properties: { label: "Webpage URL List" }).includes(:source).to_a
+      siblings.first if siblings.one? && siblings.first.source_id != source.id && !siblings.first.manual?
+    end
+
+    def self.valid_url_dependency?(values)
+      values.is_a?(Array) && values.any? &&
+        values.all? { |url| url.is_a?(String) && url.match?(%r{\Ahttps?://}) } &&
+        values.uniq.size == values.size
+    end
+
     def self.page_fetch(webpage, source: nil)
       sources = Statements::RefreshWebpageStatementsService.sources_for_webpage(
         webpage, default_language: webpage.website.default_language)

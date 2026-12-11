@@ -46,14 +46,14 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
 
   test "detail Health page has no self-navigation or duplicated Statement drill-down" do
     @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
-    statements = statements_path(seedurl: @site.seedurl)
+    statements = website_health_path(@site, population: "current_requirements")
 
     get website_health_path(@site)
     assert_response :success
     assert_select "a[href='#{website_health_path(@site)}']", count: 0
     assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
-    assert_select "#website-health a[href='#{statements}']", count: 0
-    assert_select "#health-findings a[href='#{statements}']", count: 1
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location'] a[href='#{statements}']", count: 1
+    assert_select "#health-findings a[href='#{statements}']", count: 0
     assert_select "#website-health .health-hazard", count: 0
     assert_select "#health-findings details.health-hazard", minimum: 1
 
@@ -70,9 +70,9 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#event-health a[href='#{webpage_health_path(@page)}']", count: 1
   end
 
-  test "operational Statement drill-down remains on the website overview only" do
+  test "operational drill-down is visible once in the detail attention queue" do
     @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
-    statements = statements_path(seedurl: @site.seedurl)
+    statements = website_health_path(@site, population: "current_requirements")
 
     get website_path(@site)
     assert_response :success
@@ -81,8 +81,171 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_health_path(@site)
     assert_response :success
     assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
-    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 0
-    assert_select "#health-findings a[href='#{statements}']", count: 1
+    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 1
+    assert_select "#health-findings a[href='#{statements}']", count: 0
+  end
+
+  test "Health navigation follows the requested Website rather than sticky selection" do
+    other = Website.create!(name: "Other Health source", seedurl: "other-health-source", default_language: "fr")
+    cookies[:seedurl] = other.seedurl
+    [website_health_path(@site), website_health_path(@site, tab: "artsdata"),
+      website_health_path(@site, tab: "journal"), webpage_health_path(@page),
+      website_health_path(@site, population: "current_requirements")].each do |path|
+      get path
+      assert_response :success
+      assert_select ".condenser-header__website .condenser-header__site-name[href='#{website_path(@site)}']", text: @site.name
+      assert_select ".condenser-header__website a[href='#{webpages_path(seedurl: @site.seedurl)}']", count: 1
+      assert_select ".condenser-header__website a[href='#{website_path(other)}']", count: 0
+      assert_select ".transition-context-card a[href='#{website_path(@site, anchor: "website-transition")}']", count: 1
+    end
+    get website_health_path(@site, tab: "journal", seedurl: other.seedurl)
+    assert_response :success
+    assert_select ".condenser-header__website .condenser-header__site-name[href='#{website_path(@site)}']", text: @site.name
+  end
+
+  test "failed collection is visible in primary operational attention before Event review" do
+    health_inventory([@page.url])
+    @site.resource_list_refresh_runs.create!(status: "failed", completed_at: Time.current)
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-operational-issues li:first-child[data-health-issue='latest_collection_failed'].health-traffic--danger", count: 1
+    assert_select "#website-health [data-health-issue='latest_collection_failed'] a[href='#{website_path(@site, anchor: "resource-list-refresh")}']", count: 1
+    assert_select "#website-health [data-health-issue='all_current_events_missing_location']", count: 1
+  end
+
+  test "journal is an explicit read-only Website perspective" do
+    run = @site.resource_list_refresh_runs.create!(status: "failed", error_message: "private detail")
+    assert_no_difference("HealthBaseline.count") do
+      assert_no_enqueued_jobs do
+        get website_health_path(@site, tab: "journal")
+        assert_response :success
+        assert_select "#health-operation-journal tr[data-journal-receipt='ResourceListRefreshRun'][data-receipt-id='#{run.id}']", text: /Failed/
+        refute_includes response.body, "private detail"
+        get website_health_path(@site, tab: "journal", format: :json)
+        assert_equal run.id, response.parsed_body.dig("operation_journal", "entries", 0, "receipt_id")
+        get webpage_health_path(@page, tab: "journal", format: :json)
+        assert_nil response.parsed_body["operation_journal"]
+      end
+    end
+  end
+
+  test "HTML journal and discovery comparison do not evaluate current Health or load diagnostic payloads" do
+    health_inventory([@page.url])
+    run = health_inventory([])
+    diagnostic = HealthDiagnosticRun.create!(website: @site, configuration_digest: "test", status: "completed",
+      result: { "private_detail" => "diagnostic payload sentinel" })
+    Health::Assessment.expects(:routine).never
+    HealthBaseline.expects(:find_by).never
+    diagnostic_sql = []
+    subscriber = ->(_name, _start, _finish, _id, payload) do
+      sql = payload[:sql].to_s
+      diagnostic_sql << sql if sql.match?(/\ASELECT\b/i) && sql.include?('"health_diagnostic_runs"')
+    end
+    ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") do
+      get website_health_path(@site, tab: "journal")
+      assert_response :success
+      assert_select "#health-operation-journal"
+      assert_select "#health-operation-journal tr[data-journal-receipt='HealthDiagnosticRun'][data-receipt-id='#{diagnostic.id}']", count: 1
+      assert_select "[data-health-schedule-state='active']"
+      refute_includes response.body, "diagnostic payload sentinel"
+      get website_health_path(@site, tab: "journal", compare_discovery: run.id)
+      assert_response :success
+      assert_select "#health-discovery-comparison"
+    end
+    assert diagnostic_sql.any?, "Expected Journal diagnostic receipt projection"
+    assert diagnostic_sql.any? { |sql| sql.match?(/\ASELECT\s+COUNT\([^)]*\bid\b[^)]*\)/i) },
+      "Expected an explicit scalar diagnostic receipt count"
+    diagnostic_sql.each do |sql|
+      projection = sql.split(/\bFROM\b/i, 2).first
+      refute_match(/\*|\b(?:result|options)\b/i, projection, "Journal must not load full diagnostic records or payloads")
+    end
+  end
+
+  test "delivery intervals default to open receipts and keep raw receipt view and original links" do
+    older = @site.resource_list_refresh_runs.create!(status: "failed", updated_at: 2.hours.ago)
+    success = Message.create!(artifact: @site.seedurl, message: 'Artsdata import result: {:code=>204}', created_at: 1.hour.ago)
+    late = Message.create!(artifact: @site.seedurl, message: 'Artsdata post import SPARQLs result: {:code=>204, :msg=>"Failed SPARQLs: "}')
+    Health::Assessment.expects(:routine).never
+    assert_no_enqueued_jobs do
+      get website_health_path(@site, tab: "journal")
+      assert_response :success
+      assert_select "#health-delivery-intervals [data-delivery-interval='open'] [aria-current='true']"
+      assert_select "#health-operation-journal [data-receipt-id='#{late.id}'] a[href='#{message_path(late)}']", text: "Original Message"
+      assert_select "#health-operation-journal [data-receipt-id='#{late.id}']", text: /dataset lineage unverified/
+      assert_select "#health-operation-journal [data-journal-receipt='ResourceListRefreshRun']", count: 0
+      get website_health_path(@site, tab: "journal", delivery_interval: success.id)
+      assert_response :success
+      assert_select "#health-operation-journal [data-journal-receipt='ResourceListRefreshRun'][data-receipt-id='#{older.id}']", count: 1
+      assert_select "#health-operation-journal [data-journal-receipt='Message'][data-receipt-id='#{success.id}']", count: 1
+      get website_health_path(@site, tab: "journal", journal_view: "receipts")
+      assert_response :success
+      assert_select "#health-delivery-intervals", count: 0
+      assert_select "#health-operation-journal [data-journal-receipt='Message']", count: 2
+      get website_health_path(@site, tab: "journal", delivery_interval: late.id)
+      assert_response :success
+      assert_select "#health-delivery-intervals [role='alert']", text: /not a recorded successful import/
+      assert_select "#health-operation-journal", count: 0
+    end
+  end
+
+  test "Artsdata HTML retains inventory assessment but does not load unused diagnostic payloads" do
+    HealthDiagnosticRun.expects(:for_scope).never
+    get website_health_path(@site, tab: "artsdata")
+    assert_response :success
+    assert_select "#health-artsdata-report"
+  end
+
+  test "schedule status remains visible across Health perspectives without new operations" do
+    @site.update_columns(schedule_every_days: 0)
+    assert_no_enqueued_jobs do
+      get website_path(@site)
+      assert_response :success
+      assert_select "#website-health [data-health-schedule-state='inactive']", text: /Inactive/
+      %w[journal artsdata condenser].each do |tab|
+        get website_health_path(@site, tab: tab)
+        assert_response :success
+        assert_select "[data-health-schedule-state='inactive']", count: 1
+      end
+      get website_health_path(@site, format: :json)
+      assert_equal false, response.parsed_body.dig("assessment", "schedule_observation", "automatic_monitoring_eligible")
+    end
+  end
+
+  test "discovery comparison is an explicit scoped journal drill-down" do
+    first = health_inventory([@page.url])
+    last = health_inventory([])
+    assert_no_enqueued_jobs do
+      get website_health_path(@site, tab: "journal")
+      assert_response :success
+      assert_select "#health-operation-journal a", text: "Compare with previous run", count: 2
+      get website_health_path(@site, tab: "journal", compare_discovery: last.id, density: "tight")
+      assert_response :success
+      assert_select "#health-discovery-comparison table.cache-table-compact"
+      assert_select "#health-discovery-comparison", text: /Membership differences unverified/
+      get website_health_path(@site, tab: "journal", compare_discovery: last.id, format: :json)
+      assert_equal first.id, response.parsed_body.dig("discovery_comparison", "before", "run_id")
+      assert_equal 0, response.parsed_body.dig("discovery_comparison", "after", "captured_candidate_entries")
+      get webpage_health_path(@page, tab: "journal", compare_discovery: last.id, format: :json)
+      assert_nil response.parsed_body["discovery_comparison"]
+    end
+  end
+
+  test "journal uses harmonized filters sortable headers and compact table styling" do
+    failed = @site.resource_list_refresh_runs.create!(status: "failed")
+    @site.resource_list_refresh_runs.create!(status: "imported")
+    filters = { tab: "journal", category: "discovery", status: "attention", from: Time.zone.today.iso8601, density: "tight", sort: "status", direction: "asc" }
+    get website_health_path(@site, **filters)
+    assert_response :success
+    assert_select "#health-journal-filters select[name='category'] option[selected][value='discovery']"
+    assert_select "#health-journal-filters select[name='status'] option[selected][value='attention']"
+    assert_select "#health-operation-journal table.cache-table.cache-table-compact tbody tr", count: 1
+    assert_select "#health-operation-journal th[aria-sort='ascending'] a.is-active-sort"
+    get website_health_path(@site, **filters, format: :json)
+    assert_equal [failed.id], response.parsed_body.dig("operation_journal", "entries").pluck("receipt_id")
+    get website_health_path(@site, tab: "journal", from: "bad")
+    assert_response :success
+    assert_select "#health-operation-journal [role='alert']", text: /Invalid from date/
   end
 
   test "site and Event entry points expose the same five definitions with explicit scopes" do
@@ -114,6 +277,27 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health .health-evidence-details:not([open]) [data-health-dimension]", count: 5
   end
 
+  test "valid saved Events do not produce a positive overall Website Health verdict" do
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+    get website_path(@site)
+    assert_response :success
+    assert_select "#website-health .health-traffic-headline.health-traffic--neutral", text: /Overall Health not established/
+    assert_select "#website-health [data-health-signal='validity'].health-traffic--good", text: /1\/1 current Events/
+  end
+
+  test "Website Health displays temporal assessment coverage without inferring historical exclusions" do
+    @page.statements.find_by!(source: @sources.fetch(@date_property)).update_columns(status: "missing", cache: "")
+    health_event(2, dates: false)
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "[data-temporal-assessment-coverage]", text: /0\/2.*None can be temporally classified.*2 no usable saved Dates/m
+    assert_empty @site.resource_list_exclusions
+    get website_health_path(@site, format: :json)
+    assert_equal 0, response.parsed_body.dig("assessment", "measurements", "events.temporal_resolution", "numerator")
+    assert_equal 2, response.parsed_body.dig("assessment", "measurements", "events.temporal_resolution", "denominator")
+  end
+
   test "Health summary and detail explain numeric evidence scopes on hover" do
     list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
     @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
@@ -130,7 +314,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
 
     get website_health_path(@site)
     assert_response :success
-    assert_select "#website-health [data-health-signal='validity'] .website-metric-hint[tabindex='0']", text: "1/1"
+    assert_select "#health-pipeline .health-pipeline-check .website-metric-hint[tabindex='0']", text: "1/1 current Events ready"
+    assert_select "#website-health [data-health-signal='validity']", count: 0
     assert_select "#website-health .health-evidence .website-metric-hint[title*='Saved Event webpages examined']", minimum: 1
   end
 
@@ -194,7 +379,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_path(@site)
     assert_response :success
     assert_select "#website-health .health-traffic-headline.health-traffic--caution"
-    assert_select "#website-health [data-health-signal='freshness'].health-traffic--caution", text: /1\/3 selected Statements/
+    assert_select "#website-health [data-health-signal='freshness'].health-traffic--caution", text: /1\/3 selected non-manual Statements/
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
     assert_select "#website-health [data-health-signal='existence'].health-traffic--caution"
   end
@@ -227,7 +412,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
     report = Health::Assessment.call(website: @site)
     assert_equal "Inspect affected Event Statements", report.dig(:next_diagnostic, :label)
-    assert_equal Rails.application.routes.url_helpers.statements_path(seedurl: @site.seedurl), report.dig(:next_diagnostic, :path)
+    assert_equal website_health_path(@site, population: "current_requirements"), report.dig(:next_diagnostic, :path)
   end
 
   test "a missing ResourceList is orange even when scheduling is disabled or absent" do
@@ -341,6 +526,331 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     end
     assert_equal "worker_interrupted", run.reload.error_code
     assert_equal "queued", HealthDiagnosticRun.last.status
+  end
+
+  test "website detail exposes two views while Event Health stays scoped" do
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "nav.health-perspective-tabs [aria-current='page']", text: /Condenser operations/
+    assert_select "#health-pipeline", count: 1
+    assert_select "#health-pipeline #health-funnel .health-funnel-row", count: 4
+    assert_select "#health-pipeline nav.health-type-tabs [data-resource-type='event'][aria-current='page']", count: 1
+    assert_select "#website-health", count: 1
+    assert_select "#health-artsdata-report", count: 0
+
+    get website_health_path(@site, tab: "artsdata")
+    assert_response :success
+    assert_select "nav.health-perspective-tabs [aria-current='page']", text: /Artsdata validation/
+    assert_select "#health-artsdata-report", text: /No export attempt with a recorded DataID/
+    assert_select "#health-pipeline", count: 0
+    assert_select "#website-health", count: 0
+
+    get webpage_health_path(@page, tab: "artsdata")
+    assert_response :success
+    assert_select "#event-health", count: 1
+    assert_select "nav.health-perspective-tabs", count: 0
+  end
+
+  test "Artsdata tab preserves SHACL failures alongside successful import messages" do
+    Message.create!(artifact: @site.seedurl, message: "DataID created: http://example.org/export#DataId")
+    Message.create!(artifact: @site.seedurl, message: "Failed SHACL with 1 violations in shapes: http://kg.artsdata.ca/shacl/LocationSh for nodes: http://kg.footlight.io/resource/problem-event")
+    Message.create!(artifact: @site.seedurl, message: 'Artsdata import result: {:code=>204, :message=>""}')
+    Message.create!(artifact: @site.seedurl, message: 'Artsdata post import SPARQLs result: {:code=>204, :msg=>"Successful SPARQLs: x. Failed SPARQLs: "}')
+    Message.create!(artifact: "unrelated-site", message: "Failed SHACL with 900 violations")
+
+    assert_no_difference ["Message.count", "Statement.count", "Webpage.count"] do
+      get website_health_path(@site, tab: "artsdata")
+      assert_response :success
+    end
+    assert_select "#health-artsdata-report [data-export-stage='shacl'].health-traffic--danger", text: /1 violations/
+    assert_select "#health-artsdata-report [data-export-stage='shacl']", text: /LocationSh/
+    assert_select "#health-artsdata-report [data-export-stage='import'].health-traffic--good", text: /204/
+    assert_select "#health-artsdata-report [data-export-stage='post_import'].health-traffic--good"
+    assert_select "#health-artsdata-report a[href='#{messages_path(seedurl: @site.seedurl)}']", count: 1
+    assert_select "#health-artsdata-report", text: /900 violations/, count: 0
+  end
+
+  test "Artsdata tab reports older successful validation as unverified for a newer captured inventory" do
+    Message.create!(artifact: @site.seedurl, message: "DataID created: http://example.org/old#DataId")
+    Message.create!(artifact: @site.seedurl, message: "Passed SHACL")
+    Message.create!(artifact: @site.seedurl, message: 'Artsdata import result: {:code=>204, :message=>""}')
+    Message.create!(artifact: @site.seedurl, message: 'Artsdata post import SPARQLs result: {:code=>204, :msg=>"Successful SPARQLs: x. Failed SPARQLs: "}')
+    travel 2.days do
+      @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+        rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+      health_inventory([@page.url])
+      get website_health_path(@site, tab: "artsdata")
+      assert_response :success
+      assert_select "#health-artsdata-report [data-export-currency='predates_inventory']", text: /Validation of current Condenser evidence.*Unverified/m
+      assert_select "#health-artsdata-report [data-export-stage='shacl'].health-traffic--good"
+      assert_select "#health-artsdata-report [data-export-stage='import'].health-traffic--good"
+      assert_select "#health-artsdata-report", text: /predates the verified configured ResourceList capture/
+    end
+  end
+
+  test "acquisition population links enumerate failed attempts and missing capture URLs" do
+    title = @page.statements.find_by!(source: @sources.fetch(@title_property))
+    title.update_columns(fetch_provenance: { "attempt" => { "result" => "failed", "recorded_at" => Time.current.iso8601(6), "primary" => { "result" => "abort" } } })
+    missing = "https://example.org/fr/missing"
+    health_inventory([@page.url, missing])
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "[data-health-fetch-provenance] a[href='#{website_health_path(@site, population: "failed_attempts", population_type: "event")}']", text: "1"
+    get website_health_path(@site, population: "failed_attempts", population_attempt: "primary_abort")
+    assert_response :success
+    assert_select "[data-population-count]", text: "1 Statements"
+    assert_select "[data-population-statement='#{title.id}']", count: 1
+    get website_health_path(@site, population: "discovery_missing")
+    assert_response :success
+    assert_select "[data-population-count]", text: "1 source URLs"
+    assert_select "[data-population-url]", text: /not|missing/
+    get webpage_health_path(@page, population: "discovery_missing")
+    assert_response :bad_request
+    get website_health_path(@site, population: "failed_attempts", population_attempt: "invalid")
+    assert_response :bad_request
+  end
+
+  test "affected identity population is exact scoped and read only" do
+    missing = health_event(2, location: false)
+    sibling = health_event(3, language: "en", rdf_uri: missing.rdf_uri, location: false)
+    undated = health_event(4, dates: false)
+    undated.update_columns(archive_date: 1.day.ago)
+    health_event(5, dates: false, pending: true)
+    assert_no_difference ["Webpage.count", "Statement.count", "HealthDiagnosticRun.count", "Message.count"] do
+      assert_no_enqueued_jobs do
+        get website_health_path(@site, population: "current_requirements", population_field: "Location")
+        assert_response :success
+        assert_select "[data-population-count]", text: "1 Event identities"
+        assert_select "[data-population-identity]", count: 1
+        assert_select "[data-population-identity] a[href='#{webpage_path(missing)}']", count: 1
+        assert_select "[data-population-identity] a[href='#{webpage_path(sibling)}']", count: 1
+        assert_select "[data-population-identity] a[href='#{webpage_path(@page)}']", count: 0
+        get website_health_path(@site, population: "unresolved_date_gaps")
+        assert_response :success
+        assert_select "[data-population-count]", text: "1 Event identities"
+        assert_select "[data-population-identity] a[href='#{webpage_path(undated)}']", count: 1
+        get webpage_health_path(@page, population: "current_requirements")
+        assert_response :success
+        assert_select "[data-population-count]", text: "0 Event identities"
+      end
+    end
+  end
+
+  test "affected Statement list uses canonical scope and rejects unsupported filters" do
+    title = @page.statements.find_by!(source: @sources.fetch(@title_property))
+    dates = @page.statements.find_by!(source: @sources.fetch(@date_property))
+    title.update_columns(status: "problem", cache_refreshed: 3.days.ago)
+    dates.update_columns(status: "problem", manual: true, cache_refreshed: 3.days.ago)
+    get website_health_path(@site, population: "problem_status", population_source_id: title.source_id)
+    assert_response :success
+    assert_select "[data-population-count]", text: "1 Statements"
+    assert_select "[data-population-statement='#{title.id}']", count: 1
+    assert_select "[data-population-statement='#{dates.id}']", count: 0
+    get website_health_path(@site, population: "source_update")
+    assert_response :success
+    assert_select "[data-population-count]", text: "1 Statements"
+    get website_health_path(@site, population: "current_requirements", population_source_id: title.source_id)
+    assert_response :bad_request
+    get website_health_path(@site, population: "unknown")
+    assert_response :bad_request
+  end
+
+  test "Date gaps are visible before the Event funnel even on an inactive Website" do
+    @page.statements.where(source: @sources.fetch(@date_property)).delete_all
+    @site.update_columns(schedule_every_days: nil)
+    missing = health_event(2, dates: false)
+    missing.update_columns(archive_date: 1.day.ago)
+    assert_no_difference ["Webpage.count", "Statement.count", "Message.count"] do
+      get website_health_path(@site)
+      assert_response :success
+      assert_select "#health-date-evidence [data-temporal-assessment-coverage]", text: /0\/2.*2 no usable saved Dates/m
+      assert_select "#health-date-evidence [data-unresolved-date-gaps]", text: /2 unresolved-only identities need Date evidence review/
+      assert_select "#health-date-evidence a[href='#{webpage_path(missing)}']", count: 1
+      assert_select "#health-date-evidence details:not([open])", count: 1
+      assert_select "#website-health [data-health-issue='unresolved_date_evidence']", count: 1
+      assert_select "#health-pipeline [data-funnel-step='current'] .health-funnel-value", text: "0"
+    end
+  end
+
+  test "primary Health shows operational attention and measured counts before lifecycle details" do
+    @site.update_columns(schedule_every_days: nil)
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(status: "missing", cache: "")
+    health_inventory([@page.url])
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#website-health > .health-operational-issues", count: 1
+    assert_select "#website-health .health-existing-assessment:not([open]) [data-health-dimension]", count: 5
+    assert_select "#website-health .health-traffic-items", count: 0
+    assert_select "#website-health .health-traffic-headline", text: /Recorded serious problems need attention/
+    assert_select "#health-pipeline .health-pipeline-check", text: /Required data.*0\/1 current Events ready/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /Freshness.*No extraction-age target/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /Existence.*1\/1 URLs acquired/m
+    assert_operator response.body.index('id="website-health"'), :<, response.body.index('id="health-funnel"')
+    assert_operator response.body.index('class="health-pipeline-checks"'), :<, response.body.index('id="health-funnel"')
+  end
+
+  test "Condenser pipeline highlights independent Date uncertainty and freshness evidence" do
+    health_event(2, language: "en", rdf_uri: @page.rdf_uri)
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+    health_inventory([@page.url])
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline .health-pipeline-check", text: /EN\/FR Date consistency/
+    assert_select "#health-pipeline .health-pipeline-check.health-traffic--neutral", text: /Unverified/
+    assert_select "#health-pipeline", text: /Configured inventory observed/
+    assert_select "#health-pipeline", text: /Selected Statement age threshold/
+  end
+
+  test "resource type tabs separate Event lifecycle from ResourceList output and Console records" do
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    place_class = RdfsClass.find_or_create_by!(name: "Place")
+    org_class = RdfsClass.find_or_create_by!(name: "Organization")
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health_list_fr", rdfs_class: list_class)
+    @site.webpages.create!(url: "https://example.org/en/events", language: "en",
+      rdf_uri: "footlight:health_list_en", rdfs_class: list_class)
+    2.times do |n|
+      @site.webpages.create!(url: "footlight:place-#{n}", language: "fr",
+        rdf_uri: "footlight:place-#{n}", rdfs_class: place_class)
+      @site.webpages.create!(url: "footlight:organization-#{n}", language: "fr",
+        rdf_uri: "footlight:organization-#{n}", rdfs_class: org_class)
+    end
+    en = health_event(2, language: "en", rdf_uri: @page.rdf_uri)
+    # Archived webpage with no usable Dates is unresolved, not proven historical.
+    old = health_event(3, dates: false)
+    old.update_columns(archive_date: 1.day.ago)
+    health_inventory([@page.url, en.url])
+
+    report = Health::Assessment.call(website: @site)
+    funnel = report.fetch(:pipeline)
+    assert_equal 3, funnel[:total_saved_event_pages]
+    assert_equal 2, funnel[:active_event_pages]
+    assert_equal 1, funnel[:archived_event_pages]
+    assert_equal 2, funnel[:identity_groups]
+    assert_equal 1, funnel[:current_resolved_events]
+    assert_equal 1, funnel[:unresolved_only_identity_groups]
+
+    assert_no_difference ["Webpage.count", "Statement.count", "Message.count"] do
+      get website_health_path(@site)
+      assert_response :success
+      assert_select "#health-pipeline [data-resource-type='event'][aria-current='page']", text: /Events.*3/
+      assert_select "#health-pipeline [data-funnel-step='saved'] .health-funnel-value", text: "3"
+      assert_select "#health-pipeline [data-event-archive-horizon]", text: /2.*in horizon.*1.*outside/m
+      assert_select "#health-pipeline [data-funnel-step='identity'] .health-funnel-value", text: "2"
+      assert_select "#health-pipeline [data-funnel-step='current'] .health-funnel-value", text: "1"
+      assert_select "#health-pipeline [data-resource-type='place']", text: /Places.*2/
+      assert_select "#health-pipeline [data-resource-type='organization']", text: /Organizations.*2/
+      assert_select "#health-pipeline [data-resource-type='person']", text: /People.*0/
+
+      get website_health_path(@site, type: "resource_list")
+      assert_response :success
+      assert_select "#health-pipeline [data-funnel-step='saved'] .health-funnel-value", text: "2"
+      assert_select "#health-pipeline [data-funnel-handoff]", text: /eligible Event URLs/
+      assert_select "#health-pipeline [data-resource-type='resource_list'][aria-current='page']"
+
+      get website_health_path(@site, type: "place")
+      assert_response :success
+      assert_select "#health-pipeline [data-resource-inventory='place']", text: /2.*Saved resource webpages/m
+      assert_select "#health-pipeline", text: /Place creation belongs to Console/
+
+      get website_health_path(@site, type: "person")
+      assert_response :success
+      assert_select "#health-pipeline [data-resource-inventory='person'] .health-funnel-value", text: "0", minimum: 1
+    end
+  end
+
+
+  test "future Event with expired archive-date horizon remains in current RDF identities" do
+    archived_current = health_event(2)
+    archived_current.update_columns(archive_date: 1.day.ago)
+    report = Health::Assessment.call(website: @site)
+    assert_equal 2, report.dig(:cohorts, :current_resolved_events)
+    assert_equal 2, report.dig(:pipeline, :current_resolved_events)
+    assert_equal 1, report.dig(:pipeline, :active_event_pages)
+    assert_equal 1, report.dig(:pipeline, :archived_event_pages)
+    assert_equal 1, report.dig(:pipeline, :current_with_archived_pages)
+    assert_equal 1, report.dig(:pipeline, :current_only_archived_pages)
+    assert_equal 2, report.dig(:pipeline, :current_requirements_met)
+
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline [data-funnel-step='current'] .health-funnel-value", text: "2"
+    assert_select "#health-pipeline [data-event-archive-disagreement]", text: /1 current Event identities/
+    assert_select "#health-pipeline [data-event-archive-horizon]", text: /1.*in horizon.*1.*outside/m
+  end
+
+  test "failed attempt breakdown links webpage and Source examples without adding warning severity" do
+    title = @page.statements.find_by!(source: @sources.fetch(@title_property))
+    dates = @page.statements.find_by!(source: @sources.fetch(@date_property))
+    location = @page.statements.find_by!(source: @sources.fetch(@location_property))
+    [[title, "abort"], [dates, "ok"], [location, nil]].each do |statement, primary|
+      attempt = { "result" => "failed", "recorded_at" => Time.current.iso8601(6) }
+      attempt["primary"] = { "result" => primary } if primary
+      statement.update_columns(fetch_provenance: { "attempt" => attempt })
+    end
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline details[data-health-attempt-breakdown]:not([open])", count: 1
+    assert_select "[data-health-attempt-breakdown] summary", text: /1 primary retrieval aborted.*1 primary result OK.*1 other \/ unknown primary result/m
+    assert_select "[data-health-attempt-breakdown] a[href='#{webpage_path(@page)}']", count: 1
+    assert_select "[data-health-attempt-breakdown] a[href='#{source_path(dates.source_id)}']", count: 1
+    assert_select "[data-health-attempt-breakdown] a[href='#{source_path(location.source_id)}']", count: 1
+    assert_select "#health-pipeline .health-pipeline-check.health-traffic--good", text: /Required data/
+  end
+
+  test "Source timestamp and saved problem findings show bounded direct diagnostic links" do
+    title = @page.statements.find_by!(source: @sources.fetch(@title_property))
+    title.update_columns(cache_refreshed: 3.days.ago, status: "problem")
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline [data-health-statement-group='source_update'] summary", text: /1 · 1 Sources · 1 current Event identities/
+    assert_select "#health-statement-problems summary", text: /1 · 1 Sources · 1 current Event identities/
+    assert_select "#health-statement-problems a[href='#{source_path(title.source_id)}']", count: 1
+    assert_select "#health-statement-problems a[href='#{statement_path(title)}']", count: 1
+    assert_select "#health-statement-problems[open]", count: 0
+    assert_select "#website-health [data-health-issue='critical_extraction_problems']", text: /1 selected non-manual Statements.*1 current Event identities/m
+    assert_select "#website-health [data-health-issue='critical_source_currency']", count: 1
+    assert_select "#health-statement-problems a[href='#{website_health_path(@site, population: "critical_problem_status")}']", text: "1 Statements"
+  end
+
+  test "protected manual age is not a freshness warning and is shown separately" do
+    @page.statements.find_by!(source: @sources.fetch(@title_property)).update_columns(manual: true, cache_refreshed: 4.days.ago)
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline .health-pipeline-check.health-traffic--good", text: /0\/2.*selected non-manual Statements/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /1 protected manual Statements excluded.*1 predate Source updates/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /1\/3.*exceed the extraction-age limit/m, count: 0
+  end
+
+  test "overdue and stale saved extraction stays actionable even when coverage is unverified" do
+    # Isolate scheduling and Source currency from missing ResourceList setup.
+    # Current required-field currency now outranks the overdue schedule marker.
+    @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
+      rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+    @site.update_columns(last_refresh: 3.days.ago)
+    @page.statements.update_all(cache_refreshed: 3.days.ago)
+
+    report = Health::Assessment.call(website: @site)
+    assert_equal "unverified", report.dig(:dimensions, "coverage", :state)
+    assert_equal 3, report.dig(:dimensions, "freshness", :metrics, :extraction_age_exceeded_or_missing)
+    assert_equal 3, report.dig(:dimensions, "freshness", :metrics, :source_changed_since_extraction)
+    issues = report[:operational_issues]
+    assert_equal ["critical_source_currency", "refresh_overdue"], issues.pluck(:code)
+    assert_equal [4, 6], issues.pluck(:priority)
+    assert_equal website_health_path(@site, population: "critical_source_update"), report.dig(:next_diagnostic, :path)
+
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-pipeline .health-pipeline-check", text: /3\/3.*exceed the extraction-age limit/m
+    assert_select "#health-pipeline .health-pipeline-check", text: /3.*predate their Source updates/m
+    assert_select "#health-findings", text: /operational attention is required/
+    assert_select "#health-findings", text: /3 selected non-manual Statements predate Source updates/
+    assert_select "#website-health [data-health-issue='critical_source_currency'] a[href='#{website_health_path(@site, population: "critical_source_update")}']", text: "Inspect"
+    assert_select "#website-health [data-health-issue='refresh_overdue']", text: /last recorded refresh scheduling is overdue/
+    assert_select "#website-health [data-health-issue='refresh_overdue'] a[href='#{website_path(@site)}']", text: "Inspect"
+    assert_select "#health-findings a[href='#{website_path(@site)}']", text: "Inspect operational issue", count: 0
+    assert_select "#health-findings", text: /No detected correction is required/, count: 0
   end
 
   def assert_health_action(label)

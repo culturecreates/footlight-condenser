@@ -1,0 +1,258 @@
+<% pipeline = assessment[:pipeline] || {} %>
+<% consistency = assessment.dig(:dimensions, "consistency", :metrics) || {} %>
+<% signals = health_traffic_items(assessment) %>
+<% selected = inventory.fetch(:selected) %>
+<section id="health-pipeline" class="health-pipeline" aria-label="Type-specific Condenser health funnels">
+  <h2>Saved-resource lifecycle by type</h2>
+  <nav class="health-type-tabs" aria-label="Resource type">
+    <% inventory.fetch(:tabs).each do |type| %>
+      <% if type[:key] == selected %>
+        <span class="health-type-tab is-active" aria-current="page" data-resource-type="<%= type[:key] %>"><%= type[:label] %> <span><%= type[:count] %></span></span>
+      <% else %>
+        <%= link_to website_health_path(website, type: type[:key]), class: "health-type-tab", data: { resource_type: type[:key] } do %>
+          <%= type[:label] %> <span><%= type[:count] %></span>
+        <% end %>
+      <% end %>
+    <% end %>
+  </nav>
+
+  <%# A confirmed incident should remain visible even when the older
+      five-dimensional assessment is collapsed below the funnel. %>
+  <% critical = assessment[:findings].find { |item| %w[stop danger].include?(item[:sign]) } %>
+  <% if critical %>
+    <div class="health-hazard health-hazard--<%= critical[:sign] %>" data-funnel-critical-issue role="status">
+      <strong><%= health_state_label(critical[:sign]) %> · <%= critical[:dimension].capitalize %></strong>
+      <span><%= critical[:reason] %></span>
+      <% if (link = critical[:links]&.first) %>
+        <%= link_to link[:label], link[:path] %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if (blocked = assessment.dig(:acquisition_observation, :blocked_fetches)) && blocked[:open_incidents].positive? %>
+    <p class="health-pipeline-note" data-health-blocked-fetches><strong><%= blocked[:open_incidents] %> unresolved monitored fetch-block incidents</strong> ·
+      <%= blocked[:distinct_recorded_urls] %> distinct recorded URLs. Last observed <%= blocked[:last_seen_at].to_s.slice(0, 10) %>.
+      Current serving availability is not established. <%= link_to "Inspect monitoring", monitoring_path(seedurl: website.seedurl) %>.</p>
+  <% end %>
+  <% if selected == "event" %>
+    <% observation = assessment[:transition_observation] %>
+    <% if observation && observation[:state] == "observed" && observation[:selected_webpages].positive? &&
+        [observation[:condenser_results_available], observation[:wringer_results_available]].any? { |count| count < observation[:selected_webpages] } %>
+      <p class="health-pipeline-note" data-health-transition-observation><strong>Recorded transition retrieval problems:</strong>
+        Condenser <%= observation[:condenser_results_available] %>/<%= observation[:selected_webpages] %>, Wringer <%= observation[:wringer_results_available] %>/<%= observation[:selected_webpages] %> fresh results in run #<%= observation[:completed_run_id] %>.
+        <%= observation[:completed_at].to_s.slice(0, 10) %>.
+        <% unless observation[:run_scope_comparable] %>Run scope/configuration has changed.<% end %>
+        <% if observation[:latest_run_id] != observation[:completed_run_id] %>A newer check exists.<% end %>
+        Historical diagnostic evidence; current serving health is not established.
+        <%= link_to "Inspect comparison", distillator_shadow_report_site_path(website, run_id: observation[:completed_run_id]) %>.
+      </p>
+    <% end %>
+    <% linked = consistency[:bilingual_current_identities_paired].to_i %>
+    <% date_evidenced = consistency[:bilingual_identities_compared].to_i %>
+    <% checks = [["▣", "Existence", signals[0]], ["◷", "Freshness", signals[2]], ["◇", "Required data", signals[1]]] %>
+    <% if linked.positive? %><% checks << ["⇄", "EN/FR Date consistency", { state: "neutral", detail: "#{date_evidenced}/#{linked} linked Event identities with independently saved Dates; Date agreement not certified" }] %><% end %>
+    <div class="health-pipeline-checks" aria-label="Independent existence freshness and correctness checks">
+      <% checks.each do |symbol, label, signal| %>
+        <% measure_key = {"Existence" => "discovery.configured_urls_acquired", "Required data" => "events.saved_requirements", "Freshness" => "extraction.outside_age_target"}[label] %>
+        <% measure = measure_key && assessment.dig(:measurements, measure_key) %>
+        <div class="health-pipeline-check health-traffic--<%= signal[:state] %>">
+          <strong><span aria-hidden="true"><%= symbol %></span> <%= label %></strong>
+          <% if label == "EN/FR Date consistency" %>
+            <span><%= health_metric_hint("Unverified (#{date_evidenced}/#{linked} compared)", signal[:detail]) %></span>
+          <% elsif label == "Existence" && !measure&.dig(:numerator).nil? && !measure&.dig(:denominator).nil? %>
+            <span><%= health_metric_hint("#{measure[:numerator]}/#{measure[:denominator]} URLs acquired", health_metric_explanation("coverage")) %></span>
+          <% elsif label == "Required data" && signal[:metric] %>
+            <span><%= health_metric_hint("#{signal[:metric]} current Events ready", signal[:detail]) %></span>
+          <% elsif label == "Required data" && measure&.dig(:state) == "not_applicable" %>
+            <span><%= health_metric_hint("No assessed current Events", signal[:detail]) %></span>
+          <% elsif label == "Freshness" %>
+            <% if measure&.dig(:applicable) == false %><span><%= health_metric_hint("No extraction-age target", signal[:detail]) %></span>
+            <% elsif measure&.dig(:state) == "not_applicable" %><span><%= health_metric_hint("No eligible Statements", signal[:detail]) %></span>
+            <% elsif !signal[:metric] %><span><%= health_metric_hint("Extraction age unverified", signal[:detail]) %></span><% end %>
+          <% else %>
+            <span><%= health_metric_hint(health_state_label(signal[:state] == "good" ? "observed" : signal[:state] == "neutral" ? "unverified" : signal[:state]), signal[:detail]) %></span>
+          <% end %>
+          <% if measure&.dig(:state) == "partial" %><small>Partial scope</small><% end %>
+          <% if measure&.dig(:currency) == "stale" %><small>Capture is stale</small><% end %>
+          <% if label == "Freshness" %>
+            <% freshness_metrics = assessment.dig(:dimensions, "freshness", :metrics) || {} %>
+            <% selected_statements = freshness_metrics[:selected_statements].to_i %>
+            <% population_label = freshness_metrics[:statement_population_version] == 2 ? "selected non-manual Statements" : "selected Statements" %>
+            <% stale_statements = freshness_metrics[:extraction_age_exceeded_or_missing] %>
+            <% source_changes = freshness_metrics[:source_changed_since_extraction].to_i %>
+            <% if selected_statements.positive? && !stale_statements.nil? %>
+              <span><%= health_metric_hint("#{stale_statements}/#{selected_statements}", signal[:detail]) %> <%= population_label %> exceed the extraction-age limit or have no refresh timestamp.</span>
+            <% end %>
+            <% if source_changes.positive? %>
+              <small><%= link_to source_changes, website_health_path(website, population: "source_update") %> <%= population_label %> predate their Source updates.</small>
+            <% end %>
+            <% if freshness_metrics[:manual_selected_statements].to_i.positive? || freshness_metrics[:other_excluded_selected_statements].to_i.positive? || assessment.dig(:dimensions, "coverage", :metrics, :inventory_observed_at).present? || freshness_metrics[:freshness_target_seconds].to_f.positive? %>
+            <details class="health-evidence-details"><summary>Scope and currency</summary>
+            <% if freshness_metrics[:manual_selected_statements].to_i.positive? %>
+              <small><%= freshness_metrics[:manual_selected_statements] %> protected manual Statements excluded from extraction age<% if freshness_metrics[:manual_predates_source_update].to_i.positive? %>; <%= freshness_metrics[:manual_predates_source_update] %> predate Source updates (no automatic refresh required)<% end %>.</small>
+            <% end %>
+            <% if freshness_metrics[:other_excluded_selected_statements].to_i.positive? %><small><%= freshness_metrics[:other_excluded_selected_statements] %> other selected Statements outside the acquisition scope.</small><% end %>
+            <% observed_at = assessment.dig(:dimensions, "coverage", :metrics, :inventory_observed_at) %>
+            <% threshold = freshness_metrics[:freshness_target_seconds] %>
+            <% if observed_at.present? %><small>Configured inventory observed <time datetime="<%= observed_at %>"><%= observed_at.to_s.slice(0, 10) %></time><% if (age = health_observation_age_days(observed_at)) %> · <%= age %> days ago<% end %>.</small><% end %>
+            <% if threshold.to_f.positive? %><small>Selected Statement age threshold: <%= (threshold.to_f / 86_400.0).round(1) %> days.</small><% end %>
+            </details>
+            <% end %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+    <% if assessment[:date_evidence_findings] %>
+      <%= render "health/date_evidence_findings", report: assessment[:date_evidence_findings], website: website, webpage: nil %>
+    <% end %>
+    <details class="health-evidence-details"><summary>How the lifecycle counts are defined</summary>
+      <p>Saved public Event webpages are grouped into RDF identities and classified by saved Date and discovery evidence.
+      Archive-date horizon and extraction recency are independent observations: neither removes an Event from identity reconciliation.
+      Counts change units at the identity grouping step; ResourceList URLs are a separate input.</p>
+    </details>
+    <% if !pipeline[:verified] %>
+      <div class="health-funnel-unverified health-traffic--neutral" data-funnel-unverified>
+        <strong>Complete Event funnel unverified</strong>
+        <p><%= pipeline[:reason] %></p>
+      </div>
+    <% else %>
+      <% stages = [
+        { key: "saved", count: pipeline[:total_saved_event_pages], label: "Saved Event webpages",
+          hint: "Complete saved public Event webpage cohort, including archive-date-expired records and pages with no selected extraction timestamp.",
+          side: { count: nil } },
+        { key: "identity", count: pipeline[:identity_groups], label: "RDF Event identity groups",
+          hint: "All saved public Event webpages grouped by RDF identity. EN/FR representations can map to the same Event. No archive-date filter is applied.",
+          side: { count: nil } },
+        { key: "current", count: pipeline[:current_resolved_events], label: "Current Events (identity resolved)",
+          hint: "Current identity classification from saved Dates and verified ResourceList evidence. An expired archive date is not proof that an Event is historical.",
+          side: { count: nil } },
+        { key: "ready", count: pipeline[:current_requirements_met], label: "Meet saved publication requirements",
+          hint: "Current resolved Event identities with usable selected Title, Dates and Location or VirtualLocation; not independent publisher or Artsdata certification.",
+          side: { count: pipeline[:current_requirements_missing], label: "Current Events needing required fields", kind: "caution" } }
+      ] %>
+      <ol class="health-funnel" id="health-funnel">
+        <% stages.each do |stage| %>
+          <% ratio = pipeline[:total_saved_event_pages].to_i.positive? ? (stage[:count].to_i * 100.0 / pipeline[:total_saved_event_pages]).round(1) : 100 %>
+          <li class="health-funnel-row" data-funnel-step="<%= stage[:key] %>">
+            <div class="health-funnel-track">
+              <div class="health-funnel-node" style="--health-funnel-share:<%= ratio %>%" title="<%= stage[:hint] %>">
+                <span class="health-funnel-value"><%= stage[:count] %></span>
+                <strong><%= stage[:label] %></strong>
+                <% if stage[:key] == "identity" %>
+                  <small><%= pipeline[:total_saved_event_pages] %> webpages grouped into <%= pipeline[:identity_groups] %> RDF identities</small>
+                <% end %>
+              </div>
+            </div>
+            <div class="health-funnel-branches">
+              <% if stage[:side][:count].to_i.positive? %>
+                <div class="health-funnel-offshoot health-funnel-offshoot--<%= stage[:side][:kind] %>">
+                  <strong><%= link_to stage[:side][:count], website_health_path(website, population: "current_requirements") %></strong><span><%= stage[:side][:label] %></span>
+                </div>
+              <% end %>
+              <% if stage[:key] == "saved" %>
+                <div class="health-funnel-note" data-event-archive-horizon>
+                  Archive-date horizon: <strong><%= pipeline[:active_event_pages] %></strong> in horizon,
+                  <strong><%= pipeline[:archived_event_pages] %></strong> outside.
+                  All continue to identity classification; archive date does not independently prove a past Event.
+                </div>
+                <div class="health-funnel-note" data-event-extraction-observed>
+                  Selected extraction recorded: <strong><%= pipeline[:with_selected_extraction] %>/<%= pipeline[:total_saved_event_pages] %></strong> Event webpages;
+                  <% if pipeline[:without_selected_extraction].positive? %><%= pipeline[:without_selected_extraction] %> have no selected refresh timestamp.<% end %>
+                </div>
+              <% elsif stage[:key] == "identity" %>
+                <% if pipeline[:pending_identity_groups].to_i.positive? %>
+                  <div class="health-funnel-offshoot health-funnel-offshoot--caution">
+                    <strong><%= pipeline[:pending_identity_groups] %></strong><span>Pending identity groups (<%= pipeline[:pending_identity_pages] %> webpages)</span>
+                  </div>
+                <% end %>
+                <% if pipeline[:bilingual_paired].to_i.positive? %><small class="health-funnel-note"><%= pipeline[:bilingual_paired] %> current EN/FR identities linked.</small><% end %>
+              <% elsif stage[:key] == "current" %>
+                <% [
+                  { count: pipeline[:historical_identity_groups], label: "Independently confirmed historical identities", kind: "history" },
+                  { count: pipeline[:unresolved_only_identity_groups], label: "Time / lifecycle unresolved (not automatically historical)", kind: "neutral" }
+                ].each do |branch| %>
+                  <% if branch[:count].to_i.positive? %>
+                    <div class="health-funnel-offshoot health-funnel-offshoot--<%= branch[:kind] %>">
+                      <strong><%= branch[:count] %></strong><span><%= branch[:label] %></span>
+                    </div>
+                  <% end %>
+                <% end %>
+                <% if pipeline[:current_with_archived_pages].to_i.positive? %>
+                  <small class="health-funnel-note" data-event-archive-disagreement><%= link_to "#{pipeline[:current_with_archived_pages]} current Event identities", website_health_path(website, population: "current_outside_horizon") %> have at least one webpage outside the archive-date horizon
+                    (<%= link_to pipeline[:current_only_archived_pages], website_health_path(website, population: "current_exclusively_outside_horizon") %> represented exclusively by such webpages). Review archive dates separately; do not silently discard these Events.</small>
+                <% end %>
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ol>
+      <p class="health-pipeline-note" data-event-page-publishability>
+        Page-level publishability: <strong><%= pipeline[:page_level_publishable] %>/<%= pipeline[:active_event_pages] %> active Event webpages</strong>.
+        <%= health_metric_hint("Different population", "Page-level publishability uses saved webpages within the archive horizon; identity-level readiness combines language representations and includes current Events outside that horizon.") %>.
+      </p>
+      <% if pipeline[:total_time_uncertain].to_i.positive? %>
+        <p class="health-pipeline-note" data-event-time-uncertainty><%= pipeline[:total_time_uncertain] %> Event identities have unresolved time evidence across the complete saved cohort;
+          <% if pipeline[:current_time_uncertain].positive? %><%= pipeline[:current_time_uncertain] %> also qualify as current.<% end %> Unresolved does not mean incorrect or permanently historical.</p>
+      <% end %>
+      <% if pipeline[:source_verified] %>
+        <p class="health-funnel-context" data-event-source-handoff>
+          <strong>Discovery input (separate unit):</strong> <%= link_to pipeline[:source_acquired_urls], website_health_path(website, population: "discovery_acquired") %>/<%= link_to pipeline[:source_expected_urls], website_health_path(website, population: "discovery_expected") %>
+          eligible ResourceList Event URLs acquired in the latest verified configured capture.
+          <%= link_to "See ResourceList funnel", website_health_path(website, type: "resource_list") %>.
+        </p>
+      <% end %>
+    <% end %>
+  <% elsif selected == "resource_list" %>
+    <p class="health-pipeline-note">ResourceLists discover candidate Event URLs. A single ResourceList can emit many URLs; that output is a handoff to the Event pipeline, not an increase in the number of ResourceList records.</p>
+    <ol class="health-funnel" id="health-funnel">
+      <li class="health-funnel-row" data-funnel-step="saved">
+        <div class="health-funnel-track"><div class="health-funnel-node"><span class="health-funnel-value"><%= inventory[:total] %></span><strong>Configured ResourceList webpages</strong></div></div>
+      </li>
+      <li class="health-funnel-row" data-funnel-step="extracted">
+        <div class="health-funnel-track"><div class="health-funnel-node"><span class="health-funnel-value"><%= inventory[:with_selected_extraction] %></span><strong>With selected Statement refresh</strong></div></div>
+        <div class="health-funnel-branches">
+          <% if inventory[:without_selected_extraction].positive? %><div class="health-funnel-offshoot health-funnel-offshoot--neutral"><strong><%= inventory[:without_selected_extraction] %></strong><span>No selected refresh recorded</span></div><% end %>
+        </div>
+      </li>
+    </ol>
+    <div class="health-funnel-handoff" data-funnel-handoff>
+      <strong>Event URL discovery → Event pipeline</strong>
+      <% if pipeline[:source_verified] %>
+        <p><%= link_to pipeline[:source_acquired_urls], website_health_path(website, population: "discovery_acquired") %>/<%= link_to pipeline[:source_expected_urls], website_health_path(website, population: "discovery_expected") %> eligible Event URLs acquired from the latest verified configured capture.
+          These count URLs, not ResourceList webpages or Event identities.</p>
+      <% else %>
+        <p>Verified Event URL output is unavailable for the current configuration; saved ResourceLists alone do not establish complete discovery.</p>
+      <% end %>
+      <%= link_to "Open Event funnel", website_health_path(website, type: "event") %>
+    </div>
+  <% else %>
+    <p class="health-pipeline-note">
+      This tab reports Condenser's saved records for this type, not the complete lifecycle of resources managed outside Condenser.
+      <% if %w[person place].include?(selected) %>Person and Place creation belongs to Console. No Console creation counts are inferred here.<% end %>
+      The Websites listing places Organizations in the Other category; this view separates them.
+    </p>
+    <div class="health-type-inventory" data-resource-inventory="<%= selected %>">
+      <div><span class="health-funnel-value"><%= inventory[:total] %></span><strong>Saved resource webpages</strong></div>
+      <div><span class="health-funnel-value"><%= inventory[:public_urls] %></span><strong>HTTP(S) URLs</strong></div>
+      <div><span class="health-funnel-value"><%= inventory[:internal_uris] %></span><strong>Internal URIs</strong></div>
+      <div><span class="health-funnel-value"><%= inventory[:distinct_rdf_keys] %></span><strong>Distinct saved RDF URI keys</strong></div>
+    </div>
+    <p class="health-pipeline-note"><%= inventory[:with_selected_extraction] %>/<%= inventory[:total] %> saved records have a selected Statement refresh timestamp. Absence does not imply a Console failure; downstream publication and entity creation are unverified in this view.</p>
+  <% end %>
+
+  <% if %w[event resource_list].include?(selected) && (provenance = assessment.dig(:acquisition_observation, selected == "event" ? :events : :resource_lists)) %>
+    <p class="health-pipeline-note" data-health-fetch-provenance>
+      <strong>Retained source evidence:</strong> <%= provenance[:saved_reported_source_timestamp_statements] %>/<%= provenance[:selected_statements] %> selected non-manual Statements have a saved primary document with a reported document timestamp (may be local cache acceptance).
+      <% if provenance[:wringer_reported_origin_success_statements].to_i.positive? %><%= provenance[:wringer_reported_origin_success_statements] %> also have an explicit successful upstream timestamp reported by Wringer.<% end %>
+      <% if provenance[:latest_failed_extraction_statements].positive? %><%= link_to provenance[:latest_failed_extraction_statements], website_health_path(website, population: "failed_attempts", population_type: selected) %> have a recorded failed latest extraction attempt; <%= provenance[:latest_failed_with_saved_primary_statements] %> retain saved primary evidence.<% end %>
+      <% unless provenance[:complete_scope] %>Partial webpage scope.<% end %> Not a current origin availability check.
+    </p>
+    <% if provenance[:latest_failed_extraction_statements].positive? && (breakdown = provenance[:failed_attempt_breakdown]) %>
+      <%= render "health/attempt_breakdown", breakdown: breakdown, event_scope: selected == "event", website: website, population_type: selected %>
+    <% end %>
+  <% end %>
+  <% if selected == "event" && assessment[:statement_findings] %>
+    <%= render "health/statement_findings", findings: assessment[:statement_findings], website: website, webpage: nil %>
+  <% end %>
+  <p class="health-pipeline-note">Artsdata import is assessed separately. <%= link_to "Open Artsdata validation", website_health_path(website, tab: "artsdata") %>.</p>
+</section>

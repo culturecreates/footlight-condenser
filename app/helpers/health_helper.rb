@@ -1,4 +1,13 @@
 module HealthHelper
+  def health_sort_header(label, type: "text", descending: nil, initial: false)
+    descending = type.in?(%w[number date]) if descending.nil?
+    direction = descending ? "desc" : "asc"
+    tag.th(scope: "col", aria: { sort: initial ? (descending ? "descending" : "ascending") : "none" }) do
+      tag.button(label, type: "button", class: "health-sort-header",
+        data: { health_sort_type: type, health_sort_default: direction })
+    end
+  end
+
   def health_state_label(state)
     { "stop" => "Stop", "danger" => "Danger", "caution" => "Caution", "unverified" => "Unverified",
       "observed" => "Observed", "not_applicable" => "Not applicable" }.fetch(state.to_s, "Unverified")
@@ -23,14 +32,18 @@ module HealthHelper
     }.fetch(state.to_s, "Status applies only to this evidence dimension, not to the entire Website.")
   end
 
-  def health_metric_explanation(dimension)
+  def health_metric_explanation(dimension, population_version: 2)
     case dimension.to_s
     when "coverage"
       "Numerator: distinct eligible configured source URLs with saved Event webpages. Denominator: eligible URLs in the verified complete ResourceList capture, excluding independently confirmed past URLs. Not a census of all live publisher Events."
     when "correctness"
-      "Numerator: current identity-resolved Event RDF identities with usable saved Title, Dates and Location or VirtualLocation. Denominator: assessed current resolved Event identities. Archived, temporally unresolved-only and pending-identity pages are not counted as current resolved Events."
+      "Numerator: current identity-resolved Event RDF identities with usable saved Title, Dates and Location or VirtualLocation. Denominator: assessed current resolved Event identities. Confirmed historical, temporally unresolved-only and pending identities are excluded; an expired archive date alone does not exclude a current Event."
     when "freshness"
-      "Numerator: selected saved Statements whose extraction age is missing or exceeds the configured threshold. Denominator: selected Statements inspected for this saved evidence scope. Historical records may contribute; this is not a count of Events."
+      if population_version == 2
+        "Numerator: selected non-manual Statements from Website-owned Sources whose extraction age is missing or exceeds the threshold. Denominator: that same inspected population, regardless of Source default selection. Protected manual values are excluded. Historical records may contribute; this is not a count of Events."
+      else
+        "Historical definition: all individually selected Statements in the inspected scope, including manual values. Not comparable to the newer non-manual population."
+      end
     when "consistency"
       "Counts relate to saved Event RDF identities and their language representations, not independent proof of matching publisher Dates."
     else
@@ -47,14 +60,15 @@ module HealthHelper
   end
 
   def health_dimension_finding(name, dimension)
-    health_hint_first_fraction(dimension[:finding], health_metric_explanation(name))
+    health_hint_first_fraction(dimension[:finding], health_metric_explanation(name,
+      population_version: dimension.dig(:metrics, :statement_population_version) || 1))
   end
 
   def health_operational_issue_text(issue)
     message = issue[:summary].to_s
     case issue[:code]
     when "individual_event_requirements"
-      health_hint_first_fraction(message, "Numerator: current resolved Event identities missing at least one usable required publication field. Denominator: all assessed current resolved Event identities. Archived and pending identities are excluded; different missing fields can overlap.")
+      health_hint_first_fraction(message, "Numerator: current resolved Event identities missing at least one usable required publication field. Denominator: all assessed current resolved Event identities. Confirmed historical and pending identities are excluded; an expired archive date alone does not exclude a current Event. Different missing fields can overlap.")
     when "selected_extraction_problems"
       match = message.match(/\A\d+/)
       return message unless match
@@ -66,36 +80,25 @@ module HealthHelper
     end
   end
 
-  # Traffic lights describe saved observations, not live publisher certification.
-  # Missing independent evidence never becomes a red failure.
+  # Older saved reports may not contain the additive summary field.
   def health_traffic_state(assessment)
-    operational = Array(assessment[:operational_issues])
-    signs = Array(assessment[:findings]).map { |finding| finding[:sign] }
-    # All confirmed red risks outrank any orange review request, regardless
-    # of whether they originate in operational triage or semantic integrity.
-    return "danger" if operational.any? { |issue| issue[:state] == "danger" } ||
-      signs.any? { |sign| %w[stop danger].include?(sign) }
-    return "caution" if operational.any? { |issue| issue[:state] == "caution" } || signs.include?("caution")
-    return "caution" if health_traffic_items(assessment).any? { |item| item[:title] == "Freshness / extraction" && item[:state] == "caution" }
-    correctness = assessment.dig(:dimensions, "correctness")
-    return "neutral" unless correctness && correctness[:state] == "observed"
-    "good"
+    assessment.dig(:summary, :state) || Health::AssessmentSummary.call(assessment).fetch(:state)
   end
 
   # Three independent risks: having the expected source records does not prove
   # their values are valid, and valid saved values do not prove they are fresh.
   def health_traffic_items(assessment)
+    states = assessment[:traffic_signals] || Health::TrafficSignals.call(assessment)
     coverage = assessment.dig(:dimensions, "coverage") || {}
     coverage_metrics = coverage[:metrics] || {}
     expected = coverage_metrics[:expected_source_urls]
-    missing = coverage_metrics[:missing_source_urls].to_i
     existence = if assessment.dig(:confidence, :independent_inventory) && !expected.nil?
-      { state: missing.positive? ? health_traffic_severity(assessment, "coverage") : "good",
+      { state: states.fetch(:existence),
         title: "Existence / acquisition",
         detail: "#{coverage_metrics[:acquired_source_urls]}/#{expected} expected source URLs acquired in the verified configured capture",
         metric: "#{coverage_metrics[:acquired_source_urls]}/#{expected}", metric_explanation: health_metric_explanation("coverage") }
     else
-      { state: "neutral", title: "Existence / acquisition",
+      { state: states.fetch(:existence), title: "Existence / acquisition",
         detail: "Expected source inventory not independently verified; missing Events have not been established" }
     end
 
@@ -104,43 +107,64 @@ module HealthHelper
     total = validity_metrics[:assessed_current_resolved_events].to_i
     valid = validity_metrics[:publishable_requirements_met].to_i
     validity = if total.positive?
-      { state: correctness[:state] == "observed" && valid == total ? "good" : valid < total ? health_traffic_severity(assessment, "correctness") : "neutral",
+      { state: states.fetch(:validity),
         title: "Validity / required data",
         detail: "#{valid}/#{total} current Events satisfy saved publication requirements; live semantic correctness not checked",
         metric: "#{valid}/#{total}", metric_explanation: health_metric_explanation("correctness") }
     else
-      { state: "neutral", title: "Validity / required data", detail: "No current resolved Events available for a saved-data assessment" }
+      { state: states.fetch(:validity), title: "Validity / required data", detail: "No current resolved Events available for a saved-data assessment" }
     end
 
     freshness_metrics = assessment.dig(:dimensions, "freshness", :metrics) || {}
     selected = freshness_metrics[:selected_statements].to_i
     outdated = freshness_metrics[:extraction_age_exceeded_or_missing]
     changed = freshness_metrics[:source_changed_since_extraction].to_i
+    population_version = freshness_metrics[:statement_population_version] || 1
+    population_label = population_version == 2 ? "selected non-manual Statements" : "selected Statements"
     freshness = if selected.positive? && !outdated.nil?
-      { state: outdated.positive? || changed.positive? ? "caution" : "good",
+      changed_note = changed.positive? ? "; #{changed} #{population_label} predate their Source update" : ""
+      { state: states.fetch(:freshness),
         title: "Freshness / extraction",
-        detail: "#{outdated}/#{selected} selected Statements outside the configured age threshold; source inventory currency is separate",
-        metric: "#{outdated}/#{selected}", metric_explanation: health_metric_explanation("freshness") }
+        detail: "#{outdated}/#{selected} #{population_label} outside the configured age threshold#{changed_note}; source inventory currency is separate",
+        metric: "#{outdated}/#{selected}", metric_explanation: health_metric_explanation("freshness", population_version: population_version) }
+    elsif changed.positive?
+      { state: states.fetch(:freshness), title: "Freshness / extraction", detail: "#{changed} #{population_label} predate Source updates; no applicable extraction-age target" }
     else
-      { state: "neutral", title: "Freshness / extraction",
+      { state: states.fetch(:freshness), title: "Freshness / extraction",
         detail: "No applicable extraction-age measurement; source inventory currency is a separate check" }
     end
 
+    if population_version == 2 && freshness_metrics[:manual_selected_statements].to_i.positive?
+      freshness[:detail] += "; #{freshness_metrics[:manual_selected_statements]} protected manual Statements excluded"
+      if freshness_metrics[:manual_predates_source_update].to_i.positive?
+        freshness[:detail] += " (#{freshness_metrics[:manual_predates_source_update]} predate Source updates; no automatic refresh required)"
+      end
+    end
+    if population_version == 2 && freshness_metrics[:other_excluded_selected_statements].to_i.positive?
+      freshness[:detail] += "; #{freshness_metrics[:other_excluded_selected_statements]} other selected Statements outside the acquisition scope"
+    end
     missing_list = Array(assessment[:operational_issues]).find { |issue| issue[:code].in?(%w[missing_resource_list_language no_resource_list]) }
     if missing_list
-      existence[:state] = "caution"
       existence[:detail] = missing_list[:summary]
       existence.delete(:metric)
       existence.delete(:metric_explanation)
     end
+    [[existence, "discovery.configured_urls_acquired"], [validity, "events.saved_requirements"], [freshness, "extraction.outside_age_target"]].each do |item, key|
+      measurement = assessment.dig(:measurements, key)
+      item[:detail] += "; partial evidence scope" if measurement&.fetch(:state) == "partial"
+      item[:detail] += "; capture is stale" if measurement&.fetch(:currency) == "stale"
+    end
     [existence, validity, freshness]
   end
 
-  def health_traffic_severity(assessment, dimension)
-    signs = Array(assessment[:findings]).select { |finding| finding[:dimension] == dimension }.map { |finding| finding[:sign] }
-    return "danger" if signs.any? { |sign| %w[stop danger].include?(sign) }
-    return "caution" if signs.include?("caution")
-    "neutral"
+  # Display observation age without turning malformed historical evidence
+  # into a view exception or incorrectly describing it as recent.
+  def health_observation_age_days(timestamp)
+    return if timestamp.blank?
+    observed = timestamp.is_a?(Time) ? timestamp : Time.iso8601(timestamp.to_s)
+    [(Time.current - observed) / 86_400.0, 0].max.round(1)
+  rescue ArgumentError, TypeError
+    nil
   end
 
   def health_path_for(website, webpage = nil, **options)

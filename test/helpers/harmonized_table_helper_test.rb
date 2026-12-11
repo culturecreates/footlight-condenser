@@ -13,6 +13,16 @@ class HarmonizedTableHelperTest < ActionView::TestCase
     assert_includes html, "direction=asc"
   end
 
+  test "new numeric and date columns start highest first; priority and names start ascending" do
+    @request.path_parameters = { controller: "distillator/cache", action: "index" }
+    %w[http_response_code html_bytes updated_at successful_refresh occurrences].each do |column|
+      assert_includes harmonized_sortable_header(column, filters: {}), "direction=desc"
+    end
+    %w[name normalized_url priority].each do |column|
+      assert_includes harmonized_sortable_header(column, filters: {}), "direction=asc"
+    end
+  end
+
   test "toggles asc and desc" do
     @request.path_parameters = { controller: "distillator/cache", action: "index" }
 

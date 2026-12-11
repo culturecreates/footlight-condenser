@@ -35,6 +35,15 @@ module Distillator
       response
     end
 
+    # Explicit diagnostic GET: no cache store, legacy fallback or shadow fetch.
+    # Keep URL guards, native transport and website-scoped pacing together.
+    def self.diagnostic_get(url:, website:)
+      raise ArgumentError, "Diagnostic GET unavailable in replay mode" if ENV["REPLAY_FETCH"].present?
+      Distillator::Pacing::Context.with_website(website) do
+        guarded_internal_fetch(url: url, render_js: false, scrape_options: { json_post: false })
+      end
+    end
+
     def self.fetch_result(**arguments)
       options = arguments[:scrape_options] || {}
       website = arguments[:website] || arguments[:website_id] || options[:website] || options[:website_id] ||

@@ -8,12 +8,7 @@ module HarmonizedTableHelper
     active = active_sort.to_s == column.to_s
     display_label += active_direction.to_s == "asc" ? " ↑" : " ↓" if active
 
-    next_direction =
-      if active && active_direction.to_s == "asc"
-        "desc"
-      else
-        "asc"
-      end
+    next_direction = TableSortOrder.next_direction(column, current_sort: active_sort, current_direction: active_direction)
 
     route_params =
       if respond_to?(:request) && request.present?

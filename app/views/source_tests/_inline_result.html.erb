@@ -1,0 +1,5 @@
+<div data-source-test-response
+     data-cached-token="<%= @cached_snapshot_token %>" data-fresh-token="<%= @fresh_snapshot_token %>">
+  <% if @test_error %><p role="alert" class="trace-error-message"><%= @test_error %></p><% end %>
+  <%= render "source_tests/receipt" %>
+</div>

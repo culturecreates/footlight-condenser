@@ -1,0 +1,48 @@
+<section id="health-artsdata-accounting">
+  <h2>Recorded delivery and validation history</h2>
+  <p><%= accounting[:from].iso8601 %> – <%= accounting[:through].iso8601 %> · <%= accounting[:messages] %> Messages across <%= accounting[:rows].size %> configured non-QA artifacts. Deleted or unmapped artifacts are outside this scope. No live graph or dataset lineage verification.</p>
+  <% totals = accounting[:outcomes]; counts = accounting[:counts] %>
+  <% if local_assigns[:single_website] && accounting[:rows].empty? %><p>Delivery accounting is not applicable to a QA copy or a Website without an artifact.</p><% end %>
+  <div class="health-traffic-items">
+    <div class="health-traffic-item"><strong>Import callbacks accepted</strong><span><%= totals["import_callback:passed"] %>/<%= counts["import_callback"] %></span></div>
+    <div class="health-traffic-item"><strong>SHACL callbacks passed</strong><span><%= totals["shacl_callback:passed"] %>/<%= counts["shacl_callback"] %></span></div>
+    <% if totals["import_callback:not_confirmed"].positive? || totals["post_import_callback:failed"].positive? %>
+      <div class="health-traffic-item health-traffic--caution"><strong>Delivery exceptions in period</strong><span><%= totals["import_callback:not_confirmed"] %> import callbacks not confirmed; <%= totals["post_import_callback:failed"] %> reported post-import failures</span></div>
+    <% end %>
+    <div class="health-traffic-item"><strong>Distinct referenced nodes</strong><span><%= accounting[:distinct_referenced_nodes_site_local_sum] %> (site-local sum, not current Event exposure)</span></div>
+  </div>
+  <% observed, empty = accounting[:rows].partition { |row| row[:messages].positive? } %>
+  <% if observed.any? %>
+    <%= render "health/artsdata_accounting_table", rows: observed, accounting: accounting, cohort: local_assigns[:cohort] %>
+  <% else %>
+    <p>No retained Messages in this reporting window.</p>
+  <% end %>
+  <% if empty.any? %>
+    <details id="health-artsdata-no-messages">
+      <summary><%= pluralize(empty.size, "artifact") %> without retained Messages in period</summary>
+      <p>Missing receipts do not establish failed delivery or a publication obligation.</p>
+      <%= render "health/artsdata_accounting_table", rows: empty, accounting: accounting, cohort: local_assigns[:cohort] %>
+    </details>
+  <% end %>
+  <p>Latest callbacks are independently selected by recorded time; not necessarily one delivery. Historical violations and URI findings do not prove present defects or verified recovery.</p>
+  <details>
+    <summary>Message category accounting (<%= accounting[:messages] %>)</summary>
+    <table class="cache-table cache-table-compact" data-health-sortable><thead><tr><%= health_sort_header "Category" %><%= health_sort_header "Outcome" %><%= health_sort_header "Messages", type: "number", descending: true %></tr></thead><tbody>
+      <% totals.sort_by { |key, n| [-n, key] }.each do |key, n| %>
+        <% stage, outcome = key.split(":", 2) %>
+        <tr><td><%= stage.humanize %></td><td><%= outcome.humanize %></td><td><%= n %></td></tr>
+      <% end %>
+    </tbody></table>
+    <p>Requests and identity-maintenance notifications do not establish completion or the number of entities changed. Unclassified Messages are retained in the count.</p>
+  </details>
+  <details>
+    <summary>Reported SHACL shapes across Websites</summary>
+    <% shapes = Hash.new { |h, k| h[k] = [] } %>
+    <% accounting[:rows].each { |row| row[:shapes].each { |shape, n| shapes[shape] << [row, n] } } %>
+    <% shapes.sort_by { |shape, items| [-items.size, shape] }.each do |shape, items| %>
+      <p><code><%= shape.split("/").last %></code> · <%= items.size %> artifacts · <%= items.sum(&:last) %> callbacks mentioning shape:
+        <%= safe_join(items.map { |row, n| link_to "#{row[:name]} (#{n})", messages_path(seedurl: row[:artifact]) }, ", ") %></p>
+    <% end %>
+    <p>Shapes and nodes are listed independently in callbacks; no shape-to-node pairing or shared root cause is inferred.</p>
+  </details>
+</section>

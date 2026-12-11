@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_07_210000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_10_031500) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -400,6 +400,18 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_210000) do
     t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'running'::character varying, 'waiting'::character varying, 'completed'::character varying, 'failed'::character varying, 'stale'::character varying, 'enqueue_failed'::character varying, 'batch_limit'::character varying, 'no_progress'::character varying]::text[])", name: "event_lifecycle_run_status"
   end
 
+  create_table "health_baselines", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.datetime "captured_at", null: false
+    t.datetime "completed_at", null: false
+    t.string "configuration_digest", null: false
+    t.integer "payload_version", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id"], name: "index_health_baselines_on_website_id", unique: true
+  end
+
   create_table "health_diagnostic_runs", force: :cascade do |t|
     t.bigint "website_id", null: false
     t.bigint "webpage_id"
@@ -415,6 +427,47 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_210000) do
     t.index "website_id, COALESCE(webpage_id, (0)::bigint)", name: "one_active_health_diagnostic_per_scope", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"
     t.index ["webpage_id"], name: "index_health_diagnostic_runs_on_webpage_id"
     t.index ["website_id"], name: "index_health_diagnostic_runs_on_website_id"
+  end
+
+  create_table "health_portfolio_report_items", force: :cascade do |t|
+    t.bigint "health_portfolio_report_id", null: false
+    t.bigint "website_id", null: false
+    t.string "website_name", null: false
+    t.string "seedurl", null: false
+    t.boolean "client", null: false
+    t.string "status", default: "queued", null: false
+    t.string "configuration_digest"
+    t.string "error_code"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.jsonb "summary", default: {}, null: false
+    t.jsonb "result", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["health_portfolio_report_id", "website_id"], name: "index_health_portfolio_items_on_report_and_website", unique: true
+  end
+
+  create_table "health_portfolio_reports", force: :cascade do |t|
+    t.string "cohort", null: false
+    t.string "status", default: "queued", null: false
+    t.string "dispatch_error"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cohort", "id"], name: "index_health_portfolio_reports_on_cohort_and_id"
+    t.index ["cohort"], name: "one_active_health_portfolio_per_cohort", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"
+  end
+
+  create_table "health_source_checkpoints", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.datetime "captured_at", null: false
+    t.integer "payload_version", null: false
+    t.string "configuration_digest", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "id"], name: "index_health_source_checkpoints_on_website_id_and_id"
   end
 
   create_table "jsonld_outputs", force: :cascade do |t|
@@ -730,9 +783,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_210000) do
     t.index "lower((seedurl)::text)", name: "index_websites_on_lower_seedurl_unique", unique: true
     t.string "fetch_pacing_mode", default: "off", null: false
     t.integer "fetch_pacing_min_delay_ms"
+    t.string "operational_status", default: "active", null: false
     t.index ["distillator_mode"], name: "index_websites_on_distillator_mode"
     t.index ["test_copy_of_website_id"], name: "index_websites_on_test_copy_of_website_id"
     t.index ["transition_check_requested_at"], name: "index_websites_on_transition_check_requested_at"
+    t.check_constraint "operational_status::text = ANY (ARRAY['active'::character varying, 'inactive'::character varying]::text[])", name: "website_operational_status_allowed"
     t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying::text, 'strict'::character varying::text])", name: "website_pairing_verification_mode_allowed"
   end
 
@@ -757,8 +812,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_210000) do
   add_foreign_key "event_lifecycle_decisions", "event_lifecycle_runs", on_delete: :cascade
   add_foreign_key "event_lifecycle_decisions", "webpages", on_delete: :nullify
   add_foreign_key "event_lifecycle_runs", "websites", on_delete: :cascade
+  add_foreign_key "health_baselines", "websites", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "webpages", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "websites", on_delete: :cascade
+  add_foreign_key "health_portfolio_report_items", "health_portfolio_reports", on_delete: :cascade
+  add_foreign_key "health_source_checkpoints", "websites", on_delete: :cascade
   add_foreign_key "pairing_review_decisions", "websites"
   add_foreign_key "pairing_verification_runs", "websites"
   add_foreign_key "preprocessing_runs", "preprocessing_policies"

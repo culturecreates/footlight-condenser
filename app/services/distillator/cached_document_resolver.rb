@@ -25,7 +25,7 @@ module Distillator
       end
     end
 
-    def self.call(website:, url:, wringer: WringerEvidenceClient.new)
+    def self.call(website:, url:, wringer: WringerEvidenceClient.new, local_only: false)
       keys = []
       [[:normalized, :call], [:legacy, :legacy]].each do |kind, method|
         value = WringerUrlKey.public_send(method, url)
@@ -49,6 +49,8 @@ module Distillator
         return from_distillator(row, key: key, stored_key: key.uri_key,
           namespace: qa ? "inherited_read_only" : "shared_read_only", original_url: url) if row
       end
+      # An explicit local-only inspection must not invoke cache-or-fetch remotely.
+      return if local_only
       return unless wringer.enabled?
 
       found = wringer.lookup(keys: keys, max_age_days: EventLifecycle::Policy.for(website).configuration.fetch("max_evidence_age_days"))

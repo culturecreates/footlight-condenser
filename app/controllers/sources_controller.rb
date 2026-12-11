@@ -5,6 +5,7 @@ class SourcesController < ApplicationController
 
   before_action :set_source, only: [:show, :edit, :update, :destroy]
   skip_before_action :verify_authenticity_token
+  before_action :set_draft_test_referrer_policy, only: [:edit, :update]
 
   # GET /sources
   # GET /sources.json
@@ -90,6 +91,7 @@ class SourcesController < ApplicationController
 
   # GET /sources/1/edit
   def edit
+    return unless load_comparison_pages
     set_form_options
   end
 
@@ -139,10 +141,20 @@ class SourcesController < ApplicationController
   def update
     respond_to do |format|
       if @source.update(source_params)
-        format.html { redirect_to @source, notice: 'Source was successfully updated.' }
+        format.html do
+          destination = @source
+          if params[:after_save] == "statements"
+            destination = helpers.source_validation_statements_path(@source) || @source
+          elsif params[:after_save] == "cached_test" && (Rails.env.test? || (Rails.env.development? && request.local?))
+            sample = SourceTests::CachedRun.sample_scope(@source).find_by(id: params[:webpage_id]) if params[:webpage_id].present?
+            destination = source_cached_test_path(@source, webpage_id: sample&.id)
+          end
+          redirect_to destination, notice: 'Source was successfully updated.'
+        end
         format.json { render :show, status: :ok, location: @source }
       else
         format.html do
+          load_comparison_pages(strict: false)
           set_form_options
           render :edit, status: :unprocessable_entity
         end
@@ -165,6 +177,45 @@ class SourcesController < ApplicationController
   end
 
   private
+
+  def load_comparison_pages(strict: true)
+    @comparison_pages = []
+    @representative_samples = {}
+    auto = params[:representative_samples] == "1"
+    return true unless auto || params.key?(:comparison_webpage_ids)
+    unless Rails.env.test? || (Rails.env.development? && request.local?)
+      head :not_found if strict
+      return !strict
+    end
+
+    original = strict ? @source : Source.find(@source.id)
+    if auto
+      samples = SourceTests::RepresentativeSamples.call(original)
+      @representative_samples = samples.index_by(&:webpage_id)
+      ids = samples.map { |sample| sample.webpage_id.to_s }
+      pages = SourceTests::RepresentativeSamples.current_scope(original).where(id: ids).index_by { |page| page.id.to_s }
+      @comparison_pages = ids.filter_map { |id| pages[id] }
+      return true
+    end
+    ids = params[:comparison_webpage_ids]
+    unless ids.is_a?(Array) && ids.size.between?(2, 5) && ids.all? { |id| id.is_a?(String) && id.match?(/\A[1-9][0-9]*\z/) } && ids.uniq.size == ids.size
+      render plain: "Choose two to five distinct webpages of the same Source.", status: :unprocessable_entity if strict
+      return !strict
+    end
+    pages = SourceTests::CachedRun.sample_scope(original).where(id: original.statements.select(:webpage_id)).where(id: ids).index_by { |page| page.id.to_s }
+    unless ids.all? { |id| pages.key?(id) }
+      render plain: "All comparison webpages must be compatible saved Statements of this Source.", status: :unprocessable_entity if strict
+      return !strict
+    end
+    @comparison_pages = ids.map { |id| pages.fetch(id) }
+    true
+  end
+
+  def set_draft_test_referrer_policy
+    if Rails.env.test? || (Rails.env.development? && request.local?)
+      response.set_header("Referrer-Policy", "same-origin")
+    end
+  end
 
   # Use callbacks to share common setup or constraints between actions.
   def set_source
