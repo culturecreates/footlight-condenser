@@ -13,7 +13,16 @@
     <% observation.dig('operational', 'findings').to_a.each do |finding| %>
       <p><strong>P<%= finding['priority'] %> · <%= finding['website_name'] %></strong> · <%= link_to finding['summary'], finding['path'] %></p>
     <% end %>
-    <p>Maintenance/enrichment: <%= observation.dig('maintenance', 'status').humanize %>. This is separate from operational incidents.</p>
+    <h2>Maintenance/enrichment</h2>
+    <p>This is separate from operational incidents.</p>
+    <% maintenance = observation.fetch('maintenance') %>
+    <% if maintenance['status'] == 'assessed' %>
+      <p><%= maintenance['incomplete_with_current_references'] %> incomplete Places affect <%= maintenance['affected_current_events'] %> distinct current Events.</p>
+      <p><%= maintenance['incomplete_without_known_current_references'] %> incomplete Places have no known current references: optional backlog, not automatic urgency.</p>
+      <p>Initial outstanding: <%= maintenance['initial_outstanding'] %> · New since previous capture: <%= maintenance['newly_discovered'] %> · Resolved: <%= maintenance['resolved_since_previous_capture'] %> · Unobserved: <%= maintenance['unobserved_outstanding'] %>.</p>
+      <p>New unnotified identities with current references: <%= maintenance['new_unnotified_current_identities'] %>. Notification eligibility: <%= maintenance['notification_reason'] || 'Not due' %>. Email delivery is separate from this saved report.</p>
+      <% unless maintenance['reference_scope_complete'] %><p>Current Event references have partial coverage; these are known lower bounds.</p><% end %>
+    <% else %><p>Maintenance assessment unavailable; no new obligation is inferred.</p><% end %>
   </details>
 <% end %>
 
