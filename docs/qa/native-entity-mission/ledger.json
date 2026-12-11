@@ -354,7 +354,30 @@
       "name": "Integrated system qualification",
       "status": "IN PROGRESS",
       "criteria": "brief-revision-2.md#G12",
-      "tests": [],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55450 --db footlight_condenser_integrated_revision2_test -- --seed 20261211",
+          "exit_status": 0,
+          "tests": 3831,
+          "assertions": 25028,
+          "failures": 0,
+          "errors": 0,
+          "skips": 1,
+          "seconds": 281.518492,
+          "line_coverage": 92.09,
+          "branch_coverage": 74.68,
+          "skip_source": "test/services/dsl_contract_test.rb:135; existing extraction-drift sentinel"
+        },
+        {
+          "command": "node --test test/javascript/*.mjs",
+          "exit_status": 0,
+          "tests": 67,
+          "passed": 67,
+          "failed": 0,
+          "skipped": 0,
+          "milliseconds": 245.31202
+        }
+      ],
       "limitations": [
         "No new PASS claim until pinned integrated acceptance completes."
       ]
@@ -372,9 +395,9 @@
   "latest_native_implementation": "bad1d6f8b342b76c3e5b799f9d991cf0b7631400",
   "latest_reports_implementation": "843f99993bdafc07745d471f32be1dc816c91696",
   "execution_checkpoint": {
-    "status": "INTEGRATION_CANDIDATE_CREATED_NOT_QUALIFIED",
+    "status": "FULL_INTEGRATED_REGRESSION_PASS_BROWSER_RDF_PENDING",
     "evidence": "reduced-dataset-results.json",
-    "final_integrated_acceptance": "INCONCLUSIVE",
+    "final_integrated_acceptance": "IN PROGRESS",
     "reason": "QA reduction and offline Health census verified. Prior ENOSPC broad runs remain inconclusive; final integrated regression pending.",
     "latest_reports_implementation": "e26a1472a81425c332ccffb4411006583bbd015c",
     "reports_display_local_result": "2 tests, 25 assertions passed; source change remains uncommitted on reports branch."
@@ -403,5 +426,6 @@
     ],
     "shared_place_quality": "Native and reports implementation/test blobs identical; retained one copy.",
     "full_integrated_acceptance": "IN PROGRESS"
-  }
+  },
+  "integrated_regression": "integrated-regression-revision-2.json"
 }
