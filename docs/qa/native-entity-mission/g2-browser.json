@@ -1,0 +1,34 @@
+{
+  "status": "PASS_BROWSER_SEARCH_BOUNDARIES",
+  "source": "30acf2c1 plus migration harness",
+  "initial": {
+    "locations": "Locations",
+    "enrichment": [
+      {
+        "name": "Performed by",
+        "open": false
+      },
+      {
+        "name": "Organized by",
+        "open": false
+      }
+    ],
+    "links": 99
+  },
+  "form": {
+    "editable": true,
+    "providers": [
+      "Footlight",
+      "Artsdata",
+      "Wikidata"
+    ],
+    "city": "Montr\u00e9al",
+    "province": "QC"
+  },
+  "result": {
+    "empty": true,
+    "failed": false
+  },
+  "class_switch": true,
+  "scope": "Actual Puma and migrated PdA copy; Footlight search only; remote providers not live-qualified."
+}

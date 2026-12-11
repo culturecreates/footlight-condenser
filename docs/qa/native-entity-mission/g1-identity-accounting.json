@@ -1,0 +1,37 @@
+{
+  "source": "eebe69e8ca7630494413bd7539dc37d90a516c68",
+  "as_of": "2026-12-10T22:37:59.566848-05:00",
+  "sites": {
+    "placedesarts-com": {
+      "frozen_roots": 218,
+      "snapshot_publishable": 202,
+      "frozen_not_publishable": 20,
+      "publishable_not_frozen": 4,
+      "classification_counts": {
+        "identity_preserved_semantics_require_graph_comparison": 198,
+        "absent_from_snapshot_timing_or_scope_unproven": 16,
+        "export_cardinality_failure": 4,
+        "saved_publishability_difference": 4
+      }
+    },
+    "amphitheatrecogeco-com": {
+      "frozen_roots": 98,
+      "snapshot_publishable": 97,
+      "frozen_not_publishable": 1,
+      "publishable_not_frozen": 0,
+      "classification_counts": {
+        "identity_preserved_semantics_require_graph_comparison": 97,
+        "absent_from_snapshot_timing_or_scope_unproven": 1
+      }
+    }
+  },
+  "network_attempts": [],
+  "detailed_evidence_sha256": "d05080491d5aff3defc40e9700e590bcea17959b91f2ff0007f96eb84b2216ac",
+  "interpretation": [
+    "PdA 218 versus202 is not simply16 missing:20 frozen identities are not publishable in the snapshot, while4 snapshot-publishable identities are absent from the frozen publication and independently fail EventSeries conversion.",
+    "Of20 frozen PdA identities unavailable for current export,16 have no matching Event Webpage in this snapshot; timing or inventory scope is plausible but not proven. Four have selected Dates status missing; one of those also has missing Location. Their archive dates are still future, so none is explained by an elapsed archive date.",
+    "Cogeco frozen98 versus snapshot97: one identity has no matching snapshot Event page. Snapshot timing is unproven.",
+    "The198 PdA and97 Cogeco common root identities are preserved, but substantive triples still differ; identity intersection is not RDF parity.",
+    "Four PdA cardinality errors (start dates/locations:2/3,13/2,5/2,5/2) remain defects requiring reviewed source/Location evidence. No score winner or arbitrary Location was chosen."
+  ]
+}

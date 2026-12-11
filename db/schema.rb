@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_10_031500) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_11_020000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -352,6 +352,33 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_031500) do
     t.string "name"
     t.index ["dsl_library_entry_id", "revision"], name: "idx_on_dsl_library_entry_id_revision_97b85997d0", unique: true
     t.index ["dsl_library_entry_id"], name: "index_dsl_library_versions_on_dsl_library_entry_id"
+  end
+
+  create_table "entity_external_identifiers", force: :cascade do |t|
+    t.string "provider", null: false
+    t.string "value", null: false
+    t.string "resource_uri", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["provider", "value"], name: "index_entity_external_identifiers_on_provider_and_value", unique: true
+    t.index ["resource_uri"], name: "index_entity_external_identifiers_on_resource_uri"
+  end
+
+  create_table "entity_review_operations", force: :cascade do |t|
+    t.uuid "request_key", null: false
+    t.string "kind", null: false
+    t.string "input_digest", null: false
+    t.bigint "website_id"
+    t.bigint "statement_id"
+    t.string "resource_uri"
+    t.jsonb "before_state", default: {}, null: false
+    t.jsonb "after_state", default: {}, null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["request_key"], name: "index_entity_review_operations_on_request_key", unique: true
+    t.index ["statement_id"], name: "index_entity_review_operations_on_statement_id"
+    t.index ["website_id"], name: "index_entity_review_operations_on_website_id"
   end
 
   create_table "event_lifecycle_decisions", force: :cascade do |t|
@@ -809,6 +836,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_10_031500) do
   add_foreign_key "distillator_transition_exclusions", "websites"
   add_foreign_key "distillator_transition_runs", "websites"
   add_foreign_key "dsl_library_versions", "dsl_library_entries"
+  add_foreign_key "entity_review_operations", "statements", on_delete: :nullify
+  add_foreign_key "entity_review_operations", "websites", on_delete: :nullify
   add_foreign_key "event_lifecycle_decisions", "event_lifecycle_runs", on_delete: :cascade
   add_foreign_key "event_lifecycle_decisions", "webpages", on_delete: :nullify
   add_foreign_key "event_lifecycle_runs", "websites", on_delete: :cascade

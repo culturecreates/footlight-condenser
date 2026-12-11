@@ -1,0 +1,35 @@
+{
+  "source": "30acf2c11297627c10f16130e040f83d3f1743eb",
+  "reference_time": "2026-12-10T21:54:59-05:00",
+  "sites": {
+    "placedesarts-com": {
+      "selected_identities": 202,
+      "generated_roots": 198,
+      "frozen_roots": 218,
+      "export_failures": 4,
+      "whole_export_complete": false,
+      "comparison": "FAIL",
+      "missing_roots": 20,
+      "extra_roots": 0,
+      "missing_triples": 1109,
+      "extra_triples": 313,
+      "canonical_actual_sha256": "7fc60d1a100a4c2b3926aa15ec8156140e0da18c33d817dcf0ef3e308c0686ec",
+      "canonical_frozen_sha256": "1b6a9211bd4ecf37d6d9e1cb69587234874d490f685012bf2db9486fca6e83a5"
+    },
+    "amphitheatrecogeco-com": {
+      "selected_identities": 97,
+      "generated_roots": 97,
+      "frozen_roots": 98,
+      "export_failures": 0,
+      "whole_export_complete": true,
+      "comparison": "FAIL",
+      "missing_roots": 1,
+      "extra_roots": 0,
+      "missing_triples": 113,
+      "extra_triples": 37,
+      "canonical_actual_sha256": "3d9fb5047bcb55dd0a53b5446f73e86529ec71954f1a79b6d0ecc164b91db45f",
+      "canonical_frozen_sha256": "fefef126b390ed78c519c8da4af49b7bfc69f8612218ee6a2d6cb8f4930c340d"
+    }
+  },
+  "network_attempts": []
+}

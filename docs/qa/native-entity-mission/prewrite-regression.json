@@ -1,0 +1,49 @@
+{
+  "source_commit": "eebe69e8ca7630494413bd7539dc37d90a516c68",
+  "source_tree": "c0f70d357991036ed7a0b5583420cefdce2bc2ac",
+  "phase": "prewrite checkpoint, not final ten-goal qualification",
+  "rails": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- --seed 20261210",
+    "tests": 3768,
+    "assertions": 24528,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1,
+    "seconds": 268.04959,
+    "exit": 0,
+    "skip": "test/services/dsl_contract_test.rb:135 Known issue sentinel: extraction drift",
+    "stdout_sha256": "9e75be0f0a0b3e037d598ca0441b0187c2537f1f8881fa6e0dcb88b8e13552a9"
+  },
+  "javascript": {
+    "command": "node --test test/javascript/*.mjs",
+    "tests": 63,
+    "passed": 63,
+    "failed": 0,
+    "skipped": 0,
+    "milliseconds": 244.169308,
+    "exit": 0,
+    "stdout_sha256": "3ac160729e39ef0cd53a3d2a20ee0a40ba66a51170d0644d23876e5c5652dc94"
+  },
+  "environment": {
+    "ruby": "3.4.12",
+    "rails": "8.0.2",
+    "postgresql": "17.12",
+    "node": "26.14.0",
+    "host": "127.0.0.1",
+    "port": 55449,
+    "database": "footlight_condenser_native_mission_test",
+    "network": "Test helper WebMock disables all network including localhost unless a test explicitly controls it. No real email or provider calls."
+  },
+  "fixture_preload": {
+    "status": "Verified independently",
+    "database_read_only": "on",
+    "network_attempts": []
+  },
+  "limitations": [
+    "No claim of live Google, Artsdata or Wikidata qualification",
+    "No acceptance against unavailable newer QA588/569",
+    "Frozen published RDF parity remains a separate failing baseline",
+    "Entity write workflows and G10 remain unimplemented at this checkpoint"
+  ],
+  "recovery_note": "Generated mutable SQL test log grew during full suite. Preserved compressed diagnostics under /tmp and rotated only this task log to avoid disk exhaustion. Authoritative stdout preserved untouched. Immutable evidence/worktrees untouched."
+}

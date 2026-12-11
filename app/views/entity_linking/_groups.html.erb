@@ -7,9 +7,10 @@
             <td><%= { "unlinked" => "No saved effective link", "multiple_links" => "Multiple Place links — review", "manual_review" => "Manual links present — review attribution" }.fetch(group[:kind]) %></td>
             <td><%= group[:events] %></td><td><%= group[:statements] %></td><td><%= group[:protected_statements] %></td>
             <td><details><summary>Inspect <%= group[:members].size %> Statements</summary>
+              <% if property == 'Location' %><p><%= link_to 'Select this Location group', website_entity_linking_path(@website, location_name: group[:name], anchor: 'location-refresh') %></p><% end %>
               <% group[:members].each do |member| %>
                 <p><%= link_to "Statement ##{member[:statement_id]}", statement_path(member[:statement_id]) %> · <%= link_to "Webpage ##{member[:webpage_id]}", webpage_path(member[:webpage_id]) %> · <%= link_to "Source ##{member[:source_id]}", edit_source_path(member[:source_id], representative_samples: 1) %><br>
-                <%= member[:property] %> · <%= member[:status] %><%= " · Manual" if member[:manual] %><br>
+                <%= link_to "Review links", website_entity_decision_path(@website, member[:statement_id]) %> · <%= member[:property] %> · <%= member[:status] %><%= " · Manual" if member[:manual] %><br>
                 <%= member[:url] %>
                 <% member[:links].each do |uri| %><br><%= uri %><% end %></p>
               <% end %>

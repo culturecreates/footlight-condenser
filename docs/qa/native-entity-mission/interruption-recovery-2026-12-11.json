@@ -1,0 +1,133 @@
+{
+  "status": "IN_PROGRESS_EXECUTION_ENVIRONMENT_OFFLINE",
+  "native_source": "b39d6a691ab4d2b72fabee75c4b249477d1c4711",
+  "reports_source": "e26a1472a81425c332ccffb4411006583bbd015c",
+  "verified_runtime": {
+    "status": "PASS_BROWSER_REVIEWED_WORKFLOWS",
+    "source": "b39d6a691ab4d2b72fabee75c4b249477d1c4711",
+    "link_unlink_and_undo": true,
+    "enrichment": true,
+    "scope": "Actual Puma, controlled synthetic Event/Place within a recovered disposable operations QA clone; no live publisher/provider, publication or original database writes."
+  },
+  "preservation": {
+    "all_original_records_preserved": true,
+    "original_counts": {
+      "webpages": 8536,
+      "sources": 4007,
+      "statements": 208931,
+      "distillator_fetch_caches": 2744
+    },
+    "new_rows": {
+      "webpages": 2,
+      "sources": 4,
+      "statements": 10,
+      "distillator_fetch_caches": 0
+    },
+    "fields": {
+      "webpages": [
+        "id",
+        "website_id",
+        "url",
+        "rdf_uri",
+        "language",
+        "rdfs_class_id",
+        "archive_date"
+      ],
+      "sources": [
+        "id",
+        "website_id",
+        "property_id",
+        "language",
+        "algorithm_value",
+        "selected"
+      ],
+      "statements": [
+        "id",
+        "webpage_id",
+        "source_id",
+        "cache",
+        "manual",
+        "selected_individual",
+        "status",
+        "status_origin",
+        "cache_changed",
+        "cache_refreshed"
+      ],
+      "distillator_fetch_caches": [
+        "id",
+        "uri_key",
+        "body",
+        "html",
+        "http_response_code",
+        "scrape_date",
+        "successful_refresh"
+      ]
+    },
+    "method": "Read-only PG connections compare count and MD5(ordered row hashes) for every original ID in original vs operations clone. New records accounted separately; no sum-of-counts identity inference."
+  },
+  "report_upgrade": {
+    "database": "footlight_condenser_reports_migration_qa",
+    "down_exit": 0,
+    "up_exit": 0,
+    "old_mailbox_and_digest_settings_preserved": true,
+    "safe_defaults_verified": true,
+    "scope": "Disposable fixture clone only; synthetic mailbox, no real email."
+  },
+  "reports_validation": {
+    "source": "e26a1472a81425c332ccffb4411006583bbd015c",
+    "focused": {
+      "tests": 65,
+      "assertions": 448,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "seconds": 9.619486
+    },
+    "committed_delivery_boundary": {
+      "tests": 32,
+      "assertions": 193,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "seconds": 3.666608,
+      "evidence": "A second PostgreSQL connection observed delivering intent before SMTP mock; hard interruption holds instead of blind resend."
+    },
+    "scope": "Overlapping suites; do not add counts. No live SMTP/provider qualification."
+  },
+  "invalidated_runs": [
+    {
+      "path": "runtime/native-mission-final-corrected-full.log",
+      "source": "b39d6a691ab4d2b72fabee75c4b249477d1c4711",
+      "exit": 1,
+      "assessment": "INCONCLUSIVE: workspace ENOSPC during concurrent full runs; no trustworthy completed full-suite summary was observed."
+    },
+    {
+      "path": "runtime/mission-reports-g10-full.log",
+      "source": "e26a1472a81425c332ccffb4411006583bbd015c",
+      "exit": 1,
+      "assessment": "INCONCLUSIVE: explicit ENOSPC errors in generated cache/fixture writes; report view/test source was also being corrected during this run, so this cannot qualify a pinned implementation."
+    },
+    {
+      "path": "runtime/mission-reports-current-impact-view.log",
+      "exit": 1,
+      "assessment": "REFUSED: guarded runner correctly rejected concurrent use of the same test database; zero tests count as executed."
+    }
+  ],
+  "pending_local_work": [
+    "Modified script/native_entity_mission/browser_search.mjs and untracked inspect_reviewed_fixture.rb, prepare_reviewed_fixture.rb, verify_operations.rb; preserve and inspect before committing.",
+    "Uncommitted PR71 report view and rendering-test correction: pushed e26a1472 stores maintenance metrics but its view only displays assessment status. Expose current Event impact/backlog metrics; inspect runtime/mission-reports-current-impact-view-fixed.log before rerunning.",
+    "A later attempt to add a native group-scoped refresh selector failed at exec-server creation after disconnect. Do not assume it applied; inspect Git.",
+    "No combined-source integrated regression has completed."
+  ],
+  "storage_recovery": {
+    "generated_sql_logs": "Moved only task-generated log/test.log files to /tmp with symlinks after preserving compressed diagnostics. /tmp is volatile: on a restarted environment inspect for dangling symlinks and recreate only their temporary targets or local generated log files.",
+    "preserved": "Authoritative stdout/result logs and Git-backed sources in workspace; immutable baseline directory was not started or modified."
+  },
+  "remaining": [
+    "Resume exact pushed sources without another environment assessment. Preserve local work, inspect completed evidence before reruns.",
+    "Qualify report metric rendering and native group-selection controls, then execute pinned stable combined-source regression with sufficient disk headroom.",
+    "Finish running G10 reporting/maintenance acceptance and consolidate per-goal PASS/FAIL/INCONCLUSIVE results.",
+    "Frozen published RDF discrepancies remain pre-existing and unresolved; do not expand scope into old PdA export repair.",
+    "Live Google/Artsdata/Wikidata/SMTP, Redis worker behavior and newer QA588/569 remain unverified."
+  ]
+}

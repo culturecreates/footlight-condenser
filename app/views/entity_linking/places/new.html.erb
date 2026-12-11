@@ -1,0 +1,27 @@
+<h1>Review a Footlight Place</h1>
+<p><%= link_to 'Back to entity linking', website_entity_linking_path(@website) %> · Creating a Place does not link an Event.</p>
+<%= form_with url: new_website_linked_place_path(@website), method: :get, local: true do %>
+  <%= label_tag :query, 'Canonical name — search existing Places first' %> <%= text_field_tag :query, @query, required: true, maxlength: 200 %>
+  <%= submit_tag 'Search existing Places', name: nil %>
+<% end %>
+<% if @result && @result[:status] == 'failed' %><p role="alert">Existing Place search failed. Retry before proposing creation.</p><% end %>
+<% if @search_proof %>
+  <h2>Existing candidates</h2>
+  <% if @result[:candidates].empty? %><p>No local candidates found. Review external search before creating if appropriate.</p><% end %>
+  <% @result[:candidates].each do |candidate| %><p><%= candidate[:name] %> · <%= candidate[:description] %> · <%= candidate[:uri] %></p><% end %>
+  <p>Names can be shared by different Places. A stable identifier already owned by a Place reuses that identity without overwriting it.</p>
+  <h2>Independently verified metadata</h2>
+  <p>Enter metadata from a publisher or another permitted independent source. Do not copy Google-provided names, addresses or coordinates. Google inspection supplies no values to this form.</p>
+  <%= form_with url: website_linked_places_path(@website), method: :post, local: true do %>
+    <%= hidden_field_tag :search_proof, @search_proof %><%= hidden_field_tag :request_key, @request_key %>
+    <% EntityLinking::PlaceWriter::FIELDS.each_key do |label| %>
+      <p><%= label_tag "fields_#{label.parameterize}", label %> <%= text_field_tag "fields[#{label}]", label == 'Name' ? @query : '', id: "fields_#{label.parameterize}", readonly: label == 'Name', maxlength: 2000 %></p>
+    <% end %>
+    <p><%= label_tag :metadata_source, 'Independent source URL' %> <%= url_field_tag :metadata_source, nil, required: true %></p>
+    <p><%= label_tag :google_place_id, 'Google Place ID (optional identifier only)' %> <%= text_field_tag :google_place_id, nil, maxlength: 255 %></p>
+    <p><%= check_box_tag :reviewed_existing, '1', false, required: true %> <%= label_tag :reviewed_existing, 'I reviewed the existing candidates and intend to create a distinct Place or reuse its stable identifier.' %></p>
+    <p><%= check_box_tag :independent_verified, '1', false, required: true %> <%= label_tag :independent_verified, 'I independently verified these metadata values and their permitted source.' %></p>
+    <p><%= check_box_tag :allow_incomplete, '1' %> <%= label_tag :allow_incomplete, 'Explicitly allow incomplete metadata; retain this Place in the maintenance audit.' %></p>
+    <%= submit_tag 'Save reviewed Place', name: nil %>
+  <% end %>
+<% end %>

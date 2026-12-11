@@ -1,0 +1,41 @@
+{
+  "source_parent": "579f1c7941d9c2aa250d8a4b64aa64c818f22708",
+  "full_attempt": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- --seed 20261210",
+    "tests": 3792,
+    "assertions": 24676,
+    "failures": 1,
+    "errors": 0,
+    "skips": 1,
+    "seconds": 298.702898,
+    "failure": "New enrichment test counted global fixture Places rather than the intended Website; assertion scoped to its Website without removing coverage."
+  },
+  "precision_reproduction": {
+    "tests": 6,
+    "assertions": 27,
+    "failures": 1,
+    "errors": 0,
+    "seconds": 0.808692,
+    "cause": "Default JSON timestamp precision truncated cache_changed123456\u2192123000 and cache_refreshed654321\u2192654000 during native undo."
+  },
+  "correction": "Native operation receipts and optimistic versions serialize full six-digit timestamp precision. Undo also checks unchanged RDF identity, Source and Webpage context. Legacy fetching/export/reconciliation untouched.",
+  "focused": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_decisions_controller_test.rb test/controllers/entity_linking_enrichment_controller_test.rb --seed 20261210",
+    "tests": 31,
+    "assertions": 188,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 5.803685
+  },
+  "source_sha256": "e0f360ed5162725eeffb4f655cb9e9f04fa69a84beb03462d94335b6133a4b16",
+  "javascript": {
+    "tests": 63,
+    "passed": 63,
+    "failures": 0,
+    "skips": 0,
+    "milliseconds": 269.89957,
+    "scope": "At source579f1c7; later changes are Ruby/test-only, not a later full-source qualification."
+  },
+  "remaining": "Final full rerun and actual browser link/enrichment checks pending."
+}

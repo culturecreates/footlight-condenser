@@ -1,0 +1,363 @@
+{
+  "source_pr70": "30acf2c11297627c10f16130e040f83d3f1743eb",
+  "source_pr67": "c868864d8a433c5f3b8c85d11adb450f3cee2090",
+  "specification": "brief.md",
+  "goals": {
+    "G1": {
+      "name": "Reproducible integration environment",
+      "status": "IN PROGRESS",
+      "criteria": "brief.md#G1",
+      "implementation_commits": [
+        "ee603376453e1f091addaabacb230167687f4b7f",
+        "577b7440c1f0f7ad7bacc370088afc83b7a4fab9"
+      ],
+      "tests": [
+        {
+          "command": "ruby -rbundler/setup -r/tmp/mission-no-network.rb bin/rails db:migrate (explicit isolated environment)",
+          "exit_status": 0
+        }
+      ],
+      "database_rdf_evidence": [
+        "g1-migration.json",
+        "g1-rdf-baseline.json",
+        "g1-identity-accounting.json"
+      ],
+      "browser_observations": [],
+      "limitations": [
+        "Identity-level accounting completed;16 PdA and1 Cogeco frozen identities are absent from the snapshot. Timing/scope remains unproven.",
+        "Four PdA frozen identities have saved missing Dates (one also missing Location); four distinct snapshot-publishable, unfrozen EventSeries fail cardinality conversion.",
+        "Frozen substantive RDF parity remains FAIL; original evidence was not changed. Final environment reproducibility and post-feature preservation checks remain."
+      ],
+      "recovery_next": "Preserve private per-identity accounting; complete final setup/migration reproduction and final fingerprints. Do not label absent snapshot identities or existing export failures as accepted migration parity."
+    },
+    "G2": {
+      "name": "Native entity reconciliation",
+      "status": "IN PROGRESS",
+      "criteria": "brief.md#G2",
+      "implementation_commits": [
+        "577b7440c1f0f7ad7bacc370088afc83b7a4fab9"
+      ],
+      "tests": [],
+      "database_rdf_evidence": [],
+      "browser_observations": [
+        "g2-browser.json"
+      ],
+      "limitations": [
+        "Read-only search browser boundaries verified against real migrated PdA; live Artsdata/Wikidata not accepted.",
+        "Candidate selection/linking controls remain G5 work."
+      ],
+      "recovery_next": "Run focused current-source tests; expand browser fixtures for homonyms/provider failures before full G2 acceptance."
+    },
+    "G3": {
+      "name": "Google Places integration",
+      "status": "IN PROGRESS",
+      "criteria": "brief.md#G3",
+      "implementation_commits": [],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_controller_test.rb test/controllers/entity_linking_google_controller_test.rb test/services/health/place_quality_test.rb test/services/health/entity_backlog_test.rb --seed 20261210",
+          "tests": 21,
+          "assertions": 146,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 2.955155
+        }
+      ],
+      "database_rdf_evidence": [
+        "g3-google-fixture.json"
+      ],
+      "browser_observations": [
+        "g3-google-fixture.json"
+      ],
+      "limitations": [
+        "No paid/live Google requests; credentials/quota/provider operations unverified.",
+        "Creation and enrichment persistence boundaries remain G4/G8 implementation obligations.",
+        "Fixture browser uses explicit synthetic transport; it does not qualify live provider availability."
+      ],
+      "recovery_next": "Implement independently sourced permanent Place metadata in G4/G8; retain transient Google UI and one-time session lifecycle. Live provider qualification remains separate."
+    },
+    "G4": {
+      "name": "Safe Footlight Place creation",
+      "status": "PASS",
+      "criteria": "brief.md#G4",
+      "implementation_commits": [
+        "2129ff5f9f85ca8527246e1c10cd8fbcf5431cc5"
+      ],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking/place_writer_test.rb test/controllers/entity_linking_places_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
+          "tests": 10,
+          "assertions": 74,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 2.773977
+        },
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking/place_writer_concurrency_test.rb test/services/entity_linking/place_writer_test.rb test/controllers/entity_linking_places_controller_test.rb --seed 20261210",
+          "tests": 8,
+          "assertions": 54,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 2.669247
+        }
+      ],
+      "database_rdf_evidence": [
+        "g4-place-creation.json"
+      ],
+      "browser_observations": [
+        "g4-place-creation.json"
+      ],
+      "limitations": [
+        "Final integrated regression pending; live Google unavailable/unqualified.",
+        "Legacy Places without usable stable identifiers cannot safely be deduplicated by name."
+      ],
+      "recovery_next": "Creation workflow qualified within offline/synthetic-provider limits; preserve this checkpoint while completing link/enrichment acceptance."
+    },
+    "G5": {
+      "name": "Individual entity linking",
+      "status": "IN PROGRESS",
+      "criteria": "brief.md#G5",
+      "implementation_commits": [
+        "b39d6a691ab4d2b72fabee75c4b249477d1c4711"
+      ],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_controller_test.rb test/controllers/entity_linking_decisions_controller_test.rb test/controllers/entity_linking_places_controller_test.rb test/controllers/entity_linking_enrichment_controller_test.rb test/controllers/entity_linking_google_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
+          "tests": 38,
+          "assertions": 252,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 5.615751
+        }
+      ],
+      "database_rdf_evidence": [
+        "g5-g8-reviewed-workflows.json"
+      ],
+      "browser_observations": [
+        "interruption-recovery-2026-12-11.json"
+      ],
+      "limitations": [
+        "Actual browser link/undo/enrichment acceptance pending",
+        "Final full-suite regression pending on this source",
+        "Live providers, Redis workers and unavailable QA588/569 remain unqualified"
+      ],
+      "recovery_next": "Browser workflow passed and every original record was preserved. Final stable combined-source regression still required; preserve local QA harness sources."
+    },
+    "G6": {
+      "name": "Bulk Location resolution",
+      "status": "IN PROGRESS",
+      "criteria": "brief.md#G6",
+      "implementation_commits": [],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking/location_refresh_test.rb test/controllers/entity_linking_locations_controller_test.rb test/controllers/entity_linking_controller_test.rb --seed 20261210",
+          "tests": 7,
+          "assertions": 51,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 3.07023
+        }
+      ],
+      "database_rdf_evidence": [
+        "g6-location-refresh.json"
+      ],
+      "browser_observations": [],
+      "limitations": [
+        "Synchronous operator workflow; Redis/real-worker rescheduling not qualified",
+        "Deferred/failed outcomes are retained; retry explicitly from fresh evidence using a new operation request",
+        "Actual browser bulk control and final full regression pending"
+      ],
+      "recovery_next": "Verify running-browser controls and final regression; do not expand into global automatic Place policy or legacy PdA export repair."
+    },
+    "G7": {
+      "name": "Place quality audit",
+      "status": "PASS",
+      "criteria": "brief.md#G7",
+      "implementation_commits": [],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/health/place_quality_test.rb test/services/health/entity_backlog_test.rb test/services/entity_linking/search_test.rb test/controllers/entity_linking_controller_test.rb --seed 20261210",
+          "tests": 13,
+          "assertions": 73,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 2.357738
+        },
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/health/place_quality_test.rb test/controllers/entity_linking_controller_test.rb test/services/entity_linking/place_writer_test.rb test/services/entity_linking/place_writer_concurrency_test.rb test/controllers/entity_linking_places_controller_test.rb --seed 20261210",
+          "tests": 16,
+          "assertions": 114,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 3.402142
+        }
+      ],
+      "database_rdf_evidence": [
+        "g7-place-census.json",
+        "g7-current-reference-intersection.json"
+      ],
+      "browser_observations": [
+        "g7-place-census.json"
+      ],
+      "limitations": [
+        "External-only Places without local Webpages are outside metadata coverage.",
+        "Current references use saved Dates/inventory evidence; unknown lifecycle is not assumed current.",
+        "Incomplete metadata is maintenance evidence, not a requirement to fetch or publish.",
+        "Census PASS is limited to recovered evidence, not newer QA588/569 or live metadata. Final full regression still pending."
+      ],
+      "recovery_next": "Use current-reference intersection and distinct affected Event counts in enrichment and G10 reports; unreferenced historical/unknown deficiencies must not create automatic urgency."
+    },
+    "G8": {
+      "name": "Enrich existing Places",
+      "status": "IN PROGRESS",
+      "criteria": "brief.md#G8",
+      "implementation_commits": [
+        "b39d6a691ab4d2b72fabee75c4b249477d1c4711"
+      ],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_controller_test.rb test/controllers/entity_linking_decisions_controller_test.rb test/controllers/entity_linking_places_controller_test.rb test/controllers/entity_linking_enrichment_controller_test.rb test/controllers/entity_linking_google_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
+          "tests": 38,
+          "assertions": 252,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 5.615751
+        }
+      ],
+      "database_rdf_evidence": [
+        "g5-g8-reviewed-workflows.json"
+      ],
+      "browser_observations": [
+        "interruption-recovery-2026-12-11.json"
+      ],
+      "limitations": [
+        "Actual browser link/undo/enrichment acceptance pending",
+        "Final full-suite regression pending on this source",
+        "Live providers, Redis workers and unavailable QA588/569 remain unqualified"
+      ],
+      "recovery_next": "Browser workflow passed and every original record was preserved. Final stable combined-source regression still required; preserve local QA harness sources."
+    },
+    "G9": {
+      "name": "Persistent weekly monitoring reports",
+      "status": "IN PROGRESS",
+      "criteria": "brief.md#G9",
+      "implementation_commits": [
+        "0e7e78f9a9c7095a94cb03f22ebc2c95203eca53",
+        "440cdbb7836c40fb0b9b7f4c590701027fd6401b",
+        "1b39f8290938bfc096279c9874a3e7ce30c5dc45",
+        "e26a1472a81425c332ccffb4411006583bbd015c"
+      ],
+      "tests": [
+        {
+          "tests": 40,
+          "assertions": 292,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 3.453094,
+          "source": "440cdbb7836c40fb0b9b7f4c590701027fd6401b",
+          "evidence": "PR71 docs/qa/weekly-monitoring-evidence.json"
+        },
+        {
+          "source": "440cdbb7836c40fb0b9b7f4c590701027fd6401b",
+          "tests": 3753,
+          "assertions": 24420,
+          "failures": 1,
+          "errors": 0,
+          "skips": 1,
+          "seconds": 272.199877,
+          "failure": "Exact Operations navigation expectation omitted new Reports link."
+        },
+        {
+          "source": "1b39f8290938bfc096279c9874a3e7ce30c5dc45",
+          "tests": 55,
+          "assertions": 367,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 3.770369,
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_lifecycle_reports_test -- test/controllers/options_controller_test.rb test/controllers/reports_controller_test.rb test/controllers/reports_weekly_controller_test.rb test/services/monitoring --seed 20261210",
+          "evidence": "PR71 docs/qa/weekly-monitoring-evidence.json"
+        }
+      ],
+      "database_rdf_evidence": [
+        "PR71 disposable migration down/up normalized schema-only comparison exited0.",
+        "interruption-recovery-2026-12-11.json"
+      ],
+      "browser_observations": [
+        "PR71 actual synchronous task + running-Puma/Chromium manual capture, reload and persistence passed; synthetic disposable database, no email or Redis."
+      ],
+      "limitations": [
+        "PR71 remains separate and draft. Earlier task/browser persistence and migration roundtrip evidence preserved.",
+        "Latest settings upgrade preserved synthetic pre-existing mailbox/digest configuration and safe defaults.",
+        "Final full/integrated runs are INCONCLUSIVE due ENOSPC and source changes; no old green result qualifies the new implementation."
+      ],
+      "recovery_next": "Resume ../mission-reports at remote1b39f829; integrate independently tested read-only census/current-reference contract for G10, then final broad regression."
+    },
+    "G10": {
+      "name": "Maintenance reports and notifications",
+      "status": "IN PROGRESS",
+      "criteria": "brief.md#G10",
+      "implementation_commits": [
+        "e26a1472a81425c332ccffb4411006583bbd015c"
+      ],
+      "tests": [
+        {
+          "tests": 65,
+          "assertions": 448,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 9.619486
+        },
+        {
+          "tests": 32,
+          "assertions": 193,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 3.666608,
+          "evidence": "A second PostgreSQL connection observed delivering intent before SMTP mock; hard interruption holds instead of blind resend."
+        }
+      ],
+      "database_rdf_evidence": [
+        "PR71 docs/qa/place-maintenance-evidence.json",
+        "interruption-recovery-2026-12-11.json"
+      ],
+      "browser_observations": [],
+      "limitations": [
+        "Backend current-reference prioritization, initial/new debt, configurable count threshold, monthly eligibility and safe opt-in delivery tested.",
+        "Pushed report view does not yet expose saved metric counts; local correction/rendering test needs recovery and validation.",
+        "Monthly cadence is fixed; deltas are since previous capture. Uncertain SMTP outcomes require review.",
+        "No completed final integrated regression or real SMTP/provider qualification."
+      ],
+      "recovery_next": "Resume PR71 at e26a1472a81425c332ccffb4411006583bbd015c; preserve pending report view/test patch and inspect its log. Verify actual metric rendering and stable combined-source regression."
+    }
+  },
+  "latest_native_implementation": "b39d6a691ab4d2b72fabee75c4b249477d1c4711",
+  "latest_reports_implementation": "e26a1472a81425c332ccffb4411006583bbd015c",
+  "execution_checkpoint": {
+    "status": "ENVIRONMENT_RECOVERED_REDUCED_QA_READY",
+    "evidence": "reduced-dataset-results.json",
+    "final_integrated_acceptance": "INCONCLUSIVE",
+    "reason": "QA reduction and offline Health census verified. Prior ENOSPC broad runs remain inconclusive; final integrated regression pending.",
+    "latest_reports_implementation": "e26a1472a81425c332ccffb4411006583bbd015c",
+    "reports_display_local_result": "2 tests, 25 assertions passed; source change remains uncommitted on reports branch."
+  },
+  "reduced_dataset": {
+    "evidence": "reduced-dataset-results.json",
+    "database": "footlight_condenser_native_reduced_qa",
+    "port": 55450,
+    "baseline_manifest_sha256": "73eead59d4dc7a01104e599d26d15b8def733ccef13be89c376c06cd4ba8112a",
+    "use_for_future_preservation": true,
+    "original_rdf_baseline_retained": true
+  }
+}

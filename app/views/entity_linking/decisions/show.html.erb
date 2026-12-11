@@ -1,0 +1,24 @@
+<h1>Review entity links — Statement #<%= @statement.id %></h1>
+<p><%= link_to 'Back to entity linking', website_entity_linking_path(@website) %> · <%= link_to 'Statement evidence', statement_path(@statement) %></p>
+<p><%= @statement.source.property.label %> · <%= @statement.webpage.rdf_uri %> · <%= @statement.webpage.language %> · <%= @statement.status %><%= ' · Manually protected' if @statement.manual? %></p>
+<p>Changes affect only this effective Statement. Other links, reviewed Statements and RDF identities remain unchanged.</p>
+<%= link_to 'Search candidates for this Statement', search_website_entity_linking_path(@website, property: @statement.source.property.label, query: JsonUriWrapper.build_json_from_anyURI(@statement.cache).first&.dig(:search), statement_id: @statement.id) %>
+<% @links.each do |uri| %>
+  <p><%= uri %></p>
+  <%= form_with url: website_entity_decision_path(@website, @statement), method: :post, local: true do %>
+    <%= hidden_field_tag :expected_version, @version %><%= hidden_field_tag :request_key, SecureRandom.uuid %>
+    <%= hidden_field_tag :decision, 'remove_link' %><%= hidden_field_tag :uri, uri %><%= hidden_field_tag :label, uri %>
+    <%= hidden_field_tag :entity_class, @statement.source.property.label == 'Location' ? 'Place' : 'Organization' %>
+    <% if @statement.manual? %><%= check_box_tag :edit_reviewed, '1', false, required: true %><%= label_tag :edit_reviewed, 'Explicitly change this reviewed Statement' %><% end %>
+    <%= submit_tag 'Unlink this entity', name: nil %>
+  <% end %>
+<% end %>
+<% if @links.empty? %><p>No effective entity links.</p><% end %>
+<% if @operation %>
+  <%= form_with url: website_entity_decision_path(@website, @statement), method: :post, local: true do %>
+    <%= hidden_field_tag :expected_version, @version %><%= hidden_field_tag :request_key, SecureRandom.uuid %>
+    <%= hidden_field_tag :decision, 'undo_link' %><%= hidden_field_tag :undo_operation_id, @operation.id %>
+    <% if @statement.manual? %><%= check_box_tag :edit_reviewed, '1', false, required: true %><%= label_tag :edit_reviewed, 'Explicitly restore the prior reviewed state' %><% end %>
+    <%= submit_tag 'Undo this decision', name: nil %>
+  <% end %>
+<% end %>

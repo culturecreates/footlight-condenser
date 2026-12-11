@@ -1,0 +1,174 @@
+{
+  "status": "PASS_REDUCED_DATASET",
+  "date": "2026-12-11",
+  "scope": "Disposable offline QA fixture only; not a production historical classification",
+  "implementation": {
+    "remote_commit": "c835e4be389a49e64aa033b58ad733a8345ebe11",
+    "equivalent_local_commit": "5f38c915e2df34ac7347c10b27325006e30a275a",
+    "tree": "f13fba2aa2ea71e10c4bf44930277c76be1fd965",
+    "reducer_sha256": "e20e77f08e5d5bcddcd6a04e69ad478c299664ba43860e3b5a91b847433a63db"
+  },
+  "target": {
+    "database": "footlight_condenser_native_reduced_qa",
+    "port": 55450,
+    "pg_version": 17,
+    "data_directory": "/tmp/footlight-reduced-pg",
+    "default_transaction_read_only": true,
+    "schema": "20261211020000",
+    "schedules_and_monitoring_quarantined": true
+  },
+  "groups": {
+    "2027-07-10": 151,
+    "2027-09-04": 418
+  },
+  "deleted": {
+    "webpages": 569,
+    "statements": 21622,
+    "preprocessing_policies": 0,
+    "preprocessing_runs": 0,
+    "monitoring_issues": 0,
+    "resource_list_historical_checks": 0,
+    "resource_list_monitoring_states": 0,
+    "health_diagnostic_runs": 0
+  },
+  "audit_rows_nullified": {
+    "event_lifecycle_decisions": {
+      "webpage_id": 0
+    },
+    "entity_review_operations": {
+      "statement_id": 0
+    }
+  },
+  "counts": {
+    "webpages": {
+      "before": 8536,
+      "after": 7967
+    },
+    "statements": {
+      "before": 208931,
+      "after": 187309
+    },
+    "sources": {
+      "before": 4007,
+      "after": 4007
+    },
+    "distillator_fetch_caches": {
+      "before": 2744,
+      "after": 2744
+    },
+    "websites": {
+      "before": 70,
+      "after": 70
+    }
+  },
+  "pda_counts": {
+    "event_pages": {
+      "before": 975,
+      "after": 406
+    },
+    "all_pages": {
+      "before": 1056,
+      "after": 487
+    },
+    "statements": {
+      "before": 37740,
+      "after": 16118
+    },
+    "sources": {
+      "before": 82,
+      "after": 82
+    },
+    "places": {
+      "before": 21,
+      "after": 21
+    },
+    "organizations": {
+      "before": 30,
+      "after": 30
+    },
+    "people": {
+      "before": 16,
+      "after": 16
+    },
+    "resource_lists": {
+      "before": 2,
+      "after": 2
+    }
+  },
+  "retained_rows_exactly_preserved": true,
+  "referential_checks": 95,
+  "orphan_references": 0,
+  "retained_same_rdf_identity_peers": 0,
+  "inventory": {
+    "status": "PASS_INVENTORY",
+    "original_event_urls": 975,
+    "retained_event_urls": 406,
+    "intentional_omissions": 569,
+    "unexplained_missing_urls": 0,
+    "omitted_languages": {
+      "fr": 569
+    }
+  },
+  "baseline_manifest_sha256": "73eead59d4dc7a01104e599d26d15b8def733ccef13be89c376c06cd4ba8112a",
+  "reduced_dump_sha256": "001fd9082543d61211e06bd9d245d38d3603d97be7e6e0efab5280e8428b49ed",
+  "reduced_dump_bytes": 115495504,
+  "space": {
+    "database_before_delete_bytes": 281671347,
+    "database_after_delete_bytes": 281671347,
+    "compact_database_bytes": 274167475,
+    "database_allocated_bytes_recovered": 7503872,
+    "preserved_cache_relation_bytes": 193331200,
+    "temporary_recovery_copy_retired_bytes": 3474767872,
+    "current_compact_cluster_bytes_including_wal": 549023744,
+    "workspace_recovery_from_database_compaction_bytes": 0,
+    "workspace_free_bytes": 127995904,
+    "tmp_free_bytes": 4561125376
+  },
+  "immutable_original_cluster": {
+    "offline_cluster_tree_sha256": "4381f44e971fc146edeec536246b6a99cfa6c990bc82f2a591d9ea68d57d797a",
+    "unchanged": true
+  },
+  "original_dump_and_frozen_rdf_checksum_checks": "PASS",
+  "saved_health": {
+    "as_of": "2026-12-10T22:21:59.560617-05:00",
+    "basis": "saved_evidence",
+    "purpose": "maintenance_not_incidents",
+    "websites": 70,
+    "place_identities": 1500,
+    "incomplete_identities": 616,
+    "incomplete_with_current_references": 10,
+    "affected_current_events": 300,
+    "incomplete_without_known_current_references": 606,
+    "name_only_with_current_references": 1,
+    "name_only_affected_current_events": 1,
+    "distinct_current_events_referencing_local_places": 1199,
+    "current_reference_scope_complete": true,
+    "unclassified_location_statements": 0,
+    "limitations": [
+      "External-only Places without local Webpages are outside metadata coverage.",
+      "Current references use saved Dates/inventory evidence; unknown lifecycle is not assumed current.",
+      "Incomplete metadata is maintenance evidence, not a requirement to fetch or publish.",
+      "No known current references does not prove a Place is historical; do not infer urgency or require enrichment from incompleteness alone."
+    ],
+    "network_attempts": [],
+    "incomplete_places": 616,
+    "incomplete_with_current_events": 10
+  },
+  "validation": {
+    "ruby_syntax": "PASS",
+    "plan": "PASS",
+    "transactional_reduction": "PASS",
+    "compact_dump_restore": "PASS",
+    "exact_rows_and_sequences": "PASS",
+    "original_inventory_reconciliation": "PASS",
+    "post_health_baseline_preservation": "PASS",
+    "full_rails_suite": "NOT_RUN_DATA_PREPARATION_ONLY"
+  },
+  "limitations": [
+    "Original published RDF discrepancies remain separate and unresolved; frozen RDF is unchanged.",
+    "Preserved XML snapshots contain the 569 known fixture omissions. Ordinary discovery must not run into this fixture.",
+    "No publisher discovery, export, provider calls, email, Redis, production or staging writes.",
+    "Prior original-vs-QA preservation evidence remains attached to its original source/database; use the new manifest for this dataset.",
+    "Temporary database is reconstructible from the reduced dump; original cluster and dump remain untouched."
+  ]
+}
