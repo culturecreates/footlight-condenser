@@ -1,0 +1,260 @@
+{
+  "status": "PASS_OFFLINE_BROWSER_AND_PRESERVATION",
+  "implementation": "17e3cab5779ae1ac00d849fc8d51d483150cdedc",
+  "native_fix": "a82bb063c52aa42f6871cbde4c039aba5413d823",
+  "reports": "843f99993bdafc07745d471f32be1dc816c91696",
+  "browser": {
+    "reports": {
+      "status": "PASS_BROWSER_REPORT_METRICS",
+      "source": "17e3cab5779ae1ac00d849fc8d51d483150cdedc",
+      "path": "/reports/1",
+      "expected": {
+        "as_of": "2026-12-11T13:30:17.516491-05:00",
+        "basis": "saved_evidence",
+        "purpose": "maintenance_not_incidents",
+        "websites": 70,
+        "place_identities": 1500,
+        "incomplete_identities": 616,
+        "incomplete_with_current_references": 10,
+        "affected_current_events": 296,
+        "incomplete_without_known_current_references": 606,
+        "name_only_with_current_references": 1,
+        "name_only_affected_current_events": 1,
+        "distinct_current_events_referencing_local_places": 1185,
+        "current_reference_scope_complete": true,
+        "unclassified_location_statements": 0,
+        "limitations": [
+          "External-only Places without local Webpages are outside metadata coverage.",
+          "Current references use saved Dates/inventory evidence; unknown lifecycle is not assumed current.",
+          "Incomplete metadata is maintenance evidence, not a requirement to fetch or publish.",
+          "No known current references does not prove a Place is historical; do not infer urgency or require enrichment from incompleteness alone."
+        ]
+      },
+      "persisted": true,
+      "real_email": false
+    },
+    "bulk_location": {
+      "status": "PASS_BROWSER_BULK_LOCATION",
+      "source": "17e3cab5779ae1ac00d849fc8d51d483150cdedc",
+      "explicit_group_choices": [
+        3964668,
+        3964671,
+        3964674,
+        3964677
+      ],
+      "partial_outcomes": "Location refresh results\n\nStatement #3964668 \u00b7 Refreshed\n\nStatement #3964671 \u00b7 Refreshed\n\nStatement #3964674 \u00b7 Failed\n\nStatement #3964677 \u00b7 Deferred\n\nProtected or ambiguous Statements remain unchanged. Retry failed/deferred items from fresh evidence; completed requests reuse saved outcomes.",
+      "idempotent_retry": true,
+      "ambiguous_hold": true,
+      "reviewed_protected": true,
+      "max_50_enforced": true,
+      "deferred_transport": "isolated fixture; no publisher/network request"
+    },
+    "reviewed_link_enrichment": {
+      "status": "PASS_BROWSER_REVIEWED_WORKFLOWS",
+      "source": "17e3cab5779ae1ac00d849fc8d51d483150cdedc",
+      "link_unlink_and_undo": true,
+      "enrichment": true,
+      "scope": "Actual Puma; controlled synthetic Event/Place in recovered operations QA clone; no live publisher/provider or publication"
+    },
+    "source_debugger": {
+      "status": "PASS_BROWSER_SOURCE_DEBUGGER",
+      "source": "17e3cab5779ae1ac00d849fc8d51d483150cdedc",
+      "source_id": 1841,
+      "webpage_id": 15056,
+      "saved_accumulator": [
+        0,
+        12,
+        11
+      ],
+      "draft_accumulator": [
+        11,
+        12,
+        11
+      ],
+      "same_document": true,
+      "formatting_only_label": true,
+      "modified_label": true,
+      "blocks_raw_sync": true,
+      "property_id_preserved": true,
+      "source_save": false,
+      "statement_refresh": false,
+      "live_fetch": false
+    }
+  },
+  "bulk_data_rdf": {
+    "status": "PASS_BULK_DATA_RDF",
+    "rows": {
+      "first": {
+        "outcome": "refreshed",
+        "operation_count": 1,
+        "publishable": true,
+        "links": [
+          "footlight:b7ade8ee-af2e-4251-99bc-9b5b998b5c94"
+        ]
+      },
+      "second": {
+        "outcome": "refreshed",
+        "operation_count": 1,
+        "publishable": true,
+        "links": [
+          "footlight:b7ade8ee-af2e-4251-99bc-9b5b998b5c94"
+        ]
+      },
+      "broken": {
+        "outcome": "failed",
+        "operation_count": 1,
+        "publishable": false,
+        "links": []
+      },
+      "deferred": {
+        "outcome": "deferred",
+        "operation_count": 1,
+        "publishable": false,
+        "links": []
+      },
+      "ambiguous": {
+        "outcome": "held_ambiguous_or_unknown",
+        "operation_count": 1,
+        "publishable": false,
+        "links": []
+      },
+      "reviewed": {
+        "outcome": "protected",
+        "operation_count": 1,
+        "publishable": false,
+        "links": []
+      }
+    },
+    "queued_jobs": 0,
+    "network_attempts": [],
+    "email_deliveries": 0
+  },
+  "real_cogeco_resource_list": {
+    "source_id": 1841,
+    "webpage_id": 15056,
+    "outcome": "completed",
+    "count": 11,
+    "fingerprint": "8d25c10b069cb569746d4a53bdb881f71448b6239badc4d88cb74e5ca3220a0a",
+    "algorithm_digest": "b8aea72b71b5713169d7c85210ddd909f6d722b4edcc9620daae5ee63966a688",
+    "algorithm": "xpath=//div[@class='listingShows_imgWrapper']/a[1]/@href\r\n;ruby=$array.reject{|u| u =~ /carte-cadeau/}.map{|u| 'https://www.amphitheatrecogeco.com' + u}",
+    "steps": [
+      {
+        "type": "xpath",
+        "code": "//div[@class='listingShows_imgWrapper']/a[1]/@href",
+        "count": 12
+      },
+      {
+        "type": "ruby",
+        "code": "$array.reject{|u| u =~ /carte-cadeau/}.map{|u| 'https://www.amphitheatrecogeco.com' + u}",
+        "count": 11
+      }
+    ],
+    "draft_steps": [
+      {
+        "type": "xpath",
+        "count": 12
+      },
+      {
+        "type": "ruby",
+        "count": 11
+      },
+      {
+        "type": "ruby",
+        "count": 12
+      },
+      {
+        "type": "ruby",
+        "count": 11
+      }
+    ],
+    "draft_algorithm": "xpath=//div[@class='listingShows_imgWrapper']/a[1]/@href\r\n;ruby=$array.reject{|u| u =~ /carte-cadeau/}.map{|u| 'https://www.amphitheatrecogeco.com' + u};ruby=$array+[$array.first];ruby=$array.uniq",
+    "draft_mode": "draft"
+  },
+  "retained_rdf": {
+    "source": "17e3cab5779ae1ac00d849fc8d51d483150cdedc",
+    "comparison": "Earlier actual snapshot RDF versus current exporter over retained original identities; frozen published discrepancies remain separate",
+    "sites": {
+      "placedesarts-com": {
+        "selected_retained_identities": 202,
+        "baseline_roots": 198,
+        "current_roots": 198,
+        "comparison": "PASS",
+        "missing_triples": 0,
+        "extra_triples": 0,
+        "baseline_export_failures": 4,
+        "current_export_failures": 4,
+        "existing_failures_unchanged": true,
+        "whole_site_export_complete": false,
+        "baseline_graph_sha256": "7fc60d1a100a4c2b3926aa15ec8156140e0da18c33d817dcf0ef3e308c0686ec",
+        "current_graph_sha256": "7fc60d1a100a4c2b3926aa15ec8156140e0da18c33d817dcf0ef3e308c0686ec"
+      },
+      "amphitheatrecogeco-com": {
+        "selected_retained_identities": 97,
+        "baseline_roots": 97,
+        "current_roots": 97,
+        "comparison": "PASS",
+        "missing_triples": 0,
+        "extra_triples": 0,
+        "baseline_export_failures": 0,
+        "current_export_failures": 0,
+        "existing_failures_unchanged": true,
+        "whole_site_export_complete": true,
+        "baseline_graph_sha256": "3d9fb5047bcb55dd0a53b5446f73e86529ec71954f1a79b6d0ecc164b91db45f",
+        "current_graph_sha256": "3d9fb5047bcb55dd0a53b5446f73e86529ec71954f1a79b6d0ecc164b91db45f"
+      }
+    },
+    "network_attempts": []
+  },
+  "preservation": {
+    "status": "PASS_EXISTING_ROWS_PRESERVED",
+    "tables_checked": 50,
+    "changed_original_tables": [],
+    "additional_rows": {
+      "entity_review_operations": 15,
+      "schema_migrations": 2,
+      "sources": 23,
+      "statements": 33,
+      "webpages": 11
+    },
+    "allowed_operational_timestamp": "MonitoringSetting.updated_at advances during explicit report capture; all other original columns checked, migration-added fields separate."
+  },
+  "qa_omission_guard": {
+    "status": "PASS_OMISSION_GUARD",
+    "protected_urls": 569
+  },
+  "clock_accounting": {
+    "frozen_census_as_of": "2026-12-10T22:21:59.560617-05:00",
+    "frozen_affected_current_events": 300,
+    "runtime_census_as_of": "2026-12-11T13:30:17.516491-05:00",
+    "runtime_affected_current_events": 296,
+    "cause": "Current Event membership is time-dependent. Retained Dates/identity/Statement rows unchanged; this is not a deletion regression."
+  },
+  "corrected_defect": {
+    "cause": "Relative groups partial lookup from EntityLinking::LocationsController after POST; unresolved review groups triggered MissingTemplate after per-item commits.",
+    "fix": "Explicit entity_linking/groups partial paths in both Location and optional enrichment tables.",
+    "regression": {
+      "tests": 2,
+      "assertions": 14,
+      "failures": 0,
+      "errors": 0,
+      "seconds": 1.431906,
+      "exit": 0
+    },
+    "previous_full_run_does_not_qualify_fix": true
+  },
+  "harness_failures": [
+    "Initial report/browser navigation preceded server readiness; subsequent direct loopback readiness confirmed.",
+    "Raw textarea CRLF normalizes to LF; compare explicitly normalized editor bytes while DB fingerprints protect the saved Source.",
+    "A nested JavaScript string in block-edit automation caused a harness SyntaxError; corrected without app changes."
+  ],
+  "boundaries": {
+    "live_provider_calls": "NOT TESTED; not authorized",
+    "fresh_browser_acquisition": "NOT TESTED; fixture service tests cover admission/errors/snapshots",
+    "source_debugger_production_exposure": "Local-development/test pilot only; no authentication or sandbox admission loosened.",
+    "arbitrary_ruby": "Trusted operator code only; no filesystem sandbox claim.",
+    "multi_webpage_real_browser": "NOT TESTED at this checkpoint",
+    "wringer_reachability": "UI header attempted reachability; offline TCP guard blocked it. No publisher/Wringer fetch or cache write occurred.",
+    "original_published_parity": "Known original failures remain FAIL; retained generated snapshot graph preservation PASS."
+  },
+  "final_full_after_rendering_fix": "PENDING"
+}
