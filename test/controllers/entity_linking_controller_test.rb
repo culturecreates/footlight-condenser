@@ -22,6 +22,13 @@ class EntityLinkingControllerTest < ActionDispatch::IntegrationTest
     get website_entity_linking_path(@site, format: :json)
     assert_response :success
     assert_equal 1, JSON.parse(response.body).fetch("affected_events")
+    get places_website_entity_linking_path(@site)
+    assert_response :success
+    assert_select 'h1', text: 'Portfolio Place quality'
+    assert_match 'QA copies excluded', response.body
+    get places_website_entity_linking_path(@site, format: :json)
+    assert_response :success
+    assert_equal 'maintenance_not_incidents', JSON.parse(response.body).fetch('purpose')
     assert_equal before, Statement.order(:id).pluck(:id, :cache, :status, :updated_at)
   end
   test "search is explicit and rejects incompatible property and class" do

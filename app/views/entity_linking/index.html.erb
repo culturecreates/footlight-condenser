@@ -1,5 +1,6 @@
 <h1>Entity linking — <%= @website.name %></h1>
 <p><%= link_to "Back to Health", website_health_path(@website) %> · <%= link_to "Statements", statements_path(seedurl: @website.seedurl, event_state: "active") %></p>
+<p><%= link_to "Portfolio Place quality", places_website_entity_linking_path(@website) %> · Saved evidence; optional maintenance is separate from operational incidents.</p>
 <section id="entity-backlog">
   <p><%= @report[:current_events] %> current Event identities · <%= @report[:inspected_webpages] %>/<%= @report[:scope_webpages] %> saved webpages inspected.
     <% unless @report[:complete_scope] %><strong>Partial scope — not a full-site count.</strong><% end %>

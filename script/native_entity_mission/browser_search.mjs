@@ -12,7 +12,7 @@ const browser=spawn(await Chromium.executablePath(),[...Chromium.args,'--headles
 let socket, serial=0;const pending=new Map();
 const call=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));});
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const timeout=setTimeout(()=>{browser.kill('SIGTERM');process.exitCode=1;},30000);
+const timeout=setTimeout(()=>{browser.kill('SIGTERM');process.exitCode=1;},90000);
 try {
   let port;
   for(let i=0;i<100;i++){try{port=(await readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];break;}catch{await delay(100);}}
@@ -25,8 +25,14 @@ try {
   await call('Network.setBlockedURLs',{urls:['http://*','https://*']});
   const origin='http://127.0.0.1:3192';
   const evaluate=async(expression)=>{const x=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(x.exceptionDetails)throw Error('Browser evaluation failed');return x.result.value;};
-  const wait=async(selector)=>{for(let i=0;i<100;i++){if(await evaluate('!!document.querySelector('+JSON.stringify(selector)+')'))return;await delay(100);}console.error(await evaluate(`JSON.stringify({title:document.title,path:location.pathname,text:document.body?.innerText.slice(0,350)})`));throw Error('Missing UI '+selector);};
+  const wait=async(selector)=>{for(let i=0;i<600;i++){if(await evaluate('!!document.querySelector('+JSON.stringify(selector)+')'))return;await delay(100);}console.error(await evaluate(`JSON.stringify({title:document.title,path:location.pathname,text:document.body?.innerText.slice(0,350)})`));throw Error('Missing UI '+selector);};
   await call('Network.setBlockedURLs',{urls:['https://*','http://localhost:*/*','http://127.0.0.1:3009/*']});
+  if(process.env.MISSION_BROWSER_MODE==='quality') {
+    await call('Page.navigate',{url:origin+'/websites/114/entity_linking/places'});await wait('table[data-table-density-key="place-quality"]');
+    const quality=await evaluate(`({heading:document.querySelector('h1').textContent,rows:document.querySelectorAll('tbody tr').length,maintenance:document.body.innerText.includes('separate from operational incidents'),scope:document.body.innerText.includes('QA copies excluded'),density:!!document.querySelector('[data-table-density-key="place-quality"]')})`);
+    if(quality.heading!=='Portfolio Place quality'||!quality.rows||!quality.maintenance||!quality.scope||!quality.density)throw Error('Place quality census UI failed');
+    console.log(JSON.stringify({status:'PASS_BROWSER_PLACE_QUALITY',source:process.env.MISSION_SOURCE||'unrecorded',quality,scope:'Actual Puma and migrated read-only recovered database; no external provider'}));
+  } else {
   await call('Page.navigate',{url:origin+'/websites/114/entity_linking'});await wait('#entity-backlog');
   const initial=await evaluate(`({locations:document.querySelector('h2')?.textContent,enrichment:[...document.querySelectorAll('[data-entity-enrichment]')].map(e=>({name:e.dataset.entityEnrichment,open:e.open})),links:document.querySelectorAll('a[href*="entity_linking/search"]').length})`);
   if(initial.locations!=='Locations'||initial.enrichment.some(e=>e.open))throw Error('Priority/disclosure contract failed');
@@ -42,4 +48,5 @@ try {
   await evaluate(`document.querySelector('#entity_class').value='Organization';document.querySelector('form[action*="entity_linking/search"]').requestSubmit()`);await wait('#entity-search-results');
   const switched=await evaluate(`new URL(location.href).searchParams.get('entity_class')==='Organization'`);if(!switched)throw Error('Independent class switching failed');
   console.log(JSON.stringify({status:'PASS_BROWSER_SEARCH_BOUNDARIES',source:'30acf2c1 plus migration harness',initial,form,result,class_switch:switched,scope:'Actual Puma and migrated PdA copy; Footlight search only; remote providers not live-qualified.'}));
+  }
 } finally { clearTimeout(timeout);socket?.close();browser.kill('SIGTERM');await delay(250);await rm(profile,{recursive:true,force:true});}

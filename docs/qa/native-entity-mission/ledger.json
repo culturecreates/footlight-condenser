@@ -96,14 +96,33 @@
     },
     "G7": {
       "name": "Place quality audit",
-      "status": "NOT STARTED",
+      "status": "PASS",
       "criteria": "brief.md#G7",
       "implementation_commits": [],
-      "tests": [],
-      "database_rdf_evidence": [],
-      "browser_observations": [],
-      "limitations": [],
-      "recovery_next": "Establish baseline before implementation"
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/health/place_quality_test.rb test/services/health/entity_backlog_test.rb test/services/entity_linking/search_test.rb test/controllers/entity_linking_controller_test.rb --seed 20261210",
+          "tests": 13,
+          "assertions": 73,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 2.357738
+        }
+      ],
+      "database_rdf_evidence": [
+        "g7-place-census.json"
+      ],
+      "browser_observations": [
+        "g7-place-census.json"
+      ],
+      "limitations": [
+        "External-only Places without local Webpages are outside metadata coverage.",
+        "Current references use saved Dates/inventory evidence; unknown lifecycle is not assumed current.",
+        "Incomplete metadata is maintenance evidence, not a requirement to fetch or publish.",
+        "Census PASS is limited to recovered evidence, not newer QA588/569 or live metadata. Final full regression still pending."
+      ],
+      "recovery_next": "Integrate this read-only census into separate G10 maintenance reporting; preserve source fingerprint and detailed private evidence."
     },
     "G8": {
       "name": "Enrich existing Places",
@@ -125,13 +144,14 @@
       ],
       "tests": [
         {
-          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_lifecycle_reports_test -- test/services/monitoring test/controllers/reports_controller_test.rb test/controllers/reports_weekly_controller_test.rb test/controllers/monitoring_controller_test.rb --seed 20261210",
           "tests": 40,
           "assertions": 292,
           "failures": 0,
           "errors": 0,
           "skips": 0,
-          "duration_seconds": 3.421628
+          "seconds": 3.453094,
+          "source": "440cdbb7836c40fb0b9b7f4c590701027fd6401b",
+          "evidence": "PR71 docs/qa/weekly-monitoring-evidence.json"
         }
       ],
       "database_rdf_evidence": [],

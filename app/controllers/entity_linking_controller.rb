@@ -9,6 +9,14 @@ class EntityLinkingController < ApplicationController
     end
   end
 
+  def places
+    @quality = Health::PlaceQuality.call
+    respond_to do |format|
+      format.html
+      format.json { render json: @quality }
+    end
+  end
+
   def search
     @property = params[:property]
     return head :bad_request unless Health::EntityBacklog::PROPERTIES.include?(@property)
