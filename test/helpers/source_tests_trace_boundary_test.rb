@@ -1,0 +1,37 @@
+require "test_helper"
+
+class SourceTestsTraceBoundaryTest < ActiveSupport::TestCase
+  include SourceTestsHelper
+
+  def captured(value)
+    { "complete" => true, "value" => value }
+  end
+
+  test "serialized collection is interpreted only at a typed saved boundary" do
+    candidate = captured(["https://example.org/a", "https://example.org/b"])
+    raw = captured(JSON.generate(candidate["value"]))
+    normalized = source_test_saved_display_state(raw, candidate)
+    assert_equal candidate, normalized
+    assert_equal "Same value", source_test_boundary_label(candidate, normalized)
+    assert_equal 2, source_test_value_count(normalized)
+    assert_kind_of String, raw["value"]
+  end
+
+  test "scalar strings invalid JSON and partial evidence are not reinterpreted" do
+    raw = captured('["a"]')
+    assert_same raw, source_test_saved_display_state(raw, captured('["a"]'))
+    assert_same raw, source_test_saved_display_state(raw, { "complete" => false })
+    assert_same raw, source_test_saved_display_state(raw, captured({}))
+    invalid = captured('not json')
+    assert_same invalid, source_test_saved_display_state(invalid, captured([]))
+    assert_equal "Comparison unavailable", source_test_boundary_label(captured([]), { "complete" => false })
+    assert_nil source_test_value_count({ "complete" => false })
+  end
+
+  test "different saved collection is surfaced rather than collapsed as equal" do
+    candidate = captured(["a"])
+    saved = source_test_saved_display_state(captured('["b"]'), candidate)
+    assert_equal "Different value — inspect", source_test_boundary_label(candidate, saved)
+    assert_equal 0, source_test_value_count(captured([]))
+  end
+end

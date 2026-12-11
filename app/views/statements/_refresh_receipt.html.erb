@@ -19,11 +19,22 @@
     <%= render "source_tests/pipeline", receipt: receipt %>
   </section>
 <% end %>
-<% if receipt["formatted_candidate"] %>
-  <%= render "source_tests/state", state: receipt["formatted_candidate"], label: "Formatted candidate before manual-link preservation", force_open: false %>
+<% candidate = receipt["formatted_candidate"] %>
+<% extracted = receipt["result"] %>
+<% if candidate %>
+  <% comparison = source_test_boundary_label(extracted, candidate) %>
+  <% count = source_test_value_count(candidate) %>
+  <%= render "source_tests/state", state: candidate, label: "Formatted candidate before manual-link preservation — #{comparison}#{" · #{count} entries" unless count.nil?}", force_open: comparison.start_with?("Different") %>
 <% end %>
 <% if receipt["saved_value"] %>
-  <%= render "source_tests/state", state: receipt["saved_value"], label: "Saved value observed at refresh completion (#{receipt["saved_status"]})" %>
+  <% raw_saved = receipt["saved_value"] %>
+  <% saved = source_test_saved_display_state(raw_saved, candidate) %>
+  <% comparison = source_test_boundary_label(candidate, saved) %>
+  <% count = source_test_value_count(saved) %>
+  <%= render "source_tests/state", state: saved, label: "Saved value observed at refresh completion (#{receipt["saved_status"]}) — #{comparison}#{" · #{count} entries" unless count.nil?}", force_open: comparison.start_with?("Different") %>
+  <% unless saved.equal?(raw_saved) %>
+    <%= render "source_tests/state", state: raw_saved, label: "Raw saved representation (serialized JSON)", force_open: false %>
+  <% end %>
 <% end %>
 <% if receipt["errors"] && receipt["errors"]["value"] != [] %>
   <%= render "source_tests/state", state: receipt["errors"], label: "Refresh errors", force_open: true %>
