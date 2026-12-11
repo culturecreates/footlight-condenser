@@ -1,5 +1,5 @@
 {
-  "status": "PASS_FOCUSED_CREATION_CHECKPOINT",
+  "status": "PASS_CREATION_WORKFLOW",
   "base_remote_commit": "4703ddb271f0c441c89d57957ae47ab550be5975",
   "source_sha256": {
     "app/services/entity_linking/place_writer.rb": "74ef7a46a885d8a9a4fca4984bfd9d66ea56d9d9fd82efcd154f88a1b3e7da87",
@@ -42,8 +42,39 @@
     "Reviewed metadata retained on identifier reuse; local JSON-LD verified; Event links untouched"
   ],
   "limitations": [
-    "Actual browser creation on disposable recovered-data clone pending",
-    "Final full regression and migration roundtrip pending",
-    "Legacy records without a usable stable identifier cannot be deduplicated safely by name; no name-based merge performed"
-  ]
+    "Final integrated regression pending; live Google unavailable/unqualified.",
+    "Legacy Places without usable stable identifiers cannot safely be deduplicated by name."
+  ],
+  "browser": {
+    "status": "PASS_BROWSER_PLACE_CREATION",
+    "source": "a00bac0d plus isolated creation harness",
+    "created": {
+      "url": "/resources/footlight:6bfc08a6-dd23-47d6-84bb-4f576e0217a8",
+      "displayed": true,
+      "failure": false
+    },
+    "repeated": {
+      "status": 200,
+      "url": "/resources/footlight:6bfc08a6-dd23-47d6-84bb-4f576e0217a8"
+    },
+    "scope": "Actual Puma, explicit operator form and disposable recovered-data operations QA clone; no live network or Event linking"
+  },
+  "real_copy_preservation": {
+    "protected_event_state_unchanged": true,
+    "before_counts": {
+      "webpages": 8536,
+      "statements": 208931,
+      "sources": 4007,
+      "entity_review_operations": 0,
+      "entity_external_identifiers": 0
+    },
+    "after_counts": {
+      "webpages": 8537,
+      "statements": 208932,
+      "sources": 4007,
+      "entity_review_operations": 1,
+      "entity_external_identifiers": 1
+    },
+    "scope": "Disposable recovered-data operations QA clone only; original evidence untouched"
+  }
 }

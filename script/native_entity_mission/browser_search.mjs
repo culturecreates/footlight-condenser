@@ -23,11 +23,22 @@ try {
   socket.onmessage=event=>{const message=JSON.parse(event.data);if(!message.id)return;const item=pending.get(message.id);pending.delete(message.id);message.error?item.reject(Error(JSON.stringify(message.error))):item.resolve(message.result);};
   await call('Page.enable');await call('Network.enable');
   await call('Network.setBlockedURLs',{urls:['http://*','https://*']});
-  const origin=process.env.MISSION_BROWSER_MODE==='google'?'http://127.0.0.1:3194':'http://127.0.0.1:3192';
+  const origin=process.env.MISSION_BROWSER_MODE==='creation'?'http://127.0.0.1:3195':process.env.MISSION_BROWSER_MODE==='google'?'http://127.0.0.1:3194':'http://127.0.0.1:3192';
   const evaluate=async(expression)=>{const x=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(x.exceptionDetails)throw Error('Browser evaluation failed');return x.result.value;};
   const wait=async(selector)=>{for(let i=0;i<600;i++){if(await evaluate('!!document.querySelector('+JSON.stringify(selector)+')'))return;await delay(100);}console.error(await evaluate(`JSON.stringify({title:document.title,path:location.pathname,text:document.body?.innerText.slice(0,350)})`));throw Error('Missing UI '+selector);};
   await call('Network.setBlockedURLs',{urls:['https://*','http://localhost:*/*','http://127.0.0.1:3009/*']});
-  if(process.env.MISSION_BROWSER_MODE==='google') {
+  if(process.env.MISSION_BROWSER_MODE==='creation') {
+    const createPath='/websites/114/entity_linking/places';
+    await call('Page.navigate',{url:origin+createPath+'/new?query=Mission%20Independent%20Synthetic%20Venue'});await wait('input[name="search_proof"]');
+    await evaluate(`(()=>{document.querySelector('[name=metadata_source]').value='https://publisher.example/independent-venue';document.querySelector('[name=google_place_id]').value='mission-synthetic-browser-place';for(const name of ['reviewed_existing','independent_verified','allow_incomplete'])document.querySelector('[name='+name+']').checked=true;const form=document.querySelector('[name=search_proof]').form;window.missionCreationPayload=new URLSearchParams(new FormData(form)).toString();sessionStorage.setItem('missionCreationPayload',window.missionCreationPayload);document.body.dataset.creationPending='1';form.requestSubmit();})()`);
+    for(let i=0;i<300;i++){if(await evaluate(`!location.pathname.includes('entity_linking')&&document.body?.dataset.creationPending!=='1'`))break;await delay(100);}
+    const created=await evaluate(`({url:location.pathname+location.search,displayed:document.body.innerText.includes('Mission Independent Synthetic Venue'),failure:document.body.innerText.includes('Place was not created')})`);
+    if(!created.displayed||created.failure||created.url.includes('entity_linking'))throw Error('Browser Place creation failed');
+    const repeated=await evaluate(`(async()=>{const response=await fetch(${JSON.stringify(createPath)},{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:sessionStorage.getItem('missionCreationPayload')});return {status:response.status,url:new URL(response.url).pathname+new URL(response.url).search};})()`);
+    if(repeated.status!==200||repeated.url!==created.url)throw Error('Place creation retry did not reuse identity');
+    await evaluate(`sessionStorage.removeItem('missionCreationPayload')`);
+    console.log(JSON.stringify({status:'PASS_BROWSER_PLACE_CREATION',source:process.env.MISSION_SOURCE||'unrecorded',created,repeated,scope:'Actual Puma, explicit operator form and disposable recovered-data operations QA clone; no live network or Event linking'}));
+  } else if(process.env.MISSION_BROWSER_MODE==='google') {
     await call('Page.navigate',{url:origin+'/websites/114/entity_linking/google'});await wait('input[name="google_query"]');
     await evaluate(`document.querySelector('input[name="google_query"]').value='Synthetic venue';document.querySelector('form').requestSubmit()`);
     await wait('input[name="place_id"]');

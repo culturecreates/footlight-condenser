@@ -79,9 +79,11 @@
     },
     "G4": {
       "name": "Safe Footlight Place creation",
-      "status": "IN PROGRESS",
+      "status": "PASS",
       "criteria": "brief.md#G4",
-      "implementation_commits": [],
+      "implementation_commits": [
+        "2129ff5f9f85ca8527246e1c10cd8fbcf5431cc5"
+      ],
       "tests": [
         {
           "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking/place_writer_test.rb test/controllers/entity_linking_places_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
@@ -105,13 +107,14 @@
       "database_rdf_evidence": [
         "g4-place-creation.json"
       ],
-      "browser_observations": [],
-      "limitations": [
-        "Actual browser creation on disposable recovered-data clone pending",
-        "Final full regression and migration roundtrip pending",
-        "Legacy records without a usable stable identifier cannot be deduplicated safely by name; no name-based merge performed"
+      "browser_observations": [
+        "g4-place-creation.json"
       ],
-      "recovery_next": "Create a new disposable operations QA clone, migrate it, fingerprint before/after and exercise actual browser creation/retry. Keep original and recovered baseline clone unchanged."
+      "limitations": [
+        "Final integrated regression pending; live Google unavailable/unqualified.",
+        "Legacy Places without usable stable identifiers cannot safely be deduplicated by name."
+      ],
+      "recovery_next": "Creation workflow qualified within offline/synthetic-provider limits; preserve this checkpoint while completing link/enrichment acceptance."
     },
     "G5": {
       "name": "Individual entity linking",
