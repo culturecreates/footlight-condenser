@@ -23,11 +23,43 @@ try {
   socket.onmessage=event=>{const message=JSON.parse(event.data);if(!message.id)return;const item=pending.get(message.id);pending.delete(message.id);message.error?item.reject(Error(JSON.stringify(message.error))):item.resolve(message.result);};
   await call('Page.enable');await call('Network.enable');
   await call('Network.setBlockedURLs',{urls:['http://*','https://*']});
-  const origin=process.env.MISSION_BROWSER_MODE==='creation'?'http://127.0.0.1:3195':process.env.MISSION_BROWSER_MODE==='google'?'http://127.0.0.1:3194':'http://127.0.0.1:3192';
+  const origin=['creation','reviewed'].includes(process.env.MISSION_BROWSER_MODE)?'http://127.0.0.1:3195':process.env.MISSION_BROWSER_MODE==='google'?'http://127.0.0.1:3194':'http://127.0.0.1:3192';
   const evaluate=async(expression)=>{const x=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(x.exceptionDetails)throw Error('Browser evaluation failed');return x.result.value;};
   const wait=async(selector)=>{for(let i=0;i<600;i++){if(await evaluate('!!document.querySelector('+JSON.stringify(selector)+')'))return;await delay(100);}console.error(await evaluate(`JSON.stringify({title:document.title,path:location.pathname,text:document.body?.innerText.slice(0,350)})`));throw Error('Missing UI '+selector);};
   await call('Network.setBlockedURLs',{urls:['https://*','http://localhost:*/*','http://127.0.0.1:3009/*']});
-  if(process.env.MISSION_BROWSER_MODE==='creation') {
+  if(process.env.MISSION_BROWSER_MODE==='reviewed') {
+    const fixture=JSON.parse(await readFile(process.env.MISSION_FIXTURE_INFO,'utf8'));
+    if(fixture.website_id!==114||!Number.isSafeInteger(fixture.statement_id)||!Number.isSafeInteger(fixture.place_page_id))throw Error('Invalid isolated fixture');
+    for(let i=0;i<100;i++){try{if((await fetch(origin+'/up')).ok)break;}catch{}await delay(100);}
+    const decision='/websites/114/entity_linking/statements/'+fixture.statement_id;
+    for(const id of fixture.recovery_undo_ids||[]) {
+      await call('Page.navigate',{url:origin+decision+'?operation_id='+id});await wait('input[name="undo_operation_id"][value="'+id+'"]');
+      await evaluate(`(()=>{const f=document.querySelector('input[value="Undo this decision"]').form;const review=f.querySelector('[name=edit_reviewed]');if(review)review.checked=true;document.body.dataset.recoveryPending='1';f.requestSubmit();})()`);
+      for(let i=0;i<200;i++){if(await evaluate(`!!document.body&&document.body.dataset.recoveryPending!=='1'`))break;await delay(100);}
+    }
+    await call('Page.navigate',{url:origin+decision});await wait('a[href*="entity_linking/search"]');
+    await evaluate(`document.querySelector('a[href*="entity_linking/search"]').click()`);await wait('#query');
+    await evaluate(`document.querySelector('#query').value=${JSON.stringify(fixture.place_name)};document.querySelector('#provider').value='Footlight';document.querySelector('form[action*="entity_linking/search"]').requestSubmit()`);
+    await wait('input[value="Link reviewed candidate"]');
+    await evaluate(`(()=>{const f=document.querySelector('input[value="Link reviewed candidate"]').form;const review=f.querySelector('[name=edit_reviewed]');if(review)review.checked=true;f.requestSubmit();})()`);await wait('input[value="Undo this decision"]');
+    const addedPath=await evaluate('location.pathname+location.search');
+    await evaluate(`(()=>{const f=document.querySelector('input[value="Unlink this entity"]').form;f.querySelector('[name=edit_reviewed]').checked=true;f.requestSubmit();})()`);
+    for(let i=0;i<200;i++){if(await evaluate(`!!document.body?.innerText.includes('No effective entity links.')`))break;await delay(100);}
+    if(!await evaluate(`!!document.body?.innerText.includes('No effective entity links.')`))throw Error('Unlink did not remove effective link');
+    await evaluate(`(()=>{const f=document.querySelector('input[value="Undo this decision"]').form;f.querySelector('[name=edit_reviewed]').checked=true;f.requestSubmit();})()`);await wait('input[value="Unlink this entity"]');
+    await call('Page.navigate',{url:origin+addedPath});
+    const addedID=new URL(origin+addedPath).searchParams.get('operation_id');await wait('input[name="undo_operation_id"][value="'+addedID+'"]');
+    await evaluate(`(()=>{const f=document.querySelector('input[value="Undo this decision"]').form;f.querySelector('[name=edit_reviewed]').checked=true;f.requestSubmit();})()`);
+    for(let i=0;i<200;i++){if(await evaluate(`!!document.body?.innerText.includes('No effective entity links.')`))break;await delay(100);}
+    const undone=await evaluate(`!!document.body?.innerText.includes('No effective entity links.')`);if(!undone)throw Error('Undo did not restore original links');
+    await call('Page.navigate',{url:origin+'/websites/114/entity_linking/places/'+fixture.place_page_id+'/edit'});await wait('[name=metadata_source]');
+    const proposed={'Street Address':'1 Independent Fixture Street','Address Locality':'Montréal','Address Region':'QC','Address Country':'CA','Latitude':'45.5','Longitude':'-73.5'};
+    await evaluate(`(()=>{const values=${JSON.stringify(proposed)};for(const [key,value]of Object.entries(values))document.getElementsByName('fields['+key+']')[0].value=value;document.querySelector('[name=metadata_source]').value='https://publisher.example/mission-venue';document.querySelector('[name=independent_verified]').checked=true;document.querySelector('[name=metadata_version]').form.requestSubmit();})()`);
+    for(let i=0;i<200;i++){if(await evaluate(`!!document.body?.innerText.includes('Place enriched.')`))break;await delay(100);}
+    const enriched=await evaluate(`!!document.body?.innerText.includes('Place enriched.')&&document.body.innerText.includes(${JSON.stringify(fixture.place_uri)})`);
+    if(!enriched)throw Error('Missing-metadata enrichment did not preserve identity');
+    console.log(JSON.stringify({status:'PASS_BROWSER_REVIEWED_WORKFLOWS',source:process.env.MISSION_SOURCE||'unrecorded',link_unlink_and_undo:undone,enrichment:enriched,scope:'Actual Puma; controlled synthetic Event/Place in recovered operations QA clone; no live publisher/provider or publication'}));
+  } else if(process.env.MISSION_BROWSER_MODE==='creation') {
     const createPath='/websites/114/entity_linking/places';
     await call('Page.navigate',{url:origin+createPath+'/new?query=Mission%20Independent%20Synthetic%20Venue'});await wait('input[name="search_proof"]');
     await evaluate(`(()=>{document.querySelector('[name=metadata_source]').value='https://publisher.example/independent-venue';document.querySelector('[name=google_place_id]').value='mission-synthetic-browser-place';for(const name of ['reviewed_existing','independent_verified','allow_incomplete'])document.querySelector('[name='+name+']').checked=true;const form=document.querySelector('[name=search_proof]').form;window.missionCreationPayload=new URLSearchParams(new FormData(form)).toString();sessionStorage.setItem('missionCreationPayload',window.missionCreationPayload);document.body.dataset.creationPending='1';form.requestSubmit();})()`);
