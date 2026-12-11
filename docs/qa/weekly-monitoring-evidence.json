@@ -57,5 +57,28 @@
     "Final full-suite qualification pending",
     "Maintenance audit and notifications not implemented",
     "Rollback drops report history and requires preservation planning outside disposable tests"
-  ]
+  ],
+  "broad_regression": {
+    "source_commit": "440cdbb7836c40fb0b9b7f4c590701027fd6401b",
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_lifecycle_reports_test -- --seed 20261210",
+    "tests": 3753,
+    "assertions": 24420,
+    "failures": 1,
+    "errors": 0,
+    "skips": 1,
+    "seconds": 272.199877,
+    "failure": "Options navigation exact expected path list omitted the intentionally added Reports link.",
+    "stdout_sha256": "a71e0b5e4a8fbb7910391a10f0c7c6ae2d542fac8937fd2bc63c5430c9462979"
+  },
+  "navigation_correction": {
+    "change": "Added reports_path to exact expected Operations path sequence; all existing links remain asserted. No assertions removed.",
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_lifecycle_reports_test -- test/controllers/options_controller_test.rb test/controllers/reports_controller_test.rb test/controllers/reports_weekly_controller_test.rb test/services/monitoring --seed 20261210",
+    "tests": 55,
+    "assertions": 367,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 3.770369,
+    "source_sha256": "6392f4c74695ff29efae51df43aea2fe7c32146c4bc64bbd2d3070065fa0cbda"
+  }
 }

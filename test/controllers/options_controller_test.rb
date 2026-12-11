@@ -16,7 +16,7 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
       assert_select 'details' do |menus|
         assert_equal %w[Operations Configuration], menus.map { |menu| menu.at_css("summary").text }
         operations_paths = [
-          health_dashboard_path, monitoring_path(seedurl: "all"), distillator_shadow_report_path, distillator_cache_index_path,
+          health_dashboard_path, monitoring_path(seedurl: "all"), reports_path, distillator_shadow_report_path, distillator_cache_index_path,
           distillator_fetch_pacing_index_path,
           sidekiq_web_path, databus_index_path, messages_path, test_api_websites_path,
           webpages_path(seedurl: "all"), sources_path(seedurl: "all"), statements_path(seedurl: "all")

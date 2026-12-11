@@ -21,3 +21,7 @@ Migration down/up completed only on the disposable test database. Schema-only du
 Missing calendar-day observations are explicitly unknown, not zero. Saved issues retain last-observed times and newest-first order. Completed historical weeks remain immutable through the capture/model path.
 
 Remaining G9 gate: broad/final regression on final source. G10 maintenance and notification behavior remains separate and unimplemented. No live email, new provider, worker, publication, deployment or merge. G9 remains IN PROGRESS.
+
+## Broad regression and navigation correction
+
+Full guarded suite on440cdbb completed3753 tests/24420 assertions in272.199877s:1 failure,0 errors,1 existing DSL sentinel skip. The sole failure was the exact Operations navigation expectation missing the intended Reports link. Updated that list to include reports_path, retaining assertions for every existing link and preserving their order. Focused Options/Source Reports/weekly Reports/monitoring preservation suite then passed55 tests/367 assertions,0 failures/errors/skips,3.770369s. No full-green claim is made for the old source; final broad rerun follows final G10 source if implemented. Generated mutable test SQL diagnostics were compressed/preserved in /tmp and rotated to avoid disk exhaustion; authoritative test stdout remains unchanged.
