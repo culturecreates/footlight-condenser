@@ -24,6 +24,9 @@ module SourcesHelper
     source_needs_test
   ].freeze
 
+  # Source filter shortcuts, independent of the broader Source editor's common list.
+  EVENT_FILTER_PRIMARY_PROPERTY_IDS = [1, 3, 4, 5, 12, 13, 14, 75, 77, 130].freeze
+
   # These labels are presentation only; use the owning RDF class, never
   # expected_class or a prefix embedded in Property.label.
   def source_class_filter_options(selected)
@@ -42,13 +45,23 @@ module SourcesHelper
     groups = groups.select { |name, _| name == selected_class } if selected_class.present?
     safe_join(groups.map do |name, properties|
       counts = properties.group_by { |property| property.label.to_s.downcase }.transform_values(&:size)
-      choices = properties.map do |property|
-        label = property.label.presence || "Unnamed property"
-        label = "#{label} (##{property.id})" if counts.fetch(property.label.to_s.downcase) > 1
-        [label, property.id.to_s]
+      sections = if name == "Event"
+        primary, other = properties.sort_by(&:id).partition { |property| EVENT_FILTER_PRIMARY_PROPERTY_IDS.include?(property.id) }
+        [["Event — common", primary], ["Event — other", other]]
+      else
+        [[name.presence || "Unclassified", properties]]
       end
-      content_tag(:optgroup, options_for_select(choices, selected_property.to_s),
-        label: name.presence || "Unclassified", data: { rdfs_class: name })
+      safe_join(sections.filter_map do |heading, entries|
+        next if entries.empty?
+
+        choices = entries.map do |property|
+          label = property.label.presence || "Unnamed property"
+          label = "#{label} (##{property.id})" if counts.fetch(property.label.to_s.downcase) > 1
+          [label, property.id.to_s]
+        end
+        content_tag(:optgroup, options_for_select(choices, selected_property.to_s),
+          label: heading, data: { rdfs_class: name })
+      end)
     end)
   end
 

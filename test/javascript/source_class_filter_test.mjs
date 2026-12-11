@@ -7,7 +7,7 @@ const group = (rdfsClass, values) => ({
   dataset: { rdfsClass }, children: values.map(option), cloneNode() { return group(rdfsClass, values); }
 });
 function harness() {
-  const catalog = { children: [group("Event", ["1", "2"]), group("Place", ["3", "4"]), group("Person", ["5"])] };
+  const catalog = { children: [group("Event", ["1"]), group("Event", ["2"]), group("Place", ["3", "4"]), group("Person", ["5"])] };
   const property = {
     value: "3", options: [option(""), ...catalog.children.flatMap((g) => g.children)],
     replaceChildren(any, ...groups) { this.options = [any, ...groups.flatMap((g) => g.children)]; }
@@ -27,7 +27,7 @@ test("switching to Event removes incompatible properties and clears a stale sele
   filterSourceProperties(property, catalog, "Person");
   assert.deepEqual(property.options.map((o) => o.value), ["", "5"]);
   assert.equal(property.value, "");
-  assert.equal(catalog.children.length, 3);
+  assert.equal(catalog.children.length, 4);
 });
 
 test("compatible selection is retained and a class without properties offers Any", () => {

@@ -47,6 +47,11 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "source filters order Event first and group properties by owning class" do
+    primary = { 1 => "Title", 3 => "Photo", 4 => "Description", 5 => "Location", 12 => "Performed by",
+      13 => "Dates", 14 => "Event type", 75 => "Event status", 77 => "Attendance mode", 130 => "Aggregate offers" }
+    primary.to_a.reverse_each do |id, label|
+      Property.create!(id: id, rdfs_class: rdfs_classes(:one), label: label, uri: "http://example.org/property/#{id}")
+    end
     event_name = Property.create!(rdfs_class: rdfs_classes(:one), label: "Name", uri: "http://schema.org/name", value_datatype: "xsd:string")
     place_name = properties(:two)
     get sources_url, params: { seedurl: "all" }
@@ -55,14 +60,18 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
       assert_equal ["", "Event"], options.map { |option| option["value"] }
     end
     assert_select "#rdfs_class optgroup[label='Other classes'] option[value=Place]", count: 1
-    assert_select "#property_id > optgroup:first-of-type[label=Event]", count: 1
-    assert_select "#property_id optgroup[label=Event] option[value=?]", event_name.id.to_s, text: "Name"
-    assert_select "#property_id optgroup[label=Place] option[value=?]", place_name.id.to_s, text: "Name"
-    assert_select "#property_id optgroup[label=Event] option" do |options|
-      labels = options.map { |option| option.text.sub(/ \(#\d+\)\z/, "").downcase }
-      assert_equal labels.sort, labels
+    assert_select "#property_id > optgroup:first-of-type[label='Event — common']", count: 1
+    assert_select "#property_id optgroup[data-rdfs-class=Event]", count: 2
+    assert_select "#property_id optgroup[label='Event — common'] option" do |options|
+      assert_equal primary.keys.sort, options.map { |option| option["value"].to_i }
     end
-    assert_select "#property_id optgroup[label=Event] option[value=?]", properties(:six).id.to_s, text: "Dates (##{properties(:six).id})"
+    assert_select "#property_id optgroup[label='Event — other'] option" do |options|
+      assert_equal (rdfs_classes(:one).properties.ids - primary.keys).sort, options.map { |option| option["value"].to_i }
+    end
+    assert_select "#property_id optgroup[label='Event — other'] option[value=?]", event_name.id.to_s, text: "Name"
+    assert_select "#property_id optgroup[label=Place] option[value=?]", place_name.id.to_s, text: "Name"
+    assert_select "#property_id optgroup[data-rdfs-class=Event] option[value=?]", properties(:six).id.to_s, text: "Dates (##{properties(:six).id})"
+    assert_select "#property_id optgroup[label='Event — common'] option[value='13']", text: "Dates (#13)"
   end
 
   test "selected class restricts property options and retains a compatible filter" do
@@ -71,7 +80,7 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#rdfs_class option[value=Event][selected]", count: 1
     assert_select "#property_id optgroup", count: 1
-    assert_select "#property_id optgroup[label=Event] option[value=?][selected]", event_property.id.to_s
+    assert_select "#property_id optgroup[data-rdfs-class=Event] option[value=?][selected]", event_property.id.to_s
     assert_select "#property_id option[value=?]", properties(:two).id.to_s, count: 0
     assert_select "template[data-source-property-catalog] select optgroup[label=Place]", count: 1
     assert_sort_link_preserves_filters(label: "Algorithm value", sort_key: "algorithm_value",
