@@ -374,7 +374,14 @@ class WebsitesController < ApplicationController
     @filters[:view] = @website_index_view if @filters[:view].present? || @default_website_view != "all"
     @site_scope = @filters[:site_scope] || ((@retry_transition_batch || @dashboard_selection_id) ? "inventory" : "active")
     @website_scope = html_dashboard ? OperatorWebsiteScope.relation(@site_scope) : Website.all
+    # Cohort and Preferred narrow the dashboard population, not its identity or lifecycle.
+    # Rollout chips and activity totals describe this population before text/mode filters.
+    if html_dashboard && @filters[:cohort].present?
+      cohort_ids = @website_scope.to_a.select { |site| helpers.website_matches_cohort_filter?(site, @filters[:cohort]) }.map(&:id)
+      @website_scope = @website_scope.where(id: cohort_ids)
+    end
     @preferred_count = @website_scope.where(preferred: true).count
+    @website_scope = @website_scope.where(preferred: true) if html_dashboard && @website_index_view == "preferred"
 
     @current_sort = params[:sort].presence
     @current_direction = params[:direction].presence
@@ -414,7 +421,7 @@ class WebsitesController < ApplicationController
       @websites = @websites.where(distillator_mode: @filters[:distillator_mode])
     end
 
-    if @filters[:cohort].present?
+    if !html_dashboard && @filters[:cohort].present?
       @websites = @websites.to_a.select { |website| helpers.website_matches_cohort_filter?(website, @filters[:cohort]) }
     end
 

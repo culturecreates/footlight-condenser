@@ -44,6 +44,42 @@ class OperatorWebsiteScopeTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body.pluck("id"), @qa.id
   end
 
+  test "cohort and preferred intersect with scope and stay selected when switching scopes" do
+    @active.update_columns(seedurl: "co-motion-ca", name: "Co-motion Laval", preferred: true)
+    @inactive.update_columns(name: "Minotaure", distillator_mode: "shadow")
+    @test_site.update_columns(name: "Culture 3R", test_copy_of_website_id: @active.id, preferred: true)
+    other_client = create_site("Culture La Tuque", "operator-other-client")
+    nonclient = create_site("Other preferred venue", "operator-other-preferred", preferred: true)
+    options = { cohort: "client_sites", view: "preferred", sort: "name", direction: "desc", dashboard: "information" }
+    get websites_path, params: options
+    assert_response :success
+    assert_select "tr.website-index-row", count: 1
+    assert_select "tr[data-website-id='#{@active.id}']", count: 1
+    assert_select "tr[data-website-id='#{other_client.id}']", count: 0
+    assert_select "tr[data-website-id='#{nonclient.id}']", count: 0
+    assert_select "nav[aria-label='Website lists'] [aria-current=page]", text: "Preferred (1)"
+    assert_select "nav[aria-label='Website rollout filters'] a", text: "All modes: 1"
+    inactive_path = websites_path(options.merge(site_scope: "inactive"))
+    assert_select "nav[aria-label='Website operational scope'] a[href=?]", inactive_path, text: "Inactive websites"
+    get inactive_path
+    assert_response :success
+    assert_select "tr.website-index-row", count: 1
+    assert_select "tr[data-website-id='#{@inactive.id}']", count: 1
+    assert_select "nav[aria-label='Website lists'] [aria-current=page]", text: "Preferred (1)"
+    assert_select "select[name=cohort] option[value=client_sites][selected]", count: 1
+    assert_select "nav[aria-label='Website rollout filters'] a", text: "All modes: 1"
+    get websites_path, params: options.merge(site_scope: "tests")
+    assert_response :success
+    assert_select "tr.website-index-row", count: 1
+    assert_select "tr[data-website-id='#{@test_site.id}']", count: 1
+    get websites_path, params: options.merge(view: "all")
+    assert_response :success
+    assert_select "tr.website-index-row", count: 2
+    assert_select "nav[aria-label='Website rollout filters'] a", text: "All modes: 2"
+    assert @inactive.reload.preferred?
+    assert @test_site.reload.preferred?
+  end
+
   test "statement global scope uses webpage ownership and retains explicit nonoperational drilldowns and legacy JSON" do
     active = statements(:one)
     excluded = statements(:two)
