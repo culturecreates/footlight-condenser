@@ -90,6 +90,90 @@ module WebsitesHelper
     admin_sortable(column, label, filters: @filters.merge(anchor: "website-list-#{group}"))
   end
 
+  # Statuses describe different evidence scopes; keep their definitions next
+  # to the labels instead of asking operators to infer meaning from colors.
+  # The native title works on hover and aria-label works for non-mouse readers.
+  def website_status_hint(label, explanation)
+    operator_status_hint(label, explanation)
+  end
+
+  def website_metric_hint(value, explanation)
+    tag.span(value, class: "website-metric-hint", title: explanation, tabindex: "0",
+      aria: { label: "#{value}. #{explanation}" })
+  end
+
+  def website_statement_activity_explanation(kind)
+    case kind.to_sym
+    when :refreshed
+      "Statement cache refreshes in the last rolling 24 hours. Old Event webpages are excluded. This counts Statements, not distinct webpages or Events."
+    when :changed
+      "Statements whose cached values changed in the last rolling 24 hours. Old Event webpages are excluded. This counts Statements, not distinct webpages or Events."
+    else
+      "Saved Statements attached to non-historical webpages in this dashboard; archived Event webpages are excluded."
+    end
+  end
+
+  def website_active_event_pages_explanation
+    "Saved Event webpages with an archive date in the future or no archive date. Excludes archived Event webpages. Counts pages, not distinct Event RDF identities."
+  end
+
+  def website_active_publishable_pages_explanation
+    "Active Event webpages meeting page-level Title, Location and Dates checks / all active Event webpages. Differs from resource-level publishability and current resolved Event Health."
+  end
+
+  def website_discovery_status_explanation(status)
+    {
+      "confirmed_discovery" => "Configured ResourceList discovery has verified saved evidence; this does not certify Event fields, pairing, or publication.",
+      "stale" => "ResourceList discovery evidence is old. Current publisher inventory is not confirmed.",
+      "discovery_unverified" => "Independent ResourceList discovery evidence is insufficient, not necessarily failed.",
+      "discovery_pending_import" => "ResourceList discovery was observed, but import or reconciliation is still pending.",
+      "no_discovery_lists" => "No Event ResourceLists are configured; Events may be added another way.",
+      "no_event_discovery" => "ResourceLists are configured but no Event URLs were found in saved evidence."
+    }.fetch(status.to_s, "Discovery evidence is unavailable; inspect the Website for details.")
+  end
+
+  def website_stored_event_resource_explanation
+    "Distinct saved Event RDF identities across all retained dates, including archived Events. This is not the current resolved Event cohort assessed by Website Health."
+  end
+
+  def website_dashboard_validation_explanation(label)
+    case label
+    when "Latest check needs review", "Active audit needs review", "Recovery needs review"
+      "A transition check or audit needs review; this is separate from Event data completeness and ResourceList discovery."
+    when "Evidence outdated"
+      "Previous transition validation no longer reflects the current configuration or saved evidence; it is not a live-data verdict."
+    when "Migration recorded"
+      "A migration milestone was recorded; this is not a new transition validation or Event data-health result."
+    when "Qualified", "Pass recorded · qualification pending"
+      "Recorded transition validation status; it does not certify current publisher accuracy or all saved Event requirements."
+    when "In progress"
+      "A background transition validation is running or queued; see the Website for its current phase."
+    else
+      "Transition validation history, separate from ResourceList discovery and current Event publication requirements."
+    end
+  end
+
+  def website_dashboard_state_explanation(website, state)
+    case state.to_s
+    when "migrated"
+      "Migration milestone recorded. Current serving mode: #{website_rollout_label_for(website)}. Not a data-health assessment."
+    when "ready"
+      "Transition qualification milestone recorded. Current serving mode: #{website_rollout_label_for(website)}."
+    else
+      "#{website_rollout_explanation(website)} Serving mode is separate from discovery and publication quality."
+    end
+  end
+
+  def website_discovery_run_explanation(status)
+    {
+      "imported_with_issues" => "Import completed, but some uncertain URLs or identities are held for review; holds do not block unrelated acquisition.",
+      "imported" => "ResourceList acquisition and import completed. This does not guarantee valid extracted Event fields.",
+      "running" => "ResourceList discovery is underway; some webpages may already be acquired while others are pending.",
+      "awaiting_dates" => "Discovery awaits saved Event Date evidence; uncertain pages are not silently discarded.",
+      "failed" => "Latest discovery attempt failed; an earlier completed import may still be preserved."
+    }.fetch(status.to_s, "No completed discovery evidence is available for this attempt.")
+  end
+
   def website_dashboard_validation_label(validation, running)
     return "In progress" if running
     if (attention = validation.attention)
@@ -427,7 +511,7 @@ module WebsitesHelper
   def website_invalid_on_staging_count
     return 0 unless Distillator::TransitionRuntime.staging?
 
-    Distillator::TransitionRuntime.staging_invalid_rollout_mode_scope.count
+    Distillator::TransitionRuntime.staging_invalid_rollout_mode_scope(@website_scope || Website.all).count
   end
 
   def website_staging_rollout_warning

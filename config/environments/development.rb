@@ -52,9 +52,10 @@ Rails.application.configure do
   # routes, locales, etc. This feature depends on the listen gem.
   config.file_watcher = ActiveSupport::EventedFileUpdateChecker
 
-  # Use the bult-in queue adapter in DEV to simplify environment
-  # switch to :sidekiq if needed
-  config.active_job.queue_adapter = :async
+  # Default to fast in-process jobs for everyday development. Real QA runs
+  # with delayed/retryable jobs must opt into Sidekiq in BOTH Rails and worker:
+  # CONDENSER_DEV_SIDEKIQ=1.
+  config.active_job.queue_adapter = ENV["CONDENSER_DEV_SIDEKIQ"] == "1" ? :sidekiq : :async
 
   # Canonical compatibility endpoint: DISTILLATOR_COMPAT_BASE_URL.
   # DISTILLATOR_COMPATIBILITY_BASE_URL remains a temporary backward-compatible alias.

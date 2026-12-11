@@ -10,6 +10,22 @@ Rails.application.routes.draw do
 
   get "websites/wring", to: "wringer_compatibility#show", as: :wring_websites
 
+  get "health", to: "health_dashboard#index", as: :health_dashboard
+  resources :health_portfolio_reports, only: %i[index create show update] do
+    get "items/:item_id/evidence", action: :evidence, on: :member, as: :evidence
+  end
+
+  post "websites/:website_id/entity_linking/locations/refresh", to: "entity_linking/locations#create", as: :refresh_website_entity_locations
+  match "websites/:website_id/entity_linking/statements/:statement_id", to: "entity_linking/decisions#show", via: :get, as: :website_entity_decision
+  post "websites/:website_id/entity_linking/statements/:statement_id", to: "entity_linking/decisions#create"
+  get "websites/:website_id/entity_linking/places/:id/edit", to: "entity_linking/places#edit", as: :edit_website_linked_place
+  patch "websites/:website_id/entity_linking/places/:id", to: "entity_linking/places#update", as: :website_linked_place
+  get "websites/:website_id/entity_linking/places/new", to: "entity_linking/places#new", as: :new_website_linked_place
+  post "websites/:website_id/entity_linking/places", to: "entity_linking/places#create", as: :website_linked_places
+  match "websites/:website_id/entity_linking/google", to: "entity_linking#google", via: [:get, :post], as: :google_website_entity_linking
+  get "websites/:website_id/entity_linking/places", to: "entity_linking#places", as: :places_website_entity_linking
+  get "websites/:website_id/entity_linking/search", to: "entity_linking#search", as: :search_website_entity_linking
+  get "websites/:website_id/entity_linking", to: "entity_linking#index", as: :website_entity_linking
   get "websites/:website_id/health", to: "health#show", as: :website_health
   post "websites/:website_id/health", to: "health#create"
   get "webpages/:webpage_id/health", to: "health#show", as: :webpage_health
@@ -19,6 +35,9 @@ Rails.application.routes.draw do
     # API: get /websites 
     member do
       post :copy_for_qa
+      post :run_event_lifecycle
+      post :resume_event_lifecycle
+      get :event_lifecycle_report
       post :preview_multilingual_pairing
       get :check_pairing
       post :run_strict_pairing
@@ -149,6 +168,9 @@ Rails.application.routes.draw do
       post 'batch_update'            # Internal Webpages Only
     end
   end
+
+  get "sources/:source_id/cached_test", to: "source_tests#show", as: :source_cached_test
+  post "sources/:source_id/cached_test", to: "source_tests#create"
 
   resources :sources do
     # API: get /sources

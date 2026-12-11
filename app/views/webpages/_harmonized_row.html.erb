@@ -4,9 +4,11 @@
   <td><%= webpage.rdfs_class&.name %></td>
   <td><%= webpage.language %></td>
   <td><%= webpage_url_link(webpage.url) %></td>
-  <td><%= @publishable[webpage.id] %></td>
+  <td><%= operator_status_hint(@publishable[webpage.id], webpage.rdfs_class&.name == "Event" ?
+    "Page-level Event publishability: this specific resolved Event webpage has usable selected Title, Dates and Location Statements. Other language pages may supply resource-level fields; current Event Health uses a separate cohort." :
+    "This column checks Event publishability only. A No for a non-Event webpage does not mean that its own data is invalid.") %></td>
   <td><%= webpage.rdf_uri %></td>
-  <td><%= webpage.archive_date %></td>
+  <td><%= webpage.archive_date.present? ? operator_status_hint(webpage.archive_date, "Archive boundary for this webpage. Past-dated Event pages are retained for history and excluded from routine refresh. Archive state is separate from extraction validity and pairing status.") : nil %></td>
   <td><%= l(webpage.updated_at, format: :short) %></td>
   <% operations = @operation_evidence.fetch(webpage.id) %>
   <td><%= render "shared/operation_timestamp", stamp: operations.dig(:fetch, :last_success_at) %></td>
@@ -22,13 +24,19 @@
     <% end %>
   </td>
   <td>
+    <%= render "shared/source_page_view_link", webpage: webpage, label: "Preview", direct_link: true %>
+    <% if (resource_url = public_resource_url(webpage.rdf_uri)) %>
+      <%= link_to "Resource", resource_url, target: "_blank", rel: "noopener noreferrer" %>
+    <% end %>
     <%= link_to "statements", statements_path(rdf_uri: webpage.rdf_uri) %>
     <%= link_to "Show", webpage_path(webpage, return_to: @return_to) %>
     <%= link_to "Edit", edit_webpage_path(webpage, return_to: @return_to) %>
-    <%= button_to "Destroy",
-                  webpage_path(webpage),
-                  method: :delete,
-                  params: { return_to: @return_to },
-                  form: { data: { confirm: "Are you sure?", turbo: false } } %>
+    <% unless webpage.archived_event? %>
+      <%= button_to "Destroy",
+                    webpage_path(webpage),
+                    method: :delete,
+                    params: { return_to: @return_to },
+                    form: { data: { confirm: "Are you sure?", turbo: false } } %>
+    <% end %>
   </td>
 </tr>

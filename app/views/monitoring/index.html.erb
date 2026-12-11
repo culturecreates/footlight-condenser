@@ -10,10 +10,13 @@
     </div>
   </header>
 
+  <p><%= link_to(@complete_inventory ? "Return to operational websites" : "Inspect complete incident inventory",
+    monitoring_path(seedurl: "all", status: @status, site_scope: @complete_inventory ? nil : "inventory", sort: @sort, direction: @direction)) %></p>
   <%= form_with url: monitoring_path, method: :get, local: true, class: "harmonized-table-filters operator-filter-bar" do %>
+    <%= hidden_field_tag :site_scope, "inventory" if @complete_inventory %>
     <div>
       <%= label_tag :seedurl, "Site" %>
-      <%= select_tag :seedurl, options_for_select([["All sites", "all"]] + @sites.map { |site| [site, site] }, @seedurl || "all") %>
+      <%= select_tag :seedurl, options_for_select([[@complete_inventory ? "Complete incident inventory" : "All operational websites", "all"]] + @sites.map { |site| [site, site] }, @seedurl || "all") %>
     </div>
     <div>
       <%= label_tag :status, "Status" %>
@@ -29,10 +32,9 @@
       <table class="cache-table monitoring-table">
         <thead>
           <tr>
-            <th scope="col">Site</th>
-            <th scope="col">Issue</th>
-            <th scope="col" aria-sort="descending">Last seen</th>
-            <th scope="col" class="monitoring-table__count">Occurrences</th>
+            <% [["seedurl", "Site"], ["kind", "Issue"], ["last_seen_at", "Last seen"], ["occurrences", "Occurrences"]].each do |key, label| %>
+              <th scope="col" aria-sort="<%= @sort == key ? (@direction == "desc" ? "descending" : "ascending") : "none" %>"><%= harmonized_sortable_header(key, label, filters: @sortable_filters, current_sort: @sort, current_direction: @direction) %></th>
+            <% end %>
             <th scope="col">Status</th>
             <th scope="col">Diagnostics</th>
           </tr>
@@ -42,6 +44,6 @@
         </tbody>
       </table>
     </div>
-    <%= will_paginate @issues, params: { seedurl: @seedurl || "all", status: @status } %>
+    <%= will_paginate @issues, params: @sortable_filters.merge(sort: @sort, direction: @direction) %>
   <% end %>
 </main>

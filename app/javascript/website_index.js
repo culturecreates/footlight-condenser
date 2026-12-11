@@ -1,6 +1,7 @@
 const boundDetails = new WeakSet();
 const boundPreferences = new WeakSet();
 const boundSelections = new WeakSet();
+const boundFilters = new WeakSet();
 
 export function configureWebsiteDetails(root = document) {
   root.querySelectorAll("button[data-website-details]").forEach((button) => {
@@ -32,11 +33,21 @@ export function configureWebsitePreferences(root = document) {
   });
 }
 
+export function configureWebsiteFilters(root = document) {
+  root.querySelectorAll("select[data-website-filter-auto-submit]").forEach((input) => {
+    if (boundFilters.has(input) || !input.form) return;
+    boundFilters.add(input);
+    input.addEventListener("change", () => input.form.requestSubmit());
+  });
+}
+
 export function configureTransitionSelection(root = document) {
   const form = root.getElementById("website-transition-batch");
   if (!form || boundSelections.has(form)) return;
   boundSelections.add(form);
   const inputs = [...root.querySelectorAll("input[data-transition-site]")];
+  const panel = root.getElementById("website-transition-panel");
+  const panelCount = panel?.querySelector("[data-transition-panel-count]");
   const master = form.querySelector("[data-transition-master]");
   const count = form.querySelector("[data-transition-selection-count]");
   const submit = form.querySelector("[data-transition-submit]");
@@ -46,6 +57,8 @@ export function configureTransitionSelection(root = document) {
     const checked = inputs.filter((input) => input.checked);
     const selected = checked.length;
     count.textContent = `${selected} of ${inputs.length} matching event sites selected`;
+    if (panelCount) panelCount.textContent = selected ? `· ${selected} of ${inputs.length} selected` : `· ${inputs.length} eligible sites`;
+    if (panel && selected > 0) panel.open = true;
     master.checked = inputs.length > 0 && selected === inputs.length;
     master.indeterminate = selected > 0 && selected < inputs.length;
     master.disabled = inputs.length === 0;
@@ -61,6 +74,7 @@ if (typeof document !== "undefined") {
   const initialize = () => {
     configureWebsiteDetails();
     configureWebsitePreferences();
+    configureWebsiteFilters();
     configureTransitionSelection();
     revealWebsiteGroup(document, window.location.hash);
   };

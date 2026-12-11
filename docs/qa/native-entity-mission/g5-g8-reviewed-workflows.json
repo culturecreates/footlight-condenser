@@ -1,0 +1,38 @@
+{
+  "status": "PASS_FOCUSED_LINK_AND_ENRICHMENT",
+  "source_sha256": {
+    "app/services/entity_linking/link_edit.rb": "dc20c2e490b3136faf32d6eb8b0b43f14fc1f9d34058adaf9a21acab8171ad66",
+    "app/services/entity_linking/place_writer.rb": "e868aff47bdf7c7edd91db6f1e839475445f27064ee5738018eabec774501afa",
+    "app/controllers/entity_linking/decisions_controller.rb": "6ebd4b6fd1d4837f829cc895fd8d0be815894282a7ae3c5f3222b1c1c692c070",
+    "app/controllers/entity_linking/places_controller.rb": "613caa323ed95e68af1df1c8fdc90db1f6f788b702f0775e59acc5b52b6eb223",
+    "config/routes.rb": "afaa0c0373a9d5ed95f077d2f9828c40e563c1eabc1056fe26a40724ec2143bc"
+  },
+  "tests": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_controller_test.rb test/controllers/entity_linking_decisions_controller_test.rb test/controllers/entity_linking_places_controller_test.rb test/controllers/entity_linking_enrichment_controller_test.rb test/controllers/entity_linking_google_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
+    "tests": 38,
+    "assertions": 252,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 5.615751
+  },
+  "linking": [
+    "Explicit effective-Statement ownership and class checks; pending/divergent owners held",
+    "Reviewed edits require explicit approval",
+    "Locked source/page/Statement and state digest prevent stale or concurrent overwrites",
+    "Idempotent operation receipts, existing manual addition/deletion format, exact audited undo",
+    "Short/full URI deletion spelling regression corrected at native boundary; legacy reader unchanged",
+    "One-to-two-to-one lifecycle preserves manual authority and identity; unrelated links remain"
+  ],
+  "enrichment": [
+    "Missing independent metadata only; protected/conflicting values cause atomic hold",
+    "Original Place URI and Event Statement references/timestamps unchanged",
+    "Idempotent retry and stable repeated local JSON-LD; quality audit updates without Event refresh",
+    "Independent metadata provenance required; no Google-provided values automatically persist"
+  ],
+  "limitations": [
+    "Actual browser link/undo/enrichment acceptance pending",
+    "Final full-suite regression pending on this source",
+    "Live providers, Redis workers and unavailable QA588/569 remain unqualified"
+  ]
+}

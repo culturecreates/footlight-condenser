@@ -135,6 +135,37 @@ class DslAlgorithmRunnerTest < ActiveSupport::TestCase
     runner_class.send(:remove_const, :DSL_WARNING_TEST_CONSTANT) if runner_class.const_defined?(:DSL_WARNING_TEST_CONSTANT, false)
   end
 
+  test "assertions preserve accumulator and abort on missing structure or false Ruby" do
+    expect_no_fetch_seams
+    runner, tracer = build_runner_with_html(html: "<main><h1>Title</h1></main>")
+    assert_equal ["Title"], runner.run('assert_xpath=//main;xpath=//h1;assert_ruby=$array == ["Title"]')
+    assert_equal "passed", tracer.to_h.first.dig(:probe, :result, :output).first
+    assert_equal "DslAssertionFailed", runner.run("assert_xpath=//missing;manual=unexpected").last[:error_type]
+    assert_equal "DslAssertionFailed", runner.run("assert_ruby=false;manual=unexpected").last[:error_type]
+    assert_equal "DslAssertionFailed", runner.run("assert_ruby=[]").last[:error_type]
+    assert_equal "DslAssertionInvalid", runner.run("assert_xpath=count(//main)").last[:error_type]
+    assert_equal ["Title"], runner.run('xpath=//h1;assert_ruby=$array.clear.empty?')
+    assert_no_wringer_requests
+  end
+
+  test "explicit absence is terminal only on a matching predicate and empty accumulator" do
+    expect_no_fetch_seams
+    html = '<main><p class="venue-tbd">To be announced</p><h1>Title</h1></main>'
+    page_fetch = Statements::PageFetch.new(render_js: false, scrape_options: {})
+    observation = page_fetch.observe_statement!
+    runner, tracer = build_runner_with_html(html: html, scrape_options: { page_fetch: page_fetch, log_context: { source_id: 123 } })
+    assert_equal [], runner.run("assert_xpath=//main;xpath=//a[@class='venue'];absent_if_xpath=//p[@class='venue-tbd'];manual=unexpected")
+    assert_equal "declared absent", tracer.to_h.last.dig(:probe, :result, :output).first
+    proof = observation.snapshot(result: "empty", recorded_at: Time.current)
+    assert_equal "declared_absent", proof.fetch("assertions").last.fetch("outcome")
+    assert_equal Digest::SHA256.hexdigest(html), proof.fetch("assertions").last.fetch("document_fingerprint")
+    assert_equal 123, proof.fetch("assertions").last.fetch("source_id")
+    assert_equal ["Title"], runner.run("absent_if_xpath=//missing;xpath=//h1")
+    assert_equal "DslAbsenceConflict", runner.run("xpath=//h1;absent_if_xpath=//p").last[:error_type]
+    assert_equal "DslAbsenceConflict", runner.run("ruby=nil;absent_if_xpath=//p").last[:error_type]
+    assert_no_wringer_requests
+  end
+
   test "if_xpath short-circuits subsequent steps when no match" do
     expect_no_fetch_seams
     runner, = build_runner_with_html(html: "<html><body><h1>Title</h1></body></html>")

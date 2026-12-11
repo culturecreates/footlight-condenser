@@ -44,15 +44,24 @@ class WebpagesController < ApplicationController
     return redirect_to(webpages_path(canonical)) if canonical != raw
 
     @filters = index_params[:filters]
+    # Default only the HTML operator view. JSON clients and explicit archive
+    # drilldowns retain their existing complete-inventory semantics.
+    if request.format.html?
+      @filters[:event_state] ||= @filters[:archive_state].to_s == "archived" ? "all" : "active"
+    end
 
     @sort = index_params[:sort]
     @direction = index_params[:direction]
 
-    filtered_scope = Webpages::IndexQuery.scope(website: website, filters: @filters)
+    query_filters = @filters
+    if request.format.html? && website.nil? && @filters[:website_id].blank?
+      query_filters = @filters.merge(operational_only: true)
+    end
+    filtered_scope = Webpages::IndexQuery.scope(website: website, filters: query_filters)
 
     @webpages = Webpages::IndexQuery.call(
       website: website,
-      filters: @filters,
+      filters: query_filters,
       sort: @sort,
       direction: @direction,
       page: nil,
@@ -64,16 +73,19 @@ class WebpagesController < ApplicationController
     @sortable_filters[:seedurl] = @seedurl if @seedurl.present?
     @return_to = request.fullpath
 
-    @total_webpages_count = Webpage.count
+    @total_webpages_count = request.format.html? && website.nil? ? Webpage.where(website_id: OperatorWebsiteScope.active_ids).count : Webpage.count
     @website_webpages_total_count = website.present? ? website.webpages.count : nil
     @filtered_webpages_count = filtered_scope.count
     @visible_webpages_count = @webpages.length
 
     @webpage_summary = nil
     if website.present?
-      @webpage_summary = Distillator::WebsiteWebpageSummary.for_websites([website.id])[website.id]
+      @webpage_summary = Distillator::WebsiteWebpageSummary.for_websites(
+        [website.id], exclude_old_events: request.format.html?
+      )[website.id]
     end
 
+    @publisher_source_urls = Webpages::PublisherUrl.for_pages(@webpages) if request.format.html?
     @webpage_cache_link_rows = @webpages.each_with_object({}) do |webpage, rows|
       rows[webpage.id] = helpers.webpage_cache_links(webpage)
     end

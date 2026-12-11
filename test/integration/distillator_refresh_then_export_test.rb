@@ -25,7 +25,7 @@ class DistillatorRefreshThenExportTest < ActionDispatch::IntegrationTest
       url: "https://fixtures.example/refresh-export/event",
       rdf_uri: "footlight:refresh-export-event",
       language: "en",
-      archive_date: Time.zone.parse("2026-06-01T00:00:00Z")
+      archive_date: 1.year.from_now
     )
     place_page = Webpage.create!(
       website: website,
@@ -33,7 +33,7 @@ class DistillatorRefreshThenExportTest < ActionDispatch::IntegrationTest
       url: "https://fixtures.example/refresh-export/place",
       rdf_uri: "footlight:refresh-export-place",
       language: "en",
-      archive_date: Time.zone.parse("2026-06-01T00:00:00Z")
+      archive_date: 1.year.from_now
     )
 
     place_source = Source.create!(
@@ -94,7 +94,7 @@ class DistillatorRefreshThenExportTest < ActionDispatch::IntegrationTest
     previous_refreshed = title_statement.cache_refreshed
     previous_changed = title_statement.cache_changed
     Statement.create!(
-      cache: "[\"2026-05-10T19:30:00-04:00\"]",
+      cache: [1.month.from_now.iso8601].to_json,
       status: "ok",
       status_origin: "test",
       cache_refreshed: 1.day.ago,

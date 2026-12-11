@@ -33,7 +33,7 @@ module ResourceLists
       instance.freeze
     end
 
-    def initialize(website_id:, configuration_digest:, pages:, proofs:, errors: [])
+    def initialize(website_id:, configuration_digest:, pages:, proofs:, errors: [], prepared_source_manifest: nil)
       @website_id = website_id
       @configuration_digest = configuration_digest
       @pages, @proofs = pages.deep_dup, proofs.deep_dup
@@ -86,6 +86,7 @@ module ResourceLists
       @payload = JSON.parse(JSON.generate({ version: 1, website_id: @website_id,
         configuration_digest: @configuration_digest, status: @status, candidates: @candidates.map(&:to_h),
         pages: @pages, proofs: @proofs, errors: @errors, import_authorized: false }))
+      @payload["prepared_source_manifest"] = prepared_source_manifest.deep_dup if prepared_source_manifest
       @digest = self.class.digest_for(@payload)
       @payload["digest"] = @digest
       deep_freeze(@payload)

@@ -17,21 +17,22 @@
     <% if pages[:event_resources].positive? %>
       <dl>
         <dt>Publishable events</dt>
-        <dd><%= pages[:publishable_event_resources] %>/<%= pages[:event_resources] %> resources</dd>
+        <dd><%= website_metric_hint("#{pages[:publishable_event_resources]}/#{pages[:event_resources]}", "Stored Event RDF identities with usable selected Title, Dates and Location/VirtualLocation / all stored Event RDF identities, including archived history. Not the current resolved cohort in Website Health.") %> resources</dd>
         <% if (localized = pages[:fully_localized_event_resources]) %>
           <dt><%= pages[:event_languages].size == 2 ? "Bilingual coverage" : "Language coverage" %></dt>
-          <dd><%= number_to_percentage(localized * 100.0 / pages[:event_resources], precision: 1, strip_insignificant_zeros: true) %>
-            · <%= localized %>/<%= pages[:event_resources] %> events with pages in <%= pages[:event_languages].map(&:upcase).join(" + ") %></dd>
+          <dd><%= website_metric_hint(number_to_percentage(localized * 100.0 / pages[:event_resources], precision: 1, strip_insignificant_zeros: true), "Stored Event identities with pages in every observed language / all stored Event identities, including old Events; not verified bilingual Date parity.") %>
+            · <%= website_metric_hint("#{localized}/#{pages[:event_resources]}", "Numerator: stored Event identities represented in every observed language. Denominator: all saved Event identities including historical records; independent Date comparison not included.") %> events with pages in <%= pages[:event_languages].map(&:upcase).join(" + ") %></dd>
         <% end %>
         <% if pages[:unavailable_title_counts].any? %>
           <dt>Title translations needing attention</dt>
           <% pages[:unavailable_title_counts].each do |language, count| %>
-            <dd><%= count %>/<%= pages[:event_resources] %> events without a usable <%= language.upcase %> title</dd>
+            <dd><%= website_metric_hint("#{count}/#{pages[:event_resources]}", "Saved Event identities lacking an eligible #{language.upcase} Title / all stored Event identities, including archived history. Not limited to current Events.") %> events without a usable <%= language.upcase %> title</dd>
           <% end %>
         <% end %>
         <dt>Individual event pages</dt>
-        <dd><%= link_to "#{pages[:publishable]}/#{event_count} publishable", website_publishable_event_pages_path(website) %>
-          · <%= number_to_percentage(pages[:publishable_event_page_percentage], precision: 1, strip_insignificant_zeros: true) %></dd>
+        <% active_publishable = @active_publishable_event_page_counts.fetch(website.id, 0) %>
+        <dd><%= link_to "#{active_publishable}/#{event_count} publishable", webpages_path(seedurl: website.seedurl, scope: "all", rdfs_class: "Event", archive_state: "active", publishable: true), class: "website-metric-hint", title: website_active_publishable_pages_explanation %>
+          · <%= event_count.positive? ? website_metric_hint(number_to_percentage(active_publishable * 100.0 / event_count, precision: 1, strip_insignificant_zeros: true), website_active_publishable_pages_explanation) : "—" %></dd>
       </dl>
     <% end %>
     <%= website_webpage_summary_cell(website, pages) %>
@@ -56,9 +57,9 @@
 <section aria-label="Validation and activity" class="website-dashboard-evidence">
   <h2>Validation and activity</h2>
   <%= render "validation_summary", website: website, validation: validation %>
-  <p><%= number_with_delimiter(@statements_grouped[website.seedurl] || 0) %> statements
-    · <%= number_with_delimiter(@statements_refreshed_24hr[website.seedurl] || 0) %> refreshed
-    · <%= number_with_delimiter(@statements_updated_24hr[website.seedurl] || 0) %> changed in 24 hours</p>
+  <p><%= website_metric_hint(number_with_delimiter(@statements_grouped[website.seedurl] || 0), website_statement_activity_explanation(:total)) %> statements
+    · <%= website_metric_hint(number_with_delimiter(@statements_refreshed_24hr[website.seedurl] || 0), website_statement_activity_explanation(:refreshed)) %> refreshed
+    · <%= website_metric_hint(number_with_delimiter(@statements_updated_24hr[website.seedurl] || 0), website_statement_activity_explanation(:changed)) %> changed in 24 hours</p>
 </section>
 <% if @dashboard == "action" && (findings = @dashboard_actions.fetch(website.id)).any? %>
   <section aria-label="Action evidence" class="website-dashboard-evidence">

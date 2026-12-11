@@ -1,0 +1,28 @@
+<% finished = @items.count { |item| item.status.in?(%w[completed failed]) } %>
+<p><strong><%= @report.status.humanize %></strong> · <%= finished %>/<%= @items.size %> Websites processed · <%= @items.count { |item| item.status == "failed" } %> unavailable</p>
+<p>Requested <%= @report.created_at.iso8601 %><% if @report.completed_at %> · Finished <%= @report.completed_at.iso8601 %><% end %> · Retained saved-evidence assessments, not a live verification.</p>
+<% if @previous %><p><%= link_to "Previous finished report", health_portfolio_report_path(@previous) %></p><% end %>
+<% unless @report.terminal? %>
+  <% if @report.dispatch_error %><p role="alert">Worker dispatch failed; resume this report.</p><% end %>
+  <%= button_to "Resume if interrupted", health_portfolio_report_path(@report), method: :patch %>
+<% end %>
+<div class="operator-table-scroll" data-workflow-scroll tabindex="0" role="region" aria-label="Website report progress">
+<table class="cache-table cache-table-compact" data-health-sortable data-health-sort-key="portfolio-progress"><thead><tr><%= health_sort_header "Website" %><%= health_sort_header "State" %><%= health_sort_header "Assessment time", type: "date", descending: true %><%= health_sort_header "Event webpages inspected", type: "number", descending: true %><th>Recorded evidence</th></tr></thead><tbody>
+  <% @items.sort_by { |item| [item.status == "failed" ? 0 : item.status == "running" ? 1 : item.status == "queued" ? 2 : 3, -item.summary.dig("confidence", "inspected_webpages").to_i, item.website_name.to_s.downcase, item.id] }.each do |item| %>
+    <tr data-portfolio-item="<%= item.id %>" data-workflow-result="<%= item.status %>">
+      <td><%= item.website_name %><% if item.client %> · Client<% end %></td><td><%= item.status.humanize %><% if item.error_code %> · <%= item.error_code.humanize %><% end %></td>
+      <td data-sort-value="<%= item.summary["as_of"] %>"><%= item.summary["as_of"] || "—" %></td>
+      <td data-sort-value="<%= item.summary.dig("confidence", "inspected_webpages") %>"><% if item.status == "completed" %><%= item.summary.dig("confidence", "inspected_webpages") %>/<%= item.summary.dig("confidence", "scope_webpages") %><% unless item.summary.dig("confidence", "complete_sample") %> · Partial scope<% end %><% else %>—<% end %></td>
+      <td><% if item.status == "completed" %><%= link_to "Saved assessment (JSON)", evidence_health_portfolio_report_path(@report, item_id: item.id) %> · <%= link_to "Current Website Health", website_health_path(item.website_id) %><% end %></td>
+    </tr>
+  <% end %>
+</tbody></table>
+</div>
+<% findings = @items.flat_map { |item| Array(item.summary["operational_issues"]).map { |issue| [item, issue] } }.sort_by { |item, issue| Health::OperationalOrder.key(issue, client: item.client, name: item.website_name, website_id: item.website_id) } %>
+<h2>Recorded operational findings</h2>
+<p>Default: highest priority first (P0 is highest), saved missing/problem status before failed extraction with OK/Updated status before timestamp-only currency risk, then largest recorded affected count within that tier. Client sites break otherwise equal ties. Counts retain their original units; unknown counts are not zero. Results refer to each assessment time and may have changed. Artsdata callbacks and shared infrastructure remain separate perspectives.</p>
+<% if findings.empty? %><p>No operational findings in completed assessments so far; unavailable and unassessed sites are not certified healthy.</p><% else %>
+  <table class="cache-table cache-table-compact" data-health-sortable data-health-sort-key="portfolio-findings"><thead><tr><%= health_sort_header "Website" %><%= health_sort_header "Priority", type: "number", descending: false, initial: true %><%= health_sort_header "Affected", type: "number", descending: true %><%= health_sort_header "Unit" %><%= health_sort_header "Webpage representations", type: "number", descending: true %><%= health_sort_header "Finding" %><th>Current investigation</th></tr></thead><tbody>
+    <% findings.each do |item, issue| %><tr data-portfolio-issue="<%= issue["code"] %>"><td><%= item.website_name %><% if item.client %> · Client<% end %></td><td><%= issue["priority"] %></td><td data-sort-value="<%= issue["affected_count"] %>"><%= issue["affected_count"] || "—" %></td><td><%= issue["affected_unit"] || "—" %></td><td data-sort-value="<%= issue["affected_webpages"] %>"><%= issue["affected_webpages"] || "—" %></td><td class="health-traffic--<%= issue["state"] %>"><%= issue["summary"] %></td><td><%= link_to "Inspect", issue["path"] %></td></tr><% end %>
+  </tbody></table>
+<% end %>

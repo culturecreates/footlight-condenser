@@ -101,6 +101,17 @@ class Distillator::TransitionBatchReconcileJobTest < ActiveJob::TestCase
     assert_enqueued_with(job: Distillator::SiteTransitionJob, args: [@first.id, { phase: "queued" }]) { sweep }
   end
 
+  test "scheduled reconciliation releases the reservation after recovery succeeds" do
+    Distillator::TransitionBatchReconcileScheduler.expects(:release!).with("reservation").once
+    Distillator::TransitionBatchReconcileJob.perform_now("reservation")
+  end
+
+  test "a failed recovery retains the reservation for the Sidekiq retry" do
+    ResourceListTestRun.expects(:recover_interrupted!).raises("recovery failed")
+    Distillator::TransitionBatchReconcileScheduler.expects(:release!).never
+    assert_raises(RuntimeError) { Distillator::TransitionBatchReconcileJob.perform_now("reservation") }
+  end
+
   private
 
   def sweep

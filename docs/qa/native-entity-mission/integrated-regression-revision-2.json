@@ -1,0 +1,82 @@
+{
+  "status": "PASS_FULL_REGRESSION",
+  "execution_source": "f0a7f12a331cbd1b6ffc16057b07902d8c3bd6df",
+  "local_equivalent": "4ed0c11dd56dfadca3faef6672e0c124affbefc9",
+  "source_tree": "5b2ebc64b81d148a5ebf96e166cf0d4e9a98b260",
+  "database": "footlight_condenser_integrated_revision2_test",
+  "postgres_port": 55450,
+  "schema": "20261211030000",
+  "rails": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55450 --db footlight_condenser_integrated_revision2_test -- --seed 20261211",
+    "exit_status": 0,
+    "tests": 3831,
+    "assertions": 25028,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1,
+    "seconds": 281.518492,
+    "line_coverage": 92.09,
+    "branch_coverage": 74.68,
+    "skip_source": "test/services/dsl_contract_test.rb:135; existing extraction-drift sentinel"
+  },
+  "javascript": {
+    "command": "node --test test/javascript/*.mjs",
+    "exit_status": 0,
+    "tests": 67,
+    "passed": 67,
+    "failed": 0,
+    "skipped": 0,
+    "milliseconds": 245.31202
+  },
+  "focused": {
+    "tests": 119,
+    "assertions": 908,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 16.760166,
+    "exit_status": 0
+  },
+  "reference_inventory": {
+    "tests": 3,
+    "assertions": 986,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 0.676147,
+    "exit_status": 0
+  },
+  "source_integrity": {
+    "source_unchanged": true,
+    "assets_unchanged": true,
+    "working_tree_clean": true,
+    "changed": [],
+    "changed_assets": []
+  },
+  "source_files_fingerprint": "060321ac17b20d793a9717eaa4d3c250b4cc965823bb46c15fad4bbb257f1723",
+  "reference_checkout": {
+    "path": "/tmp/master/footlight-condenser",
+    "source": "fde44ced8d8b83216d45cbf03cbbf2f2252427b0"
+  },
+  "output_storage": "All application logs/cache/coverage under /tmp/footlight-integrated-acceptance, tmpfs >4GiB available during runs; small stdout/evidence under persistent runtime. Broad suites sequential.",
+  "earlier_attempts": [
+    {
+      "status": "FAIL_ENVIRONMENT_SETUP",
+      "tests": 119,
+      "assertions": 707,
+      "errors": 20,
+      "cause": "New worktree lacked compiled JavaScript assets; generated using existing installed esbuild. No code/test changes."
+    },
+    {
+      "status": "FAIL_ENVIRONMENT_SETUP",
+      "tests": 3831,
+      "assertions": 24074,
+      "failures": 3,
+      "errors": 0,
+      "skips": 1,
+      "seconds": 300.952243,
+      "cause": "Missing ../master/footlight-condenser reference checkout. Linked existing pinned fde44ced checkout, retained tests unchanged."
+    }
+  ],
+  "qualification": "Full Rails and JavaScript regression only. Real-data/browser/RDF and release acceptance remain separate. No full-site published RDF parity claim."
+}

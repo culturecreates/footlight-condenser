@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "digest"
+require "json"
+
 module ResourceLists
   # Opt-in collection through existing fetch/cache and snapshot DSL contracts.
   # One primary response per visited page supplies navigation and all Sources.
@@ -27,6 +30,7 @@ module ResourceLists
       # Validate and pin every selected Source before the first fetch. A later
       # configuration change discards qualification of the whole snapshot.
       prepared = @plan.pages.to_h { |page| [page.id, prepare_sources(page)] }
+      @prepared_source_manifest = prepared_source_manifest(prepared)
       if @plan.pages.map(&:language).uniq.size > 1 &&
           prepared.values.map { |sources| sources.key?("Pairing Key List") }.uniq.size > 1
         raise Invalid, "Pairing Key List must be configured for every active bilingual ResourceList"
@@ -53,7 +57,39 @@ module ResourceLists
 
     def snapshot(fingerprint)
       DiscoverySnapshot.new(website_id: @website.id, configuration_digest: fingerprint,
-        pages: @pages, proofs: @proofs, errors: @errors)
+        pages: @pages, proofs: @proofs, errors: @errors, prepared_source_manifest: @prepared_source_manifest)
+    end
+
+    # Record the in-memory Source and prepared inputs actually handed to the
+    # collector, once per configured list, before pagination and execution.
+    # Do not read current Sources after a run or imply every input was evaluated.
+    def prepared_source_manifest(prepared)
+      entries = prepared.sort_by { |page_id, _| page_id }.flat_map do |page_id, sources|
+        sources.sort_by { |label, _| label }.map do |label, entry|
+          source = entry[:source]
+          algorithm = source&.algorithm_value
+          steps = entry[:steps]
+          basis = if entry[:preparation_error]
+            "preparation_failed"
+          elsif entry.key?(:fixed)
+            "fixed_class"
+          elsif steps
+            "prepared_steps"
+          else
+            "unavailable"
+          end
+          { "resource_list_webpage_id" => page_id, "role" => label,
+            "owner_website_id" => source&.website_id, "source_id" => source&.id,
+            "property_id" => source&.property_id, "language" => source&.language,
+            "requested_render_js" => source&.render_js, "basis" => basis,
+            "algorithm_digest" => (Digest::SHA256.hexdigest(algorithm) unless algorithm.nil?),
+            "prepared_steps_digest" => (Digest::SHA256.hexdigest(JSON.generate(steps)) if steps),
+            "fixed_value_digest" => (Digest::SHA256.hexdigest(JSON.generate(entry[:fixed])) if entry.key?(:fixed)) }.compact
+        end
+      end
+      manifest = { "version" => 1, "basis" => "prepared_source_inputs",
+        "runner_contract" => Dsl::Core::AlgorithmRunner::CONTRACT_VERSION, "entries" => entries }
+      manifest.merge("digest" => DiscoverySnapshot.digest_for(manifest))
     end
 
     def prepare_sources(page)

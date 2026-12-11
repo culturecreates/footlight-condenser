@@ -78,7 +78,52 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Old export report"
     assert_not_includes response.body, "Different site&#39;s report"
     assert_select 'form[action="/messages"] input[name=page]', count: 0
-    assert_select 'a[href="/messages"]', text: "Clear filter"
+    assert_select 'a[href="/messages?seedurl=all"]', text: "Clear filter"
+  end
+
+  test "global and blank filters ignore sticky Website without changing it" do
+    site = websites(:one)
+    other = websites(:two)
+    Message.create!(artifact: site.seedurl, message: "Remembered site callback")
+    Message.create!(artifact: other.seedurl, message: "Other site callback")
+    cookies[:seedurl] = site.seedurl
+    [nil, "", "all"].each do |selection|
+      get messages_url, params: { seedurl: selection }.compact
+      assert_response :success
+      assert_select "select[name=seedurl] option[value=all][selected]"
+      assert_includes response.body, "Remembered site callback"
+      assert_includes response.body, "Other site callback"
+      assert_equal site.seedurl, cookies[:seedurl]
+      assert_select "a[href*='seedurl=all'][href*='direction=asc']"
+    end
+    get messages_url(format: :json), params: { seedurl: "all" }
+    assert_response :success
+    assert_includes response.parsed_body.map { |row| row["artifact"] }, other.seedurl
+  end
+
+  test "site picker excludes special and non Event sites but keeps actual ResourceList delivery" do
+    event_site = websites(:one)
+    template = Website.create!(name: "Example Template", seedurl: "messages-template", graph_name: "http://example.org/graph", default_language: "en")
+    test_site = websites(:musiconmain)
+    entity = Website.create!(name: "Example Places", seedurl: "messages-places", graph_name: "http://example.org/graph", default_language: "en")
+    non_event = Website.create!(name: "Non Event example", seedurl: "messages-non-event", graph_name: "http://example.org/graph", default_language: "en")
+    delivery = Website.create!(name: "Example Resource List", seedurl: "messages-RList", graph_name: "http://example.org/graph", default_language: "en")
+    no_delivery = Website.create!(name: "Other Resource List", seedurl: "other-messages-RList", graph_name: "http://example.org/graph", default_language: "en")
+    [template, test_site, entity, non_event, delivery].each do |site|
+      Message.create!(artifact: site.seedurl, message: "Callback for #{site.seedurl}")
+    end
+    get messages_url
+    assert_response :success
+    values = response.parsed_body.css("select[name=seedurl] option").map { |option| option["value"] }
+    assert_includes values, event_site.seedurl
+    assert_includes values, delivery.seedurl
+    [template, test_site, entity, non_event, no_delivery].each { |site| refute_includes values, site.seedurl }
+    assert_includes response.body, "Callback for #{template.seedurl}"
+    get messages_url, params: { seedurl: template.seedurl }
+    assert_response :success
+    assert_select "select[name=seedurl] option[value='#{template.seedurl}'][selected]"
+    assert_includes response.body, "Outside the regular Event/delivery site list"
+    assert_select "table.messages-table tbody tr", count: 1
   end
 
   test "global list and JSON are paginated and invalid paging cannot load the whole table" do

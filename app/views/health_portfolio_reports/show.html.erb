@@ -1,0 +1,9 @@
+<% content_for :compact_operator_context, "true" %>
+<main class="operator-workspace" data-workflow-follow data-status-url="<%= health_portfolio_report_path(@report, format: :json) %>">
+  <% scope_label = @report.cohort == "all" ? "All Event sites" : Distillator::Cohorts::Registry.fetch(@report.cohort)&.fetch(:label) || @report.cohort %>
+  <h1>Portfolio Health report #<%= @report.id %> · <%= scope_label %></h1>
+  <p><%= link_to "Report history", health_portfolio_reports_path(cohort: @report.cohort) %> · <%= link_to "Global Health", health_dashboard_path(tab: "operations", cohort: @report.cohort) %></p>
+  <div data-workflow-status><%= render "status" %></div>
+  <p data-workflow-poll-note aria-live="polite"></p>
+  <noscript><p><%= link_to "Refresh report status", health_portfolio_report_path(@report) %></p></noscript>
+</main>

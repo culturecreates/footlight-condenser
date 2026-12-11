@@ -1,0 +1,43 @@
+<section id="health-delivery-intervals">
+  <h2>Delivery intervals</h2>
+  <p>Boundaries are recorded successful Artsdata import callbacks. Other receipts are grouped by recorded time, not proven dataset lineage or recovery. SHACL and post-import callbacks remain unassigned to dataset versions.</p>
+  <% if report[:errors].any? %>
+    <p role="alert"><%= report[:errors].join(" ") %></p>
+  <% else %>
+    <% if report[:qa] %><p>QA copy: no automatic delivery obligation or production callback attribution.</p><% end %>
+    <% intervals = [report[:open], *report[:intervals]] %>
+    <% intervals << report[:selected] unless intervals.any? { |item| item[:key] == report[:selected][:key] } %>
+    <div class="operator-table-scroll" tabindex="0" role="region" aria-label="Delivery interval selection">
+      <table class="cache-table cache-table-compact" data-health-sortable>
+        <thead><tr><%= health_sort_header "Recorded interval", type: "date", descending: true %><%= health_sort_header "Import boundary", type: "number", descending: true %><%= health_sort_header "Duration", type: "number", descending: true %></tr></thead>
+        <tbody>
+          <% intervals.each do |interval| %>
+            <% current = interval[:key] == report[:selected][:key] %>
+            <tr data-delivery-interval="<%= interval[:key] %>">
+              <td data-sort-value="<%= interval[:through]&.iso8601(6) %>">
+                <% label = interval[:state] == "open" ? (interval[:after] ? "Since last successful import" : "No recorded successful import") : l(interval[:through].in_time_zone, format: :short) %>
+                <% if current %><strong aria-current="true"><%= label %></strong><% else %>
+                  <%= link_to label, website_health_path(website, tab: "journal", delivery_interval: interval[:key], interval_before: report[:before]) %>
+                <% end %>
+                <% if interval[:after] %><small>After <%= l(interval[:after].in_time_zone, format: :short) %></small><% else %><small>Earlier boundary unknown</small><% end %>
+              </td>
+              <td data-sort-value="<%= interval[:import_message_count] unless interval[:state] == "open" %>">
+                <% if interval[:state] == "open" %>Open · not a failure verdict
+                <% else %>
+                  <%= pluralize(interval[:import_message_count], "successful import receipt") %> ·
+                  <%= safe_join(interval[:import_message_ids].map { |id| link_to "##{id}", message_path(id) }, ", ") %><% if interval[:import_message_count] > interval[:import_message_ids].size %> …<% end %>
+                <% end %>
+              </td>
+              <td data-sort-value="<%= ((interval[:through] || Time.current) - interval[:after]).to_f.round(6) if interval[:after] %>"><% if interval[:after] %><%= distance_of_time_in_words(interval[:after], interval[:through] || Time.current) %><% if interval[:state] == "open" %> elapsed<% end %><% else %>Unknown<% end %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      <% if report[:next_before] %><%= link_to "Older delivery intervals", website_health_path(website, tab: "journal", interval_before: report[:next_before]) %> · <% end %>
+      <% if report[:before] %><%= link_to "Latest intervals", website_health_path(website, tab: "journal") %> · <% end %>
+      Import receipts sharing the same timestamp use one boundary. Retained history may be incomplete.
+    </p>
+  <% end %>
+</section>

@@ -5,6 +5,7 @@ module ResourceLists
   # and failed fetches. Empty dates never follow from an exception or nil.
   class EventDatesProbe
     Result = Data.define(:status, :dates, :evidence)
+    Blocked = Class.new(StandardError) # A publisher refusal stops further probes; it is not missing Dates.
 
     def self.call(website:, candidate:, qa_pacer: nil)
       language = candidate.language
@@ -24,6 +25,14 @@ module ResourceLists
         allow_manual: false, helper: helper, scrape_options: { force_scrape: true }, fetch_mode: nil)
       raise QaFetchPacer::Stopped, "QA fetch stopped: #{qa_pacer.halt_reason}" if qa_pacer&.halt_reason
       response = fetch.result || fetch.last_response
+      # Do not continue a large source inventory after an explicit publisher
+      # refusal. Treat rate limits/access denial as a run-level stop, never
+      # as a blank Dates result or an ordinary per-URL hold.
+      code = response && response[:http_code].to_i
+      headers = response && response[:headers].to_h
+      retry_after = headers&.any? { |name, value| name.to_s.downcase == "retry-after" && value.present? }
+      raise Blocked, "Publisher refused independent Dates probing (HTTP #{code})" if
+        [403, 429].include?(code) || (code == 503 && retry_after)
       response_url = fetch.result ? candidate.fetch_url : fetch.last_url
       unless response && response[:status].to_s == "ok" && response[:http_code].to_i.between?(200, 299) &&
           response[:body].is_a?(String) && response[:body].present?
@@ -46,12 +55,19 @@ module ResourceLists
       evidence = {}
       own_html = response_url == url && response[:body].match?(/<html\b/i)
       evidence[:language_links] = PairedEventLinkAudit.document(url: url, html: response.fetch(:body), language: language) if own_html
-      if own_html && (website.seedurl == "placedesarts-com" || website.test_copy_of_website&.seedurl == "placedesarts-com")
-        document = Nokogiri::HTML(response.fetch(:body))
-        status_tag = language == "en" ? "past_event" : "evenement_passe"
-        marker = document.at_xpath("//*[contains(concat(' ', normalize-space(@class), ' '), ' info__wrapper ')]/*[@data-tag='#{status_tag}']")
-        evidence[:past_event] = { kind: "site_past_event_marker", marker: "data-tag=#{status_tag}" } if marker
+      if response_url == url
+        policy = EventLifecycle::Policy.for(website)
+        marker = policy.markers[language]
+        if marker
+          observation = EventLifecycle::SavedDocumentEvaluator.observe(html: response.fetch(:body), url: url, algorithm: marker.fetch("dsl"))
+          evidence[:publisher_observation] = observation.merge(policy_digest: policy.digest)
+          if observation.fetch(:values).any? { |value| marker.fetch("equals").include?(value) }
+            evidence[:past_event] = { kind: "site_past_event_marker", marker: marker.fetch("label", "publisher_past_marker") }
+          end
+        end
       end
+      evidence
+    rescue EventLifecycle::Policy::NotConfigured
       evidence
     end
 

@@ -1,0 +1,26 @@
+  <div class="operator-table-scroll" tabindex="0" role="region" aria-label="Artsdata Website accounting">
+    <table class="cache-table cache-table-compact" data-health-sortable>
+      <thead><tr><%= health_sort_header "Website" %><%= health_sort_header "Latest import" %><%= health_sort_header "Latest SHACL" %><%= health_sort_header "Latest post-import" %><%= health_sort_header "Delivery exceptions in period", type: "number", descending: true %><%= health_sort_header "Historical violation occurrences", type: "number", descending: true %><%= health_sort_header "Historical distinct nodes", type: "number", descending: true %><%= health_sort_header "URI findings", type: "number", descending: true %></tr></thead>
+      <tbody>
+        <% rows.each do |row| %>
+          <tr data-artsdata-artifact="<%= row[:artifact] %>">
+            <td><% if row[:website_ids].one? %><%= link_to row[:name], website_health_path(row[:website_ids].first, tab: "artsdata", days: accounting[:days], cohort: cohort) %><% else %><%= row[:name] %> (shared artifact)<% end %><% if row[:client] %> · Client<% end %></td>
+            <% %w[import_callback shacl_callback post_import_callback].each do |stage| %>
+              <% latest = row[:latest][stage] %>
+              <td data-sort-value="<%= latest&.fetch(:outcome) %>"><% if latest %>
+                <%= link_to(stage == "shacl_callback" && latest[:outcome] == "failed" ? "Violations reported" : latest[:outcome].humanize, message_path(latest[:id])) %>
+                <% if stage == "shacl_callback" && latest[:outcome] == "failed" %> · <%= latest[:violations] || "Unknown number of" %> violations; <%= latest[:referenced_nodes] %> referenced nodes<% end %>
+                <small><time datetime="<%= latest[:at].iso8601(6) %>"><%= latest[:at].strftime("%d %b %Y %H:%M:%S %z") %></time></small>
+              <% else %>Unverified<% end %></td>
+            <% end %>
+            <td data-sort-value="<%= row[:outcomes]["import_callback:not_confirmed"] + row[:outcomes]["post_import_callback:failed"] %>"><% if row[:outcomes]["import_callback:not_confirmed"].positive? || row[:outcomes]["post_import_callback:failed"].positive? %>
+              <%= row[:outcomes]["import_callback:not_confirmed"] %> import not confirmed · <%= row[:outcomes]["post_import_callback:failed"] %> post-import failed
+              <% else %>—<% end %></td>
+            <td data-sort-value="<%= row[:violations] %>"><%= row[:violations] %><% if row[:unknown_violation_counts].positive? %> + unknown<% end %></td>
+            <td><%= row[:distinct_referenced_nodes] %></td>
+            <td data-sort-value="<%= row[:counts]["invalid_triples"] %>"><% if (latest = row[:latest]["invalid_triples"]) %><%= link_to row[:counts]["invalid_triples"], message_path(latest[:id]) %> notifications · <%= pluralize(row[:distinct_parsed_triples], "distinct parsed triple") %><% if row[:incomplete_triple_messages].positive? %> (incomplete parsing)<% end %><% else %>0 observed<% end %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>

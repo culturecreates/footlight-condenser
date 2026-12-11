@@ -1,0 +1,80 @@
+{
+  "status": "PASS_CREATION_WORKFLOW",
+  "base_remote_commit": "4703ddb271f0c441c89d57957ae47ab550be5975",
+  "source_sha256": {
+    "app/services/entity_linking/place_writer.rb": "74ef7a46a885d8a9a4fca4984bfd9d66ea56d9d9fd82efcd154f88a1b3e7da87",
+    "app/controllers/entity_linking/places_controller.rb": "293724b814d73243f79008b831f9d24b72efa1e2546d18c258c3143ccc145b7d",
+    "db/migrate/20261211020000_create_entity_review_operations.rb": "577642a710aab58e6d0de42ab6f678b6468aad05eea814ee491eb0022bbcc381",
+    "db/schema.rb": "14b5131a1baa12dab76b339b30f047ef688404faa4a2669479dffcde44a544b0"
+  },
+  "migration": {
+    "database": "footlight_condenser_native_mission_test",
+    "version": "20261211020000",
+    "exit": 0,
+    "scope": "Additive operation-receipt and stable-identifier tables only; original and recovered work databases not migrated for this increment. Canonical schema preserves unrelated extension/index definitions."
+  },
+  "focused": [
+    {
+      "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking/place_writer_test.rb test/controllers/entity_linking_places_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
+      "tests": 10,
+      "assertions": 74,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "seconds": 2.773977
+    },
+    {
+      "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking/place_writer_concurrency_test.rb test/services/entity_linking/place_writer_test.rb test/controllers/entity_linking_places_controller_test.rb --seed 20261210",
+      "tests": 8,
+      "assertions": 54,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "seconds": 2.669247
+    }
+  ],
+  "contracts": [
+    "Explicit successful local-search proof before proposing creation",
+    "Independent metadata source and operator verification required; Google metadata never pre-fills permanent fields",
+    "Explicit approval for incomplete metadata; immediate local maintenance visibility",
+    "Atomic creation and UUID idempotency receipt; stable identifier uniqueness shared across Websites",
+    "Recognized legacy Console Google identifier claims reused; conflicting claims held",
+    "Reviewed metadata retained on identifier reuse; local JSON-LD verified; Event links untouched"
+  ],
+  "limitations": [
+    "Final integrated regression pending; live Google unavailable/unqualified.",
+    "Legacy Places without usable stable identifiers cannot safely be deduplicated by name."
+  ],
+  "browser": {
+    "status": "PASS_BROWSER_PLACE_CREATION",
+    "source": "a00bac0d plus isolated creation harness",
+    "created": {
+      "url": "/resources/footlight:6bfc08a6-dd23-47d6-84bb-4f576e0217a8",
+      "displayed": true,
+      "failure": false
+    },
+    "repeated": {
+      "status": 200,
+      "url": "/resources/footlight:6bfc08a6-dd23-47d6-84bb-4f576e0217a8"
+    },
+    "scope": "Actual Puma, explicit operator form and disposable recovered-data operations QA clone; no live network or Event linking"
+  },
+  "real_copy_preservation": {
+    "protected_event_state_unchanged": true,
+    "before_counts": {
+      "webpages": 8536,
+      "statements": 208931,
+      "sources": 4007,
+      "entity_review_operations": 0,
+      "entity_external_identifiers": 0
+    },
+    "after_counts": {
+      "webpages": 8537,
+      "statements": 208932,
+      "sources": 4007,
+      "entity_review_operations": 1,
+      "entity_external_identifiers": 1
+    },
+    "scope": "Disposable recovered-data operations QA clone only; original evidence untouched"
+  }
+}

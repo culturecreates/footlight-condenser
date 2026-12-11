@@ -30,11 +30,13 @@ module ResourceLists
         configured_value = manual || (label == "RDF Class" && algorithm.to_s.strip.start_with?("manual="))
         [id, page_id, source_id, selected, manual, (cache if configured_value), (status if configured_value)]
       end
-      Digest::SHA256.hexdigest(JSON.generate([
+      values = [
         "dsl_order_reconciliation_v2",
         Distillator::TransitionEventInventory.definition_digest(website.id), configurations, statements,
         website.reload.attributes.slice("resource_list_refresh_plan", "auto_pair_events", "exclude_past_events", "pairing_verification_mode")
-      ]))
+      ]
+      values << EventLifecycle::Policy.identity_for(website) if website.exclude_past_events?
+      Digest::SHA256.hexdigest(JSON.generate(values))
     end
   end
 end

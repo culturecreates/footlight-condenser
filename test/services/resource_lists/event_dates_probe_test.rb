@@ -51,6 +51,11 @@ class ResourceLists::EventDatesProbeTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { probe }
   end
 
+  test "publisher rate limiting stops independent probing instead of creating empty Dates" do
+    fetch("<html>Too many requests</html>", status: :abort, http_code: 429)
+    assert_raises(ResourceLists::EventDatesProbe::Blocked) { probe }
+  end
+
   test "malformed Dates cannot become an exclusion" do
     fetch('<html><time datetime="someday"/></html>')
     assert_raises(ArgumentError) { probe }

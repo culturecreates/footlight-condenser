@@ -1,87 +1,74 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setupDslPreview } from "../../app/javascript/dsl_preview.js";
+import { createColorizer, tokenizeBody, sourceSlotAt, alignmentGap } from "../../app/javascript/dsl_preview.js";
 
-function setupEditor(value, previewOnLoad = false) {
-  function element(tag) {
-    const handlers = new Map();
-    return {
-      tag,
-      hidden: true,
-      ownerDocument: document,
-      children: [],
-      get textContent() {
-        return this.children.map(child => typeof child === "string" ? child : child.textContent).join("");
-      },
-      set textContent(text) { this.children = [text]; },
-      append(...children) { this.children.push(...children); },
-      replaceChildren(fragment) { this.children = [...fragment.children]; },
-      addEventListener(type, handler) { handlers.set(type, handler); },
-      emit(type) { handlers.get(type)(); },
-      focus() { this.focused = true; }
-    };
+const kinds = { xpath: "extraction", api: "navigation" };
+test("initial and on-demand coloring preserves every character", () => {
+  const text = 'xpath=//h1;'+ '\n' +'ruby=$array.map{|e| "<script>Événement</script>"};$$META_TITLE$$;%%RL-URL%%;api="$$SELF_URL$$/x";';
+  const colorizer = createColorizer(kinds);
+  const steps = colorizer.update(text, 0, true);
+  assert.equal(steps.map(s => s.raw + (s.separator ? ";" : "")).join(""), text);
+  assert.deepEqual(steps.filter(s => s.description).map(s => s.description.kind), ["extraction", "ruby-a", "library", "library", "navigation"]);
+  for (const s of steps.filter(s => s.description)) {
+    assert.equal(s.tokens.map(t => t.text).join(""), s.description.body);
   }
-  const document = {
-    createElement: element,
-    createDocumentFragment: () => element("fragment")
-  };
-  const editor = Object.assign(element("textarea"), { value });
-  const panel = element("section");
-  const output = element("pre");
-  const refresh = element("button");
-  const hide = element("button");
-  const status = element("span");
-  const actions = element("div");
-  const elements = {
-    ".source-algorithm-editor": editor,
-    "#source_dsl_preview": panel,
-    "[data-dsl-preview-output]": output,
-    "[data-dsl-preview-refresh]": refresh,
-    "[data-dsl-preview-hide]": hide,
-    "[data-dsl-preview-status]": status,
-    "[data-dsl-preview-actions]": actions
-  };
-  setupDslPreview({
-    dataset: { dslPreviewKinds: JSON.stringify({ xpath: "extraction", api: "navigation" }), dslPreviewOnLoad: String(previewOnLoad) },
-    querySelector: selector => elements[selector]
-  });
-  return { editor, panel, output, refresh, hide, status, actions };
-}
-
-test("colorizing a draft keeps every character and uses the shared instruction styles", () => {
-  const draft = 'xpath=//h1;\nruby=\n  "<script>Événement</script>";\nruby=$array;\n$$META_TITLE$$;api="/data";';
-  const { editor, panel, output, refresh, actions } = setupEditor(draft);
-
-  assert.equal(actions.hidden, false);
-  assert.equal(panel.hidden, true);
-  refresh.emit("click");
-
-  assert.equal(panel.hidden, false);
-  assert.equal(editor.value, draft);
-  assert.equal(output.textContent, draft);
-  assert.deepEqual(
-    output.children.filter(child => child.tag === "span").map(child => child.className.split("--")[1]),
-    ["extraction", "ruby-a", "ruby-b", "library", "navigation"]
-  );
 });
 
-test("editing keeps the preview open and refresh uses the current draft", () => {
-  const { editor, panel, output, refresh, hide, status } = setupEditor("xpath=//h1", true);
-  assert.equal(panel.hidden, false);
-  assert.equal(refresh.textContent, "Refresh preview");
-  assert.equal(output.textContent, "xpath=//h1");
-  editor.value += ";\n$$META_TITLE$$";
-  editor.emit("input");
+test("typing uses basic colors; crossing instruction boundary tokenizes the previous instruction only", () => {
+  const calls = [];
+  const colorizer = createColorizer(kinds, (body, prefix) => {
+    calls.push(prefix);
+    return tokenizeBody(body, prefix);
+  });
+  const xpath = "xpath=//div[@class='tarifications']";
+  let steps = colorizer.update(xpath, xpath.length);
+  assert.equal(steps[0].tokens, undefined);
+  assert.deepEqual(calls, []);
+  const draft = xpath + ";ruby=$array";
+  steps = colorizer.update(draft, draft.length);
+  const xpathTokens = steps[0].tokens;
+  assert.ok(xpathTokens);
+  assert.equal(steps[1].tokens, undefined);
+  assert.deepEqual(calls, ["xpath="]);
+  steps = colorizer.update(draft + ".first", draft.length + 6);
+  assert.equal(steps[0].tokens, xpathTokens);
+  assert.deepEqual(calls, ["xpath="]);
+  steps = colorizer.update(draft + ".first", 1);
+  assert.ok(steps[1].tokens);
+  assert.deepEqual(calls, ["xpath=", "ruby="]);
+});
 
-  assert.equal(panel.hidden, false);
-  assert.equal(output.textContent, "xpath=//h1");
-  assert.equal(status.textContent, "Preview out of date");
+test("editing invalidates only the changed instruction, paste and manual tokenization work", () => {
+  const colorizer = createColorizer(kinds);
+  const text = "xpath=//h1;ruby=$array;api='x'";
+  let steps = colorizer.update(text, 0, true);
+  const unchanged = steps[1].tokens;
+  steps = colorizer.update("xpath=//h2;ruby=$array;api='x'", 9);
+  assert.equal(steps[0].tokens, undefined);
+  assert.equal(steps[1].tokens, unchanged);
+  steps = colorizer.update("xpath=//h2;ruby=$array;api='x'", 9, true);
+  assert.ok(steps[0].tokens);
+  assert.equal(steps[1].tokens, unchanged);
+});
 
-  refresh.emit("click");
-  assert.equal(output.textContent, editor.value);
-  assert.equal(status.textContent, "Preview updated");
-  hide.emit("click");
-  assert.equal(panel.hidden, true);
-  assert.equal(refresh.focused, true);
-  assert.equal(editor.value, "xpath=//h1;\n$$META_TITLE$$");
+test("tokenization failure preserves the original instruction", () => {
+  const colorizer = createColorizer(kinds, () => { throw Error("invalid"); });
+  const step = colorizer.update("xpath=//[", 8, true)[0];
+  assert.equal(step.raw, "xpath=//[");
+  assert.equal(step.tokens, undefined);
+  assert.equal(step.description.kind, "extraction");
+});
+
+test("source slots match literal segments including blanks and multiline Ruby", () => {
+  const text = "xpath=//h1;;\nruby=\n$array;$$A$$;$$A$$";
+  assert.equal(sourceSlotAt(text, 3), 0);
+  assert.equal(sourceSlotAt(text, text.indexOf("$array")), 2);
+  assert.equal(sourceSlotAt(text, text.lastIndexOf("$$A$$") + 2), 4);
+});
+
+test("alignment spaces outputs towards visible instruction ends without moving earlier results backwards", () => {
+  assert.equal(alignmentGap(435, 300, 100, 600), 135);
+  assert.equal(alignmentGap(250, 300, 100, 600), 0);
+  assert.equal(alignmentGap(700, 300, 100, 600), 0);
+  assert.equal(alignmentGap(80, 300, 100, 600), 0);
 });

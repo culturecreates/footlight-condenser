@@ -8,7 +8,7 @@
       <span class="rollout-inline"><%= website_cohort_badge(@website) %></span>
     <% end %>
     <% if milestone %>
-      <span class="rollout-inline website-state-badge" data-migration-state="<%= milestone %>"><%= milestone.humanize %></span>
+      <span class="rollout-inline website-state-badge" data-migration-state="<%= milestone %>"><%= website_status_hint(milestone.humanize, website_dashboard_state_explanation(@website, milestone)) %></span>
     <% else %>
       <span class="rollout-inline"><%= website_rollout_badge(@website) %></span>
     <% end %>
@@ -21,12 +21,21 @@
     <% end %>
   </dl>
 
+  <% if @website.operational_status == "inactive" %><p>Inactive for portfolio Health · <%= link_to "Change status", edit_website_path(@website, anchor: "website-settings-operations") %></p><% end %>
   <p class="website-debug-id"><%= website_debug_id_label(@website) %></p>
+</section>
+
+<section class="website-show-section" id="website-archived-event-inventory">
+  <p><strong>Archived Event webpages:</strong> <%= website_metric_hint(number_with_delimiter(@archived_event_webpages_count), "Saved Event webpages whose archive date is in the past, retained for inspection but excluded from routine refresh. Counts webpage rows, not distinct Event RDF identities or ResourceList exclusion receipts.") %> retained, outside the normal operating horizon.
+  <% if @archived_event_webpages_count.positive? %>
+    <%= link_to "Inspect archived pages", webpages_path(seedurl: @website.seedurl, scope: "all", event_state: "archived") %>
+  <% end %></p>
 </section>
 
 <%= render "health/summary", assessment: @health_assessment, website: @website, webpage: nil %>
 
 <%= render "resource_list_refresh", website: @website, workflow_status: @resource_list_workflow_status %>
+<%= render "event_lifecycle", website: @website, readiness: @event_lifecycle_readiness, run: @event_lifecycle_run %>
 
 <% if Rails.env.development? || Rails.env.test? || Distillator::TransitionRuntime.staging? %>
   <details id="website-qa-tools" class="website-show-section website-workflow-collapse">
@@ -242,7 +251,7 @@
     <% unless @website.coordinated_resource_list_refresh? %>
     <li><%= link_to "Refresh list statements and reconcile discovered URLs", check_for_new_webpages_batch_jobs_path(seedurl: @website.seedurl) %></li>
     <% end %>
-    <li><%= link_to "Refresh all Webpages (all classes, all dates)", refresh_webpages_batch_jobs_path(seedurl: @website.seedurl) %></li>
+    <li><%= link_to "Refresh current Webpages (all classes; archived Events excluded)", refresh_webpages_batch_jobs_path(seedurl: @website.seedurl) %></li>
     <li><%= link_to "Export Events to Artsdata", graphs_website_queue_path(seedurl: @website.seedurl) %></li>
   </ul>
 </details>

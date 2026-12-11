@@ -22,7 +22,7 @@
         <th scope="col"><%= website_index_sortable("last_refresh", "Last scheduled run", group: group) %></th>
       <% else %>
         <th scope="col">State</th>
-        <th scope="col">Data health</th>
+        <th scope="col" title="Configured source discovery and publishability across stored Event RDF identities; the current Event cohort is assessed separately in Website Health">Discovery / stored Events</th>
         <th scope="col">Validation</th>
         <th scope="col">Activity (24h)</th>
       <% end %>
@@ -35,7 +35,7 @@
     <tbody>
       <% websites.each do |website| %>
         <% pages = @webpage_summaries.fetch(website.id, Distillator::WebsiteWebpageSummary.empty_summary) %>
-        <% event_count = pages[:by_class].fetch("Event") %>
+        <% event_count = @active_event_page_counts.fetch(website.id, 0) %>
         <% validation = @validation_summaries.fetch(website.id) %>
         <% inventory = @inventory_freshness.fetch(website.id) %>
         <% state = validation.milestone || website.distillator_mode.presence || "unknown" %>
@@ -53,7 +53,7 @@
                 <noscript><%= submit_tag "Save" %></noscript>
               <% end %>
               <%= link_to website.name.presence || website.seedurl, website, title: website.seedurl %>
-              <% if action_view %><span class="website-state-badge"><%= state.humanize %></span><% end %>
+              <% if action_view %><span class="website-state-badge"><%= website_status_hint(state.humanize, website_dashboard_state_explanation(website, state)) %></span><% end %>
             </div>
             <% if website.province.present? || website.city.present? %>
               <div class="muted" data-website-geography><%= [website.province, website.city].compact_blank.join(" · ") %></div>
@@ -62,18 +62,18 @@
           <% if action_view %>
             <%= render "action_cells", website: website, action: @primary_actions[website.id] %>
           <% elsif full_metrics %>
-            <td title="<%= website_rollout_explanation(website) %>"><span class="website-state-badge"><%= state.humanize %></span></td>
+            <td><span class="website-state-badge"><%= website_status_hint(state.humanize, website_dashboard_state_explanation(website, state)) %></span></td>
             <td><%= render "validation_summary", website: website, validation: validation %></td>
-            <td class="website-index-number"><%= link_to number_with_delimiter(event_count), website_webpages_filter_path(website, scope: "all", rdfs_class: "Event") %></td>
+            <td class="website-index-number"><%= link_to number_with_delimiter(event_count), website_webpages_filter_path(website, scope: "all", rdfs_class: "Event", archive_state: "active"), class: "website-metric-hint", title: website_active_event_pages_explanation, aria: { label: "#{event_count} active Event webpages. #{website_active_event_pages_explanation}" } %></td>
             <td class="website-index-number">
               <% if pages[:event_resources].positive? %>
-                <span title="<%= pages[:publishable_event_resources] %> of <%= pages[:event_resources] %> event resources publishable"><%= number_to_percentage(pages[:publishable_event_resource_percentage], precision: 1, strip_insignificant_zeros: true) %></span>
+                <%= website_metric_hint(number_to_percentage(pages[:publishable_event_resource_percentage], precision: 1, strip_insignificant_zeros: true), "#{pages[:publishable_event_resources]}/#{pages[:event_resources]} publishable stored Event identities. #{website_stored_event_resource_explanation}") %>
               <% else %>
                 <span title="No event resources">—</span>
               <% end %>
             </td>
-            <td class="website-index-number"><%= link_to number_with_delimiter(@statements_grouped[website.seedurl] || 0), statements_path(seedurl: website.seedurl) %></td>
-            <td class="website-index-activity"><%= number_with_delimiter(@statements_refreshed_24hr[website.seedurl] || 0) %> / <%= number_with_delimiter(@statements_updated_24hr[website.seedurl] || 0) %></td>
+            <td class="website-index-number"><%= link_to number_with_delimiter(@statements_grouped[website.seedurl] || 0), statements_path(seedurl: website.seedurl), class: "website-metric-hint", title: website_statement_activity_explanation(:total) %></td>
+            <td class="website-index-activity"><%= website_metric_hint(number_with_delimiter(@statements_refreshed_24hr[website.seedurl] || 0), website_statement_activity_explanation(:refreshed)) %> / <%= website_metric_hint(number_with_delimiter(@statements_updated_24hr[website.seedurl] || 0), website_statement_activity_explanation(:changed)) %></td>
             <td>
               <%= render "inventory_freshness", inventory: @inventory_freshness.fetch(website.id) %>
               <% if (missed = @missed_event_counts[website.seedurl]) %>
@@ -83,14 +83,15 @@
             </td>
             <td><%= website_index_refresh_time(website) %></td>
           <% else %>
-            <td title="<%= website_rollout_explanation(website) %>"><span class="website-state-badge"><%= state.humanize %></span></td>
+            <td><span class="website-state-badge"><%= website_status_hint(state.humanize, website_dashboard_state_explanation(website, state)) %></span></td>
             <td>
-              <strong><%= inventory[:label] == "No event lists" ? inventory[:label] : "Discovery #{inventory[:label].downcase}" %></strong>
+              <strong><%= website_status_hint(inventory[:label] == "No event lists" ? inventory[:label] : "Discovery #{inventory[:label].downcase}", website_discovery_status_explanation(inventory[:status])) %></strong>
               <% if pages[:event_resources].positive? %>
-                <br><%= pages[:publishable_event_resources] %>/<%= pages[:event_resources] %> publishable events
+                <br><%= website_metric_hint("#{pages[:publishable_event_resources]}/#{pages[:event_resources]}", "Numerator: stored Event RDF identities with usable selected Title, Dates and Location/VirtualLocation. Denominator: all stored Event identities, including old archived Events. This differs from current Event Health.") %> <span class="muted">publishable stored Events</span>
               <% end %>
             </td>
-            <td><%= website_dashboard_validation_label(validation, @dashboard_running[website.id]) %>
+            <td><% validation_label = website_dashboard_validation_label(validation, @dashboard_running[website.id]) %>
+              <%= website_status_hint(validation_label, website_dashboard_validation_explanation(validation_label)) %>
               <% if validation.last_pass&.completed_at %>
                 <br><small>Last pass <%= l(validation.last_pass.completed_at.in_time_zone.to_date, format: :short) %></small>
               <% end %>
@@ -99,9 +100,9 @@
               <% refreshed = @statements_refreshed_24hr[website.seedurl].to_i %>
               <% changed = @statements_updated_24hr[website.seedurl].to_i %>
               <% if refreshed.positive? || changed.positive? %>
-                <%= number_with_delimiter(refreshed) %> refreshed · <%= number_with_delimiter(changed) %> changed
+                <%= website_metric_hint(number_with_delimiter(refreshed), website_statement_activity_explanation(:refreshed)) %> refreshed · <%= website_metric_hint(number_with_delimiter(changed), website_statement_activity_explanation(:changed)) %> changed
               <% else %>
-                <span class="muted">No statement activity</span>
+                <%= website_status_hint("No statement activity", "No Statement cache refresh or change recorded in the last rolling 24 hours, excluding old Event webpages. Does not imply no saved Events or a broken scheduler.") %>
               <% end %>
             </td>
           <% end %>

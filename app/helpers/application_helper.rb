@@ -9,6 +9,12 @@ module ApplicationHelper
       class: class_names("webpage-url-link", options.delete(:class)), **options
   end
 
+  # Resolve the public RDF identity for operator navigation, not an HTML source URL.
+  def public_resource_url(rdf_uri)
+    url = JsonldGenerator.full_uri(rdf_uri.to_s)
+    url if external_http_url?(url)
+  end
+
   def link_webpage_urls(value)
     parts = value.to_s.split(%r{(https?://[^\s<>"'`\\]+)})
     safe_join(parts.each_with_index.map do |part, index|
@@ -20,8 +26,25 @@ module ApplicationHelper
     end)
   end
 
+  # Configuration and copy-source forms deliberately retain the complete inventory.
   def list_of_websites
     @list_of_websites ||= Website.all.order(:name)
+  end
+
+  def operational_website_choices(selected_id = nil)
+    relation = OperatorWebsiteScope.relation
+    relation = relation.or(Website.where(id: selected_id)) if selected_id.present?
+    relation.order(:name, :id)
+  end
+
+  def operational_website_options(selected_seedurl = nil)
+    sites = OperatorWebsiteScope.relation.order(:name, :id).to_a
+    options = [["All operational websites", "all"]] + sites.map { |site| ["#{site.name} (#{site.seedurl})", site.seedurl] }
+    if selected_seedurl.present? && selected_seedurl != "all" && !sites.any? { |site| site.seedurl == selected_seedurl }
+      site = Website.find_by(seedurl: selected_seedurl)
+      options << [site ? "#{site.name} (#{site.seedurl}) — explicit selection" : selected_seedurl, selected_seedurl]
+    end
+    options
   end
 
   def active_cache_links_for(url, include_fragment: false, mode: nil, website: nil, website_id: nil)
@@ -95,6 +118,11 @@ module ApplicationHelper
     preserved_return_to_params(path)
   end
 
+  def operator_status_hint(label, explanation)
+    tag.span(label, class: "website-status-hint", title: explanation, tabindex: "0",
+      aria: { label: "#{label}. #{explanation}" })
+  end
+
   def operator_rollout_badge(website_or_mode)
     state = operator_rollout_state(website_or_mode)
     content_tag(:span, state[:label], class: "rollout-badge #{state[:css_class]}")
@@ -138,6 +166,7 @@ module ApplicationHelper
   end
 
   def transition_context_website
+    return nil if %w[health_dashboard health_portfolio_reports].include?(controller_path)
     # A cache URL can belong to another site than the last navigation cookie.
     # Unknown or ambiguous ownership must not inherit that unrelated context.
     return current_transition_website if controller_path == "distillator/cache"
@@ -223,6 +252,7 @@ module ApplicationHelper
   end
 
   def current_transition_website
+    return @health_website if instance_variable_defined?(:@health_website) && @health_website&.persisted?
     return @website if instance_variable_defined?(:@website) && @website&.persisted?
     return @webpage.website if instance_variable_defined?(:@webpage) && @webpage&.website&.persisted?
     return @source.website if instance_variable_defined?(:@source) && @source&.website&.persisted?

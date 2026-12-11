@@ -1,0 +1,50 @@
+{
+  "as_of": "2026-12-10T22:21:59.560617-05:00",
+  "basis": "saved_evidence",
+  "purpose": "maintenance_not_incidents",
+  "websites": 70,
+  "place_identities": 1500,
+  "incomplete_identities": 616,
+  "current_reference_scope_complete": true,
+  "unclassified_location_statements": 0,
+  "limitations": [
+    "External-only Places without local Webpages are outside metadata coverage.",
+    "Current references use saved Dates/inventory evidence; unknown lifecycle is not assumed current.",
+    "Incomplete metadata is maintenance evidence, not a requirement to fetch or publish."
+  ],
+  "source": "985e47569c04cbae43278f52885225be30116691 plus recorded implementation fingerprint",
+  "implementation_sha256": "93d6c3bf0d85c5318791a2ea31b998b2b7db0220c863e8d05cd525af1f278881",
+  "finding_counts": {
+    "missing_name": 24,
+    "incomplete_address": 549,
+    "missing_or_invalid_coordinates": 589,
+    "name_only": 7,
+    "conflicting_metadata": 52
+  },
+  "identities_with_current_references": 82,
+  "identities_with_duplicate_suggestions": 9,
+  "network_attempts": [],
+  "detailed_evidence_sha256": "95b582cb90f35b9e621ca597c281e8538689915979b4a469bdaf1073bda7a1d1",
+  "tests": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/health/place_quality_test.rb test/services/health/entity_backlog_test.rb test/services/entity_linking/search_test.rb test/controllers/entity_linking_controller_test.rb --seed 20261210",
+    "tests": 13,
+    "assertions": 73,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 2.357738
+  },
+  "browser": {
+    "status": "PASS_BROWSER_PLACE_QUALITY",
+    "source": "PlaceQuality implementation sha256 93d6c3bf0d85c5318791a2ea31b998b2b7db0220c863e8d05cd525af1f278881",
+    "quality": {
+      "heading": "Portfolio Place quality",
+      "rows": 1500,
+      "maintenance": true,
+      "scope": true,
+      "density": true
+    },
+    "scope": "Actual Puma and migrated read-only recovered database; no external provider"
+  },
+  "private_dataset_committed": false
+}

@@ -1,0 +1,17 @@
+<% complete = state["complete"] %>
+<% value = state["value"] %>
+<% compact = JSON.generate(value) if complete %>
+<% short = complete && compact.length <= 160 %>
+<% text = complete ? (short ? compact : JSON.pretty_generate(value)) : state["preview"] %>
+<% if local_assigns[:inline_value] %>
+  <div class="cached-test-visible-value">
+    <% unless complete %><span class="cached-test-secondary"><%= state["unavailable"] ? "Not captured" : "Partial preview (#{state["bytes"]} bytes total)" %></span><% end %>
+    <% if text %><pre class="statement-show-cache"><%= text %></pre><% end %>
+  </div>
+<% else %>
+<details class="statement-show-details cached-test-state" <%= "open" if !local_assigns[:force_closed] && (local_assigns[:force_open] || short) %>>
+  <summary><%= label %><% if !complete %> — <%= state["unavailable"] ? "Not captured" : "Partial preview (#{state["bytes"]} bytes total)" %><% end %></summary>
+  <% if text %><pre class="statement-show-cache"><%= text %></pre><% end %>
+</details>
+
+<% end %>

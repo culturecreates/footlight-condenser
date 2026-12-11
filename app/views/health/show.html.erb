@@ -1,8 +1,65 @@
 <h1><%= @health_webpage ? "Event" : "Website" %> health evidence — <%= @health_website.name %></h1>
 <p><%= link_to "Back to website", website_path(@health_website) %>
   <% if @health_webpage %> · <%= link_to "Event webpage and Statements", webpage_path(@health_webpage) %><% end %>
-  · <%= link_to "Refresh diagnostic status", health_path_for(@health_website, @health_webpage, run_id: @selected_diagnostic&.id) %></p>
-<%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage %>
+</p>
+<% unless @health_webpage %>
+  <%= render "health/schedule_observation", schedule: @schedule_observation %>
+  <nav class="health-perspective-tabs" aria-label="Website Health perspectives">
+    <% { "condenser" => "Condenser operations", "artsdata" => "Artsdata validation", "journal" => "Journal" }.each do |tab, label| %>
+      <% if @health_tab == tab %>
+        <span class="health-perspective-tab is-active" aria-current="page"><%= label %></span>
+      <% else %>
+        <%= link_to label, website_health_path(@health_website, **(tab == "condenser" ? {} : { tab: tab })), class: "health-perspective-tab" %>
+      <% end %>
+    <% end %>
+  </nav>
+<% end %>
+<% if @initial_baseline %>
+  <p class="health-evidence" data-initial-health-baseline>
+    Initial observed baseline · <time datetime="<%= @initial_baseline.captured_at.iso8601 %>"><%= @initial_baseline.captured_at.to_date %></time> ·
+    <%= @initial_baseline.payload.dig("confidence", "scope_webpages") %> saved public Event webpages.
+    Not a verified healthy reference.
+    <% unless @initial_baseline.configuration_digest == @assessment[:configuration_digest] %>Discovery configuration differs from the baseline.<% end %>
+  </p>
+<% end %>
+<% if @health_tab == "journal" && !@health_webpage %>
+  <nav class="health-type-tabs" aria-label="Journal view">
+    <% if @delivery_intervals %>
+      <span class="health-type-tab is-active" aria-current="page">Delivery intervals</span>
+      <%= link_to "All receipts", website_health_path(@health_website, tab: "journal", journal_view: "receipts"), class: "health-type-tab" %>
+    <% else %>
+      <%= link_to "Delivery intervals", website_health_path(@health_website, tab: "journal"), class: "health-type-tab" %>
+      <span class="health-type-tab is-active" aria-current="page">All receipts</span>
+    <% end %>
+  </nav>
+  <% if @delivery_intervals %><%= render "delivery_intervals", report: @delivery_intervals, website: @health_website %><% end %>
+  <% if @operation_journal %>
+    <% journal_context = @delivery_intervals ? { delivery_interval: @delivery_intervals.dig(:selected, :key), interval_before: @delivery_intervals[:before] }.compact : { journal_view: "receipts" } %>
+    <% if @discovery_comparison %><%= render "discovery_comparison", comparison: @discovery_comparison, website: @health_website, filters: @operation_journal[:filters].merge(journal_context) %><% end %>
+    <%= render "operation_journal", journal: @operation_journal, website: @health_website, journal_context: journal_context %>
+  <% end %>
+<% elsif @health_tab == "artsdata" && !@health_webpage %>
+  <%= render "artsdata_validation", report: @artsdata_evidence, website: @health_website %>
+  <p><%= link_to "Global Artsdata Health", health_dashboard_path(days: @artsdata_accounting[:days], cohort: @artsdata_cohort) %></p>
+  <%= form_with url: website_health_path(@health_website), method: :get, local: true, class: "harmonized-table-filters" do %>
+    <%= hidden_field_tag :tab, "artsdata" %>
+    <%= hidden_field_tag :cohort, @artsdata_cohort if @artsdata_cohort %>
+    <%= label_tag :days, "Recorded history" %>
+    <%= select_tag :days, options_for_select(Health::ArtsdataAccounting::DAYS.map { |n| ["#{n} days", n] }, @artsdata_accounting[:days]) %>
+    <%= submit_tag "Apply", name: nil %>
+  <% end %>
+  <%= render "health/artsdata_accounting", accounting: @artsdata_accounting, cohort: @artsdata_cohort, single_website: true %>
+<% else %>
+  <% unless @health_webpage %>
+    <p><%= link_to "Entity linking", website_entity_linking_path(@health_website) %> · Review unresolved saved entity names and ambiguous Place links.</p>
+    <%= render "summary", assessment: @assessment, website: @health_website, webpage: nil, detail_view: true, compact_detail: true %>
+    <%= render "pipeline", assessment: @assessment, website: @health_website, inventory: @type_inventory %>
+  <% end %>
+  <% if @health_webpage %>
+    <%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
+    <% if @assessment[:date_evidence_findings] %><%= render "health/date_evidence_findings", report: @assessment[:date_evidence_findings], website: @health_website, webpage: @health_webpage %><% end %>
+    <% if @assessment[:statement_findings] %><%= render "health/statement_findings", findings: @assessment[:statement_findings], website: @health_website, webpage: @health_webpage %><% end %>
+  <% end %>
 <% if @selected_diagnostic %>
   <section id="health-diagnostic-result">
     <h2>Diagnostic #<%= @selected_diagnostic.id %> · <%= @selected_diagnostic.status.humanize %></h2>
@@ -11,22 +68,41 @@
     <% if @selected_diagnostic.error_code %><p>Diagnostic did not complete: <%= @selected_diagnostic.error_code.humanize %>. Previous completed evidence is retained.</p><% end %>
     <% if @selected_diagnostic.status == "completed" %>
       <% result = @selected_diagnostic.result.deep_symbolize_keys %>
-      <p>Recorded evidence as of <%= result[:as_of] %> · <%= result.dig(:confidence, :inspected_webpages) %>/<%= result.dig(:confidence, :scope_webpages) %> webpages inspected.</p>
-      <% result.fetch(:dimensions, {}).each do |name, item| %><p><strong><%= name.capitalize %> · <%= health_state_label(item[:state]) %>:</strong> <%= item[:finding] %></p><% end %>
-      <details><summary>Recorded denominators and confidence</summary><pre><%= JSON.pretty_generate(result.slice(:cohorts, :confidence, :dimensions)) %></pre></details>
+      <p>Recorded evidence as of <%= result[:as_of] %> · <%= health_metric_hint("#{result.dig(:confidence, :inspected_webpages)}/#{result.dig(:confidence, :scope_webpages)}", "Event webpages examined / total saved scope in this recorded diagnostic. This is historical evidence as of the recorded timestamp, not a fresh live-site inventory.") %> webpages inspected.</p>
+      <details class="health-evidence-details">
+        <summary>Recorded five-dimensional evidence, denominators and confidence</summary>
+        <% result.fetch(:dimensions, {}).each do |name, item| %><p><strong><%= name.capitalize %> · <%= health_metric_hint(health_state_label(item[:state]), health_status_explanation(item[:state])) %>:</strong> <%= health_dimension_finding(name, item) %></p><% end %>
+        <pre><%= JSON.pretty_generate(result.slice(:cohorts, :confidence, :dimensions)) %></pre>
+      </details>
     <% end %>
   </section>
 <% end %>
 <section id="health-findings">
   <h2>Current findings and next checks</h2>
-  <% if @assessment[:findings].empty? %><p>No material issue detected in the inspected saved evidence. Unverified dimensions still need independent evidence.</p><% end %>
+  <% if @assessment[:findings].empty? %>
+    <% if @assessment[:operational_issues].present? %>
+      <p>No material saved Event-data failure was detected, but operational attention is required as detailed above. Unverified dimensions still need independent evidence.</p>
+    <% else %>
+      <p>Overall Health is not established by the inspected saved evidence. Unverified dimensions still need independent evidence.</p>
+    <% end %>
+  <% end %>
   <% @assessment[:findings].each do |finding| %>
     <details class="health-hazard health-hazard--<%= finding[:sign] %>">
-      <summary><%= health_state_label(finding[:sign]) %> · <%= finding[:dimension].capitalize %> · <%= finding[:reason] %></summary>
-      <p>Affected <%= finding[:affected] %><% if finding[:denominator] %> of <%= finding[:denominator] %> <%= finding[:unit] %><% end %>.
-        Impact <%= finding[:impact] %>/5. Observed prevalence is an exposure proxy; recurrence probability is unknown.</p>
+      <summary><%= health_metric_hint(health_state_label(finding[:sign]), health_status_explanation(finding[:sign])) %> · <%= finding[:dimension].capitalize %> · <%= finding[:reason] %></summary>
+      <p>Affected <%= health_metric_hint(finding[:affected], "Count of affected #{finding[:unit]} recorded for this specific finding, not all Event webpages.") %><% if finding[:denominator] %> of <%= health_metric_hint(finding[:denominator], "Denominator of #{finding[:unit]} assessed for this particular finding. Scope can differ from other Health metrics.") %> <%= finding[:unit] %><% end %>.
+        Impact <%= health_metric_hint("#{finding[:impact]}/5", "Severity or impact rating out of five for this finding; it is not a percentage of Events affected.") %>. Observed prevalence is an exposure proxy; recurrence probability is unknown.</p>
       <ul><% finding[:links].each do |link| %><li><%= link_to link[:label], link[:path] %></li><% end %></ul>
     </details>
   <% end %>
-  <p><%= @assessment[:next_diagnostic][:reason] %> <%= link_to @assessment[:next_diagnostic][:label], @assessment[:next_diagnostic][:path] %></p>
+  <% if @assessment[:findings].empty? && @assessment[:operational_issues].blank? &&
+        @assessment[:dimensions].values.any? { |dimension| dimension[:state] == "unverified" } %>
+    <p>No confirmed corrective action identified in inspected saved evidence. Independent verification remains incomplete.</p>
+  <% else %>
+    <p><%= @assessment[:next_diagnostic][:reason] %>
+      <% unless @assessment[:next_diagnostic][:path] == health_path_for(@health_website, @health_webpage) ||
+          (!@health_webpage && Array(@assessment[:operational_issues]).any? { |issue| issue[:path] == @assessment[:next_diagnostic][:path] }) %>
+        <%= link_to @assessment[:next_diagnostic][:label], @assessment[:next_diagnostic][:path] %>
+      <% end %></p>
+  <% end %>
 </section>
+<% end %>

@@ -1,0 +1,51 @@
+{
+  "status": "PASS_FIXTURE_ADAPTER_AND_RUNTIME",
+  "base_remote_source": "6c4eb70d0dcd30062f0a70f5813a5a0fe526ca62",
+  "source_sha256": {
+    "app/services/entity_linking/google_places.rb": "8772471b1da17830fd93f59ca3947f221f2c1af1c2ec87575e9814e32b4cd0bc",
+    "app/controllers/entity_linking_controller.rb": "7267cd5636f331740e07cdb9777cc917894e465a8322339292a4d9daf1669ec1",
+    "app/views/entity_linking/google.html.erb": "4ddbe4eba28f8767a7ceee46d472c20c3dd6d81273e624d85f371d9c1ea0ab15",
+    "config/initializers/filter_parameter_logging.rb": "0e609fb6491c53e11fb44163518cd4c2f9cdbe53f20373718fe8a1eca4daab02",
+    "config/routes.rb": "bf33c537743f288a23f450b1bb474001dd7633045313e42329359fb8a3123ddf",
+    "test/services/entity_linking/google_places_test.rb": "7515aaca2ec1141e8c0be979ed166883ff7b019e5b531f1c90992a3fdcb8d14d",
+    "test/controllers/entity_linking_google_controller_test.rb": "f96df606d20952edc705be12c94413f2d8b26e931a612a9ce9bdc159e27cba7a"
+  },
+  "tests": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_controller_test.rb test/controllers/entity_linking_google_controller_test.rb test/services/health/place_quality_test.rb test/services/health/entity_backlog_test.rb --seed 20261210",
+    "tests": 21,
+    "assertions": 146,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 2.955155
+  },
+  "browser": {
+    "status": "PASS_BROWSER_GOOGLE_FIXTURE",
+    "source": "GooglePlaces source fingerprints recorded in upcoming checkpoint",
+    "suggestions": {
+      "count": 1,
+      "attribution": "Google Maps"
+    },
+    "details": {
+      "heading": "Transient details",
+      "incomplete": true,
+      "boundary": true
+    },
+    "repeated_status": 409,
+    "scope": "Actual Puma and read-only recovered database; synthetic provider transport, no paid/live request"
+  },
+  "policy_decision": "User confirmed standard-terms-safe behavior; Google metadata is transient. Persistable output contains only permitted Google Place ID. Permanent metadata requires independent source.",
+  "policy_references": [
+    "https://developers.google.com/maps/documentation/places/web-service/policies",
+    "https://developers.google.com/maps/documentation/places/web-service/place-session-tokens",
+    "https://developers.google.com/maps/documentation/places/web-service/place-autocomplete",
+    "https://developers.google.com/maps/documentation/places/web-service/place-details"
+  ],
+  "console_source": "culturecreates/footlight-console merge25c1a03e73918e785569af41d97899406c88ad3d; helper normalization tests and controller inappropriate-name correction reviewed; Console unchanged.",
+  "limitations": [
+    "No paid/live Google requests; credentials/quota/provider operations unverified.",
+    "Creation and enrichment persistence boundaries remain G4/G8 implementation obligations.",
+    "Fixture browser uses explicit synthetic transport; it does not qualify live provider availability."
+  ],
+  "reproducibility": "script/native_entity_mission/google_fixture_server.rb is an explicit fixture-only Puma preload for port3194/read-only disposable mission database. Normal application never loads it."
+}

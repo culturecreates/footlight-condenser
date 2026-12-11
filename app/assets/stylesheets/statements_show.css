@@ -398,3 +398,36 @@
 .trace-table .trace-row.xpath { background-color: var(--operator-success-bg); }
 .trace-table .trace-row.ruby { background-color: var(--operator-tint); }
 .trace-table .trace-row.error { background-color: var(--operator-blocked-bg); }
+
+/* Trace is a working surface, not a narrow metadata card. Keep the normal
+   document scroll and use the full available browser width, including 4K. */
+.statement-workspace,
+.statement-workspace .statement-show-trace,
+.statement-show-trace :is(.statement-show-section, .dsl-source, .dsl-trace) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+.statement-workspace--trace .statement-show-trace[open] {
+  min-height: calc(100vh - 6rem);
+  min-height: calc(100dvh - 6rem);
+}
+.statement-show-trace :is(.dsl-step-code, .trace-code, .trace-output, .trace-error-message, .trace-url, .trace-output-line) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.statement-show-trace :is(.trace-code-toggle, .trace-output-toggle).expanded {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.statement-show-trace .dsl-step-index { flex-shrink: 0; }
+.statement-show-trace .dsl-step-type { flex-shrink: 0; }
+.statement-show-trace .trace-expand-block[hidden] { display: none; }
+@media (max-width: 44rem) {
+  .statement-show-trace .dsl-step-details { margin-left: .5rem; }
+  .statement-show-trace .dsl-step { flex-wrap: wrap; }
+  .statement-show-trace .dsl-step-code { flex-basis: 100%; }
+}

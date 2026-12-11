@@ -56,6 +56,8 @@ module Dsl
       return "navigation" if type == "url"
       return "extraction" if type == "xpath"
       return "conditional extraction" if type == "if_xpath"
+      return "assertion" if %w[assert_xpath assert_ruby].include?(type)
+      return "absence check" if type == "absent_if_xpath"
 
       if type == "ruby"
         return "filter" if code.include?("reject") || code.include?("select")

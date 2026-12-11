@@ -7,6 +7,7 @@ module Webpages
       rdfs_class_id
       rdfs_class
       archive_state
+      event_state
       url_kind
       publishable
       scope
@@ -96,13 +97,15 @@ module Webpages
     end
 
     def apply_filters(scope)
+      scope = scope.where(website_id: OperatorWebsiteScope.active_ids) if filters[:operational_only]
       scope = filter_term(scope)
       scope = scope.where(website_id: filters[:website_id]) if filters[:website_id].present?
       scope = scope.where(language: filters[:language]) if filters[:language].present?
       scope = filter_rdfs_class(scope)
       scope = filter_url_kind(scope)
       scope = filter_publishable(scope)
-      filter_archive_state(scope)
+      scope = filter_archive_state(scope)
+      filter_event_state(scope)
     end
 
     def filter_term(scope)
@@ -152,7 +155,14 @@ module Webpages
     def normalize_filters(filters:, params:)
       raw = (filters || params || {}).to_h.symbolize_keys
       raw[:website_id] ||= website&.id
+      raw[:event_state] = nil unless raw[:event_state].to_s.in?(%w[active all archived])
       raw[:scope] = "all" if raw[:include_all].to_s == "true"
+      # Explicit historical exploration must not remain trapped in the default
+      # publishable/upcoming-only scope.
+      # Existing 'Archived' drilldowns are intentional history requests.
+      # Don't combine them with the new routine active-only default.
+      raw[:event_state] = "all" if raw[:archive_state].to_s == "archived" && raw[:event_state].to_s == "active"
+      raw[:scope] = "all" if raw[:event_state].to_s.in?(%w[all archived]) || raw[:archive_state].to_s == "archived"
       raw[:scope] = nil unless raw[:scope].to_s == "all"
       raw[:publishable] = nil if raw[:scope].blank?
       raw.except(:include_all).compact_blank
@@ -176,6 +186,17 @@ module Webpages
 
     def include_all_scope?
       filters[:scope].to_s == "all"
+    end
+
+    def filter_event_state(scope)
+      case filters[:event_state].to_s
+      when "active"
+        scope.without_old_event_pages
+      when "archived"
+        scope.where(id: Webpage.old_event_pages.select(:id))
+      else
+        scope
+      end
     end
 
     def filter_archive_state(scope)

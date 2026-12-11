@@ -1,0 +1,42 @@
+<h1>Google-assisted Place inspection</h1>
+<p><%= link_to "Back to entity linking", website_entity_linking_path(@website) %></p>
+<p>Google content is transient. Saved or published Place metadata must come from an independent source. Only the Google Place ID may be retained; this inspection does not create or enrich a resource.</p>
+<% unless @available %>
+  <p role="alert">Google assistance is unavailable. Configure the server API key and public Terms of Use and Privacy Policy URLs before enabling it.</p>
+<% else %>
+  <p><%= link_to "Terms of Use", @terms_url %> · <%= link_to "Privacy Policy", @privacy_url %></p>
+  <%= form_with url: google_website_entity_linking_path(@website), method: :post, local: true do %>
+    <p><%= label_tag :google_query, 'Place or address' %> <%= text_field_tag :google_query, @query, required: true, maxlength: 200, autocomplete: 'off' %>
+      <%= label_tag :city, 'City context' %> <%= text_field_tag :city, @city, maxlength: 100 %>
+      <%= label_tag :province, 'Province context' %> <%= text_field_tag :province, @province, maxlength: 100 %></p>
+    <details><summary>Optional geographic bias (does not exclude alternatives)</summary>
+      <%= label_tag :bias_latitude, 'Latitude' %> <%= number_field_tag :bias_latitude, params[:bias_latitude], step: :any, min: -90, max: 90 %>
+      <%= label_tag :bias_longitude, 'Longitude' %> <%= number_field_tag :bias_longitude, params[:bias_longitude], step: :any, min: -180, max: 180 %>
+      <%= label_tag :bias_radius, 'Radius (metres)' %> <%= number_field_tag :bias_radius, params[:bias_radius], min: 1, max: 50000 %>
+    </details>
+    <%= submit_tag 'Find suggestions', name: nil %>
+  <% end %>
+  <% if @result || @details %>
+    <section class="google-place-inspection" style="border:1px solid #777;padding:1rem" aria-label="Transient Google Maps content">
+      <span translate="no" style="display:inline-block;font:400 12px sans-serif;white-space:nowrap">Google Maps</span>
+      <% if @result && @result[:status] == 'completed' %>
+        <% if @result[:candidates].empty? %><p>No suggestions returned. Try another name or context.</p><% end %>
+        <% @result[:candidates].each do |candidate| %>
+          <%= form_with url: google_website_entity_linking_path(@website), method: :post, local: true do %>
+            <%= hidden_field_tag :google_query, @query %><%= hidden_field_tag :place_id, candidate[:place_id] %>
+            <%= submit_tag candidate[:text], name: nil %>
+          <% end %>
+        <% end %>
+      <% elsif @result %><p role="alert">Google search failed. Availability is unknown; start another search to retry.</p><% end %>
+      <% if @details && @details[:status] == 'completed' %>
+        <h2>Transient details</h2>
+        <p><%= @details[:suggested_name] %> · <%= @details[:formatted_address] %></p>
+        <p>Place ID: <%= @details[:place_id] %></p>
+        <p><%= @details[:address].values.compact_blank.join(' · ') %></p>
+        <% if @details[:location] %><p><%= @details[:location].values_at('latitude', 'longitude').join(', ') %></p><% end %>
+        <% if @details[:incomplete] %><p>Provider details are incomplete; do not infer missing values.</p><% end %>
+        <% @details[:attributions].each do |item| %><p><%= item['provider'] %><% uri = URI.parse(item['providerUri'].to_s) rescue nil %><% if uri.is_a?(URI::HTTPS) && uri.host.present? %> · <%= link_to 'Provider attribution', uri.to_s, rel: 'noreferrer' %><% end %></p><% end %>
+      <% elsif @details %><p role="alert">Details failed. Start a new search; this session has ended.</p><% end %>
+    </section>
+  <% end %>
+<% end %>

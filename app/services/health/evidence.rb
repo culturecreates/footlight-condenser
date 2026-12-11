@@ -34,12 +34,50 @@ module Health
       classify
     end
 
+    # Preserve conservative lifecycle classification. Listed identities with
+    # unresolved Dates remain unassessed here; pending identities are separate.
+    def temporal_resolution
+      keys = groups.keys - pending.keys
+      reasons = temporal_reason_groups.transform_values(&:size)
+      unresolved_count = reasons.values.sum
+      { total: keys.size, resolved: keys.size - unresolved_count, unresolved: unresolved_count,
+        pending_identity_groups: pending.size, unresolved_reasons: reasons }
+    end
+
+    # Canonical reason membership for the temporal metric and its drill-down.
+    # This is not a second Date classifier or a change to lifecycle policy.
+    def temporal_reason_groups
+      @temporal_reason_groups ||= begin
+        keys = groups.keys - pending.keys
+        classified = (keys & (current.keys | historical.keys)) - unresolved.keys
+        (keys - classified).group_by do |key|
+          members = groups.fetch(key)
+          if members.any? { |page| @uncertain_date_pages.include?(page.id) }
+            "ambiguous_or_unusable_date_evidence"
+          elsif performance_values(members).empty?
+            "no_usable_saved_dates"
+          else
+            "saved_dates_without_confirmed_temporal_status"
+          end
+        end
+      end
+    end
+
+    def current_resolved
+      @current_resolved ||= current.reject { |key, _members| pending.key?(key) }
+    end
+
+    def current_requirements
+      @current_requirements ||= current_resolved.transform_values { |members| issues_for(members) }
+    end
+
     def complete_sample? = pages.size == total_pages
     def qa? = website.test_copy_of_website_id.present?
-    def target_seconds
-      return if qa? || !website.schedule_every_days.to_i.positive? || website.schedule_time.blank?
-      website.schedule_every_days.days.to_i * 1.25
+    def schedule_observation
+      @schedule_observation ||= ScheduleObservation.call(website: website, as_of: as_of)
     end
+
+    def target_seconds = schedule_observation.fetch(:freshness_target_seconds)
 
     def fresh_inventory?
       inventory && inventory[:comparable] && inventory[:source_verified] && target_seconds &&
@@ -48,15 +86,30 @@ module Health
 
     def expected_urls
       return [] unless inventory
-      urls = inventory[:urls]
-      receipts = website.resource_list_exclusions.where(url: urls).index_by(&:url)
-      future_urls = groups.values.select { |members| future?(members) || members.any? { |page| @uncertain_date_pages.include?(page.id) } }.flatten.map(&:url)
-      urls.reject { |url| past_receipt?(receipts[url]) && !future_urls.include?(url) }
+
+      @expected_urls ||= begin
+        future_urls = groups.values.select { |members| future?(members) || members.any? { |page| @uncertain_date_pages.include?(page.id) } }.flatten.map(&:url)
+        inventory[:urls] - (past_candidate_urls - future_urls)
+      end
+    end
+
+    # Acquisition is queried over the full URL population, independent of the
+    # Event sample. But past exclusions depend on contradictory Dates and
+    # identity siblings; retain partial confidence when that guard is sampled.
+    def acquisition_scope_complete?
+      return false unless inventory && inventory[:source_verified] && inventory[:comparable]
+
+      complete_sample? || past_candidate_urls.empty?
+    end
+
+    def past_candidate_urls
+      @past_candidate_urls ||= website.resource_list_exclusions.where(url: inventory[:urls])
+        .select { |receipt| past_receipt?(receipt) }.map(&:url).uniq
     end
 
     def acquired_expected_urls
       # Coverage is acquisition, never circularly filtered through publishability.
-      website.webpages.event_pages.where(url: expected_urls).pluck(:url).uniq
+      @acquired_expected_urls ||= website.webpages.event_pages.where(url: expected_urls).distinct.pluck(:url)
     end
 
     def issues_for(members)

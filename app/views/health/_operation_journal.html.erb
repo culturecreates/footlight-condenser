@@ -1,0 +1,93 @@
+<section id="health-operation-journal">
+  <% context = local_assigns.fetch(:journal_context, {}) %>
+  <h2><%= context[:delivery_interval] ? "Operations in selected interval" : "Retained operation receipts" %></h2>
+  <p>Mutable receipts show their last recorded state, not every intermediate action. This is not a complete history. All retained Messages for this artifact are included, with unknown formats classified as unverified. Recorded callback outcomes remain separate from receipt state. <%= link_to "All Artsdata Messages", messages_path(seedurl: website.seedurl) unless website.test_copy_of_website_id.present? %></p>
+  <% filters = journal.fetch(:filters) %>
+  <% navigation = filters.except(:before).merge(tab: "journal").merge(context) %>
+  <section class="harmonized-table-toolbar">
+    <% target_density = filters[:density] == "tight" ? "normal" : "tight" %>
+    <% switch_label = "Switch to #{target_density == 'tight' ? 'tight' : 'relaxed'} rows" %>
+    <p class="cache-view-toggle"><%= link_to website_health_path(website, **navigation.merge(density: target_density)), class: "table-density-switch", title: switch_label, aria: { label: switch_label } do %>
+      <span aria-hidden="true">⚙</span><span><%= target_density == "tight" ? "Tight" : "Relaxed" %></span>
+    <% end %></p>
+    <section class="cache-quick-filter-strip">
+      <%= link_to "Needs attention", website_health_path(website, **navigation.merge(status: "attention")), class: "cache-quick-filter" %>
+      <%= link_to "Clear filters", website_health_path(website, **context.merge(tab: "journal", density: filters[:density], sort: filters[:sort], direction: filters[:direction])), class: "cache-quick-filter" %>
+    </section>
+  </section>
+  <%= form_with url: website_health_path(website), method: :get, local: true, class: "harmonized-table-filters operator-filter-bar", id: "health-journal-filters" do %>
+    <% (%i[tab sort direction density] + context.keys).each do |key| %><%= hidden_field_tag key, navigation[key] %><% end %>
+    <div>
+      <%= label_tag :category, "Operation" %>
+      <%= select_tag :category, options_for_select([["All operations", ""]] + Health::JournalFilters::TYPES.keys.map { |key| [key.humanize, key] }, filters[:category]) %>
+    </div>
+    <div>
+      <%= label_tag :status, "Recorded state" %>
+      <%= select_tag :status, options_for_select([["All states", ""], ["Needs attention", "attention"]] + (Health::JournalFilters::STATUSES - ["attention"]).sort.map { |key| [key.humanize, key] }, filters[:status]) %>
+    </div>
+    <div><%= label_tag :from, "From" %><%= date_field_tag :from, filters[:from] %></div>
+    <div><%= label_tag :to, "To" %><%= date_field_tag :to, filters[:to] %></div>
+    <%= hidden_field_tag :configuration, filters[:configuration] if filters[:configuration] %>
+    <%= submit_tag "Apply filters", name: nil, class: "operator-editor__button operator-editor__button--small" %>
+  <% end %>
+  <% if filters[:configuration] %>
+    <p>Recorded configuration: <code title="<%= filters[:configuration] %>"><%= filters[:configuration].truncate(40) %></code>
+      · <%= link_to "Remove configuration filter", website_health_path(website, **navigation.except(:configuration)) %></p>
+  <% end %>
+  <% if journal[:filter_errors].empty? %>
+    <p id="health-journal-matching-count"><%= pluralize(journal[:matching_count], "matching retained receipt") %> across all pages.</p>
+    <% if journal[:matching_counts].any? %>
+      <details><summary>Counts by operation</summary>
+        <ul><% journal[:matching_counts].sort.each do |category, n| %><% if n.positive? %><li><%= category.humanize %>: <%= n %></li><% end %><% end %></ul>
+      </details>
+    <% end %>
+  <% end %>
+  <% if journal[:filter_errors].any? %>
+    <p role="alert"><%= journal[:filter_errors].join(" ") %></p>
+  <% elsif journal[:entries].empty? %>
+    <%= render "shared/tables/empty_state", message: "No matching retained operation receipts." %>
+  <% else %>
+    <div class="operator-table-scroll" tabindex="0" role="region" aria-label="Operation journal">
+    <table class="cache-table <%= 'cache-table-compact' if filters[:density] == 'tight' %>">
+      <thead><tr>
+        <% [["at", "Recorded time"], ["category", "Operation"], ["status", "Outcome / state"]].each do |column, label| %>
+          <th scope="col" aria-sort="<%= filters[:sort] == column ? (filters[:direction] == "asc" ? "ascending" : "descending") : "none" %>"><%= harmonized_sortable_header(column, label, filters: navigation, current_sort: filters[:sort], current_direction: filters[:direction]) %></th>
+        <% end %>
+        <th scope="col">Details</th>
+      </tr></thead>
+      <tbody>
+        <% journal[:entries].each do |entry| %>
+          <tr data-journal-receipt="<%= entry[:receipt_type] %>" data-receipt-id="<%= entry[:receipt_id] %>">
+            <td><time datetime="<%= entry[:at] %>" title="<%= entry[:timestamp_basis].humanize %>"><%= Time.iso8601(entry[:at]).in_time_zone.strftime("%d %b %Y %H:%M:%S %z") %></time></td>
+            <td><%= entry[:category].humanize %> #<%= entry[:receipt_id] %></td>
+            <td><%= entry[:status].humanize %></td>
+            <td>
+              <% entry[:details].each do |key, value| %>
+                <% unless value.nil? %><div><%= key.to_s.humanize %>: <%= value %></div><% end %>
+              <% end %>
+              <% if (prepared_digest = entry[:prepared_source_manifest_digest]) %>
+                <div>Prepared Source inputs: <code title="<%= prepared_digest %>"><%= prepared_digest.first(12) %></code></div>
+              <% end %>
+              <% if (configuration = entry[:configuration]) %>
+                <% reference = "#{configuration[:kind]}:#{configuration[:digest]}" %>
+                <div><%= configuration[:kind].humanize %>:
+                  <%= link_to configuration[:digest].first(12), website_health_path(website, **navigation.except(:category, :status).merge(configuration: reference)), title: "Find receipts with this recorded fingerprint: #{reference}" %></div>
+              <% end %>
+              <% if entry[:category] == "discovery" && entry[:details][:capture_state].present? %><%= link_to "Compare with previous run", website_health_path(website, **filters.merge(context).merge(tab: "journal", compare_discovery: entry[:receipt_id])) %>
+              <% elsif entry[:category] == "transition_diagnostic" %><%= link_to "Comparison", distillator_shadow_report_site_path(website, run_id: entry[:receipt_id]) %>
+              <% elsif entry[:category] == "saved_diagnostic" %><%= link_to "Diagnostic", website_health_path(website, run_id: entry[:receipt_id]) %>
+              <% elsif entry[:category] == "incident" %><%= link_to "Monitoring", monitoring_path(seedurl: website.seedurl, status: "all") %>
+              <% elsif entry[:category] == "delivery" %><%= link_to "Original Message", message_path(entry[:receipt_id]) %><% if context[:delivery_interval] && entry[:details][:stage] != "import_callback" %> · dataset lineage unverified<% end %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+    <p><%= journal[:entries].size %> matching receipts shown.
+      <% if journal[:next_before] %><%= link_to "Next matching receipts", website_health_path(website, **navigation.merge(before: journal[:next_before])) %>.<% end %>
+      <% if filters[:before] %><%= link_to "First page", website_health_path(website, **navigation) %>.<% end %>
+    </p>
+  <% end %>
+</section>

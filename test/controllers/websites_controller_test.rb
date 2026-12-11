@@ -4,7 +4,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
   test "inventory freshness is present on the Websites dashboard and opt-in JSON" do
     get websites_url
     assert_response :success
-    assert_select "th", text: "Data health"
+    assert_select "th", text: "Discovery / stored Events"
     assert_select "[data-inventory-status]", text: "No event lists"
 
     get websites_url(format: :json)
@@ -41,6 +41,36 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     ENV["DISTILLATOR_FETCH_MODE"] = @old_fetch_mode
     ENV["DISTILLATOR_ALLOW_ACTIVE_OVERRIDE"] = @old_override_flag
     ENV["HEROKU_APP_NAME"] = @old_heroku_app_name
+  end
+
+  test "Website shows one retained archived Event Webpage count and inspection link" do
+    website = Website.create!(name: "Website archive inventory", seedurl: "website-archive-inventory",
+      graph_name: "https://example.org/website-archive-inventory", default_language: "en")
+    old = Webpage.create!(website: website, url: "https://example.org/archive/old",
+      rdf_uri: "footlight:website-archive-old", language: "en",
+      rdfs_class: rdfs_classes(:one), archive_date: 2.days.ago)
+    recent = Webpage.create!(website: website, url: "https://example.org/archive/recent",
+      rdf_uri: "footlight:website-archive-recent", language: "fr",
+      rdfs_class: rdfs_classes(:one), archive_date: 12.hours.ago)
+    Webpage.create!(website: website, url: "https://example.org/archive/place",
+      rdf_uri: "footlight:website-archive-place", language: "en",
+      rdfs_class: rdfs_classes(:place), archive_date: 3.days.ago)
+    Webpage.create!(website: website, url: "https://example.org/archive/current",
+      rdf_uri: "footlight:website-archive-current", language: "en",
+      rdfs_class: rdfs_classes(:one), archive_date: 4.days.from_now)
+
+    get website_path(website)
+    assert_response :success
+    assert_select "#website-archived-event-inventory", count: 1 do
+      assert_select "strong", text: "Archived Event webpages:"
+      assert_select "a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", event_state: "archived"),
+        text: "Inspect archived pages", count: 1
+    end
+    assert_select "#website-archived-event-inventory .website-metric-hint", text: "2"
+    assert_select "#website-archived-event-inventory", text: /retained, outside the normal operating horizon/
+    assert Webpage.exists?(old.id)
+    assert Webpage.exists?(recent.id)
+    assert_select "form[action*='delete_archived_event_webpages']", count: 0
   end
 
   test "Website page exposes QA copy on original sites and hides it on QA copies" do
@@ -149,17 +179,17 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
   test "Preferred view cuts across categories and keeps normal filter and sort behavior" do
     @website.update_columns(preferred: true, name: "Alpha preferred", schedule_every_days: 0)
     other = Website.create!(name: "Beta preferred Test", seedurl: "preferred-test", graph_name: "https://example.org/preferred", default_language: "fr", preferred: true)
-    get websites_url, params: { view: "preferred", sort: "name", direction: "desc" }
+    get websites_url, params: { view: "preferred", sort: "name", direction: "desc", site_scope: "inventory" }
     assert_response :success
     assert_select '.website-index-row', count: 2
     assert_select '#website-list-preferred', text: "Preferred (2)"
     assert_select '.website-index-category', count: 0
     assert_select '.website-index-preference input[type="checkbox"][checked]', count: 2
     assert_operator @response.body.index(other.name), :<, @response.body.index(@website.name)
-    assert_select 'form[action="/websites"] input[name="view"][value="preferred"]', count: 1
-    get websites_url, params: { view: "preferred", q: "Alpha preferred" }
+    assert_select 'form[action="/websites"] select[name="view"] option[value="preferred"][selected]', count: 1
+    get websites_url, params: { view: "preferred", q: "Alpha preferred", site_scope: "inventory" }
     assert_select '.website-index-row', count: 1
-    assert_select 'a[href="/websites?view=preferred"]', text: "Reset filters"
+    assert_select 'a[href=?]', websites_path(view: "preferred", site_scope: "inventory"), text: "Reset filters"
   end
 
   test "Preferred default is remembered per browser with an explicit All override and JSON unaffected" do
@@ -173,7 +203,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_select '#website-default-preferred[checked]', count: 1
     get websites_url, params: { view: "all" }
     assert_select '#website-list-scheduled', count: 1
-    assert_select '.website-index-row', count: Website.count
+    assert_select '.website-index-row', count: OperatorWebsiteScope.relation.count
     assert_select 'a[href="/websites?view=all"]', text: "Reset filters"
     get websites_url(format: :json)
     assert_equal Website.count, JSON.parse(@response.body).size
@@ -202,15 +232,18 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     Nokogiri::HTML(@response.body).css('.website-index-table').each do |table|
       assert_equal 9, table.css('thead th').length
     end
-    assert_select '.website-index-row', count: Website.count
-    assert_select 'tr.website-index-detail-row[hidden]', count: Website.count
-    assert_select 'button[data-website-details][aria-expanded="false"][hidden]', count: Website.count
-    assert_select 'select[name="distillator_mode"]', count: 1
+    assert_select '.website-index-row', count: OperatorWebsiteScope.relation.count
+    assert_select 'tr.website-index-detail-row[hidden]', count: OperatorWebsiteScope.relation.count
+    assert_select 'button[data-website-details][aria-expanded="false"][hidden]', count: OperatorWebsiteScope.relation.count
+    assert_select 'select[name="distillator_mode"]', count: 0
+    assert_select "details.website-index-preferences:not([open]) #website-default-preferred", count: 1
+    assert_select "details.website-index-advanced select[name=validation]", count: 1
+    assert_select "details#website-transition-panel:not([open])", count: 1
     assert_select 'select[name="cohort"]', count: 1
     assert_select '.website-index-advanced:not([open])', count: 1
     assert_select '.website-index-row .webpage-summary-cell', count: 0
-    assert_select '.website-index-detail-row .webpage-summary-cell', count: Website.count
-    assert_select '.website-index-detail-row .website-index-operations a', text: "Sources", count: Website.count
+    assert_select '.website-index-detail-row .webpage-summary-cell', count: OperatorWebsiteScope.relation.count
+    assert_select '.website-index-detail-row .website-index-operations a', text: "Sources", count: OperatorWebsiteScope.relation.count
   end
 
   test "website search matches seedurl and mode chips preserve the other filters" do
@@ -253,7 +286,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     manual = Website.create!(name: "Manual French", seedurl: "footlight-manual-fr", graph_name: "https://example.org/manual", default_language: "fr")
     trial = Website.create!(name: "Code Snippet Test Site", seedurl: "code-snippet-test", graph_name: "https://example.org/test", default_language: "fr", schedule_every_days: 1)
     entity = Website.create!(name: "SPEC Artists", seedurl: "spec-qc-ca-people", graph_name: "https://example.org/people", default_language: "fr")
-    get websites_url
+    get websites_url, params: { site_scope: "inventory" }
 
     assert_response :success
     assert_select "#website-list-scheduled + .website-index-table-scroll .website-index-row[data-website-id='#{scheduled.id}']", count: 1
@@ -271,7 +304,10 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
       seedurl: "amphitheatrecogecotest-com", graph_name: "https://example.org/amphitheatre-qa",
       default_language: "fr", test_copy_of_website: original, distillator_mode: "shadow")
     get websites_url
+    assert_response :success
+    assert_select ".website-index-row[data-website-id='#{copy.id}']", count: 0
 
+    get websites_url, params: { site_scope: "tests" }
     assert_response :success
     assert_select "#website-list-tests .website-index-row[data-website-id='#{copy.id}']", count: 1
     assert_select "#website-list-unscheduled .website-index-row[data-website-id='#{copy.id}']", count: 0
@@ -457,7 +493,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
 
   test "search reveals matching category automatically without reclassifying or changing its schedule" do
     website = Website.create!(name: "Searchable test feed", seedurl: "searchable-test-feed", graph_name: "https://example.org/search-test", default_language: "fr", schedule_every_days: 3)
-    get websites_url, params: { q: "searchable-test-feed" }
+    get websites_url, params: { q: "searchable-test-feed", site_scope: "tests" }
     assert_response :success
     assert_select '#website-list-tests[open] .website-index-row', count: 1
     assert_equal 3, website.reload.schedule_every_days
@@ -490,9 +526,9 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "thead a[href*='sort=event_pages_count']", text: /Event pages/
     assert_select "thead a[href*='sort=publishable_event_percentage']", text: /% Publishable/
-    assert_select "tr.website-index-row a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", rdfs_class: "Event"), text: "2"
-    assert_select "tr.website-index-row span[title='1 of 2 event resources publishable']", text: "50%"
-    assert_select "tr.website-index-detail-row a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", publishable: true), text: "1/2 publishable"
+    assert_select "tr.website-index-row a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", rdfs_class: "Event", archive_state: "active"), text: "2"
+    assert_select "tr.website-index-row .website-metric-hint[title*='publishable stored Event identities']", text: "50%"
+    assert_select "tr.website-index-detail-row a[href=?]", webpages_path(seedurl: website.seedurl, scope: "all", rdfs_class: "Event", archive_state: "active", publishable: true), text: "1/2 publishable"
     assert_includes @response.body, "7 total"
     assert_includes @response.body, "4 public"
     assert_includes @response.body, "3 internal"
@@ -529,7 +565,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
 
     get websites_url, params: { q: website.name, metrics: "full" }
     assert_response :success
-    assert_select "tr.website-index-row span[title='1 of 1 event resources publishable']", text: "100%"
+    assert_select "tr.website-index-row .website-metric-hint[title*='publishable stored Event identities']", text: "100%"
     assert_select "tr.website-index-detail-row dt", text: "Bilingual coverage"
     assert_select "tr.website-index-detail-row dd", text: /100%.*1\/1 events with pages in EN \+ FR/m
     assert_select "tr.website-index-detail-row dd", text: "1/1 events without a usable EN title"
@@ -569,7 +605,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
       rows = Nokogiri::HTML(response.body).css("tr.website-index-row")
       assert_equal expected.map(&:id), rows.map { |row| row["data-website-id"].to_i }
       assert_select "tr.website-index-row[data-website-id='#{person_only.id}'] span[title='No event resources']", text: "—"
-      assert_select "tr.website-index-row[data-website-id='#{blocked.id}'] span[title='0 of 2 event resources publishable']", text: "0%"
+      assert_select "tr.website-index-row[data-website-id='#{blocked.id}'] .website-metric-hint[title*='publishable stored Event identities']", text: "0%"
     end
   end
 
@@ -916,6 +952,28 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes @response.body, "Back"
     assert_not_includes @response.body, "new cache"
     assert_not_includes @response.body, ">internal<"
+  end
+
+  test "Website editor groups settings with advanced disclosure while keeping all persisted fields editable" do
+    get edit_website_url(@website)
+    assert_response :success
+    assert_select "main#website-settings.website-settings", 1
+    assert_select "nav.website-settings__nav[aria-label='Settings sections']", 1
+    assert_select "#website-settings-general", 1
+    assert_select "#website-settings-operations", 1
+    assert_select "#website-resource-list-refresh", 1
+    assert_select "details#website-settings-advanced", 1
+    assert_select "details#website-settings-advanced[open]", 0
+    assert_select "#website-historical-exclusion input[name='website[exclude_past_events]']", 2
+    assert_select "input[name='website[auto_pair_events]']", 2
+    assert_select "select[name='website[resource_list_language_mode]']", 1
+    assert_select "#website-pairing-verification select[name='website[resource_list_pairing_mode]']", 1
+    assert_select "#website-pairing-verification select[name='website[pairing_verification_mode]']", 1
+    assert_select "details#website-settings-advanced input[name='website[graph_name]']", 1
+    assert_select "details#website-settings-advanced select[name='website[distillator_mode]']", 1
+    assert_select "details#website-settings-advanced textarea[name='website[resource_list_refresh_plan]']", 1
+    assert_select "details#website-settings-advanced select[name='website[fetch_pacing_mode]']", 1
+    assert_select ".website-settings__actions input[type=submit][value='Save settings']", 1
   end
 
   test "should update website" do

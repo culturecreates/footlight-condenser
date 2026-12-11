@@ -30,7 +30,13 @@ resource/Statement quality and actual delivery evidence.
 | Artsdata/Databus/JSON-LD export and replay | [Databus replay](databus_replay.md), [Events JSON contract](events-json-contract.md) | [Comparison parity/runtime](distillator_comparison_parity_and_runtime.md), relevant `test/integration/` and `test/services/distillator/*export*` tests |
 | Operator procedures and staging rollout | [Migration operator guide](distillator_migration.md), [Full migration staging plan](distillator_phase1_full_migration_staging_plan.md) | [Staging acceptance report](distillator_phase1_staging_acceptance_report.md), [Phase 1 rollout](distillator_phase1_rollout.md) |
 
+For explicit publisher absence and verification instructions, see [DSL assertions](dsl_assertions.md).
+
+For the Trace workflow, evidence fidelity and full-width workspace review, see [Trace workflow review (December 10)](trace-workflow-review-2026-12-10.md).
+
 ## Historical status and investigations
+
+- [Repeated optional Event empty extraction incident and correction (December 10)](optional-event-empty-extraction-2026-12-10.md) — first-versus-subsequent extraction, last-good safeguards, publication blockage and Source-level absence diagnostics.
 
 These are useful when their specific history is relevant, not as default context for new code edits:
 

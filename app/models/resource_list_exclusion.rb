@@ -8,6 +8,6 @@ class ResourceListExclusion < ApplicationRecord
   validates :reason, inclusion: { in: %w[past_event] }
 
   def current?(digest, at: Time.current)
-    configuration_digest == digest && retry_at > at
+    configuration_digest == digest && retry_at > at && EventLifecycle::Evidence.current?(evidence, at: at)
   end
 end

@@ -73,12 +73,21 @@ class ResourceLists::DynamicDiscoveryTest < ActiveSupport::TestCase
     assert_no_difference ["Webpage.count", "Statement.count", "Distillator::TransitionRun.count"] do
       snapshot = collect
     end
-    assert_equal "complete_capture", snapshot.status, snapshot.errors.inspect
+    # On intermittent full-suite failures, preserve the actual first-page
+    # provenance rather than only the generic freshness rejection message.
+    first_page_evidence = snapshot.to_h.fetch("pages").first&.slice("url", "status", "fetch", "errors")
+    assert_equal "complete_capture", snapshot.status,
+      { errors: snapshot.errors, first_page: first_page_evidence }.inspect
     assert_equal 3, snapshot.candidates.size
     assert_equal 2, snapshot.candidates.find { |row| row.proposed_rdf_uri.end_with?("_b") }.observations.size
     assert snapshot.candidates.all? { |row| row.identity_url.nil? && row.fetch_url == row.discovered_url }
     assert_includes snapshot.candidates.first.fetch_url, "?performance=2"
     assert_equal 3, snapshot.to_h.fetch("pages").size
+    manifest = snapshot.to_h.fetch("prepared_source_manifest")
+    assert_equal 3, manifest.fetch("entries").size
+    assert_equal "prepared_source_inputs", manifest.fetch("basis")
+    assert_equal manifest.fetch("digest"), ResourceLists::DiscoverySnapshot.digest_for(manifest)
+    assert_equal snapshot.digest, ResourceLists::DiscoverySnapshot.from_h(snapshot.to_h).digest
     assert_equal false, snapshot.to_h.fetch("import_authorized")
     assert_equal before, Statement.order(:id).pluck(:id, :cache, :cache_refreshed)
     assert snapshot.frozen?
@@ -161,7 +170,36 @@ class ResourceLists::DynamicDiscoveryTest < ActiveSupport::TestCase
     snapshot = collect(config_for(linked, max_pages: 1))
     assert_equal "complete_capture", snapshot.status, snapshot.errors.inspect
     assert_equal owner.id, snapshot.candidates.first.observations.first.fetch(:owner_website_id)
+    assert_equal [owner.id], snapshot.to_h.dig("prepared_source_manifest", "entries").pluck("owner_website_id").uniq
     assert_equal @website.id, snapshot.to_h.fetch("website_id")
+  end
+
+  test "prepared Source fingerprints survive library edits and failed collection without per-edit checkpoints" do
+    library = DslLibraryEntry.create!(name: "DISCOVERY_PROOF_URLS", body: "xpath=//article/a/@href")
+    source = @sources.fetch("Webpage URL List")
+    source.update!(algorithm_value: "$$DISCOVERY_PROOF_URLS$$")
+    expect_pages(@page.url => html("en", ["a"], terminal: true))
+    first = collect
+    assert_equal "complete_capture", first.status, first.errors.inspect
+    original = first.to_h.fetch("prepared_source_manifest")
+    a = original.fetch("entries").find { |entry| entry["source_id"] == source.id }
+    assert_equal Digest::SHA256.hexdigest(source.algorithm_value), a["algorithm_digest"]
+    assert_equal Digest::SHA256.hexdigest(JSON.generate(["xpath=//article/a/@href"])), a["prepared_steps_digest"]
+    assert_equal "prepared_steps", a["basis"]
+    refute_includes original.to_json, "xpath="
+
+    library.update!(body: "xpath=//nonexistent/@href")
+    expect_pages(@page.url => html("en", ["a"], terminal: true))
+    assert_no_difference("HealthSourceCheckpoint.count") do
+      second = collect
+      assert_equal "incomplete", second.status
+      changed = second.to_h.fetch("prepared_source_manifest")
+      b = changed.fetch("entries").find { |entry| entry["source_id"] == source.id }
+      assert_equal a["algorithm_digest"], b["algorithm_digest"]
+      refute_equal a["prepared_steps_digest"], b["prepared_steps_digest"]
+      refute_equal original["digest"], changed["digest"]
+      assert_equal original, first.to_h.fetch("prepared_source_manifest")
+    end
   end
 
   test "page rendering requirement is shared by URL and URI DSL" do

@@ -1,0 +1,39 @@
+# Copy to .condenser.local in this repository (gitignored).
+# Adjust these local development values. Never commit personal DB names/secrets.
+# bin/condenser and script/footlight-dev-shell.sh both read this file.
+
+# Select the local database explicitly. Test DBs are managed separately.
+CONDENSER_DB=footlight_condenser_development
+CONDENSER_RAILS_ENV=development
+CONDENSER_PGHOST=/var/run/postgresql
+CONDENSER_PGPORT=5432
+
+# Condenser and its Sidekiq worker share an isolated, persistent Redis.
+FOOTLIGHT_TMUX_SESSION=footlight
+FOOTLIGHT_QA_REDIS_PORT=6380
+FOOTLIGHT_QA_REDIS_DB=0
+FOOTLIGHT_QA_REDIS_DIR=tmp/redis-pda-qa
+
+# Optional; defaults shown. The repository root is derived from the script.
+FOOTLIGHT_CONSOLE_ROOT="$HOME/footlight-console"
+FOOTLIGHT_WRINGER_ROOT="$HOME/footlight-wringer"
+
+# Wringer connects independently; verify the DB and server port actually used
+# by localhost:3009 before filling in these values.
+FOOTLIGHT_WRINGER_DB=footlight-wringer_development
+FOOTLIGHT_WRINGER_PGHOST=/var/run/postgresql
+FOOTLIGHT_WRINGER_PGPORT=5432
+FOOTLIGHT_CONSOLE_RUBY=3.1.2
+FOOTLIGHT_WRINGER_RUBY=3.2.0
+FOOTLIGHT_CONSOLE_PORT=3001
+FOOTLIGHT_WRINGER_PORT=3009
+FOOTLIGHT_RESTART_GRACE_SECONDS=2
+
+# Optional migration evidence reader. Keep this separate from FOOTLIGHT_WRINGER_DB:
+# the Wringer server uses its working DB; Condenser may read an immutable baseline.
+# These must be exported for the Rails server/worker. No HTTP or cache writes.
+# export CONDENSER_WRINGER_EVIDENCE_ENABLED=true
+# export CONDENSER_WRINGER_EVIDENCE_DATABASE=footlight_wringer_evidence
+# export CONDENSER_WRINGER_EVIDENCE_HOST=/var/run/postgresql
+# export CONDENSER_WRINGER_EVIDENCE_PORT=5433
+# export CONDENSER_WRINGER_EVIDENCE_USER=your_local_role

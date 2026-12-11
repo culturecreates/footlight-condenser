@@ -27,6 +27,7 @@ module Distillator
           raise ArgumentError, "Root refresh work was already queued" if reload.queue_completed_at
           begin
             Pacing::Context.with_cycle(id) do
+              EventLifecycle::ScheduledMaintenance.enqueue!(website)
               BatchJobsController.new.refresh_upcoming_events_jobs(website.seedurl)
               BatchJobsController.new.check_for_new_webpages_jobs(website.seedurl, scheduled: true)
             end

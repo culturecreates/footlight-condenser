@@ -9,6 +9,7 @@ class Webpage < ApplicationRecord
   validate :validate_discovery_target
   belongs_to :jsonld_output, optional: true
   has_many :statements, dependent: :destroy
+  has_many :resource_list_historical_checks, dependent: :delete_all
   scope :resolved_identity, -> { where(resource_list_identity_pending: false) }
   scope :public_source_urls, -> { where(PUBLIC_SOURCE_URL_SQL) }
   scope :internal_uris, -> { where.not(id: public_source_urls.select(:id)) }
@@ -19,6 +20,10 @@ class Webpage < ApplicationRecord
   scope :not_publishable, -> { where.not(id: publishable.select(:id)) }
   scope :transition_candidates, -> { order(:archive_date, :id) }
   scope :event_pages, -> { joins(:rdfs_class).where(rdfs_classes: { name: "Event" }) }
+  # Archive-date horizon for operator views and routine jobs. Missing Dates
+  # alone never establish historical status; no rows are deleted by this scope.
+  scope :old_event_pages, ->(at = Time.current) { event_pages.where("webpages.archive_date <= ?", at) }
+  scope :without_old_event_pages, ->(at = Time.current) { where.not(id: old_event_pages(at).select(:id)) }
   scope :public_publishable_events, -> { event_pages.public_source_urls.publishable }
   scope :pages_of_publishable_events, -> { Events::ResourcePublishability.new(event_pages).publishable_pages }
   scope :without_reviewed_transition_exclusions, -> {
@@ -28,6 +33,10 @@ class Webpage < ApplicationRecord
   }
   validates :url, uniqueness: { scope: :website_id }
   validates :rdf_uri, presence: true
+
+  def archived_event?
+    rdfs_class&.name == "Event" && archive_date.present? && archive_date <= Time.current
+  end
 
   # for pagination
   self.per_page = 18

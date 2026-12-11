@@ -1,0 +1,131 @@
+{
+  "source_pr70": "30acf2c11297627c10f16130e040f83d3f1743eb",
+  "working_before": {
+    "database": "footlight_condenser_native_mission_work",
+    "schema": "20261125000300",
+    "tables": {
+      "webpages": {
+        "count": "8536",
+        "fingerprint": "73c0a445d5b51d26df039626281e299b"
+      },
+      "sources": {
+        "count": "4007",
+        "fingerprint": "9406faca7be70aa4c92ae94f6e9fa9cd"
+      },
+      "statements": {
+        "count": "208931",
+        "fingerprint": "fc3051d1287e7f9b44b4e7e4a3aec070"
+      },
+      "distillator_fetch_caches": {
+        "count": "2744",
+        "fingerprint": "fc510572d4297e50da5508546c7c4f36"
+      }
+    },
+    "properties": {
+      "count": "92"
+    },
+    "quarantine": {
+      "websites": "70",
+      "scheduled": "70",
+      "monitorable": "24"
+    }
+  },
+  "working_after": {
+    "database": "footlight_condenser_native_mission_work",
+    "schema": "20261210031500",
+    "tables": {
+      "webpages": {
+        "count": "8536",
+        "fingerprint": "73c0a445d5b51d26df039626281e299b"
+      },
+      "sources": {
+        "count": "4007",
+        "fingerprint": "9406faca7be70aa4c92ae94f6e9fa9cd"
+      },
+      "statements": {
+        "count": "208931",
+        "fingerprint": "fc3051d1287e7f9b44b4e7e4a3aec070"
+      },
+      "distillator_fetch_caches": {
+        "count": "2744",
+        "fingerprint": "fc510572d4297e50da5508546c7c4f36"
+      }
+    },
+    "properties": {
+      "count": "93"
+    },
+    "quarantine": {
+      "websites": "70",
+      "scheduled": "0",
+      "monitorable": "0"
+    }
+  },
+  "original_before": {
+    "database": "footlight_condenser_acceptance_pr31_original",
+    "schema": "20261125000300",
+    "tables": {
+      "webpages": {
+        "count": "8536",
+        "fingerprint": "73c0a445d5b51d26df039626281e299b"
+      },
+      "sources": {
+        "count": "4007",
+        "fingerprint": "9406faca7be70aa4c92ae94f6e9fa9cd"
+      },
+      "statements": {
+        "count": "208931",
+        "fingerprint": "fc3051d1287e7f9b44b4e7e4a3aec070"
+      },
+      "distillator_fetch_caches": {
+        "count": "2744",
+        "fingerprint": "fc510572d4297e50da5508546c7c4f36"
+      }
+    },
+    "properties": {
+      "count": "92"
+    },
+    "quarantine": {
+      "websites": "70",
+      "scheduled": "70",
+      "monitorable": "24"
+    }
+  },
+  "original_after": {
+    "database": "footlight_condenser_acceptance_pr31_original",
+    "schema": "20261125000300",
+    "tables": {
+      "webpages": {
+        "count": "8536",
+        "fingerprint": "73c0a445d5b51d26df039626281e299b"
+      },
+      "sources": {
+        "count": "4007",
+        "fingerprint": "9406faca7be70aa4c92ae94f6e9fa9cd"
+      },
+      "statements": {
+        "count": "208931",
+        "fingerprint": "fc3051d1287e7f9b44b4e7e4a3aec070"
+      },
+      "distillator_fetch_caches": {
+        "count": "2744",
+        "fingerprint": "fc510572d4297e50da5508546c7c4f36"
+      }
+    },
+    "properties": {
+      "count": "92"
+    },
+    "quarantine": {
+      "websites": "70",
+      "scheduled": "70",
+      "monitorable": "24"
+    }
+  },
+  "original_preserved": true,
+  "core_preserved": true,
+  "migration_exit": 0,
+  "network": "existing offline acceptance guard installed after Bundler setup; no provider fetch permitted",
+  "quarantine": "70 Websites schedules nulled and monitorable=false before Rails boot; only disposable work DB changed",
+  "property_delta": "92 to93: additive Pairing Key List internal property",
+  "schema_dump": "/tmp/native-mission-schema.rb; committed schema unchanged",
+  "migration_log_sha256": "9d9e44e43a8dd0ca247a5b153b1dfda3a69eacb49159f376e6353402f15c50c8"
+}

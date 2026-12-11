@@ -33,6 +33,7 @@ class StatementsController < ApplicationController
     return head :conflict if matches.limit(2).count > 1
     webpage = matches.first
     return render_missing_refresh_webpage if webpage.blank?
+    return head :conflict if webpage.archived_event?
 
     error_list = refresh_webpage_statements(webpage,  webpage.website.default_language)
     redirect_path = safe_return_to_param || webpage_statements_path(url: params[:url], website_id: webpage.website_id)
@@ -62,7 +63,8 @@ class StatementsController < ApplicationController
   # PATCH /statements/refresh_rdf_uri.json?rdf_uri=&force_scrape_every_hrs=24
   def refresh_rdf_uri
     error_list = []
-    webpages = Webpage.includes(:website).where(rdf_uri: params[:rdf_uri])
+    webpages = Webpage.includes(:website).where(rdf_uri: params[:rdf_uri]).without_old_event_pages
+    return head :conflict if webpages.none? && Webpage.exists?(rdf_uri: params[:rdf_uri])
     return render_missing_refresh_rdf_uri if webpages.blank?
 
     webpages.each do |webpage|
@@ -79,18 +81,26 @@ class StatementsController < ApplicationController
   # PATCH /statements/1/refresh
   # PATCH /statements/1/refresh.json
   def refresh
+    return head :conflict if @statement.webpage.archived_event?
+
+    explicit_trace = explicit_trace_refresh?
     result = statement_refresh_helper_proxy.refresh_statement_helper(@statement)
-    trace_enabled = cookies[:dsl_trace] == "true"
+    trace_enabled = explicit_trace || cookies[:dsl_trace] == "true"
+    refresh_destination = if explicit_trace
+      statement_path(@statement, trace: "1", anchor: "statement-trace")
+    elsif params[:return_to_list] == "1"
+      statements_path(batch_redirect_params)
+    else
+      @statement
+    end
     data = result[:data]
     abort_payload = extract_abort_payload(data)
 
-    if trace_enabled
-      if Rails.env.development? || ENV["DSL_TRACE_DEBUG"]
-        Rails.logger.debug do
-          "[DSL TRACE FULL]\n#{JSON.pretty_generate(result[:trace] || [])}"
-        end
-      end
-
+    session.delete(:statement_refresh_receipt)
+    if explicit_trace && request.format.html? && local_refresh_receipts?
+      retain_refresh_receipt(result)
+      session.delete(:dsl_trace)
+    elsif trace_enabled
       trace_for_session = Dsl::Tracing::TraceFormatter.for_session_v2(result[:trace] || [])
       trace_for_session[:statement_id] = @statement.id if trace_for_session.is_a?(Hash)
 
@@ -108,7 +118,7 @@ class StatementsController < ApplicationController
 
         format.html do
           flash[:alert] = "Statement Error: #{compact_error}"
-          redirect_to @statement
+          redirect_to refresh_destination
         end
         format.json do
           render json: {
@@ -123,7 +133,7 @@ class StatementsController < ApplicationController
       elsif result[:errors].present?
         format.html do
           flash[:alert] = "Statement Error: " + Array(result[:errors]).join(". ")
-          redirect_to @statement
+          redirect_to refresh_destination
         end
         format.json do
           render json: {
@@ -138,7 +148,7 @@ class StatementsController < ApplicationController
       else
         format.html do
           flash[:notice] = "Statement was successfully refreshed."
-          redirect_to @statement
+          redirect_to refresh_destination
         end
         format.json do
           render json: {
@@ -174,7 +184,7 @@ class StatementsController < ApplicationController
     raw = harmonized_index_raw_params(allowed_filters: Statements::IndexQuery::FILTER_KEYS, preserve: %w[sort direction page per_page])
     return redirect_to(statements_path(canonical)) if request.format.html? && canonical != raw
 
-    @filters = index_params[:filters]
+    @filters = statement_index_filters(index_params[:filters])
     @sort = index_params[:sort]
     @direction = index_params[:direction]
     @pagination = { page: index_params[:page], per_page: index_params[:per_page] }
@@ -187,8 +197,10 @@ class StatementsController < ApplicationController
       sort: @sort,
       direction: @direction,
       page: @pagination[:page],
-      per_page: @pagination[:per_page]
+      per_page: @pagination[:per_page],
+      operational_only: !request.format.json?
     )
+    @publisher_source_urls = Webpages::PublisherUrl.for_pages(@statements.map(&:webpage)) if request.format.html?
   end
 
   # GET /statements/1
@@ -198,7 +210,9 @@ class StatementsController < ApplicationController
     @trace = safe_trace_copy(trace)
     @trace ||= []
     @trace_presenter = TracePresenter.new(@trace)
-    @trace_view_mode = @trace_presenter.mode(cookies)
+    @trace_workspace = params[:trace] == "1"
+    load_refresh_receipt if @trace_workspace && request.format.html? && local_refresh_receipts?
+    @trace_view_mode = @trace_workspace ? 3 : @trace_presenter.mode(cookies)
     code_len = (cookies[:trace_code_display_length].presence || TRACE_CODE_DEFAULT).to_i
     output_len = (cookies[:trace_output_display_length].presence || TRACE_OUTPUT_DEFAULT).to_i
     error_len = (cookies[:trace_error_display_length].presence || TRACE_ERROR_DEFAULT).to_i
@@ -207,7 +221,7 @@ class StatementsController < ApplicationController
     @trace_output_length = output_len.positive? ? output_len : TRACE_OUTPUT_DEFAULT
     @trace_error_length = error_len.positive? ? error_len : TRACE_ERROR_DEFAULT
 
-    @show_trace = @trace_presenter.visible?(cookies)
+    @show_trace = @trace_workspace || @trace_presenter.visible?(cookies)
     @result = nil
   end
 
@@ -365,7 +379,7 @@ class StatementsController < ApplicationController
       redirect_to statements_path(batch_redirect_params)
     end
     if params[:commit] == "Update"
-      @statements = build_query
+      @statements = actionable_batch_statements
       update_data = eval(params[:update_data])
       @statements.each do |stat|
         if !stat.update(update_data)
@@ -375,7 +389,7 @@ class StatementsController < ApplicationController
       redirect_to statements_path(batch_redirect_params)
     end
     if params[:commit] == "Refresh all listed"
-      statements = build_query
+      statements = actionable_batch_statements
       error_list = []
       statements.each do |stat|
         result = helpers.refresh_statement_helper(stat)
@@ -391,7 +405,7 @@ class StatementsController < ApplicationController
       redirect_to statements_path(batch_redirect_params), notice: notice
     end
     if params[:commit] == "Review all listed" 
-      statements = build_query
+      statements = actionable_batch_statements
       status_origin = "condenser-admin-review-all"
       statements.each do |statement|
         next if statement.is_problem? || statement.status == 'ok'
@@ -556,10 +570,49 @@ class StatementsController < ApplicationController
 
   private
 
+  # Preserve the already-filtered and paginated batch selection, regardless of
+  # whether build_query returns an ActiveRecord relation or an enumerable.
+  # Archived Events are never modified, even with explicit history filters.
+  def actionable_batch_statements
+    build_query.reject { |statement| statement.webpage.archived_event? }
+  end
+
+  # Rich refresh receipts are a local pilot, like the Source diagnostic
+  # workspace. Public legacy Statement show must not expose richer evidence.
+  def local_refresh_receipts?
+    Rails.env.test? || (Rails.env.development? && request.local?)
+  end
+
+  def retain_refresh_receipt(result)
+    receipt = Dsl::Tracing::RefreshReceipt.build(statement: @statement, result: result)
+    token = Dsl::Tracing::RefreshReceiptStore.store(receipt)
+    session[:statement_refresh_receipt] = { "statement_id" => @statement.id, "token" => token }
+  rescue StandardError => error
+    # Diagnostic retention is best effort, never part of the refresh outcome.
+    logger.warn { "Refresh trace receipt unavailable (#{error.class})" }
+    session[:statement_refresh_receipt] = { "statement_id" => @statement.id, "unavailable" => true }
+  end
+
+  def load_refresh_receipt
+    handle = session[:statement_refresh_receipt]&.with_indifferent_access
+    return unless handle && handle[:statement_id].to_i == @statement.id
+    @refresh_receipt = Dsl::Tracing::RefreshReceiptStore.load(handle[:token], statement: @statement) unless handle[:unavailable]
+    @refresh_receipt_unavailable = true unless @refresh_receipt
+  rescue Dsl::Tracing::RefreshReceiptStore::Unavailable
+    @refresh_receipt_unavailable = true
+  end
+
+  def explicit_trace_refresh?
+    action_name == "refresh" && params[:trace] == "1"
+  end
+
   def statement_refresh_helper_proxy
+    refresh_cookies = request_cookie_snapshot.dup
+    # Scope explicit capture to this single Statement refresh; never write a preference cookie.
+    refresh_cookies[:dsl_trace] = "true" if explicit_trace_refresh?
     StatementsHelper.build_refresh_proxy(
       context: helpers,
-      cookies: request_cookie_snapshot,
+      cookies: refresh_cookies,
       logger: logger
     )
   end
@@ -703,10 +756,9 @@ class StatementsController < ApplicationController
     trace = raw_trace.with_indifferent_access
     stored_statement_id = trace[:statement_id].presence
 
-    if stored_statement_id.blank? || stored_statement_id.to_i != statement.id
-      session.delete(:dsl_trace)
-      return nil
-    end
+    # Visiting a different Statement must never show its predecessor's
+    # trace, but it need not destroy that trace either.
+    return nil if stored_statement_id.blank? || stored_statement_id.to_i != statement.id
 
     trace.except(:statement_id)
   end
@@ -852,14 +904,25 @@ class StatementsController < ApplicationController
     property_ids
   end
 
+  # Default to actionable Statements, without hiding an explicitly opened RDF
+  # resource. Both the index and batch operations must use the same selection.
+  def statement_index_filters(filters)
+    normalized = filters.to_h.symbolize_keys
+    unless normalized[:event_state].to_s.in?(%w[active archived all])
+      normalized[:event_state] = normalized[:rdf_uri].present? || request.format.json? ? "all" : "active"
+    end
+    normalized
+  end
+
   def build_query
     Statements::IndexQuery.call(
-      filters: harmonized_index_filters(allowed: Statements::IndexQuery::FILTER_KEYS),
+      filters: statement_index_filters(harmonized_index_filters(allowed: Statements::IndexQuery::FILTER_KEYS)), 
       sort: params[:sort],
       direction: params[:direction],
       page: params[:page],
       per_page: params[:per_page].presence || Statements::IndexQuery::DEFAULT_PER_PAGE,
-      paginate: true
+      paginate: true,
+      operational_only: true
     )
   end
 

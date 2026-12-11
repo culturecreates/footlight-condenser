@@ -46,6 +46,61 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'a', text: "Reset filters"
   end
 
+  test "source filters order Event first and group properties by owning class" do
+    primary = { 1 => "Title", 3 => "Photo", 4 => "Description", 5 => "Location", 12 => "Performed by",
+      13 => "Dates", 14 => "Event type", 75 => "Event status", 77 => "Attendance mode", 130 => "Aggregate offers" }
+    primary.to_a.reverse_each do |id, label|
+      Property.create!(id: id, rdfs_class: rdfs_classes(:one), label: label, uri: "http://example.org/property/#{id}")
+    end
+    event_name = Property.create!(rdfs_class: rdfs_classes(:one), label: "Name", uri: "http://schema.org/name", value_datatype: "xsd:string")
+    place_name = properties(:two)
+    get sources_url, params: { seedurl: "all" }
+    assert_response :success
+    assert_select "#rdfs_class > option", count: 2 do |options|
+      assert_equal ["", "Event"], options.map { |option| option["value"] }
+    end
+    assert_select "#rdfs_class optgroup[label='Other classes'] option[value=Place]", count: 1
+    assert_select "#property_id > optgroup:first-of-type[label='Event — common']", count: 1
+    assert_select "#property_id optgroup[data-rdfs-class=Event]", count: 2
+    assert_select "#property_id optgroup[label='Event — common'] option" do |options|
+      assert_equal primary.keys.sort, options.map { |option| option["value"].to_i }
+    end
+    assert_select "#property_id optgroup[label='Event — other'] option" do |options|
+      assert_equal (rdfs_classes(:one).properties.ids - primary.keys).sort, options.map { |option| option["value"].to_i }
+    end
+    assert_select "#property_id optgroup[label='Event — other'] option[value=?]", event_name.id.to_s, text: "Name"
+    assert_select "#property_id optgroup[label=Place] option[value=?]", place_name.id.to_s, text: "Name"
+    assert_select "#property_id optgroup[data-rdfs-class=Event] option[value=?]", properties(:six).id.to_s, text: "Dates (##{properties(:six).id})"
+    assert_select "#property_id optgroup[label='Event — common'] option[value='13']", text: "Dates (#13)"
+  end
+
+  test "selected class restricts property options and retains a compatible filter" do
+    event_property = properties(:four)
+    get sources_url, params: { seedurl: "all", rdfs_class: "Event", property_id: event_property.id.to_s }
+    assert_response :success
+    assert_select "#rdfs_class option[value=Event][selected]", count: 1
+    assert_select "#property_id optgroup", count: 1
+    assert_select "#property_id optgroup[data-rdfs-class=Event] option[value=?][selected]", event_property.id.to_s
+    assert_select "#property_id option[value=?]", properties(:two).id.to_s, count: 0
+    assert_select "template[data-source-property-catalog] select optgroup[label=Place]", count: 1
+    assert_sort_link_preserves_filters(label: "Algorithm value", sort_key: "algorithm_value",
+      params: { rdfs_class: "Event", property_id: event_property.id.to_s })
+
+    get sources_url, params: { seedurl: "all", rdfs_class: "Place", property_id: properties(:two).id.to_s }
+    assert_response :success
+    assert_select "#property_id optgroup", count: 1
+    assert_select "#property_id optgroup[label=Place] option[value=?][selected]", properties(:two).id.to_s
+    assert_select "#property_id option[value=?]", event_property.id.to_s, count: 0
+  end
+
+  test "contradictory direct filters remain an empty intersection rather than broadening the query" do
+    get sources_url, params: { seedurl: "all", rdfs_class: "Event", property_id: properties(:two).id.to_s }
+    assert_response :success
+    assert_includes response.body, "The requested Property does not belong to this Class"
+    assert_select "#property_id option[value=?]", properties(:two).id.to_s, count: 0
+    assert_select ".sources-table tbody .sources-secondary-text", count: 0
+  end
+
   test "sources index renders sortable headers" do
     Distillator::FetchService.expects(:fetch).never
 
@@ -370,7 +425,10 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_match "This source is the website default for this property/language.", @response.body
     assert_match "Raw extraction DSL", @response.body
     assert_match "Latest statement cache / value", @response.body
-    assert_match "Test / Refresh latest statement", @response.body
+    assert_match "Refresh latest Statement", @response.body
+    assert_select "section.source-primary-actions a", text: "Trace" do |links|
+      assert_match(/trace=1/, links.first["href"])
+    end
     assert_select "section.source-primary-summary", 1
     assert_select "section.source-primary-summary dt", text: "Website"
     assert_select "section.source-primary-summary dt", text: "Property"
@@ -434,11 +492,39 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "form > .source-algorithm-card textarea#source_algorithm_value.source-algorithm-editor[rows='12']", 1
-    assert_select "[data-dsl-preview][data-dsl-preview-on-load=true]", 1
-    assert_select "button[data-dsl-preview-refresh][type=button][aria-controls=source_dsl_preview]", 1
-    assert_select "section#source_dsl_preview[hidden] pre.dsl-highlight[data-dsl-preview-output]", 1
-    assert_select "#source_dsl_preview input, #source_dsl_preview textarea, #source_dsl_preview select", 0
-    assert_select "form > .source-diagnostics-card", 1
+    assert_select "[data-dsl-editor][data-dsl-editor-kinds]", 1
+    assert_select "button[data-dsl-tokenize][type=button]", 1
+    assert_select "form[data-source-save-state=saved]", 1
+    assert_select ".source-algorithm-toolbar [data-source-dirty-status][role=status][hidden]", 1
+    assert_select ".source-algorithm-toolbar input[data-source-toolbar-save][type=submit][hidden][value='Save Source']", 1
+    assert_select "[data-dsl-mode-controls][hidden] button[data-dsl-mode=blocks][type=button]", 1
+    assert_select "[data-dsl-blocks][hidden] [data-block-list]", 1
+    assert_select "[data-block-template] optgroup[label=Library]", 1
+    assert_select "[data-block-add][type=button]", 1
+    assert_select "[data-dsl-editor-layer][aria-hidden=true][hidden] pre[data-dsl-editor-output]", 1
+    assert_select "textarea[name='source[algorithm_value]'][wrap=off]", 1
+    assert_select "#source_dsl_preview", 0
+    assert_select "form > details.source-diagnostics-card:not([open])", 1
+    assert_select "form > details.source-editor-configuration:not([open])", 1
+    assert_select "details.source-diagnostics-card dt", text: "Raw DSL", count: 0
+    assert_select "a[href=?][target=_blank]", source_cached_test_path(@source), text: "Standalone test"
+    assert_select "[data-inline-source-test=?]", source_cached_test_path(@source)
+    assert_select "button[data-diagnostic-mode=cached][type=button]", 1
+    assert_select "button[data-diagnostic-mode=fresh][type=button]", 1
+    assert_select "button[data-diagnostic-mode=repeat][hidden]", text: "Rerun same document", count: 1
+    assert_select "button[data-diagnostic-mode^=repeat_]", 0
+    assert_select ".source-algorithm-card > .source-editor-pane textarea#source_algorithm_value", 1
+    assert_select ".source-algorithm-card > .source-inline-diagnostic [data-diagnostic-result][role=region][aria-label='Execution trace']", 1
+    assert_select ".source-editor-pane [data-diagnostic-result]", 0
+    assert_select ".source-test-toolbar [data-diagnostic-mode=cached]", 1
+    assert_select ".source-test-toolbar [data-diagnostic-overview]", 1
+    assert_select ".source-results-pane [data-diagnostic-result]", 1
+    assert_select ".source-inline-diagnostic h2 .cached-test-info[title][tabindex='0']", 1
+    assert_select ".source-inline-diagnostic > details.cached-test-evidence", 0
+    assert_select "textarea", 1
+    assert_equal "same-origin", response.headers["Referrer-Policy"]
+    assert_select "body.operator-workspace-page", 1
+    assert_operator @response.body.index("source-algorithm-card"), :<, @response.body.index("source-editor-configuration")
     assert_match "Identity", @response.body
     assert_match "Activation", @response.body
     assert_match "Fetch strategy", @response.body
@@ -454,9 +540,13 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'a', text: "Show"
     assert_select 'a', text: "Back"
     assert_select 'form', 1
-    assert_operator @response.body.index("<form"), :<, @response.body.index("Show")
-    assert_operator @response.body.index("Show"), :<, @response.body.index("Instructions")
-    assert_operator @response.body.index("Back"), :<, @response.body.index("Instructions")
+    # Assert actual section order, not the first occurrence of a word in HTML
+    # (the block editor also has an Instructions column).
+    assert_select "main.source-edit-workspace > form + div.operator-editor__actions" do
+      assert_select "a[href=?]", source_path(@source), text: "Show", count: 1
+      assert_select "a[href=?]", sources_path, text: "Back", count: 1
+    end
+    assert_select "main.source-edit-workspace > form + div.operator-editor__actions + details.source-edit-instructions", 1
     assert_operator @response.body.index("source-algorithm-card"), :<, @response.body.index("source-diagnostics-card")
   end
 
@@ -520,6 +610,82 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to source_url(@source)
     assert_equal original.id, @source.reload.website_id
     assert_equal "xpath=//a/@href", @source.algorithm_value
+  end
+
+  test "save and open cached test saves only Source and redirects without executing" do
+    SourceTests::CachedRun.expects(:call).never
+    assert_read_only_page_does_not_fetch
+    before = statements(:one).reload.attributes
+    patch source_url(@source), params: { source: { algorithm_value: "manual=changed" }, after_save: "cached_test" }
+    assert_redirected_to source_cached_test_path(@source)
+    assert_equal "manual=changed", @source.reload.algorithm_value
+    assert_equal before, statements(:one).reload.attributes
+
+    webpage = webpages(:one)
+    get edit_source_url(@source), params: { webpage_id: webpage.id }
+    assert_response :success
+    assert_select "input[type=hidden][name=webpage_id][value=?]", webpage.id.to_s
+    patch source_url(@source), params: { source: { algorithm_value: "manual=another" }, after_save: "cached_test", webpage_id: webpage.id }
+    assert_redirected_to source_cached_test_path(@source, webpage_id: webpage.id)
+    assert_equal before, statements(:one).reload.attributes
+  end
+
+  test "representative samples open the comparison editor without running extraction" do
+    first = webpages(:one)
+    second = first.dup
+    second.url = "https://example.com/representative-event"
+    second.rdf_uri = "footlight:representative-event"
+    second.save!
+    first_sample = SourceTests::RepresentativeSamples::Sample.new(webpage_id: first.id, category: :single, label: "Single saved value")
+    second_sample = SourceTests::RepresentativeSamples::Sample.new(webpage_id: second.id, category: :missing, label: "No saved Statement")
+    SourceTests::RepresentativeSamples.expects(:call).with(@source).returns([first_sample, second_sample])
+    SourceTests::CachedRun.expects(:call).never
+    assert_read_only_page_does_not_fetch
+    get edit_source_url(@source), params: { representative_samples: "1" }
+    assert_response :success
+    assert_select "[data-compare-page=?] .source-sample-reason", first.id.to_s, text: "Single saved value"
+    assert_select "[data-compare-page=?] .source-sample-reason", second.id.to_s, text: "No saved Statement"
+    assert_select "[data-dsl-blocks] [data-comparison-final]", 1
+    assert_select "[data-dsl-blocks] [data-comparison-saved]", 1
+    assert_select "[data-comparison-saved-row] td", 2
+    assert_select "[data-comparison-saved-row] td a[href=?]", statement_path(statements(:one))
+    assert_select "[data-comparison-saved-row] td .comparison-note", text: "No saved Statement"
+  end
+
+  test "comparison editor accepts only distinct compatible webpages of the same Source" do
+    first = webpages(:one)
+    second = first.dup
+    second.url = "https://example.com/comparison-event"
+    second.rdf_uri = "footlight:comparison-event"
+    second.save!
+    statements(:one).dup.tap { |statement| statement.webpage = second; statement.save! }
+    assert_read_only_page_does_not_fetch
+    SourceTests::CachedRun.expects(:call).never
+    get edit_source_url(@source), params: { comparison_webpage_ids: [first.id, second.id] }
+    assert_response :success
+    assert_select "[data-source-comparison][hidden] [data-compare-page]", 2
+    assert_select "[data-dsl-blocks] [data-comparison-final]", 1
+    assert_select "[data-compare-page=?]", first.id.to_s
+    assert_select "[data-compare-page=?]", second.id.to_s
+    get edit_source_url(@source), params: { comparison_webpage_ids: [first.id, first.id] }
+    assert_response :unprocessable_entity
+    get edit_source_url(@source), params: { comparison_webpage_ids: [first.id, webpages(:two).id] }
+    assert_response :unprocessable_entity
+  end
+
+  test "Source validation navigation uses website property and excludes manual and archived Statements" do
+    assert_read_only_page_does_not_fetch
+    SourceTests::CachedRun.expects(:call).never
+    expected = statements_path(seedurl: @source.website.seedurl, prop: @source.property_id, manual: "false", event_state: "active")
+    get edit_source_url(@source)
+    assert_response :success
+    assert_select ".source-algorithm-toolbar a[href=?]", expected, text: "Statements"
+    assert_select "button[name=after_save][value=statements][type=submit]", 1
+    before = statements(:one).reload.attributes
+    patch source_url(@source), params: { source: { algorithm_value: "xpath=//h2" }, after_save: "statements" }
+    assert_redirected_to expected
+    assert_equal "xpath=//h2", @source.reload.algorithm_value
+    assert_equal before, statements(:one).reload.attributes
   end
 
   test "should update source" do
