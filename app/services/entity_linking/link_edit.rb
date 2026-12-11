@@ -40,10 +40,12 @@ module EntityLinking
           raise Conflict, 'Explicit reviewed-Statement approval required' if row.manual? && edit_reviewed != true
           before = state(row)
           operation = EntityReviewOperation.create!(website: website, statement: row, request_key: request_key,
-            kind: action, input_digest: input_digest, resource_uri: row.webpage.rdf_uri, before_state: before)
+            kind: action, input_digest: input_digest, resource_uri: row.webpage.rdf_uri, before_state: before,
+            details: { source_id: row.source_id, webpage_id: row.webpage_id })
           if action == 'undo_link'
             prior = EntityReviewOperation.find_by!(id: undo_operation_id, statement_id: row.id, website_id: website.id)
-            raise Conflict, 'Only a matching unchanged link decision can be undone' unless prior.kind.in?(%w[add_link remove_link]) && before == prior.after_state
+            raise Conflict, 'Only a matching unchanged link decision can be undone' unless prior.kind.in?(%w[add_link remove_link]) && before == prior.after_state &&
+              identity(prior.resource_uri) == identity(row.webpage.rdf_uri) && prior.details['source_id'] == row.source_id && prior.details['webpage_id'] == row.webpage_id
             # Audited exact restoration of this Statement only; no Date or
             # identity writes. Normal save callbacks would change review history.
             row.update_columns(prior.before_state.merge('updated_at' => Time.current))
@@ -88,8 +90,11 @@ module EntityLinking
       raise Conflict, 'Statement is outside the intended Event scope' unless row.webpage.website_id == website.id && row.source.website_id == website.id &&
         row.webpage.rdfs_class.name == 'Event' && row.source.property.rdfs_class.name == 'Event' &&
         CLASSES.key?(row.source.property.label) && row.selected_individual? && !row.webpage.resource_list_identity_pending?
+      identity(row.webpage.rdf_uri)
       owners = Statements::EffectiveSelection.apply(family(row), strict: true).pluck(:id)
       raise Conflict, 'Effective Statement ownership is uncertain or belongs to a counterpart' unless owners == [row.id]
+    rescue ArgumentError
+      raise Conflict, 'Event identity requires review'
     rescue Statements::EffectiveSelection::Conflict
       raise Conflict, 'Conflicting selected language evidence requires review'
     end
@@ -99,13 +104,16 @@ module EntityLinking
         webpages: { website_id: row.webpage.website_id, rdf_uri: Webpages::PublisherUrl.identity_variants(row.webpage.rdf_uri) })
     end
 
-    def self.state(row) = row.attributes.slice(*STATE).as_json
+    def self.state(row)
+      row.attributes.slice(*STATE).transform_values { |value| value.is_a?(Time) || value.is_a?(ActiveSupport::TimeWithZone) ? value.iso8601(6) : value.as_json }
+    end
 
     def self.digest(value)
       canonical = lambda do |item|
         case item
         when Hash then item.stringify_keys.sort.to_h.transform_values { |entry| canonical.call(entry) }
         when Array then item.map { |entry| canonical.call(entry) }
+        when Time, ActiveSupport::TimeWithZone then item.iso8601(6)
         else item.as_json
         end
       end

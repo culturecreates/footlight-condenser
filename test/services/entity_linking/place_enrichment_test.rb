@@ -36,7 +36,7 @@ class EntityLinking::PlaceEnrichmentTest < ActiveSupport::TestCase
     first = JsonldGenerator.dump_resources_besides_events([@page.rdf_uri])
     assert_equal JSON.parse(first), JSON.parse(JsonldGenerator.dump_resources_besides_events([@page.rdf_uri]))
     assert first.include?('addressLocality')
-    assert_equal 1, Webpage.where(rdfs_class: RdfsClass.find_by!(name: 'Place')).count
+    assert_equal 1, @site.webpages.where(rdfs_class: RdfsClass.find_by!(name: 'Place')).count
   end
 
   test 'reviewed conflicts stale edits and unverified provider metadata cannot partially write' do

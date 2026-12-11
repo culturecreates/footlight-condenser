@@ -19,6 +19,8 @@ class EntityLinking::LinkEditTest < ActiveSupport::TestCase
 
   test 'explicit linking is reviewed idempotent and exactly reversible without changing identity or unrelated Statements' do
     protected = @page.statements.where.not(id: @row.id).order(:id).pluck(:id, :cache, :status, :manual)
+    @row.update_columns(cache_changed: Time.iso8601('2026-12-01T12:00:00.123456Z'), cache_refreshed: Time.iso8601('2026-12-01T12:00:00.654321Z'))
+    original_times = @row.reload.attributes.slice('cache_changed', 'cache_refreshed')
     original = @row.attributes.slice(*EntityLinking::LinkEdit::STATE).as_json
     request_key, version = SecureRandom.uuid, EntityLinking::LinkEdit.version(@row)
     operation = edit(request_key: request_key, expected_version: version)
@@ -30,6 +32,7 @@ class EntityLinking::LinkEditTest < ActiveSupport::TestCase
     assert_equal @page.rdf_uri, @page.reload.rdf_uri
     edit(action: 'undo_link', undo_operation_id: operation.id, edit_reviewed: true, entity_class: nil, uri: nil, label: nil)
     assert_equal original, @row.reload.attributes.slice(*EntityLinking::LinkEdit::STATE).as_json
+    assert_equal original_times, @row.attributes.slice('cache_changed', 'cache_refreshed'), 'Undo must preserve full database timestamp precision'
     assert_equal protected, @page.statements.where.not(id: @row.id).order(:id).pluck(:id, :cache, :status, :manual)
   end
 
@@ -95,4 +98,22 @@ class EntityLinking::LinkEditTest < ActiveSupport::TestCase
     other = Website.create!(name: 'Other', seedurl: 'other-site', default_language: 'fr')
     assert_raises(EntityLinking::LinkEdit::Conflict) { edit(website: other) }
   end
+  test 'undo cannot cross a later RDF identity or Source reassignment even when cache values match' do
+    operation = edit
+    cache = @row.reload.cache
+    original_uri = @page.rdf_uri
+    @page.update_columns(rdf_uri: 'footlight:reassigned-event')
+    assert_raises(EntityLinking::LinkEdit::Conflict) do
+      edit(action: 'undo_link', undo_operation_id: operation.id, edit_reviewed: true, entity_class: nil, uri: nil, label: nil)
+    end
+    assert_equal cache, @row.reload.cache
+    @page.update_columns(rdf_uri: original_uri)
+    source = @site.sources.create!(property: @location_property, language: '', selected: true, algorithm_value: 'manual=Changed')
+    @row.update_columns(source_id: source.id)
+    assert_raises(EntityLinking::LinkEdit::Conflict) do
+      edit(action: 'undo_link', undo_operation_id: operation.id, edit_reviewed: true, entity_class: nil, uri: nil, label: nil)
+    end
+    assert_equal cache, @row.reload.cache
+  end
+
 end
