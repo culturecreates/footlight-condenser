@@ -179,7 +179,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
   test "Preferred view cuts across categories and keeps normal filter and sort behavior" do
     @website.update_columns(preferred: true, name: "Alpha preferred", schedule_every_days: 0)
     other = Website.create!(name: "Beta preferred Test", seedurl: "preferred-test", graph_name: "https://example.org/preferred", default_language: "fr", preferred: true)
-    get websites_url, params: { view: "preferred", sort: "name", direction: "desc" }
+    get websites_url, params: { view: "preferred", sort: "name", direction: "desc", site_scope: "inventory" }
     assert_response :success
     assert_select '.website-index-row', count: 2
     assert_select '#website-list-preferred', text: "Preferred (2)"
@@ -187,9 +187,9 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_select '.website-index-preference input[type="checkbox"][checked]', count: 2
     assert_operator @response.body.index(other.name), :<, @response.body.index(@website.name)
     assert_select 'form[action="/websites"] input[name="view"][value="preferred"]', count: 1
-    get websites_url, params: { view: "preferred", q: "Alpha preferred" }
+    get websites_url, params: { view: "preferred", q: "Alpha preferred", site_scope: "inventory" }
     assert_select '.website-index-row', count: 1
-    assert_select 'a[href="/websites?view=preferred"]', text: "Reset filters"
+    assert_select 'a[href=?]', websites_path(view: "preferred", site_scope: "inventory"), text: "Reset filters"
   end
 
   test "Preferred default is remembered per browser with an explicit All override and JSON unaffected" do
@@ -203,7 +203,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     assert_select '#website-default-preferred[checked]', count: 1
     get websites_url, params: { view: "all" }
     assert_select '#website-list-scheduled', count: 1
-    assert_select '.website-index-row', count: Website.count
+    assert_select '.website-index-row', count: OperatorWebsiteScope.relation.count
     assert_select 'a[href="/websites?view=all"]', text: "Reset filters"
     get websites_url(format: :json)
     assert_equal Website.count, JSON.parse(@response.body).size
@@ -232,15 +232,15 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     Nokogiri::HTML(@response.body).css('.website-index-table').each do |table|
       assert_equal 9, table.css('thead th').length
     end
-    assert_select '.website-index-row', count: Website.count
-    assert_select 'tr.website-index-detail-row[hidden]', count: Website.count
-    assert_select 'button[data-website-details][aria-expanded="false"][hidden]', count: Website.count
+    assert_select '.website-index-row', count: OperatorWebsiteScope.relation.count
+    assert_select 'tr.website-index-detail-row[hidden]', count: OperatorWebsiteScope.relation.count
+    assert_select 'button[data-website-details][aria-expanded="false"][hidden]', count: OperatorWebsiteScope.relation.count
     assert_select 'select[name="distillator_mode"]', count: 1
     assert_select 'select[name="cohort"]', count: 1
     assert_select '.website-index-advanced:not([open])', count: 1
     assert_select '.website-index-row .webpage-summary-cell', count: 0
-    assert_select '.website-index-detail-row .webpage-summary-cell', count: Website.count
-    assert_select '.website-index-detail-row .website-index-operations a', text: "Sources", count: Website.count
+    assert_select '.website-index-detail-row .webpage-summary-cell', count: OperatorWebsiteScope.relation.count
+    assert_select '.website-index-detail-row .website-index-operations a', text: "Sources", count: OperatorWebsiteScope.relation.count
   end
 
   test "website search matches seedurl and mode chips preserve the other filters" do
@@ -283,7 +283,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
     manual = Website.create!(name: "Manual French", seedurl: "footlight-manual-fr", graph_name: "https://example.org/manual", default_language: "fr")
     trial = Website.create!(name: "Code Snippet Test Site", seedurl: "code-snippet-test", graph_name: "https://example.org/test", default_language: "fr", schedule_every_days: 1)
     entity = Website.create!(name: "SPEC Artists", seedurl: "spec-qc-ca-people", graph_name: "https://example.org/people", default_language: "fr")
-    get websites_url
+    get websites_url, params: { site_scope: "inventory" }
 
     assert_response :success
     assert_select "#website-list-scheduled + .website-index-table-scroll .website-index-row[data-website-id='#{scheduled.id}']", count: 1
@@ -301,7 +301,10 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
       seedurl: "amphitheatrecogecotest-com", graph_name: "https://example.org/amphitheatre-qa",
       default_language: "fr", test_copy_of_website: original, distillator_mode: "shadow")
     get websites_url
+    assert_response :success
+    assert_select ".website-index-row[data-website-id='#{copy.id}']", count: 0
 
+    get websites_url, params: { site_scope: "tests" }
     assert_response :success
     assert_select "#website-list-tests .website-index-row[data-website-id='#{copy.id}']", count: 1
     assert_select "#website-list-unscheduled .website-index-row[data-website-id='#{copy.id}']", count: 0
@@ -487,7 +490,7 @@ class WebsitesControllerTest < ActionDispatch::IntegrationTest
 
   test "search reveals matching category automatically without reclassifying or changing its schedule" do
     website = Website.create!(name: "Searchable test feed", seedurl: "searchable-test-feed", graph_name: "https://example.org/search-test", default_language: "fr", schedule_every_days: 3)
-    get websites_url, params: { q: "searchable-test-feed" }
+    get websites_url, params: { q: "searchable-test-feed", site_scope: "tests" }
     assert_response :success
     assert_select '#website-list-tests[open] .website-index-row', count: 1
     assert_equal 3, website.reload.schedule_every_days
