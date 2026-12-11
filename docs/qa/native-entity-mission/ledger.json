@@ -4,9 +4,9 @@
   "specification": "brief.md",
   "goals": {
     "G1": {
-      "name": "Reproducible integration environment",
-      "status": "IN PROGRESS",
-      "criteria": "brief.md#G1",
+      "name": "Reproducible environment and data integrity",
+      "status": "PASS",
+      "criteria": "brief-revision-2.md (G1)",
       "implementation_commits": [
         "ee603376453e1f091addaabacb230167687f4b7f",
         "577b7440c1f0f7ad7bacc370088afc83b7a4fab9"
@@ -28,12 +28,15 @@
         "Four PdA frozen identities have saved missing Dates (one also missing Location); four distinct snapshot-publishable, unfrozen EventSeries fail cardinality conversion.",
         "Frozen substantive RDF parity remains FAIL; original evidence was not changed. Final environment reproducibility and post-feature preservation checks remain."
       ],
-      "recovery_next": "Preserve private per-identity accounting; complete final setup/migration reproduction and final fingerprints. Do not label absent snapshot identities or existing export failures as accepted migration parity."
+      "recovery_next": "Preserve private per-identity accounting; complete final setup/migration reproduction and final fingerprints. Do not label absent snapshot identities or existing export failures as accepted migration parity.",
+      "revision_2_evidence": "reduced-dataset-results.json",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "IN PROGRESS"
     },
     "G2": {
       "name": "Native entity reconciliation",
-      "status": "IN PROGRESS",
-      "criteria": "brief.md#G2",
+      "status": "PASS",
+      "criteria": "brief-revision-2.md (G2)",
       "implementation_commits": [
         "577b7440c1f0f7ad7bacc370088afc83b7a4fab9"
       ],
@@ -46,12 +49,15 @@
         "Read-only search browser boundaries verified against real migrated PdA; live Artsdata/Wikidata not accepted.",
         "Candidate selection/linking controls remain G5 work."
       ],
-      "recovery_next": "Run focused current-source tests; expand browser fixtures for homonyms/provider failures before full G2 acceptance."
+      "recovery_next": "Run focused current-source tests; expand browser fixtures for homonyms/provider failures before full G2 acceptance.",
+      "qualification": "Fixture-based provider/search/selection coverage in final full suite; live Artsdata/Wikidata NOT TESTED.",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "IN PROGRESS"
     },
     "G3": {
       "name": "Google Places integration",
-      "status": "IN PROGRESS",
-      "criteria": "brief.md#G3",
+      "status": "PASS",
+      "criteria": "brief-revision-2.md (G3)",
       "implementation_commits": [],
       "tests": [
         {
@@ -75,12 +81,15 @@
         "Creation and enrichment persistence boundaries remain G4/G8 implementation obligations.",
         "Fixture browser uses explicit synthetic transport; it does not qualify live provider availability."
       ],
-      "recovery_next": "Implement independently sourced permanent Place metadata in G4/G8; retain transient Google UI and one-time session lifecycle. Live provider qualification remains separate."
+      "recovery_next": "Implement independently sourced permanent Place metadata in G4/G8; retain transient Google UI and one-time session lifecycle. Live provider qualification remains separate.",
+      "qualification": "Offline standard-terms-safe implementation/fixtures; paid/live Google NOT TESTED.",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "IN PROGRESS"
     },
     "G4": {
       "name": "Safe Footlight Place creation",
       "status": "PASS",
-      "criteria": "brief.md#G4",
+      "criteria": "brief-revision-2.md (G4)",
       "implementation_commits": [
         "2129ff5f9f85ca8527246e1c10cd8fbcf5431cc5"
       ],
@@ -114,12 +123,16 @@
         "Final integrated regression pending; live Google unavailable/unqualified.",
         "Legacy Places without usable stable identifiers cannot safely be deduplicated by name."
       ],
-      "recovery_next": "Creation workflow qualified within offline/synthetic-provider limits; preserve this checkpoint while completing link/enrichment acceptance."
+      "recovery_next": "Creation workflow qualified within offline/synthetic-provider limits; preserve this checkpoint while completing link/enrichment acceptance.",
+      "revision_2_final_regression": "final-regression-revision-2.json",
+      "qualification": "PASS within offline reduced-data, fixture-provider and stated browser scope; see final report for NOT TESTED live/production boundaries.",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "PASS"
     },
     "G5": {
-      "name": "Individual entity linking",
+      "name": "Individual entity linking, unlinking and undo",
       "status": "PASS",
-      "criteria": "brief.md#G5",
+      "criteria": "brief-revision-2.md (G5)",
       "implementation_commits": [
         "b39d6a691ab4d2b72fabee75c4b249477d1c4711"
       ],
@@ -147,12 +160,15 @@
       ],
       "recovery_next": "Browser workflow passed and every original record was preserved. Final stable combined-source regression still required; preserve local QA harness sources.",
       "revision_2_evidence": "integrated-browser-revision-2.json",
-      "qualification": "Offline reduced-data clone plus controlled synthetic operations; final post-fix full regression pending."
+      "qualification": "PASS within offline reduced-data, fixture-provider and stated browser scope; see final report for NOT TESTED live/production boundaries.",
+      "revision_2_final_regression": "final-regression-revision-2.json",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "PASS"
     },
     "G6": {
       "name": "Bulk Location resolution",
       "status": "PASS",
-      "criteria": "brief.md#G6",
+      "criteria": "brief-revision-2.md (G6)",
       "implementation_commits": [],
       "tests": [
         {
@@ -176,12 +192,15 @@
       ],
       "recovery_next": "Verify running-browser controls and final regression; do not expand into global automatic Place policy or legacy PdA export repair.",
       "revision_2_evidence": "integrated-browser-revision-2.json",
-      "qualification": "Offline reduced-data clone plus controlled synthetic operations; final post-fix full regression pending."
+      "qualification": "PASS within offline reduced-data, fixture-provider and stated browser scope; see final report for NOT TESTED live/production boundaries.",
+      "revision_2_final_regression": "final-regression-revision-2.json",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "PASS"
     },
     "G7": {
-      "name": "Place quality audit",
+      "name": "Place quality audit and operational prioritization",
       "status": "PASS",
-      "criteria": "brief.md#G7",
+      "criteria": "brief-revision-2.md (G7)",
       "implementation_commits": [],
       "tests": [
         {
@@ -216,12 +235,16 @@
         "Incomplete metadata is maintenance evidence, not a requirement to fetch or publish.",
         "Census PASS is limited to recovered evidence, not newer QA588/569 or live metadata. Final full regression still pending."
       ],
-      "recovery_next": "Use current-reference intersection and distinct affected Event counts in enrichment and G10 reports; unreferenced historical/unknown deficiencies must not create automatic urgency."
+      "recovery_next": "Use current-reference intersection and distinct affected Event counts in enrichment and G10 reports; unreferenced historical/unknown deficiencies must not create automatic urgency.",
+      "revision_2_final_regression": "final-regression-revision-2.json",
+      "qualification": "PASS within offline reduced-data, fixture-provider and stated browser scope; see final report for NOT TESTED live/production boundaries.",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "PASS"
     },
     "G8": {
-      "name": "Enrich existing Places",
+      "name": "Existing Place enrichment",
       "status": "PASS",
-      "criteria": "brief.md#G8",
+      "criteria": "brief-revision-2.md (G8)",
       "implementation_commits": [
         "b39d6a691ab4d2b72fabee75c4b249477d1c4711"
       ],
@@ -249,12 +272,15 @@
       ],
       "recovery_next": "Browser workflow passed and every original record was preserved. Final stable combined-source regression still required; preserve local QA harness sources.",
       "revision_2_evidence": "integrated-browser-revision-2.json",
-      "qualification": "Offline reduced-data clone plus controlled synthetic operations; final post-fix full regression pending."
+      "qualification": "PASS within offline reduced-data, fixture-provider and stated browser scope; see final report for NOT TESTED live/production boundaries.",
+      "revision_2_final_regression": "final-regression-revision-2.json",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "PASS"
     },
     "G9": {
       "name": "Persistent weekly monitoring reports",
       "status": "PASS",
-      "criteria": "brief.md#G9",
+      "criteria": "brief-revision-2.md (G9)",
       "implementation_commits": [
         "0e7e78f9a9c7095a94cb03f22ebc2c95203eca53",
         "440cdbb7836c40fb0b9b7f4c590701027fd6401b",
@@ -308,12 +334,15 @@
       ],
       "recovery_next": "Resume ../mission-reports at remote1b39f829; integrate independently tested read-only census/current-reference contract for G10, then final broad regression.",
       "revision_2_evidence": "integrated-browser-revision-2.json",
-      "qualification": "Offline reduced-data clone plus controlled synthetic operations; final post-fix full regression pending."
+      "qualification": "PASS within offline reduced-data, fixture-provider and stated browser scope; see final report for NOT TESTED live/production boundaries.",
+      "revision_2_final_regression": "final-regression-revision-2.json",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "PASS"
     },
     "G10": {
-      "name": "Maintenance reports and notifications",
+      "name": "Maintenance reporting and optional notifications",
       "status": "PASS",
-      "criteria": "brief.md#G10",
+      "criteria": "brief-revision-2.md (G10)",
       "implementation_commits": [
         "e26a1472a81425c332ccffb4411006583bbd015c"
       ],
@@ -349,28 +378,30 @@
       ],
       "recovery_next": "Resume PR71 at e26a1472a81425c332ccffb4411006583bbd015c; preserve pending report view/test patch and inspect its log. Verify actual metric rendering and stable combined-source regression.",
       "revision_2_evidence": "integrated-browser-revision-2.json",
-      "qualification": "Offline reduced-data clone plus controlled synthetic operations; final post-fix full regression pending."
+      "qualification": "PASS within offline reduced-data, fixture-provider and stated browser scope; see final report for NOT TESTED live/production boundaries.",
+      "revision_2_final_regression": "final-regression-revision-2.json",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "PASS"
     },
     "G11": {
       "name": "Operator interface and Source debugging",
-      "status": "IN PROGRESS",
-      "criteria": "brief-revision-2.md#G11",
+      "status": "PASS",
+      "criteria": "brief-revision-2.md (G11)",
       "tests": [],
       "limitations": [
-        "NOT TESTED; not authorized",
-        "NOT TESTED; fixture service tests cover admission/errors/snapshots",
-        "Local-development/test pilot only; no authentication or sandbox admission loosened.",
-        "Trusted operator code only; no filesystem sandbox claim.",
-        "NOT TESTED at this checkpoint",
-        "UI header attempted reachability; offline TCP guard blocked it. No publisher/Wringer fetch or cache write occurred.",
-        "Known original failures remain FAIL; retained generated snapshot graph preservation PASS."
+        "Live HTTP/providers and rendered diagnostic acquisition not qualified. Fresh rendered mode is explicitly unsupported by the local pilot.",
+        "Source debugger remains a local-development/test pilot for trusted Ruby, not a filesystem sandbox or staging exposure approval."
       ],
-      "revision_2_evidence": "integrated-browser-revision-2.json"
+      "revision_2_evidence": "integrated-browser-revision-2.json",
+      "revision_2_final_regression": "final-regression-revision-2.json",
+      "qualification": "PASS within offline reduced-data, fixture-provider and stated browser scope; see final report for NOT TESTED live/production boundaries.",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "IN PROGRESS"
     },
     "G12": {
       "name": "Integrated system qualification",
-      "status": "IN PROGRESS",
-      "criteria": "brief-revision-2.md#G12",
+      "status": "PASS",
+      "criteria": "brief-revision-2.md (G12)",
       "tests": [
         {
           "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55450 --db footlight_condenser_integrated_revision2_test -- --seed 20261211",
@@ -393,31 +424,66 @@
           "failed": 0,
           "skipped": 0,
           "milliseconds": 245.31202
+        },
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55450 --db footlight_condenser_integrated_revision2_test -- --seed 20261211",
+          "exit_status": 0,
+          "tests": 3831,
+          "assertions": 25029,
+          "failures": 0,
+          "errors": 0,
+          "skips": 1,
+          "seconds": 296.31792,
+          "line_coverage": 92.09,
+          "branch_coverage": 74.68,
+          "skip": "DslContractTest: real world ticket extraction pipeline preserves semantics; existing extraction-drift sentinel at test/services/dsl_contract_test.rb:135"
+        },
+        {
+          "command": "node --test test/javascript/*.mjs",
+          "exit_status": 0,
+          "tests": 67,
+          "passed": 67,
+          "failed": 0,
+          "skipped": 0,
+          "milliseconds": 246.177625
         }
       ],
       "limitations": [
         "No new PASS claim until pinned integrated acceptance completes."
-      ]
+      ],
+      "revision_2_final_regression": "final-regression-revision-2.json",
+      "qualification": "PASS within offline reduced-data, fixture-provider and stated browser scope; see final report for NOT TESTED live/production boundaries.",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "IN PROGRESS"
     },
     "G13": {
       "name": "Recovery, evidence and release readiness",
-      "status": "IN PROGRESS",
-      "criteria": "brief-revision-2.md#G13",
+      "status": "PASS",
+      "criteria": "brief-revision-2.md (G13)",
       "tests": [],
       "limitations": [
         "No new PASS claim until pinned integrated acceptance completes."
-      ]
+      ],
+      "revision_2_final_regression": "final-regression-revision-2.json",
+      "qualification": "PASS within offline reduced-data, fixture-provider and stated browser scope; see final report for NOT TESTED live/production boundaries.",
+      "historical_specification": "brief.md",
+      "historical_status_before_final_revision_2": "IN PROGRESS"
     }
   },
   "latest_native_implementation": "a82bb063c52aa42f6871cbde4c039aba5413d823",
   "latest_reports_implementation": "843f99993bdafc07745d471f32be1dc816c91696",
   "execution_checkpoint": {
-    "status": "BROWSER_AND_RDF_PASS_FINAL_POST_FIX_REGRESSION_PENDING",
-    "evidence": "reduced-dataset-results.json",
-    "final_integrated_acceptance": "IN PROGRESS",
-    "reason": "QA reduction and offline Health census verified. Prior ENOSPC broad runs remain inconclusive; final integrated regression pending.",
-    "latest_reports_implementation": "e26a1472a81425c332ccffb4411006583bbd015c",
-    "reports_display_local_result": "2 tests, 25 assertions passed; source change remains uncommitted on reports branch."
+    "status": "PASS_OFFLINE_INTEGRATED_ACCEPTANCE",
+    "source": "902b752dba57c7dcbbc15f42919d82c6ac15fb30",
+    "application_fix": "17e3cab5779ae1ac00d849fc8d51d483150cdedc",
+    "final_integrated_acceptance": "PASS",
+    "qualification": "PASS approved offline/fixture acceptance; live providers, real fresh HTTP, staging workers and production diagnostic exposure NOT TESTED. Original published RDF/whole-site PdA export still not accepted.",
+    "evidence": [
+      "final-regression-revision-2.json",
+      "integrated-browser-revision-2.json",
+      "reduced-dataset-results.json"
+    ],
+    "next": "Review draft PR74 and remaining deployment/live-service boundaries. Do not repeat validated campaigns unless relevant source/config/data changes invalidate evidence."
   },
   "reduced_dataset": {
     "evidence": "reduced-dataset-results.json",
@@ -446,5 +512,14 @@
   },
   "integrated_regression": "integrated-regression-revision-2.json",
   "integrated_browser": "integrated-browser-revision-2.json",
-  "active_integration_implementation": "17e3cab5779ae1ac00d849fc8d51d483150cdedc"
+  "active_integration_implementation": "17e3cab5779ae1ac00d849fc8d51d483150cdedc",
+  "final_regression": "final-regression-revision-2.json",
+  "evidence_bundle": {
+    "filename": "footlight-integrated-acceptance-2026-12-11.zip",
+    "sha256": "214b09faf49906b57f8527bc1325776247f1979963f45d69b4120a24e9064ecc",
+    "bytes": 571332,
+    "private": true,
+    "contains": "Raw execution logs, source/configuration fingerprints, failed-attempt receipts, private RDF comparisons and later fixture scripts. No database dump, credentials or compiled coverage HTML."
+  },
+  "final_report": "final-integrated-acceptance-revision-2.md"
 }

@@ -79,6 +79,41 @@
       "source_save": false,
       "statement_refresh": false,
       "live_fetch": false
+    },
+    "multipage_comparison": {
+      "status": "PASS_BROWSER_MULTIPAGE_COMPARISON",
+      "source": "17e3cab5779ae1ac00d849fc8d51d483150cdedc",
+      "source_id": 1845,
+      "webpage_ids": [
+        153685,
+        153977
+      ],
+      "cached_completed": 2,
+      "pinned_repeat": true,
+      "editor_unchanged": true,
+      "source_save": false,
+      "statement_refresh": false,
+      "live_fetch": false
+    },
+    "fresh_transport_fixture": {
+      "status": "PASS_BROWSER_FRESH_TRANSPORT_FIXTURE",
+      "source": "902b752dba57c7dcbbc15f42919d82c6ac15fb30",
+      "source_id": 1841,
+      "webpage_id": 15056,
+      "fresh_and_repeat": true,
+      "fingerprint_stable": true,
+      "transport": "Explicit diagnostic_get fixture from pinned saved Cogeco HTML; no actual HTTP response/publisher request",
+      "source_save": false,
+      "statement_refresh": false,
+      "live_fetch": false
+    },
+    "explicit_refresh_trace": {
+      "status": "PASS_BROWSER_EXPLICIT_REFRESH_TRACE",
+      "source": "902b752dba57c7dcbbc15f42919d82c6ac15fb30",
+      "statement_id": 3964668,
+      "scope": "Controlled new synthetic Location Statement only; explicit persistent refresh, not diagnostic-only Source test",
+      "formatted_and_saved_boundaries": true,
+      "live_fetch": false
     }
   },
   "bulk_data_rdf": {
@@ -249,12 +284,26 @@
   ],
   "boundaries": {
     "live_provider_calls": "NOT TESTED; not authorized",
-    "fresh_browser_acquisition": "NOT TESTED; fixture service tests cover admission/errors/snapshots",
+    "fresh_browser_acquisition": "PASS with explicit diagnostic_get transport fixture and pinned saved Cogeco HTML; real HTTP/native transport remains fixture-unit qualified, live NOT TESTED.",
     "source_debugger_production_exposure": "Local-development/test pilot only; no authentication or sandbox admission loosened.",
     "arbitrary_ruby": "Trusted operator code only; no filesystem sandbox claim.",
-    "multi_webpage_real_browser": "NOT TESTED at this checkpoint",
+    "multi_webpage_real_browser": "PASS: two actual cached Cogeco Event pages and pinned reruns; no save/refresh/fetch.",
     "wringer_reachability": "UI header attempted reachability; offline TCP guard blocked it. No publisher/Wringer fetch or cache write occurred.",
-    "original_published_parity": "Known original failures remain FAIL; retained generated snapshot graph preservation PASS."
+    "original_published_parity": "Known original failures remain FAIL; retained generated snapshot graph preservation PASS.",
+    "explicit_refresh_trace": "PASS on one controlled synthetic Location Statement. Regular Source diagnostics remain non-persistent."
   },
-  "final_full_after_rendering_fix": "PENDING"
+  "final_full_after_rendering_fix": "PASS: final-regression-revision-2.json",
+  "fresh_transport_counter": {
+    "calls": 2,
+    "fresh_attempts": 2,
+    "pinned_repeat_added_calls": 0,
+    "scope": "First attempt completed acquisition but harness looked for collapsed evidence text. Corrected attempt plus pinned repeat performed one additional fixture acquisition; total2, not3."
+  },
+  "post_explicit_trace_preservation": "PASS_EXISTING_ROWS_PRESERVED",
+  "post_explicit_trace_bulk_rdf": "PASS",
+  "final_integrity": [
+    "invalid_constraints|0",
+    "recreated_omitted_events|0",
+    "queued_schedules|0"
+  ]
 }

@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "scope": "Final offline regression after bulk Location rendering correction; live services and whole-site published parity are separate.",
+  "source": "902b752dba57c7dcbbc15f42919d82c6ac15fb30",
+  "application_fix": "17e3cab5779ae1ac00d849fc8d51d483150cdedc",
+  "local_equivalent": "0d5bfcab17bf4eef3c6ee1c1c580bf3db744cfbd",
+  "source_tree": "135d35bcde15fb143f4c676ad15590e0be193095",
+  "rails": {
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55450 --db footlight_condenser_integrated_revision2_test -- --seed 20261211",
+    "exit_status": 0,
+    "tests": 3831,
+    "assertions": 25029,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1,
+    "seconds": 296.31792,
+    "line_coverage": 92.09,
+    "branch_coverage": 74.68,
+    "skip": "DslContractTest: real world ticket extraction pipeline preserves semantics; existing extraction-drift sentinel at test/services/dsl_contract_test.rb:135"
+  },
+  "javascript": {
+    "command": "node --test test/javascript/*.mjs",
+    "exit_status": 0,
+    "tests": 67,
+    "passed": 67,
+    "failed": 0,
+    "skipped": 0,
+    "milliseconds": 246.177625
+  },
+  "source_integrity": {
+    "source_unchanged": true,
+    "assets_unchanged": true,
+    "working_tree_clean": true,
+    "changed": [],
+    "changed_assets": []
+  },
+  "source_inventory_sha256": "febbe4eccbdbb9fdaf4a0f0382601c25d560752e9436f2a92f37836593756315",
+  "compiled_assets_sha256": "ba92c4ac581050b76cf44b261af0b797670945c9bd0e6c46904e8268871ab5c2",
+  "database_preservation": "PASS_EXISTING_ROWS_PRESERVED",
+  "preserved_existing_tables": 50,
+  "code_equivalence": "git diff --exit-code 17e3cab5779ae1ac00d849fc8d51d483150cdedc 902b752dba57c7dcbbc15f42919d82c6ac15fb30 -- app config db lib test returned 0. Browser/RDF evidence on 17e3cab5 qualifies identical app/test implementation; final full-suite source is 902b752d.",
+  "references": {
+    "regression_attempts": "integrated-regression-revision-2.json",
+    "browser_rdf": "integrated-browser-revision-2.json",
+    "dataset": "reduced-dataset-results.json"
+  }
+}
