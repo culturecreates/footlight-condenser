@@ -15,6 +15,8 @@ Rails.application.routes.draw do
     get "items/:item_id/evidence", action: :evidence, on: :member, as: :evidence
   end
 
+  get "websites/:website_id/entity_linking/search", to: "entity_linking#search", as: :search_website_entity_linking
+  get "websites/:website_id/entity_linking", to: "entity_linking#index", as: :website_entity_linking
   get "websites/:website_id/health", to: "health#show", as: :website_health
   post "websites/:website_id/health", to: "health#create"
   get "webpages/:webpage_id/health", to: "health#show", as: :webpage_health
