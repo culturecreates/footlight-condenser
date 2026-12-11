@@ -51,6 +51,7 @@
   <%= render "health/artsdata_accounting", accounting: @artsdata_accounting, cohort: @artsdata_cohort, single_website: true %>
 <% else %>
   <% unless @health_webpage %>
+    <p><%= link_to "Entity linking", website_entity_linking_path(@health_website) %> · Review unresolved saved entity names and ambiguous Place links.</p>
     <%= render "summary", assessment: @assessment, website: @health_website, webpage: nil, detail_view: true, compact_detail: true %>
     <%= render "pipeline", assessment: @assessment, website: @health_website, inventory: @type_inventory %>
   <% end %>
