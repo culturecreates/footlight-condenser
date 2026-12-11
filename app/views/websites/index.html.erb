@@ -3,7 +3,7 @@
   <header class="website-index-header operator-editor__header">
     <div>
       <h1>Websites</h1>
-      <p class="operator-editor__context"><%= @filters.present? ? "#{@websites.size} of #{@rollout_counts.values.sum} sites match" : "#{@rollout_counts.values.sum} sites" %> · <%= number_to_human(@total_statements) %> statements across all websites</p>
+      <p class="operator-editor__context"><%= @filters.present? ? "#{@websites.size} of #{@rollout_counts.values.sum} sites match" : "#{@rollout_counts.values.sum} sites" %> · <%= number_to_human(@total_statements) %> statements across all websites in this scope</p>
     </div>
     <div class="operator-editor__actions">
       <%= link_to "Recent transitions", distillator_transition_batches_path, class: "operator-editor__button" %>
@@ -28,6 +28,14 @@
   </div>
 
   <div class="website-index-view-controls">
+    <nav aria-label="Website operational scope">
+      <% OperatorWebsiteScope::OPTIONS.each do |label, key| %>
+        <%= link_to label, websites_path(dashboard_params.merge(site_scope: key == "active" ? nil : key, view: "all").compact), aria: { current: @site_scope == key ? "page" : nil } %>
+      <% end %>
+    </nav>
+  </div>
+
+  <div class="website-index-view-controls">
     <nav aria-label="Website lists">
       <% view_params = @filters.merge(sort: @current_sort, direction: @current_direction).compact %>
       <%= link_to "All sites", websites_path(view_params.merge(view: "all")), aria: { current: @website_index_view == "all" ? "page" : nil } %>
@@ -46,7 +54,7 @@
   <% if @recent_error_cache_count.positive? %>
     <details class="website-index-warning">
       <summary><strong><%= pluralize(@recent_error_cache_count, "recent statement cache") %> matching “error”</strong></summary>
-      <p>Counts statement caches across all websites that contain the text “error” and were refreshed in the last 24 hours. This can include ordinary content that mentions errors.</p>
+      <p>Counts statement caches across all websites in this scope that contain the text “error” and were refreshed in the last 24 hours. This can include ordinary content that mentions errors.</p>
     </details>
   <% end %>
   <% if (staging_warning = website_staging_rollout_warning).present? %>
@@ -76,7 +84,7 @@
       <%= hidden_field_tag :sort, @current_sort if @current_sort.present? %>
       <%= hidden_field_tag :direction, @current_direction if @current_direction.present? %>
       <%= hidden_field_tag :view, @website_index_view if @filters[:view].present? %>
-      <% @filters.slice(:dashboard, :metrics, :action_filter, :transition_website_id).each do |key, value| %>
+      <% @filters.slice(:dashboard, :metrics, :action_filter, :transition_website_id, :site_scope).each do |key, value| %>
         <%= hidden_field_tag key, value %>
       <% end %>
       <%= hidden_field_tag :retry_transition_batch_id, @retry_transition_batch.id if @retry_transition_batch %>
@@ -87,7 +95,7 @@
         <div><%= label_tag :validation, "Validation history" %><%= select_tag :validation, options_for_select(
               [["All results", ""]] + Distillator::WebsiteValidationHistory::FILTERS.map { |value, label| [label, value] }, @filters[:validation]) %></div>
         <%= submit_tag "Apply filters" %>
-        <%= link_to "Reset filters", websites_path(@filters.slice(:view, :dashboard, :metrics, :retry_transition_batch_id, :transition_website_id)) %>
+        <%= link_to "Reset filters", websites_path(@filters.slice(:view, :dashboard, :metrics, :retry_transition_batch_id, :transition_website_id, :site_scope)) %>
       </div>
       <details class="website-index-advanced" <%= "open" if @filters.slice(:seed_filter, :default_language, :graph_name).present? %>>
         <summary class="operator-filter-heading">More filters and sorting</summary>
@@ -100,7 +108,7 @@
       </details>
     <% end %>
 
-    <% visible_filters = @filters.except(:view, :dashboard, :metrics, :action_filter, :retry_transition_batch_id, :transition_website_id)
+    <% visible_filters = @filters.except(:view, :dashboard, :metrics, :action_filter, :retry_transition_batch_id, :transition_website_id, :site_scope)
        visible_filters[:validation] = Distillator::WebsiteValidationHistory::FILTERS.fetch(@filters[:validation]) if @filters[:validation] %>
     <%= render "shared/operator_active_filters", filters: visible_filters,
           labels: { q: "Website search", distillator_mode: "Mode", seed_filter: "Seedurl", default_language: "Language", graph_name: "Graph", validation: "Validation" } %>

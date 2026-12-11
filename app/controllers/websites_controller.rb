@@ -3,7 +3,7 @@ class WebsitesController < ApplicationController
   include SortableIndex
 
   FILTER_KEYS = %i[q seed_filter default_language graph_name distillator_mode cohort view validation retry_transition_batch_id].freeze
-  DASHBOARD_KEYS = %i[dashboard metrics action_filter transition_website_id].freeze
+  DASHBOARD_KEYS = %i[dashboard metrics action_filter transition_website_id site_scope].freeze
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
@@ -331,6 +331,7 @@ class WebsitesController < ApplicationController
     cleaned[:cohort] = helpers.normalize_website_cohort_filter(cleaned[:cohort])
     cleaned[:view] = cleaned[:view].presence_in(INDEX_VIEWS)
     cleaned[:validation] = cleaned[:validation].presence_in(Distillator::WebsiteValidationHistory::FILTERS.keys)
+    cleaned[:site_scope] = cleaned[:site_scope].presence_in(OperatorWebsiteScope::KEYS) if html_dashboard
 
     canonical = cleaned.merge(
       sort: params[:sort],
@@ -351,12 +352,14 @@ class WebsitesController < ApplicationController
     normalized_raw["cohort"] = helpers.normalize_website_cohort_filter(normalized_raw["cohort"])
     normalized_raw["view"] = normalized_raw["view"].presence_in(INDEX_VIEWS)
     normalized_raw["validation"] = normalized_raw["validation"].presence_in(Distillator::WebsiteValidationHistory::FILTERS.keys)
+    normalized_raw["site_scope"] = normalized_raw["site_scope"].presence_in(OperatorWebsiteScope::KEYS) if html_dashboard
     normalized_raw.compact!
 
     invalid_rollout_filter = requested_rollout_mode.present? && cleaned[:distillator_mode].nil?
     invalid_cohort_filter = requested_cohort.present? && cleaned[:cohort].nil?
     invalid_view = requested_view.present? && cleaned[:view].nil?
-    return redirect_to(websites_path(canonical)) if invalid_rollout_filter || invalid_cohort_filter || invalid_view || canonical != normalized_raw
+    invalid_site_scope = html_dashboard && params[:site_scope].present? && cleaned[:site_scope].nil?
+    return redirect_to(websites_path(canonical)) if invalid_rollout_filter || invalid_cohort_filter || invalid_view || invalid_site_scope || canonical != normalized_raw
 
     @filters = cleaned.compact
     configure_dashboard if html_dashboard
@@ -369,12 +372,14 @@ class WebsitesController < ApplicationController
     @website_index_view = @filters[:view] || @default_website_view
     # Keep an explicit All override through sorting when Preferred is the default.
     @filters[:view] = @website_index_view if @filters[:view].present? || @default_website_view != "all"
-    @preferred_count = Website.where(preferred: true).count
+    @site_scope = @filters[:site_scope] || ((@retry_transition_batch || @dashboard_selection_id) ? "inventory" : "active")
+    @website_scope = html_dashboard ? OperatorWebsiteScope.relation(@site_scope) : Website.all
+    @preferred_count = @website_scope.where(preferred: true).count
 
     @current_sort = params[:sort].presence
     @current_direction = params[:direction].presence
 
-    @websites = Website.all
+    @websites = @website_scope
     @websites = @websites.where(id: @retry_website_ids) if @retry_transition_batch
     @websites = @websites.where(id: @dashboard_selection_id) if @dashboard_selection_id
     @websites = @websites.where(preferred: true) if @website_index_view == "preferred"
@@ -430,11 +435,12 @@ class WebsitesController < ApplicationController
         @transition_eligible_ids &= @websites.map(&:id)
       end
     end
-    @rollout_counts = Website.group(:distillator_mode).count
+    @rollout_counts = @website_scope.group(:distillator_mode).count
 
     # Dashboard attention and activity summarize operational Statements, not
     # archived Event history; JSON totals retain their prior inventory meaning.
     dashboard_statements = Statement.joins(webpage: :website)
+    dashboard_statements = dashboard_statements.where(webpages: { website_id: @website_scope.select(:id) }) if html_dashboard
     dashboard_statements = dashboard_statements.where.not(webpage_id: Webpage.old_event_pages.select(:id)) if html_dashboard
     @total_statements = html_dashboard ? dashboard_statements.count : Statement.count
 
@@ -443,7 +449,7 @@ class WebsitesController < ApplicationController
     @statements_updated_24hr = dashboard_statements.where(cache_changed: [(Time.zone.now - 24.hours)..(Time.zone.now)]).group(:seedurl).count
     website_ids = Array(@websites).map(&:id)
     if html_dashboard
-      @recent_error_cache_count = Statement.where("cache LIKE ?", "%error%")
+      @recent_error_cache_count = Statement.where(webpage_id: Webpage.where(website_id: @website_scope.select(:id)).select(:id)).where("cache LIKE ?", "%error%")
         .where(cache_refreshed: 24.hours.ago..Time.current).count
       @missed_event_counts = MonitoringIssue.open_issues.where(kind: "possible_missed_event",
         seedurl: Website.where(id: website_ids).select(:seedurl)).group(:seedurl).count

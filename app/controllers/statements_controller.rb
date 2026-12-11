@@ -199,7 +199,8 @@ class StatementsController < ApplicationController
       sort: @sort,
       direction: @direction,
       page: @pagination[:page],
-      per_page: @pagination[:per_page]
+      per_page: @pagination[:per_page],
+      operational_only: !request.format.json?
     )
     @publisher_source_urls = Webpages::PublisherUrl.for_pages(@statements.map(&:webpage)) if request.format.html?
   end
@@ -896,7 +897,8 @@ class StatementsController < ApplicationController
       direction: params[:direction],
       page: params[:page],
       per_page: params[:per_page].presence || Statements::IndexQuery::DEFAULT_PER_PAGE,
-      paginate: true
+      paginate: true,
+      operational_only: true
     )
   end
 

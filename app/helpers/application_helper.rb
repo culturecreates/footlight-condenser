@@ -26,8 +26,19 @@ module ApplicationHelper
     end)
   end
 
+  # Configuration and copy-source forms deliberately retain the complete inventory.
   def list_of_websites
     @list_of_websites ||= Website.all.order(:name)
+  end
+
+  def operational_website_options(selected_seedurl = nil)
+    sites = OperatorWebsiteScope.relation.order(:name, :id).to_a
+    options = [["All operational websites", "all"]] + sites.map { |site| ["#{site.name} (#{site.seedurl})", site.seedurl] }
+    if selected_seedurl.present? && selected_seedurl != "all" && !sites.any? { |site| site.seedurl == selected_seedurl }
+      site = Website.find_by(seedurl: selected_seedurl)
+      options << [site ? "#{site.name} (#{site.seedurl}) — explicit selection" : selected_seedurl, selected_seedurl]
+    end
+    options
   end
 
   def active_cache_links_for(url, include_fragment: false, mode: nil, website: nil, website_id: nil)

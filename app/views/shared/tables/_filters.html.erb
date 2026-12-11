@@ -99,8 +99,8 @@ source_id = local_assigns[:source_id]
       <%= hidden_field_tag :per_page, pagination[:per_page] if pagination[:per_page].to_i != ::Statements::IndexQuery::DEFAULT_PER_PAGE %>
       <div class="source-filter-grid">
         <div>
-          <%= label_tag :seedurl, "Seedurl" %>
-          <%= text_field_tag :seedurl, filters[:seedurl], autocomplete: "off" %>
+          <%= label_tag :seedurl, "Website" %>
+          <%= select_tag :seedurl, options_for_select(operational_website_options(filters[:seedurl]), filters[:seedurl].presence || "all") %>
         </div>
         <div>
           <%= label_tag :rdf_uri, "Rdf uri" %>
