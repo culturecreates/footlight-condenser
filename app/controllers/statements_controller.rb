@@ -96,13 +96,11 @@ class StatementsController < ApplicationController
     data = result[:data]
     abort_payload = extract_abort_payload(data)
 
-    if trace_enabled
-      if Rails.env.development? || ENV["DSL_TRACE_DEBUG"]
-        Rails.logger.debug do
-          "[DSL TRACE FULL]\n#{JSON.pretty_generate(result[:trace] || [])}"
-        end
-      end
-
+    session.delete(:statement_refresh_receipt)
+    if explicit_trace && request.format.html? && local_refresh_receipts?
+      retain_refresh_receipt(result)
+      session.delete(:dsl_trace)
+    elsif trace_enabled
       trace_for_session = Dsl::Tracing::TraceFormatter.for_session_v2(result[:trace] || [])
       trace_for_session[:statement_id] = @statement.id if trace_for_session.is_a?(Hash)
 
@@ -199,7 +197,8 @@ class StatementsController < ApplicationController
       sort: @sort,
       direction: @direction,
       page: @pagination[:page],
-      per_page: @pagination[:per_page]
+      per_page: @pagination[:per_page],
+      operational_only: !request.format.json?
     )
     @publisher_source_urls = Webpages::PublisherUrl.for_pages(@statements.map(&:webpage)) if request.format.html?
   end
@@ -212,6 +211,7 @@ class StatementsController < ApplicationController
     @trace ||= []
     @trace_presenter = TracePresenter.new(@trace)
     @trace_workspace = params[:trace] == "1"
+    load_refresh_receipt if @trace_workspace && request.format.html? && local_refresh_receipts?
     @trace_view_mode = @trace_workspace ? 3 : @trace_presenter.mode(cookies)
     code_len = (cookies[:trace_code_display_length].presence || TRACE_CODE_DEFAULT).to_i
     output_len = (cookies[:trace_output_display_length].presence || TRACE_OUTPUT_DEFAULT).to_i
@@ -577,6 +577,31 @@ class StatementsController < ApplicationController
     build_query.reject { |statement| statement.webpage.archived_event? }
   end
 
+  # Rich refresh receipts are a local pilot, like the Source diagnostic
+  # workspace. Public legacy Statement show must not expose richer evidence.
+  def local_refresh_receipts?
+    Rails.env.test? || (Rails.env.development? && request.local?)
+  end
+
+  def retain_refresh_receipt(result)
+    receipt = Dsl::Tracing::RefreshReceipt.build(statement: @statement, result: result)
+    token = Dsl::Tracing::RefreshReceiptStore.store(receipt)
+    session[:statement_refresh_receipt] = { "statement_id" => @statement.id, "token" => token }
+  rescue StandardError => error
+    # Diagnostic retention is best effort, never part of the refresh outcome.
+    logger.warn { "Refresh trace receipt unavailable (#{error.class})" }
+    session[:statement_refresh_receipt] = { "statement_id" => @statement.id, "unavailable" => true }
+  end
+
+  def load_refresh_receipt
+    handle = session[:statement_refresh_receipt]&.with_indifferent_access
+    return unless handle && handle[:statement_id].to_i == @statement.id
+    @refresh_receipt = Dsl::Tracing::RefreshReceiptStore.load(handle[:token], statement: @statement) unless handle[:unavailable]
+    @refresh_receipt_unavailable = true unless @refresh_receipt
+  rescue Dsl::Tracing::RefreshReceiptStore::Unavailable
+    @refresh_receipt_unavailable = true
+  end
+
   def explicit_trace_refresh?
     action_name == "refresh" && params[:trace] == "1"
   end
@@ -896,7 +921,8 @@ class StatementsController < ApplicationController
       direction: params[:direction],
       page: params[:page],
       per_page: params[:per_page].presence || Statements::IndexQuery::DEFAULT_PER_PAGE,
-      paginate: true
+      paginate: true,
+      operational_only: true
     )
   end
 

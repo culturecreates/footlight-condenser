@@ -489,9 +489,8 @@ export function setupInlineSourceTest(workspace, editor, settle, request = fetch
     const pinned = snapshots.get(sample.value) || {};
     for (const button of buttons) {
       const mode = button.dataset.diagnosticMode;
-      if (mode === "repeat_cached") button.hidden = !pinned.cached;
-      if (mode === "repeat_fresh") button.hidden = !pinned.fresh;
-      button.disabled = busy || !sample.value;
+      if (mode === "repeat") button.hidden = !pinned.active;
+      button.disabled = busy || !sample.value || (mode === "repeat" && !pinned.active);
     }
     sample.disabled = busy || !sample.value;
   }
@@ -513,8 +512,8 @@ export function setupInlineSourceTest(workspace, editor, settle, request = fetch
     const draft = editor.value;
     const pinned = snapshots.get(selected) || {};
     const fields = new URLSearchParams({ inline: "1", webpage_id: selected, draft_algorithm: draft, document_mode: mode });
-    if (pinned.cached) fields.set("cached_snapshot_token", pinned.cached);
-    if (pinned.fresh) fields.set("fresh_snapshot_token", pinned.fresh);
+    if (pinned.active) fields.set("snapshot_token", pinned.active);
+    if (pinned.fingerprint) fields.set("document_fingerprint", pinned.fingerprint);
     const csrf = document.querySelector('meta[name="csrf-token"]');
     busy = true;
     lastRun = null;
@@ -534,7 +533,7 @@ export function setupInlineSourceTest(workspace, editor, settle, request = fetch
       const html = new DOMParser().parseFromString(await response.text(), "text/html");
       const receipt = html.querySelector("[data-source-test-response]");
       if (!receipt) throw new Error("Unexpected diagnostic response");
-      snapshots.set(selected, { cached: receipt.dataset.cachedToken, fresh: receipt.dataset.freshToken });
+      snapshots.set(selected, { active: receipt.dataset.activeToken, fingerprint: receipt.dataset.documentFingerprint });
       const summary = receipt.querySelector?.(".cached-test-overview");
       if (overview && summary) overview.replaceChildren(summary);
       result.replaceChildren(receipt);

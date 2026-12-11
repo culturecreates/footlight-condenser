@@ -21,19 +21,23 @@ module Statements
       new(...).call
     end
 
-    def initialize(filters:, sort:, direction:, page:, per_page:, paginate: true)
+    def initialize(filters:, sort:, direction:, page:, per_page:, paginate: true, operational_only: false)
       @filters = filters.to_h.symbolize_keys
       @sort = SORT_COLUMNS.key?(sort.to_s) ? sort.to_s : DEFAULT_SORT
       @direction = %w[asc desc].include?(direction.to_s) ? direction.to_s : DEFAULT_DIRECTION
       @page = page
       @per_page = per_page
       @paginate = paginate
+      @operational_only = operational_only
     end
 
     def call
       scope = Statement.includes(:webpage, source: [:property, :website])
       scope = filter_rdf_uri(scope)
       scope = filter_seedurl(scope)
+      if @operational_only && (filters[:seedurl] == "all" || (filters[:seedurl].blank? && filters[:rdf_uri].blank? && filters[:source].blank?))
+        scope = scope.where(webpage_id: Webpage.where(website_id: OperatorWebsiteScope.active_ids).select(:id))
+      end
       scope = scope.joins(source: :property).where(sources: { properties: { id: filters[:prop] } }) if filters[:prop].present?
       scope = scope.where(source_id: filters[:source]) if filters[:source].present?
       scope = scope.where("statements.cache LIKE ?", "%#{filters[:cache]}%") if filters[:cache].present?

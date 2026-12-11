@@ -582,20 +582,23 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
 
     patch refresh_statement_path(@statement, trace: "1")
     assert_redirected_to statement_path(@statement, trace: "1", anchor: "statement-trace")
-    assert_session_trace_present_and_structured
-    assert_equal @statement.id, session[:dsl_trace].with_indifferent_access[:statement_id]
+    assert_nil session[:dsl_trace]
+    assert_equal @statement.id, session[:statement_refresh_receipt].with_indifferent_access[:statement_id]
+    assert_match(/\A[0-9a-f]{48}\z/, session[:statement_refresh_receipt].with_indifferent_access[:token])
     assert_equal "false", cookies[:dsl_trace]
     assert_equal "hidden", cookies[:trace_visibility]
     assert_equal "1", cookies[:trace_view_mode]
     follow_redirect!
     assert_response :success
-    assert_select ".dsl-trace .trace-step", minimum: 1
+    assert_select ".cached-test-flow .cached-test-instruction", minimum: 1
+    assert_select ".cached-test-overview", text: /Refresh outcome/
     assert_select "details.statement-show-current-source:not([open])", 1
     assert_select "#statement-trace .dsl-source", 0
 
     patch refresh_statement_path(@statement)
     assert_redirected_to statement_url(@statement)
     assert_nil session[:dsl_trace]
+    assert_nil session[:statement_refresh_receipt]
   end
 
   test "explicit traced refresh keeps failures in workspace" do
@@ -605,7 +608,51 @@ class StatementsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Statement Error:/, flash[:alert])
     follow_redirect!
     assert_response :success
-    assert_select ".dsl-trace .trace-step.trace-error", minimum: 1
+    assert_select ".cached-test-overview", text: /Refresh failed/i
+    assert_select ".cached-test-flow .cached-test-instruction", minimum: 1
+    assert_includes response.body, "Refresh errors"
+  end
+
+  test "rich explicit refresh retains full executed instructions and outputs without rerunning DSL on inspection" do
+    code = "$array.map { |url| 'https://example.org/events/' + url }"
+    urls = (1..12).map { |i| "https://example.org/events/#{i}-#{'a' * 40}" }
+    result = { data: urls, saved: false, errors: [], trace: [
+      { step: 1, type: "ruby", code: code, input_full: ["input"], output_full: urls,
+        library: [{ name: "VENUE", revision: 2 }], probe: { skipped: true } }
+    ] }
+    proxy = mock("refresh once")
+    proxy.expects(:refresh_statement_helper).with(@statement).once.returns(result)
+    StatementsController.any_instance.stubs(:statement_refresh_helper_proxy).returns(proxy)
+    patch refresh_statement_path(@statement, trace: "1")
+    assert_redirected_to statement_path(@statement, trace: "1", anchor: "statement-trace")
+    handle = session[:statement_refresh_receipt].with_indifferent_access
+    assert_equal ["statement_id", "token"], handle.keys.sort
+    assert_nil session[:dsl_trace]
+    get statement_path(statements(:two), trace: "1")
+    assert_select ".cached-test-overview", count: 0
+    get statement_path(@statement, trace: "1")
+    assert_response :success
+    assert_select ".cached-test-overview", text: /Not saved/i
+    assert_includes response.body, urls.last
+    assert_includes response.body, "Library: VENUE r2"
+    assert_includes Nokogiri::HTML(response.body).text, code
+    refute_includes response.body, "Probe skipped"
+
+    Dsl::Tracing::RefreshReceiptStore.stubs(:load).raises(Dsl::Tracing::RefreshReceiptStore::Unavailable)
+    get statement_path(@statement, trace: "1")
+    assert_response :success
+    assert_includes response.body, "receipt is unavailable or expired"
+  end
+
+  test "receipt storage failure does not change the refresh result" do
+    @statement.source.update!(algorithm_value: "manual=Traceable value")
+    Dsl::Tracing::RefreshReceiptStore.stubs(:store).raises(Dsl::Tracing::RefreshReceiptStore::Unavailable)
+    patch refresh_statement_path(@statement, trace: "1")
+    assert_redirected_to statement_path(@statement, trace: "1", anchor: "statement-trace")
+    assert_equal "Statement was successfully refreshed.", flash[:notice]
+    assert session[:statement_refresh_receipt].with_indifferent_access[:unavailable]
+    follow_redirect!
+    assert_includes response.body, "receipt is unavailable or expired"
   end
 
   test "explicit trace workspace displays all retained steps regardless of ordinary mode" do

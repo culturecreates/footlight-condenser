@@ -24,6 +24,61 @@ module SourcesHelper
     source_needs_test
   ].freeze
 
+  # Source filter shortcuts, independent of the broader Source editor's common list.
+  EVENT_FILTER_PRIMARY_PROPERTY_IDS = [1, 3, 4, 5, 12, 13, 14, 75, 77, 130].freeze
+
+  # These labels are presentation only; use the owning RDF class, never
+  # expected_class or a prefix embedded in Property.label.
+  def source_class_filter_options(selected)
+    names = RdfsClass.pluck(:name).compact.uniq.sort_by { |name| [name.downcase, name] }
+    primary = [["Any", ""]]
+    primary << ["Event", "Event"] if names.delete("Event")
+    options = options_for_select(primary, selected)
+    if names.any?
+      options += content_tag(:optgroup, options_for_select(names, selected), label: "Other classes")
+    end
+    options
+  end
+
+  def source_property_filter_options(selected_class: nil, selected_property: nil)
+    groups = source_filter_property_groups
+    groups = groups.select { |name, _| name == selected_class } if selected_class.present?
+    safe_join(groups.map do |name, properties|
+      counts = properties.group_by { |property| property.label.to_s.downcase }.transform_values(&:size)
+      sections = if name == "Event"
+        primary, other = properties.sort_by(&:id).partition { |property| EVENT_FILTER_PRIMARY_PROPERTY_IDS.include?(property.id) }
+        [["Event — common", primary], ["Event — other", other]]
+      else
+        [[name.presence || "Unclassified", properties]]
+      end
+      safe_join(sections.filter_map do |heading, entries|
+        next if entries.empty?
+
+        choices = entries.map do |property|
+          label = property.label.presence || "Unnamed property"
+          label = "#{label} (##{property.id})" if counts.fetch(property.label.to_s.downcase) > 1
+          [label, property.id.to_s]
+        end
+        content_tag(:optgroup, options_for_select(choices, selected_property.to_s),
+          label: heading, data: { rdfs_class: name })
+      end)
+    end)
+  end
+
+  def source_filter_property_conflict?(selected_class, selected_property)
+    return false if selected_class.blank? || selected_property.blank?
+
+    group = source_filter_property_groups.find { |name, _| name == selected_class }
+    !group || group.last.none? { |property| property.id.to_s == selected_property.to_s }
+  end
+
+  def source_filter_property_groups
+    @source_filter_property_groups ||= Property.includes(:rdfs_class).to_a
+      .group_by { |property| property.rdfs_class&.name.to_s }
+      .sort_by { |name, _| [name == "Event" ? 0 : (name.blank? ? 2 : 1), name.downcase, name] }
+      .map { |name, properties| [name, properties.sort_by { |property| [property.label.to_s.downcase, property.label.to_s, property.id] }] }
+  end
+
   def sources_for_display(sources, filter_params: params)
     filtered = Array(sources)
     filter = filter_params[:quick_filter].to_s

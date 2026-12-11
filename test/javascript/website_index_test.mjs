@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { configureWebsiteDetails, configureWebsitePreferences, revealWebsiteGroup, configureTransitionSelection } from "../../app/javascript/website_index.js";
+import { configureWebsiteDetails, configureWebsitePreferences, configureWebsiteFilters, revealWebsiteGroup, configureTransitionSelection } from "../../app/javascript/website_index.js";
 
 function harness() {
   const rows = new Map();
@@ -86,6 +86,18 @@ test("preferred controls submit the owning form once and initialization is idemp
   assert.equal(submitted, 1);
 });
 
+test("filter dropdowns submit only their GET form once per change and rebind safely", () => {
+  let submitted = 0;
+  const handlers = [];
+  const input = { form: { requestSubmit: () => submitted++ }, addEventListener: (name, fn) => handlers.push(fn) };
+  const root = { querySelectorAll: () => [input, { form: null }] };
+  configureWebsiteFilters(root);
+  configureWebsiteFilters(root);
+  assert.equal(handlers.length, 1);
+  handlers[0]();
+  assert.equal(submitted, 1);
+});
+
 test("master selection covers every matching event checkbox including closed categories and preserves partial selection", () => {
   const input = (mode) => ({ checked: false, dataset: { transitionMode: mode }, handlers: {}, addEventListener(name, fn) { this.handlers[name] = fn; } });
   const inputs = [input("active"), input("shadow"), input("active")];
@@ -97,14 +109,20 @@ test("master selection covers every matching event checkbox including closed cat
   const controls = { "[data-transition-master]": master, "[data-transition-selection-count]": count, "[data-transition-submit]": submit,
     "[data-transition-audit]": audit, "[data-transition-master-label]": label };
   const form = { dataset: {}, querySelector: (selector) => controls[selector] };
-  const root = { getElementById: () => form, querySelectorAll: () => inputs };
+  const panelCount = { textContent: "" };
+  const panel = { open: false, querySelector: () => panelCount };
+  const root = { getElementById: (id) => id === "website-transition-panel" ? panel : form, querySelectorAll: () => inputs };
   configureTransitionSelection(root);
   assert.equal(label.hidden, false);
+  assert.equal(panel.open, false);
+  assert.equal(panelCount.textContent, "· 3 eligible sites");
   assert.equal(submit.disabled, true);
   assert.equal(audit.disabled, true);
   master.checked = true;
   master.handlers.change();
   assert(inputs.every((field) => field.checked));
+  assert.equal(panel.open, true);
+  assert.equal(panelCount.textContent, "· 3 of 3 selected");
   assert.equal(audit.disabled, true);
   assert.equal(count.textContent, "3 of 3 matching event sites selected");
   inputs[1].checked = false;
