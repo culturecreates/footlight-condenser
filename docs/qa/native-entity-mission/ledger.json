@@ -15,14 +15,15 @@
         }
       ],
       "database_rdf_evidence": [
-        "g1-migration.json"
+        "g1-migration.json",
+        "g1-rdf-baseline.json"
       ],
       "browser_observations": [],
       "limitations": [
-        "RDF baseline comparison pending; not a G1 PASS yet",
-        "RAM-only database copy must be reconstructed after environment loss"
+        "Baseline established: PdA202 selected,198 generated versus218 frozen; four existing export failures; Cogeco97 versus98. These are pre-feature discrepancies, not accepted parity.",
+        "Per-identity discrepancy explanation and repeatable automated setup still pending."
       ],
-      "recovery_next": "Recover runtime clone if needed; compare generated RDF with frozen inputs before features."
+      "recovery_next": "Account for baseline discrepancies and finalize reproducible setup; do not regenerate frozen expectations."
     },
     "G2": {
       "name": "Native entity reconciliation",
@@ -31,19 +32,28 @@
       "implementation_commits": [],
       "tests": [],
       "database_rdf_evidence": [],
-      "browser_observations": [],
-      "limitations": [],
-      "recovery_next": "Run existing search/backlog regression and actual Puma/CDP interaction; preserve automatic reconciliation policy."
+      "browser_observations": [
+        "g2-browser.json"
+      ],
+      "limitations": [
+        "Read-only search browser boundaries verified against real migrated PdA; live Artsdata/Wikidata not accepted.",
+        "Candidate selection/linking controls remain G5 work."
+      ],
+      "recovery_next": "Run focused current-source tests; expand browser fixtures for homonyms/provider failures before full G2 acceptance."
     },
     "G3": {
       "name": "Google Places integration",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "criteria": "brief.md#G3",
       "implementation_commits": [],
       "tests": [],
       "database_rdf_evidence": [],
       "browser_observations": [],
-      "limitations": [],
+      "limitations": [
+        "Reviewed Console issue61 and merge25c1a03e helper/controller/tests.",
+        "Official Google policies restrict storage/redistribution; custom agreement question pending. Use transient Google data and independently sourced metadata meanwhile.",
+        "No live paid API calls authorized."
+      ],
       "recovery_next": "Establish baseline before implementation"
     },
     "G4": {
