@@ -1,0 +1,926 @@
+{
+  "source_sha": "30acf2c11297627c10f16130e040f83d3f1743eb",
+  "parent_pr67": "c868864d8a433c5f3b8c85d11adb450f3cee2090",
+  "databases": [
+    {
+      "datname": "footlight_condenser_acceptance_pr31_original",
+      "bytes": "279986703",
+      "read_only": "on",
+      "schema_version": "20261125000300",
+      "populations": {
+        "websites": 70,
+        "webpages": 8536,
+        "sources": 4007,
+        "statements": 208931,
+        "distillator_fetch_caches": 2744
+      },
+      "sites": [
+        {
+          "id": 114,
+          "pages": 1056,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "1056"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "2"
+            },
+            {
+              "name": "Organization",
+              "count": "30"
+            },
+            {
+              "name": "EventType",
+              "count": "12"
+            },
+            {
+              "name": "Event",
+              "count": "975"
+            },
+            {
+              "name": "Place",
+              "count": "21"
+            },
+            {
+              "name": "Person",
+              "count": "16"
+            }
+          ],
+          "sources": 82,
+          "statements": {
+            "count": "37740",
+            "reviewed_selected": "3597"
+          }
+        },
+        {
+          "id": 140,
+          "pages": 119,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "119"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "3"
+            },
+            {
+              "name": "Organization",
+              "count": "6"
+            },
+            {
+              "name": "EventType",
+              "count": "1"
+            },
+            {
+              "name": "Event",
+              "count": "97"
+            },
+            {
+              "name": "Place",
+              "count": "2"
+            },
+            {
+              "name": "Person",
+              "count": "10"
+            }
+          ],
+          "sources": 87,
+          "statements": {
+            "count": "3760",
+            "reviewed_selected": "1774"
+          }
+        }
+      ]
+    },
+    {
+      "datname": "footlight_condenser_acceptance_pr31_work",
+      "bytes": "281141775",
+      "read_only": "on",
+      "schema_version": "20261130100000",
+      "populations": {
+        "websites": 70,
+        "webpages": 8536,
+        "sources": 4007,
+        "statements": 208931,
+        "distillator_fetch_caches": 2744,
+        "resource_list_exclusions": 0
+      },
+      "sites": [
+        {
+          "id": 114,
+          "pages": 1056,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "1056"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "2"
+            },
+            {
+              "name": "Organization",
+              "count": "30"
+            },
+            {
+              "name": "EventType",
+              "count": "12"
+            },
+            {
+              "name": "Event",
+              "count": "975"
+            },
+            {
+              "name": "Place",
+              "count": "21"
+            },
+            {
+              "name": "Person",
+              "count": "16"
+            }
+          ],
+          "sources": 82,
+          "statements": {
+            "count": "37740",
+            "reviewed_selected": "3597"
+          }
+        },
+        {
+          "id": 140,
+          "pages": 119,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "119"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "3"
+            },
+            {
+              "name": "Organization",
+              "count": "6"
+            },
+            {
+              "name": "EventType",
+              "count": "1"
+            },
+            {
+              "name": "Event",
+              "count": "97"
+            },
+            {
+              "name": "Place",
+              "count": "2"
+            },
+            {
+              "name": "Person",
+              "count": "10"
+            }
+          ],
+          "sources": 87,
+          "statements": {
+            "count": "3760",
+            "reviewed_selected": "1774"
+          }
+        }
+      ]
+    },
+    {
+      "datname": "footlight_condenser_acceptance_proof1_original",
+      "bytes": "279986703",
+      "read_only": "on",
+      "schema_version": "20261125000300",
+      "populations": {
+        "websites": 70,
+        "webpages": 8536,
+        "sources": 4007,
+        "statements": 208931,
+        "distillator_fetch_caches": 2744
+      },
+      "sites": [
+        {
+          "id": 114,
+          "pages": 1056,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "1056"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "2"
+            },
+            {
+              "name": "Organization",
+              "count": "30"
+            },
+            {
+              "name": "EventType",
+              "count": "12"
+            },
+            {
+              "name": "Event",
+              "count": "975"
+            },
+            {
+              "name": "Place",
+              "count": "21"
+            },
+            {
+              "name": "Person",
+              "count": "16"
+            }
+          ],
+          "sources": 82,
+          "statements": {
+            "count": "37740",
+            "reviewed_selected": "3597"
+          }
+        },
+        {
+          "id": 140,
+          "pages": 119,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "119"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "3"
+            },
+            {
+              "name": "Organization",
+              "count": "6"
+            },
+            {
+              "name": "EventType",
+              "count": "1"
+            },
+            {
+              "name": "Event",
+              "count": "97"
+            },
+            {
+              "name": "Place",
+              "count": "2"
+            },
+            {
+              "name": "Person",
+              "count": "10"
+            }
+          ],
+          "sources": 87,
+          "statements": {
+            "count": "3760",
+            "reviewed_selected": "1774"
+          }
+        }
+      ]
+    },
+    {
+      "datname": "footlight_condenser_acceptance_proof1_work",
+      "bytes": "280732175",
+      "read_only": "on",
+      "schema_version": "20261125000300",
+      "populations": {
+        "websites": 70,
+        "webpages": 8536,
+        "sources": 4007,
+        "statements": 208931,
+        "distillator_fetch_caches": 2744
+      },
+      "sites": [
+        {
+          "id": 114,
+          "pages": 1056,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "1056"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "2"
+            },
+            {
+              "name": "Organization",
+              "count": "30"
+            },
+            {
+              "name": "EventType",
+              "count": "12"
+            },
+            {
+              "name": "Event",
+              "count": "975"
+            },
+            {
+              "name": "Place",
+              "count": "21"
+            },
+            {
+              "name": "Person",
+              "count": "16"
+            }
+          ],
+          "sources": 82,
+          "statements": {
+            "count": "37740",
+            "reviewed_selected": "3597"
+          }
+        },
+        {
+          "id": 140,
+          "pages": 119,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "119"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "3"
+            },
+            {
+              "name": "Organization",
+              "count": "6"
+            },
+            {
+              "name": "EventType",
+              "count": "1"
+            },
+            {
+              "name": "Event",
+              "count": "97"
+            },
+            {
+              "name": "Place",
+              "count": "2"
+            },
+            {
+              "name": "Person",
+              "count": "10"
+            }
+          ],
+          "sources": 87,
+          "statements": {
+            "count": "3760",
+            "reviewed_selected": "1774"
+          }
+        }
+      ]
+    },
+    {
+      "datname": "footlight_condenser_acceptance_proof2_original",
+      "bytes": "279986703",
+      "read_only": "on",
+      "schema_version": "20261125000300",
+      "populations": {
+        "websites": 70,
+        "webpages": 8536,
+        "sources": 4007,
+        "statements": 208931,
+        "distillator_fetch_caches": 2744
+      },
+      "sites": [
+        {
+          "id": 114,
+          "pages": 1056,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "1056"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "2"
+            },
+            {
+              "name": "Organization",
+              "count": "30"
+            },
+            {
+              "name": "EventType",
+              "count": "12"
+            },
+            {
+              "name": "Event",
+              "count": "975"
+            },
+            {
+              "name": "Place",
+              "count": "21"
+            },
+            {
+              "name": "Person",
+              "count": "16"
+            }
+          ],
+          "sources": 82,
+          "statements": {
+            "count": "37740",
+            "reviewed_selected": "3597"
+          }
+        },
+        {
+          "id": 140,
+          "pages": 119,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "119"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "3"
+            },
+            {
+              "name": "Organization",
+              "count": "6"
+            },
+            {
+              "name": "EventType",
+              "count": "1"
+            },
+            {
+              "name": "Event",
+              "count": "97"
+            },
+            {
+              "name": "Place",
+              "count": "2"
+            },
+            {
+              "name": "Person",
+              "count": "10"
+            }
+          ],
+          "sources": 87,
+          "statements": {
+            "count": "3760",
+            "reviewed_selected": "1774"
+          }
+        }
+      ]
+    },
+    {
+      "datname": "footlight_condenser_acceptance_proof2_work",
+      "bytes": "280732175",
+      "read_only": "on",
+      "schema_version": "20261125000300",
+      "populations": {
+        "websites": 70,
+        "webpages": 8536,
+        "sources": 4007,
+        "statements": 208931,
+        "distillator_fetch_caches": 2744
+      },
+      "sites": [
+        {
+          "id": 114,
+          "pages": 1056,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "1056"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "2"
+            },
+            {
+              "name": "Organization",
+              "count": "30"
+            },
+            {
+              "name": "EventType",
+              "count": "12"
+            },
+            {
+              "name": "Event",
+              "count": "975"
+            },
+            {
+              "name": "Place",
+              "count": "21"
+            },
+            {
+              "name": "Person",
+              "count": "16"
+            }
+          ],
+          "sources": 82,
+          "statements": {
+            "count": "37740",
+            "reviewed_selected": "3597"
+          }
+        },
+        {
+          "id": 140,
+          "pages": 119,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "119"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "3"
+            },
+            {
+              "name": "Organization",
+              "count": "6"
+            },
+            {
+              "name": "EventType",
+              "count": "1"
+            },
+            {
+              "name": "Event",
+              "count": "97"
+            },
+            {
+              "name": "Place",
+              "count": "2"
+            },
+            {
+              "name": "Person",
+              "count": "10"
+            }
+          ],
+          "sources": 87,
+          "statements": {
+            "count": "3760",
+            "reviewed_selected": "1774"
+          }
+        }
+      ]
+    },
+    {
+      "datname": "footlight_condenser_acceptance_proof3_original",
+      "bytes": "279986703",
+      "read_only": "on",
+      "schema_version": "20261125000300",
+      "populations": {
+        "websites": 70,
+        "webpages": 8536,
+        "sources": 4007,
+        "statements": 208931,
+        "distillator_fetch_caches": 2744
+      },
+      "sites": [
+        {
+          "id": 114,
+          "pages": 1056,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "1056"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "2"
+            },
+            {
+              "name": "Organization",
+              "count": "30"
+            },
+            {
+              "name": "EventType",
+              "count": "12"
+            },
+            {
+              "name": "Event",
+              "count": "975"
+            },
+            {
+              "name": "Place",
+              "count": "21"
+            },
+            {
+              "name": "Person",
+              "count": "16"
+            }
+          ],
+          "sources": 82,
+          "statements": {
+            "count": "37740",
+            "reviewed_selected": "3597"
+          }
+        },
+        {
+          "id": 140,
+          "pages": 119,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "119"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "3"
+            },
+            {
+              "name": "Organization",
+              "count": "6"
+            },
+            {
+              "name": "EventType",
+              "count": "1"
+            },
+            {
+              "name": "Event",
+              "count": "97"
+            },
+            {
+              "name": "Place",
+              "count": "2"
+            },
+            {
+              "name": "Person",
+              "count": "10"
+            }
+          ],
+          "sources": 87,
+          "statements": {
+            "count": "3760",
+            "reviewed_selected": "1774"
+          }
+        }
+      ]
+    },
+    {
+      "datname": "footlight_condenser_acceptance_proof3_work",
+      "bytes": "284303887",
+      "read_only": "on",
+      "schema_version": "20261130100000",
+      "populations": {
+        "websites": 70,
+        "webpages": 8536,
+        "sources": 4007,
+        "statements": 208931,
+        "distillator_fetch_caches": 2744,
+        "resource_list_exclusions": 0
+      },
+      "sites": [
+        {
+          "id": 114,
+          "pages": 1056,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "1056"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "2"
+            },
+            {
+              "name": "Organization",
+              "count": "30"
+            },
+            {
+              "name": "EventType",
+              "count": "12"
+            },
+            {
+              "name": "Event",
+              "count": "975"
+            },
+            {
+              "name": "Place",
+              "count": "21"
+            },
+            {
+              "name": "Person",
+              "count": "16"
+            }
+          ],
+          "sources": 82,
+          "statements": {
+            "count": "37740",
+            "reviewed_selected": "3597"
+          }
+        },
+        {
+          "id": 140,
+          "pages": 119,
+          "languages": [
+            {
+              "language": "fr",
+              "count": "119"
+            }
+          ],
+          "classes": [
+            {
+              "name": "ResourceList",
+              "count": "3"
+            },
+            {
+              "name": "Organization",
+              "count": "6"
+            },
+            {
+              "name": "EventType",
+              "count": "1"
+            },
+            {
+              "name": "Event",
+              "count": "97"
+            },
+            {
+              "name": "Place",
+              "count": "2"
+            },
+            {
+              "name": "Person",
+              "count": "10"
+            }
+          ],
+          "sources": 87,
+          "statements": {
+            "count": "3760",
+            "reviewed_selected": "1774"
+          }
+        }
+      ]
+    },
+    {
+      "datname": "footlight_condenser_pacing_test",
+      "bytes": "17236495",
+      "read_only": "on",
+      "schema_version": "20261201010000",
+      "populations": {
+        "websites": 7,
+        "webpages": 28,
+        "sources": 36,
+        "statements": 38,
+        "distillator_fetch_caches": 0
+      },
+      "sites": [
+        {
+          "id": 114,
+          "pages": 0,
+          "languages": [],
+          "classes": [],
+          "sources": 0,
+          "statements": {
+            "count": "0",
+            "reviewed_selected": "0"
+          }
+        },
+        {
+          "id": 140,
+          "pages": 0,
+          "languages": [],
+          "classes": [],
+          "sources": 0,
+          "statements": {
+            "count": "0",
+            "reviewed_selected": "0"
+          }
+        }
+      ]
+    },
+    {
+      "datname": "footlight_condenser_pr31_test",
+      "bytes": "14270991",
+      "read_only": "on",
+      "schema_version": "20261130100000",
+      "populations": {
+        "websites": 7,
+        "webpages": 28,
+        "sources": 36,
+        "statements": 38,
+        "distillator_fetch_caches": 0,
+        "resource_list_exclusions": 0
+      },
+      "sites": [
+        {
+          "id": 114,
+          "pages": 0,
+          "languages": [],
+          "classes": [],
+          "sources": 0,
+          "statements": {
+            "count": "0",
+            "reviewed_selected": "0"
+          }
+        },
+        {
+          "id": 140,
+          "pages": 0,
+          "languages": [],
+          "classes": [],
+          "sources": 0,
+          "statements": {
+            "count": "0",
+            "reviewed_selected": "0"
+          }
+        }
+      ]
+    },
+    {
+      "datname": "footlight_wringer_acceptance_proof1",
+      "bytes": "61800975",
+      "read_only": "on",
+      "populations": {
+        "acceptance_cache": 1457
+      }
+    },
+    {
+      "datname": "footlight_wringer_acceptance_proof2",
+      "bytes": "61800975",
+      "read_only": "on",
+      "populations": {
+        "acceptance_cache": 1457
+      }
+    },
+    {
+      "datname": "footlight_wringer_acceptance_proof3",
+      "bytes": "61800975",
+      "read_only": "on",
+      "populations": {
+        "acceptance_cache": 1457
+      }
+    },
+    {
+      "datname": "postgres",
+      "bytes": "7837363",
+      "read_only": "on",
+      "populations": {}
+    }
+  ],
+  "tests": {
+    "representative": {
+      "tests": 243,
+      "assertions": 1399,
+      "failures": 0,
+      "errors": 0,
+      "skips": 1,
+      "seconds": 23.72077
+    },
+    "fixture_services": {
+      "tests": 5,
+      "assertions": 24,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "seconds": 1.434504
+    },
+    "javascript": {
+      "tests": 63,
+      "passed": 63,
+      "seconds": 0.284846777
+    }
+  },
+  "log_sha256": {
+    "assessment-pr70-tests-fixed-assets.log": "d71e389fa62a61b7a4d2a1891033e41ba0505d54bdbdc1fff5f2a0fe267a7e4d",
+    "assessment-fixture-services.log": "4241b5716fe0ffb5ebd98a9f3d4c4ef84880723ea42680b230f40806fca8ea89",
+    "assessment-pr70-js.log": "dfed7a2721bfd911f5eab4573453c5cf686e24b0a869753ba85fe95da073a781",
+    "assessment-browser-cdp.log": "20adb185ff0a29c6e4987ec77ab4334057b940332f1fb35191cd7c8802b2b8c0",
+    "assessment-puma.log": "bb4d4c55c1743f3f93a0892185026ae33cb73ca250eb24304e75add23eeff2e7",
+    "assessment-mail.log": "cb6a86148ab9934b479387c672379a21fe555259f96440da5ef38894129a19d0"
+  },
+  "safety": {
+    "features_changed": false,
+    "baseline_modified": false,
+    "remote_data_mutated": false,
+    "live_email_sent": false
+  }
+}
