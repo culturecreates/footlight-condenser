@@ -65,6 +65,12 @@ class EntityLinkingController < ApplicationController
     return head :bad_request unless @classes.include?(@entity_class) && EntityLinking::Search::PROVIDERS.include?(@provider) &&
       @query.length <= 200 && @city.length <= 100 && @province.length <= 100
 
+    if params[:statement_id].present?
+      @statement = Statement.includes(:webpage, source: :property).find(params[:statement_id])
+      EntityLinking::LinkEdit.eligible!(@statement, @website)
+      return head :bad_request unless @statement.source.property.label == @property
+      @statement_version = EntityLinking::LinkEdit.version(@statement)
+    end
     if params[:search] == "1"
       if @query.length < 2
         @error = "Enter at least two characters."
@@ -73,6 +79,8 @@ class EntityLinkingController < ApplicationController
           city: @city, province: @province, artsdata_url: helpers.artsdata_recon_url)
       end
     end
+  rescue EntityLinking::LinkEdit::Conflict
+    render plain: 'Target Statement ownership requires review before linking.', status: :conflict
   end
 
   private

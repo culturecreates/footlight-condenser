@@ -44,7 +44,7 @@ module Health
         findings << 'conflicting_metadata' if (ADDRESS + %w[Latitude Longitude]).any? { |field| by_field.fetch(field, []).many? }
         { identity: uri, names: names, alternate_names: by_field.fetch('alternateName', []), address: address,
           coordinates_complete: coordinates, findings: findings, current_events: references.fetch(uri, []).uniq.size,
-          webpage_ids: members.map(&:id).sort, website_ids: members.map(&:website_id).uniq.sort,
+          webpage_ids: members.map(&:id).sort, representative_website_id: members.min_by(&:id).website_id, website_ids: members.map(&:website_id).uniq.sort,
           protected_statements: statements.select(&:manual?).map(&:id).uniq.size,
           unknown_statements: statements.count { |row| !row.status.in?(%w[ok updated missing]) },
           potential_duplicates: [] }

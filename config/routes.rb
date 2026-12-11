@@ -15,6 +15,10 @@ Rails.application.routes.draw do
     get "items/:item_id/evidence", action: :evidence, on: :member, as: :evidence
   end
 
+  match "websites/:website_id/entity_linking/statements/:statement_id", to: "entity_linking/decisions#show", via: :get, as: :website_entity_decision
+  post "websites/:website_id/entity_linking/statements/:statement_id", to: "entity_linking/decisions#create"
+  get "websites/:website_id/entity_linking/places/:id/edit", to: "entity_linking/places#edit", as: :edit_website_linked_place
+  patch "websites/:website_id/entity_linking/places/:id", to: "entity_linking/places#update", as: :website_linked_place
   get "websites/:website_id/entity_linking/places/new", to: "entity_linking/places#new", as: :new_website_linked_place
   post "websites/:website_id/entity_linking/places", to: "entity_linking/places#create", as: :website_linked_places
   match "websites/:website_id/entity_linking/google", to: "entity_linking#google", via: [:get, :post], as: :google_website_entity_linking

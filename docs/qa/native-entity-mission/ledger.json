@@ -118,14 +118,30 @@
     },
     "G5": {
       "name": "Individual entity linking",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "criteria": "brief.md#G5",
       "implementation_commits": [],
-      "tests": [],
-      "database_rdf_evidence": [],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_controller_test.rb test/controllers/entity_linking_decisions_controller_test.rb test/controllers/entity_linking_places_controller_test.rb test/controllers/entity_linking_enrichment_controller_test.rb test/controllers/entity_linking_google_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
+          "tests": 38,
+          "assertions": 252,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 5.615751
+        }
+      ],
+      "database_rdf_evidence": [
+        "g5-g8-reviewed-workflows.json"
+      ],
       "browser_observations": [],
-      "limitations": [],
-      "recovery_next": "Establish baseline before implementation"
+      "limitations": [
+        "Actual browser link/undo/enrichment acceptance pending",
+        "Final full-suite regression pending on this source",
+        "Live providers, Redis workers and unavailable QA588/569 remain unqualified"
+      ],
+      "recovery_next": "Exercise actual browser edits on the isolated operations clone, then final integrated regression and RDF/Statement preservation checks."
     },
     "G6": {
       "name": "Bulk Location resolution",
@@ -180,14 +196,30 @@
     },
     "G8": {
       "name": "Enrich existing Places",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "criteria": "brief.md#G8",
       "implementation_commits": [],
-      "tests": [],
-      "database_rdf_evidence": [],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking test/controllers/entity_linking_controller_test.rb test/controllers/entity_linking_decisions_controller_test.rb test/controllers/entity_linking_places_controller_test.rb test/controllers/entity_linking_enrichment_controller_test.rb test/controllers/entity_linking_google_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
+          "tests": 38,
+          "assertions": 252,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 5.615751
+        }
+      ],
+      "database_rdf_evidence": [
+        "g5-g8-reviewed-workflows.json"
+      ],
       "browser_observations": [],
-      "limitations": [],
-      "recovery_next": "Establish baseline before implementation"
+      "limitations": [
+        "Actual browser link/undo/enrichment acceptance pending",
+        "Final full-suite regression pending on this source",
+        "Live providers, Redis workers and unavailable QA588/569 remain unqualified"
+      ],
+      "recovery_next": "Exercise actual browser edits on the isolated operations clone, then final integrated regression and RDF/Statement preservation checks."
     },
     "G9": {
       "name": "Persistent weekly monitoring reports",

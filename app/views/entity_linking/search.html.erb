@@ -4,6 +4,7 @@
 <%= form_with url: search_website_entity_linking_path(@website), method: :get, local: true do %>
   <%= hidden_field_tag :property, @property %>
   <%= hidden_field_tag :search, "1" %>
+  <%= hidden_field_tag :statement_id, @statement.id if @statement %>
   <p><%= label_tag :query, "Search name" %> <%= text_field_tag :query, @query, maxlength: 200, required: true %>
     <%= label_tag :entity_class, "Class" %> <%= select_tag :entity_class, options_for_select(@classes, @entity_class) %>
     <%= label_tag :provider, "Provider" %> <%= select_tag :provider, options_for_select(EntityLinking::Search::PROVIDERS, @provider) %></p>
@@ -31,7 +32,15 @@
           <% @result[:candidates].each do |candidate| %>
             <tr><td><%= candidate[:name] %><% if candidate[:matched_names].present? && candidate[:matched_names] != [candidate[:name]] %><br>Matched: <%= candidate[:matched_names].join(", ") %><% end %></td>
               <td><%= candidate[:description] %></td><td><%= candidate[:uri] %></td>
-              <td><%= candidate[:match].nil? ? "—" : candidate[:match] ? "Yes" : "No" %></td><td><%= candidate[:score] || "—" %></td></tr>
+              <td><%= candidate[:match].nil? ? "—" : candidate[:match] ? "Yes" : "No" %></td><td><%= candidate[:score] || "—" %>
+                <% if @statement %><%= form_with url: website_entity_decision_path(@website, @statement), method: :post, local: true do %>
+                  <%= hidden_field_tag :expected_version, @statement_version %><%= hidden_field_tag :request_key, SecureRandom.uuid %>
+                  <%= hidden_field_tag :decision, 'add_link' %><%= hidden_field_tag :uri, candidate[:uri] %>
+                  <%= hidden_field_tag :label, candidate[:name] %><%= hidden_field_tag :entity_class, @entity_class %>
+                  <% if @statement.manual? %><%= check_box_tag :edit_reviewed, '1', false, required: true %> Explicitly change this reviewed Statement<% end %>
+                  <%= submit_tag 'Link reviewed candidate', name: nil %>
+                <% end %><% end %>
+              </td></tr>
           <% end %>
         </tbody>
       </table>

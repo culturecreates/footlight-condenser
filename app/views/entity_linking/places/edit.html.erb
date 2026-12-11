@@ -1,0 +1,14 @@
+<h1>Enrich an existing Place</h1>
+<p><%= @page.rdf_uri %> · <%= link_to 'Portfolio Place quality', places_website_entity_linking_path(@website) %></p>
+<p>The existing URI and Event references remain unchanged. Reviewed or conflicting values are protected. Only missing metadata can be added here; no Event refresh or publication is performed.</p>
+<details><summary>Existing selected metadata</summary>
+  <% @existing.each do |row| %><p><%= row.source.property.label %> · <%= row.source.language %> · <%= row.cache %><%= ' · Manual' if row.manual? %></p><% end %>
+</details>
+<%= form_with url: website_linked_place_path(@website, @page), method: :patch, local: true do %>
+  <%= hidden_field_tag :metadata_version, @metadata_version %><%= hidden_field_tag :request_key, SecureRandom.uuid %>
+  <p>Leave fields blank to preserve them. Independently verify proposed values; do not copy Google names, addresses or coordinates.</p>
+  <% EntityLinking::PlaceWriter::FIELDS.each_key do |label| %><p><%= label_tag "fields_#{label.parameterize}", label %> <%= text_field_tag "fields[#{label}]", nil, id: "fields_#{label.parameterize}", maxlength: 2000 %></p><% end %>
+  <p><%= label_tag :metadata_source, 'Independent metadata source URL' %> <%= url_field_tag :metadata_source, nil, required: true %></p>
+  <p><%= check_box_tag :independent_verified, '1', false, required: true %><%= label_tag :independent_verified, 'I independently verified these values and their permitted source.' %></p>
+  <%= submit_tag 'Save missing metadata', name: nil %>
+<% end %>

@@ -18,7 +18,7 @@ class EntityLinking::PlaceWriterConcurrencyTest < ActiveSupport::TestCase
 
   teardown do
     # Delete only this nontransactional test's own disposable fixture records.
-    EntityReviewOperation.where(request_key: @keys).delete_all
+    EntityReviewOperation.where(website_id: @sites.map(&:id)).delete_all
     EntityExternalIdentifier.where(provider: 'google_places', value: @identifier).delete_all
     @sites.each(&:destroy!)
     Property.where(id: @created_properties).delete_all
@@ -48,6 +48,39 @@ class EntityLinking::PlaceWriterConcurrencyTest < ActiveSupport::TestCase
     assert_equal 1, Webpage.where(website_id: @sites.map(&:id)).count
     assert_equal 1, EntityExternalIdentifier.where(value: @identifier).count
     assert_equal 2, EntityReviewOperation.where(request_key: @keys).count
+  end
+
+
+  test 'concurrent stale link decisions cannot overwrite the winner' do
+    venue = EntityLinking::PlaceWriter.create(website: @sites.first, request_key: SecureRandom.uuid, fields: { 'Name' => 'Concurrent venue' },
+      metadata_source: 'https://publisher.example/venue', independent_verified: true, allow_incomplete: true)
+    event_class = RdfsClass.find_or_create_by!(name: 'Event')
+    property = Property.create!(rdfs_class: event_class, label: 'Location', uri: 'http://schema.org/location', value_datatype: 'xsd:anyURI')
+    @created_properties << property.id
+    source = @sites.first.sources.create!(property: property, language: '', selected: true, algorithm_value: 'manual=Venue')
+    page = @sites.first.webpages.create!(url: 'https://publisher.example/event', rdf_uri: "footlight:#{SecureRandom.uuid}", language: 'fr', rdfs_class: event_class)
+    row = page.statements.create!(source: source, cache: ['Venue', 'Place'].to_json, status: 'missing', selected_individual: true)
+    version = EntityLinking::LinkEdit.version(row)
+    ready, start = Queue.new, Queue.new
+    threads = @keys.map do |key|
+      Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do
+          ready << true; start.pop
+          begin
+            operation = EntityLinking::LinkEdit.call(website: Website.find(@sites.first.id), statement_id: row.id, request_key: key,
+              expected_version: version, action: 'add_link', entity_class: 'Place', uri: venue.resource_uri, label: 'Venue')
+            [:saved, operation.id]
+          rescue EntityLinking::LinkEdit::Conflict
+            [:conflict]
+          end
+        end
+      end
+    end
+    2.times { ready.pop }; 2.times { start << true }
+    outcomes = threads.map(&:value)
+    assert_equal [:conflict, :saved], outcomes.map(&:first).sort
+    assert_equal 1, EntityReviewOperation.where(website_id: @sites.first.id, kind: 'add_link').count
+    assert_equal [Webpages::PublisherUrl.canonical_identity(venue.resource_uri)], JsonUriWrapper.extract_uris_from_cache(row.reload.cache)
   end
 
   test 'same-request concurrent retries preserve one receipt and one Place' do

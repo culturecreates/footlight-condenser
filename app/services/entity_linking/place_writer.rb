@@ -15,6 +15,65 @@ module EntityLinking
       new(website).create(request_key, fields, metadata_source, independent_verified, allow_incomplete, google_place_id)
     end
 
+    def self.metadata_pages(uri, website: nil)
+      pages = Webpage.joins(:website).where(rdf_uri: Webpages::PublisherUrl.identity_variants(uri), rdfs_class_id: RdfsClass.where(name: 'Place').select(:id))
+      website&.test_copy_of_website_id ? pages.where(website_id: website.id) : pages.where(websites: { test_copy_of_website_id: nil })
+    end
+
+    def self.metadata_version(uri, website: nil)
+      pages = metadata_pages(uri, website: website)
+      rows = Statement.where(webpage_id: pages.select(:id), selected_individual: true).order(:id)
+      Digest::SHA256.hexdigest(JSON.generate([pages.order(:id).pluck(:id, :rdf_uri, :language), rows.pluck(:id, :cache, :manual, :status, :source_id, :updated_at).as_json]))
+    end
+
+    def self.enrich(website:, resource_uri:, request_key:, expected_version:, fields:, metadata_source:, independent_verified:)
+      new(website).enrich(resource_uri, request_key, expected_version, fields, metadata_source, independent_verified)
+    end
+
+    def enrich(uri, request_key, expected_version, fields, metadata_source, independent_verified)
+      values = validate_fields(fields, metadata_source, independent_verified)
+      raise ArgumentError, 'At least one independent metadata value is required' if values.empty?
+      raise ArgumentError, 'Invalid request key' unless request_key.to_s.match?(GooglePlaces::TOKEN)
+      digest = Digest::SHA256.hexdigest(JSON.generate([uri, expected_version, values, metadata_source]))
+      attempts = 0
+      begin
+        EntityReviewOperation.transaction(requires_new: true) do
+          if (previous = EntityReviewOperation.find_by(request_key: request_key))
+            raise Conflict, 'Request key belongs to another operation' unless previous.kind == 'enrich_place' && previous.website_id == @website.id && previous.input_digest == digest
+            next previous
+          end
+          @website.lock!
+          pages = self.class.metadata_pages(uri, website: @website).order(:id).lock.to_a
+          page = pages.find { |member| member.website_id == @website.id }
+          raise Conflict, 'Place is outside this Website scope' unless page
+          raise Conflict, 'Place metadata changed; review again' unless self.class.metadata_version(uri, website: @website) == expected_version
+          rows = Statement.where(webpage_id: pages.map(&:id), selected_individual: true).includes(source: :property).order(:id).lock.to_a
+          receipt = EntityReviewOperation.create!(website: @website, request_key: request_key, kind: 'enrich_place', input_digest: digest,
+            resource_uri: page.rdf_uri, before_state: { statement_ids: rows.map(&:id) },
+            details: { metadata_source: metadata_source, provenance: 'independently_verified', fields: values.keys })
+          values.each do |label, value|
+            klass, predicate = FIELDS.fetch(label)
+            matches = rows.select { |row| row.source.property.label == label && row.source.property.rdfs_class.name == klass &&
+              row.source.property.uri == "http://schema.org/#{predicate}" && (!%w[Name alternateName].include?(label) || row.source.language.in?(['', @website.default_language])) }
+            next if matches.any? && matches.all? { |row| row.cache == value }
+            raise Conflict, "Existing #{label} needs review; no protected value was overwritten" if matches.any? { |row| row.manual? || row.cache.present? } || matches.many?
+            if matches.one?
+              matches.first.update!(cache: value, manual: true)
+              matches.first.update!(status: 'ok', status_origin: 'Native entity review')
+            else
+              write_field(page, label, value)
+            end
+          end
+          receipt.update!(after_state: { metadata_version: self.class.metadata_version(uri, website: @website) })
+          receipt
+        end
+      rescue ActiveRecord::RecordNotUnique
+        attempts += 1
+        retry if attempts < 3
+        raise Conflict, 'Concurrent enrichment requires review; retry the same request key'
+      end
+    end
+
     def initialize(website)
       @website = website
     end

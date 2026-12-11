@@ -11,7 +11,7 @@
   <thead><tr><%= health_sort_header "Place" %><%= health_sort_header "RDF identity" %><%= health_sort_header "Current Events", type: "number", descending: true, initial: true %><%= health_sort_header "Maintenance findings" %><%= health_sort_header "Potential duplicates" %></tr></thead>
   <tbody><% @quality[:places].each do |place| %><tr>
     <td><%= place[:names].presence&.join(" / ") || "Unknown name" %><br><%= place[:address].values.flatten.join(", ") %></td>
-    <td><%= place[:identity] %> · <%= link_to "Saved evidence", webpage_path(place[:webpage_ids].first) %></td>
+    <td><%= place[:identity] %> · <%= link_to "Saved evidence", webpage_path(place[:webpage_ids].first) %> · <%= link_to "Review enrichment", edit_website_linked_place_path(place[:representative_website_id], place[:webpage_ids].first) %></td>
     <td><%= place[:current_events] %></td><td><%= place[:findings].map(&:humanize).join(", ").presence || "No assessed deficiencies" %></td><td><%= place[:potential_duplicates].join(", ") %></td>
   </tr><% end %></tbody>
 </table>
