@@ -4,3 +4,10 @@ namespace :footlight do
     puts "Monitoring digest: #{Monitoring::DailyDigest.call}"
   end
 end
+
+namespace :footlight do
+  desc "Capture current saved monitoring observations without email or Redis"
+  task monitoring_report: :environment do
+    puts "Saved monitoring report ##{Monitoring::WeeklyReportCapture.call.id}"
+  end
+end

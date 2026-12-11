@@ -3,15 +3,23 @@
       <div class="cached-test-overview-line">
         <strong>Extraction result — <%= @receipt.fetch("outcome").humanize %></strong>
         <span><%= @receipt.fetch("steps").size %>/<%= @receipt.fetch("planned_steps") %> steps</span>
-        <span><%= @receipt["document_mode"] == "fresh" ? "Fresh" : "Cached" %> · <%= @receipt.fetch("document_observed_at") %></span>
-        <% if @receipt["algorithm_mode"] %><span><%= @receipt["algorithm_mode"] == "draft" ? "unsaved draft DSL" : "saved DSL" %></span><% end %>
+        <span><%= @receipt["document_mode"] == "fresh" ? "Fresh" : "Cached" %><%= " · Same document" if params[:document_mode].to_s.start_with?("repeat") %> · <%= @receipt.fetch("document_observed_at") %></span>
+        <% if @receipt["algorithm_mode"] %>
+          <span><%= if @receipt["algorithm_mode"] == "saved"
+            "saved DSL"
+          elsif @receipt["same_saved_instructions"] == true
+            "same saved instructions (formatting differs)"
+          else
+            "unsaved draft DSL"
+          end %></span>
+        <% end %>
         <details class="cached-test-evidence cached-test-evidence-inline">
           <summary title="Evidence &amp; saved Statement" aria-label="Evidence and saved Statement">ⓘ</summary>
           <div class="cached-test-evidence-body">
         <p><%= @receipt["document_mode"] == "fresh" ? "Fresh diagnostic observation" : "Cached document ##{@receipt.fetch("document_id")}" %> · <%= @receipt.fetch("document_namespace") %></p>
         <% if @receipt["source_updated_at"] %><p>Saved Source revision: <%= @receipt["source_updated_at"] %></p><% end %>
         <% if @receipt["document_final_url"].present? %><p>Final URL: <%= @receipt["document_final_url"] %></p><% end %>
-        <p>Repeat uses retained evidence, not the current operational cache (30-minute expiry).</p>
+        <p>Rerun same document uses retained evidence, not the current operational cache (30-minute expiry).</p>
         <details><summary>Input and execution fingerprints</summary>
           <pre><%= JSON.pretty_generate(@receipt.slice("document_fingerprint", "algorithm_digest", "saved_algorithm_digest", "expanded_digest")) %></pre>
         </details>

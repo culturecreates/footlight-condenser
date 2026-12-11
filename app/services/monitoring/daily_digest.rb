@@ -5,6 +5,17 @@ module Monitoring
     def self.call
       Preprocessing::Monitor.call
       Monitoring::ResourceListAudit.call
+      report = nil
+      begin
+        report = WeeklyReportCapture.call
+      rescue StandardError => error
+        Rails.logger.warn(event: "monitoring.weekly_report_capture_failed", error_class: error.class.name)
+      end
+      begin
+        PlaceMaintenance.deliver(report: report) if report
+      rescue StandardError => error
+        Rails.logger.warn(event: 'monitoring.maintenance_delivery_failed', error_class: error.class.name)
+      end
       setting = MonitoringSetting.current
       setting.with_lock do
         today = Time.current.in_time_zone(TIME_ZONE).to_date

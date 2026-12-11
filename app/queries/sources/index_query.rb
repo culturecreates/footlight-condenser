@@ -33,6 +33,7 @@ module Sources
 
     def call
       scope = Source.all
+      scope = scope.where(website_id: OperatorWebsiteScope.active_ids) if filters[:operational_only]
       scope = filter_term(scope)
       scope = filter_boolean(scope, :selected)
       scope = filter_boolean(scope, :auto_review)

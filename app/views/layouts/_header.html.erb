@@ -10,6 +10,7 @@
         <div class="condenser-header__dropdown">
           <%= header_navigation_link "Health", health_dashboard_path, section: "health_dashboard" %>
           <%= header_navigation_link "Monitoring", monitoring_path(seedurl: "all"), section: "monitoring" %>
+          <%= header_navigation_link "Reports", reports_path, section: "reports" %>
           <%= header_navigation_link "Transition report", distillator_shadow_report_path,
                 section: %w[distillator/shadow_reports distillator/transition_checks distillator/transition_batches distillator/site_transitions] %>
           <%= header_navigation_link "Cache", distillator_cache_index_path, section: "distillator/cache" %>

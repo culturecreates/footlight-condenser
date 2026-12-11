@@ -340,12 +340,39 @@
         "No completed final integrated regression or real SMTP/provider qualification."
       ],
       "recovery_next": "Resume PR71 at e26a1472a81425c332ccffb4411006583bbd015c; preserve pending report view/test patch and inspect its log. Verify actual metric rendering and stable combined-source regression."
+    },
+    "G11": {
+      "name": "Operator interface and Source debugging",
+      "status": "IN PROGRESS",
+      "criteria": "brief-revision-2.md#G11",
+      "tests": [],
+      "limitations": [
+        "No new PASS claim until pinned integrated acceptance completes."
+      ]
+    },
+    "G12": {
+      "name": "Integrated system qualification",
+      "status": "IN PROGRESS",
+      "criteria": "brief-revision-2.md#G12",
+      "tests": [],
+      "limitations": [
+        "No new PASS claim until pinned integrated acceptance completes."
+      ]
+    },
+    "G13": {
+      "name": "Recovery, evidence and release readiness",
+      "status": "IN PROGRESS",
+      "criteria": "brief-revision-2.md#G13",
+      "tests": [],
+      "limitations": [
+        "No new PASS claim until pinned integrated acceptance completes."
+      ]
     }
   },
-  "latest_native_implementation": "b39d6a691ab4d2b72fabee75c4b249477d1c4711",
-  "latest_reports_implementation": "e26a1472a81425c332ccffb4411006583bbd015c",
+  "latest_native_implementation": "bad1d6f8b342b76c3e5b799f9d991cf0b7631400",
+  "latest_reports_implementation": "843f99993bdafc07745d471f32be1dc816c91696",
   "execution_checkpoint": {
-    "status": "ENVIRONMENT_RECOVERED_REDUCED_QA_READY",
+    "status": "INTEGRATION_CANDIDATE_CREATED_NOT_QUALIFIED",
     "evidence": "reduced-dataset-results.json",
     "final_integrated_acceptance": "INCONCLUSIVE",
     "reason": "QA reduction and offline Health census verified. Prior ENOSPC broad runs remain inconclusive; final integrated regression pending.",
@@ -359,5 +386,22 @@
     "baseline_manifest_sha256": "73eead59d4dc7a01104e599d26d15b8def733ccef13be89c376c06cd4ba8112a",
     "use_for_future_preservation": true,
     "original_rdf_baseline_retained": true
+  },
+  "active_specification": "brief-revision-2.md",
+  "integration_inputs": {
+    "branch": "qa/integrated-acceptance-rev2-20261211",
+    "PR67": "c868864d8a433c5f3b8c85d11adb450f3cee2090",
+    "PR70": "30acf2c11297627c10f16130e040f83d3f1743eb",
+    "PR71": "843f99993bdafc07745d471f32be1dc816c91696",
+    "PR72": "bad1d6f8b342b76c3e5b799f9d991cf0b7631400",
+    "PR73": "af391d84c1e6ad31e46d0fd6040d3be64cce0bbc",
+    "conflicts": [
+      {
+        "file": "db/schema.rb",
+        "resolution": "Preserve union of native entity and reports tables/FKs; select latest migration version 20261211030000. No Place resolver policy or DSL execution conflicts."
+      }
+    ],
+    "shared_place_quality": "Native and reports implementation/test blobs identical; retained one copy.",
+    "full_integrated_acceptance": "IN PROGRESS"
   }
 }

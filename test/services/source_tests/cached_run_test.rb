@@ -135,6 +135,7 @@ class SourceTests::CachedRunTest < ActiveSupport::TestCase
       receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage, draft_algorithm: draft)
       assert_equal ["PRICE"], receipt.dig("result", "value")
       assert_equal "draft", receipt.fetch("algorithm_mode")
+      assert_equal false, receipt.fetch("same_saved_instructions")
       assert_equal Digest::SHA256.hexdigest(draft), receipt.fetch("algorithm_digest")
       assert_equal Digest::SHA256.hexdigest(@source.algorithm_value), receipt.fetch("saved_algorithm_digest")
       assert_equal ["Title"], SourceTests::CachedRun.call(source: @source, webpage: @webpage).dig("result", "value")
@@ -144,6 +145,40 @@ class SourceTests::CachedRunTest < ActiveSupport::TestCase
     end
     assert_equal before_source, @source.reload.attributes
     assert_equal before_statement, statements(:one).reload.attributes
+  end
+
+  test "diagnostic distinguishes instruction boundary whitespace from an actual draft change" do
+    @source.update!(algorithm_value: "xpath=//h1;\r\nruby=$array.map(&:upcase)")
+    saved = @source.algorithm_value
+    draft = "xpath=//h1\n;ruby=$array.map(&:upcase)\n"
+    receipt = SourceTests::CachedRun.call(source: @source, webpage: @webpage, draft_algorithm: draft)
+    assert_equal "draft", receipt.fetch("algorithm_mode")
+    assert_equal true, receipt.fetch("same_saved_instructions")
+    refute_equal receipt.fetch("saved_algorithm_digest"), receipt.fetch("algorithm_digest")
+    assert_equal ["TITLE"], receipt.dig("result", "value")
+    assert_equal saved, @source.reload.algorithm_value
+
+    changed = SourceTests::CachedRun.call(source: @source, webpage: @webpage, draft_algorithm: "xpath=//h1;ruby=$array.map(&:downcase)")
+    assert_equal false, changed.fetch("same_saved_instructions")
+    assert_equal ["title"], changed.dig("result", "value")
+  end
+
+  test "short source traces retain intermediate URL lists and long traces keep a bounded value budget" do
+    tracer_class = SourceTests::CachedRun::ReceiptTracer
+    urls = (1..12).map { |i| "https://example.org/events/#{i}-#{'a' * 70}" }
+    tracer = tracer_class.new(planned_steps: 2)
+    tracer.step(step: 1, type: "ruby", code: "example", input: [], output: urls)
+    assert_equal urls, tracer.events.first.dig(:output, "value")
+    assert_equal 8_000, tracer_class.step_value_limit(2)
+    assert_equal 700, tracer_class.step_value_limit(40)
+
+    large = Array.new(1_000, "https://example.org/event")
+    state = tracer_class.capture(large, limit: 700)
+    refute state["complete"]
+    assert_equal 1_000, state["collection_count"]
+    assert_operator state.fetch("preview").bytesize, :<=, 700
+    refute state.key?("value")
+    refute tracer_class.capture("x" * 2_000).key?("collection_count")
   end
 
   test "large values are explicitly incomplete and small nested results are retained" do

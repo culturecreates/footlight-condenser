@@ -1,4 +1,9 @@
 class MonitoringMailer < ApplicationMailer
+  def maintenance(mailbox, findings, date)
+    @findings, @date = findings, date
+    mail(to: mailbox, from: ENV.fetch('MONITORING_EMAIL_FROM'), subject: "[Condenser #{Rails.env}] Optional Place maintenance — #{date}")
+  end
+
   def daily(mailbox, issues, date)
     @issues = issues
     @date = date

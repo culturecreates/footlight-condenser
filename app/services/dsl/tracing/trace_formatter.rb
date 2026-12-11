@@ -30,7 +30,7 @@ module Dsl
             error_class: evt[:error_class],
             error_message: evt[:error_message],
             wringer: evt[:wringer]
-          }
+          }.tap { |event| event[:library] = evt[:library] if evt[:library].present? }
         end
       end
 

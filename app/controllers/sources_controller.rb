@@ -51,6 +51,9 @@ class SourcesController < ApplicationController
     @filters = index_params[:filters]
     query_filters = @filters.merge(website_id: @website.id) if @website.present?
     query_filters ||= @filters
+    if !request.format.json? && @website.nil? && query_filters[:website_id].blank?
+      query_filters = query_filters.merge(operational_only: true)
+    end
     @sort = index_params[:sort]
     @direction = index_params[:direction]
     @pagination = {

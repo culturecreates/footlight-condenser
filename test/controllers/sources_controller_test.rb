@@ -46,6 +46,61 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'a', text: "Reset filters"
   end
 
+  test "source filters order Event first and group properties by owning class" do
+    primary = { 1 => "Title", 3 => "Photo", 4 => "Description", 5 => "Location", 12 => "Performed by",
+      13 => "Dates", 14 => "Event type", 75 => "Event status", 77 => "Attendance mode", 130 => "Aggregate offers" }
+    primary.to_a.reverse_each do |id, label|
+      Property.create!(id: id, rdfs_class: rdfs_classes(:one), label: label, uri: "http://example.org/property/#{id}")
+    end
+    event_name = Property.create!(rdfs_class: rdfs_classes(:one), label: "Name", uri: "http://schema.org/name", value_datatype: "xsd:string")
+    place_name = properties(:two)
+    get sources_url, params: { seedurl: "all" }
+    assert_response :success
+    assert_select "#rdfs_class > option", count: 2 do |options|
+      assert_equal ["", "Event"], options.map { |option| option["value"] }
+    end
+    assert_select "#rdfs_class optgroup[label='Other classes'] option[value=Place]", count: 1
+    assert_select "#property_id > optgroup:first-of-type[label='Event — common']", count: 1
+    assert_select "#property_id optgroup[data-rdfs-class=Event]", count: 2
+    assert_select "#property_id optgroup[label='Event — common'] option" do |options|
+      assert_equal primary.keys.sort, options.map { |option| option["value"].to_i }
+    end
+    assert_select "#property_id optgroup[label='Event — other'] option" do |options|
+      assert_equal (rdfs_classes(:one).properties.ids - primary.keys).sort, options.map { |option| option["value"].to_i }
+    end
+    assert_select "#property_id optgroup[label='Event — other'] option[value=?]", event_name.id.to_s, text: "Name"
+    assert_select "#property_id optgroup[label=Place] option[value=?]", place_name.id.to_s, text: "Name"
+    assert_select "#property_id optgroup[data-rdfs-class=Event] option[value=?]", properties(:six).id.to_s, text: "Dates (##{properties(:six).id})"
+    assert_select "#property_id optgroup[label='Event — common'] option[value='13']", text: "Dates (#13)"
+  end
+
+  test "selected class restricts property options and retains a compatible filter" do
+    event_property = properties(:four)
+    get sources_url, params: { seedurl: "all", rdfs_class: "Event", property_id: event_property.id.to_s }
+    assert_response :success
+    assert_select "#rdfs_class option[value=Event][selected]", count: 1
+    assert_select "#property_id optgroup", count: 1
+    assert_select "#property_id optgroup[data-rdfs-class=Event] option[value=?][selected]", event_property.id.to_s
+    assert_select "#property_id option[value=?]", properties(:two).id.to_s, count: 0
+    assert_select "template[data-source-property-catalog] select optgroup[label=Place]", count: 1
+    assert_sort_link_preserves_filters(label: "Algorithm value", sort_key: "algorithm_value",
+      params: { rdfs_class: "Event", property_id: event_property.id.to_s })
+
+    get sources_url, params: { seedurl: "all", rdfs_class: "Place", property_id: properties(:two).id.to_s }
+    assert_response :success
+    assert_select "#property_id optgroup", count: 1
+    assert_select "#property_id optgroup[label=Place] option[value=?][selected]", properties(:two).id.to_s
+    assert_select "#property_id option[value=?]", event_property.id.to_s, count: 0
+  end
+
+  test "contradictory direct filters remain an empty intersection rather than broadening the query" do
+    get sources_url, params: { seedurl: "all", rdfs_class: "Event", property_id: properties(:two).id.to_s }
+    assert_response :success
+    assert_includes response.body, "The requested Property does not belong to this Class"
+    assert_select "#property_id option[value=?]", properties(:two).id.to_s, count: 0
+    assert_select ".sources-table tbody .sources-secondary-text", count: 0
+  end
+
   test "sources index renders sortable headers" do
     Distillator::FetchService.expects(:fetch).never
 
@@ -456,8 +511,8 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-inline-source-test=?]", source_cached_test_path(@source)
     assert_select "button[data-diagnostic-mode=cached][type=button]", 1
     assert_select "button[data-diagnostic-mode=fresh][type=button]", 1
-    assert_select "button[data-diagnostic-mode=repeat_cached][hidden]", 1
-    assert_select "button[data-diagnostic-mode=repeat_fresh][hidden]", 1
+    assert_select "button[data-diagnostic-mode=repeat][hidden]", text: "Rerun same document", count: 1
+    assert_select "button[data-diagnostic-mode^=repeat_]", 0
     assert_select ".source-algorithm-card > .source-editor-pane textarea#source_algorithm_value", 1
     assert_select ".source-algorithm-card > .source-inline-diagnostic [data-diagnostic-result][role=region][aria-label='Execution trace']", 1
     assert_select ".source-editor-pane [data-diagnostic-result]", 0

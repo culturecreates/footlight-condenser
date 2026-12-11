@@ -1,0 +1,8 @@
+Optional Place maintenance — <%= @date %>
+
+<%= @findings['incomplete_with_current_references'] %> incomplete Place identities affect <%= @findings['affected_current_events'] %> distinct current Events.
+New unnotified identities with current references: <%= @findings['new_unnotified_current_identities'] %>.
+Initial outstanding debt: <%= @findings['initial_outstanding'] %>.
+Incomplete Places without known current references: <%= @findings['incomplete_without_known_current_references'] %> (optional backlog).
+
+This is maintenance/enrichment evidence, not an operational incident or an instruction to repair historical data automatically.

@@ -10,10 +10,13 @@
     </div>
   </header>
 
+  <p><%= link_to(@complete_inventory ? "Return to operational websites" : "Inspect complete incident inventory",
+    monitoring_path(seedurl: "all", status: @status, site_scope: @complete_inventory ? nil : "inventory", sort: @sort, direction: @direction)) %></p>
   <%= form_with url: monitoring_path, method: :get, local: true, class: "harmonized-table-filters operator-filter-bar" do %>
+    <%= hidden_field_tag :site_scope, "inventory" if @complete_inventory %>
     <div>
       <%= label_tag :seedurl, "Site" %>
-      <%= select_tag :seedurl, options_for_select([["All sites", "all"]] + @sites.map { |site| [site, site] }, @seedurl || "all") %>
+      <%= select_tag :seedurl, options_for_select([[@complete_inventory ? "Complete incident inventory" : "All operational websites", "all"]] + @sites.map { |site| [site, site] }, @seedurl || "all") %>
     </div>
     <div>
       <%= label_tag :status, "Status" %>

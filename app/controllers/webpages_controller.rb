@@ -53,11 +53,15 @@ class WebpagesController < ApplicationController
     @sort = index_params[:sort]
     @direction = index_params[:direction]
 
-    filtered_scope = Webpages::IndexQuery.scope(website: website, filters: @filters)
+    query_filters = @filters
+    if request.format.html? && website.nil? && @filters[:website_id].blank?
+      query_filters = @filters.merge(operational_only: true)
+    end
+    filtered_scope = Webpages::IndexQuery.scope(website: website, filters: query_filters)
 
     @webpages = Webpages::IndexQuery.call(
       website: website,
-      filters: @filters,
+      filters: query_filters,
       sort: @sort,
       direction: @direction,
       page: nil,
@@ -69,7 +73,7 @@ class WebpagesController < ApplicationController
     @sortable_filters[:seedurl] = @seedurl if @seedurl.present?
     @return_to = request.fullpath
 
-    @total_webpages_count = Webpage.count
+    @total_webpages_count = request.format.html? && website.nil? ? Webpage.where(website_id: OperatorWebsiteScope.active_ids).count : Webpage.count
     @website_webpages_total_count = website.present? ? website.webpages.count : nil
     @filtered_webpages_count = filtered_scope.count
     @visible_webpages_count = @webpages.length

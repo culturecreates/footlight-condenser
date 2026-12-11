@@ -511,7 +511,7 @@ module WebsitesHelper
   def website_invalid_on_staging_count
     return 0 unless Distillator::TransitionRuntime.staging?
 
-    Distillator::TransitionRuntime.staging_invalid_rollout_mode_scope.count
+    Distillator::TransitionRuntime.staging_invalid_rollout_mode_scope(@website_scope || Website.all).count
   end
 
   def website_staging_rollout_warning

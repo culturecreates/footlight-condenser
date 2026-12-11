@@ -16,7 +16,7 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
       assert_select 'details' do |menus|
         assert_equal %w[Operations Configuration], menus.map { |menu| menu.at_css("summary").text }
         operations_paths = [
-          health_dashboard_path, monitoring_path(seedurl: "all"), distillator_shadow_report_path, distillator_cache_index_path,
+          health_dashboard_path, monitoring_path(seedurl: "all"), reports_path, distillator_shadow_report_path, distillator_cache_index_path,
           distillator_fetch_pacing_index_path,
           sidekiq_web_path, databus_index_path, messages_path, test_api_websites_path,
           webpages_path(seedurl: "all"), sources_path(seedurl: "all"), statements_path(seedurl: "all")
@@ -319,15 +319,18 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
   test "weekly pulse checkbox persists without changing the mailbox or daily limit" do
     setting = MonitoringSetting.current
     setting.update!(mailbox: "monitor@example.org", last_digest_on: Date.current)
-    patch monitoring_options_path, params: { monitoring_setting: { weekly_pulse_enabled: "0" } }
+    patch monitoring_options_path, params: { monitoring_setting: { weekly_pulse_enabled: "0", maintenance_threshold: "12", maintenance_notifications_enabled: "1" } }
     assert_redirected_to options_path
     assert_not setting.reload.weekly_pulse_enabled?
+    assert_equal 12, setting.maintenance_threshold
+    assert setting.maintenance_notifications_enabled?
     assert_equal "monitor@example.org", setting.mailbox
     assert_equal Date.current, setting.last_digest_on
     patch monitoring_options_path, params: { monitoring_setting: { weekly_pulse_enabled: "1" } }
     assert setting.reload.weekly_pulse_enabled?
     get options_path
     assert_select "input[type=checkbox][name='monitoring_setting[weekly_pulse_enabled]'][checked]"
+    assert_select "input[name='monitoring_setting[maintenance_threshold]'][value='12']"
   end
 
   private

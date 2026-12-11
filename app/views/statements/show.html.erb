@@ -166,7 +166,11 @@
       <%= link_to "Trace settings", options_path(tab: "trace") %>
     </p>
     <% end %>
-    <% if trace_data_present %>
+    <% if @refresh_receipt %>
+      <%= render "refresh_receipt", receipt: @refresh_receipt %>
+    <% elsif @refresh_receipt_unavailable %>
+      <p class="operator-editor__muted">The rich refresh receipt is unavailable or expired. The saved Statement is unchanged by inspection. Refresh &amp; trace captures another run.</p>
+    <% elsif trace_data_present %>
       <p class="operator-editor__muted">Retained trace preview. Long values and steps may have been shortened or omitted at capture time.</p>
     <% elsif @trace_workspace %>
       <p class="operator-editor__muted">No retained trace for this Statement. Viewing this workspace does not run the DSL.
