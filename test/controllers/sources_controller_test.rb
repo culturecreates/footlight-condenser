@@ -46,6 +46,52 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'a', text: "Reset filters"
   end
 
+  test "source filters order Event first and group properties by owning class" do
+    event_name = Property.create!(rdfs_class: rdfs_classes(:one), label: "Name", uri: "http://schema.org/name", value_datatype: "xsd:string")
+    place_name = properties(:two)
+    get sources_url, params: { seedurl: "all" }
+    assert_response :success
+    assert_select "#rdfs_class > option", count: 2 do |options|
+      assert_equal ["", "Event"], options.map { |option| option["value"] }
+    end
+    assert_select "#rdfs_class optgroup[label='Other classes'] option[value=Place]", count: 1
+    assert_select "#property_id > optgroup:first-of-type[label=Event]", count: 1
+    assert_select "#property_id optgroup[label=Event] option[value=?]", event_name.id.to_s, text: "Name"
+    assert_select "#property_id optgroup[label=Place] option[value=?]", place_name.id.to_s, text: "Name"
+    assert_select "#property_id optgroup[label=Event] option" do |options|
+      labels = options.map { |option| option.text.sub(/ \(#\d+\)\z/, "").downcase }
+      assert_equal labels.sort, labels
+    end
+    assert_select "#property_id optgroup[label=Event] option[value=?]", properties(:six).id.to_s, text: "Dates (##{properties(:six).id})"
+  end
+
+  test "selected class restricts property options and retains a compatible filter" do
+    event_property = properties(:four)
+    get sources_url, params: { seedurl: "all", rdfs_class: "Event", property_id: event_property.id.to_s }
+    assert_response :success
+    assert_select "#rdfs_class option[value=Event][selected]", count: 1
+    assert_select "#property_id optgroup", count: 1
+    assert_select "#property_id optgroup[label=Event] option[value=?][selected]", event_property.id.to_s
+    assert_select "#property_id option[value=?]", properties(:two).id.to_s, count: 0
+    assert_select "template[data-source-property-catalog] select optgroup[label=Place]", count: 1
+    assert_sort_link_preserves_filters(label: "Algorithm value", sort_key: "algorithm_value",
+      params: { rdfs_class: "Event", property_id: event_property.id.to_s })
+
+    get sources_url, params: { seedurl: "all", rdfs_class: "Place", property_id: properties(:two).id.to_s }
+    assert_response :success
+    assert_select "#property_id optgroup", count: 1
+    assert_select "#property_id optgroup[label=Place] option[value=?][selected]", properties(:two).id.to_s
+    assert_select "#property_id option[value=?]", event_property.id.to_s, count: 0
+  end
+
+  test "contradictory direct filters remain an empty intersection rather than broadening the query" do
+    get sources_url, params: { seedurl: "all", rdfs_class: "Event", property_id: properties(:two).id.to_s }
+    assert_response :success
+    assert_includes response.body, "The requested Property does not belong to this Class"
+    assert_select "#property_id option[value=?]", properties(:two).id.to_s, count: 0
+    assert_select ".sources-table tbody .sources-secondary-text", count: 0
+  end
+
   test "sources index renders sortable headers" do
     Distillator::FetchService.expects(:fetch).never
 
