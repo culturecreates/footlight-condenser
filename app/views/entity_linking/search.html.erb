@@ -39,4 +39,5 @@
   </section>
 <% end %>
 <% if @property == "Location" %><p><%= link_to "Google-assisted Place inspection", google_website_entity_linking_path(@website) %> · Transient provider content; permanent metadata requires an independent source.</p><% end %>
-<p>Candidate inspection only. Linking and Footlight resource creation are not enabled yet.</p>
+<% if @property == "Location" %><p><%= link_to "Review creation of a Footlight Place", new_website_linked_place_path(@website, query: @query) %></p><% end %>
+<p>Candidate inspection does not link an Event. Select an individual Statement before changing its links.</p>

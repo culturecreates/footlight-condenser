@@ -79,14 +79,39 @@
     },
     "G4": {
       "name": "Safe Footlight Place creation",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "criteria": "brief.md#G4",
       "implementation_commits": [],
-      "tests": [],
-      "database_rdf_evidence": [],
+      "tests": [
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking/place_writer_test.rb test/controllers/entity_linking_places_controller_test.rb test/services/health/place_quality_test.rb --seed 20261210",
+          "tests": 10,
+          "assertions": 74,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 2.773977
+        },
+        {
+          "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55449 --db footlight_condenser_native_mission_test -- test/services/entity_linking/place_writer_concurrency_test.rb test/services/entity_linking/place_writer_test.rb test/controllers/entity_linking_places_controller_test.rb --seed 20261210",
+          "tests": 8,
+          "assertions": 54,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "seconds": 2.669247
+        }
+      ],
+      "database_rdf_evidence": [
+        "g4-place-creation.json"
+      ],
       "browser_observations": [],
-      "limitations": [],
-      "recovery_next": "Establish baseline before implementation"
+      "limitations": [
+        "Actual browser creation on disposable recovered-data clone pending",
+        "Final full regression and migration roundtrip pending",
+        "Legacy records without a usable stable identifier cannot be deduplicated safely by name; no name-based merge performed"
+      ],
+      "recovery_next": "Create a new disposable operations QA clone, migrate it, fingerprint before/after and exercise actual browser creation/retry. Keep original and recovered baseline clone unchanged."
     },
     "G5": {
       "name": "Individual entity linking",
