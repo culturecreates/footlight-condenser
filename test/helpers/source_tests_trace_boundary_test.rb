@@ -34,4 +34,11 @@ class SourceTestsTraceBoundaryTest < ActiveSupport::TestCase
     assert_equal "Different value — inspect", source_test_boundary_label(candidate, saved)
     assert_equal 0, source_test_value_count(captured([]))
   end
+  test "step counts describe complete accumulator boundaries only" do
+    assert_equal "Accumulator entries: 0 → 12", source_test_step_count_label({ "input" => captured([]), "output" => captured(Array.new(12, "a")) })
+    assert_equal "Accumulator entries: 12 → 11", source_test_step_count_label({ "input" => captured(Array.new(12, "a")), "output" => captured(Array.new(11, "b")) })
+    assert_nil source_test_step_count_label({ "input" => captured([]), "output" => { "complete" => false, "preview" => "[a]" } })
+    assert_nil source_test_step_count_label({ "output" => captured(["a"]) })
+    assert_nil source_test_step_count_label({ "input" => captured("abc"), "output" => captured("def") })
+  end
 end

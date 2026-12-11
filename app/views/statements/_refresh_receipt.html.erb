@@ -24,16 +24,16 @@
 <% if candidate %>
   <% comparison = source_test_boundary_label(extracted, candidate) %>
   <% count = source_test_value_count(candidate) %>
-  <%= render "source_tests/state", state: candidate, label: "Formatted candidate before manual-link preservation — #{comparison}#{" · #{count} entries" unless count.nil?}", force_open: comparison.start_with?("Different") %>
+  <%= render "source_tests/state", state: candidate, label: "Formatted candidate before manual-link preservation — #{comparison}#{" · #{count} entries" unless count.nil?}", force_open: comparison.start_with?("Different"), force_closed: comparison == "Same value" %>
 <% end %>
 <% if receipt["saved_value"] %>
   <% raw_saved = receipt["saved_value"] %>
   <% saved = source_test_saved_display_state(raw_saved, candidate) %>
   <% comparison = source_test_boundary_label(candidate, saved) %>
   <% count = source_test_value_count(saved) %>
-  <%= render "source_tests/state", state: saved, label: "Saved value observed at refresh completion (#{receipt["saved_status"]}) — #{comparison}#{" · #{count} entries" unless count.nil?}", force_open: comparison.start_with?("Different") %>
+  <%= render "source_tests/state", state: saved, label: "Saved value observed at refresh completion (#{receipt["saved_status"]}) — #{comparison}#{" · #{count} entries" unless count.nil?}", force_open: comparison.start_with?("Different"), force_closed: comparison == "Same value" %>
   <% unless saved.equal?(raw_saved) %>
-    <%= render "source_tests/state", state: raw_saved, label: "Raw saved representation (serialized JSON)", force_open: false %>
+    <%= render "source_tests/state", state: raw_saved, label: "Raw saved representation (serialized JSON)", force_closed: true %>
   <% end %>
 <% end %>
 <% if receipt["errors"] && receipt["errors"]["value"] != [] %>

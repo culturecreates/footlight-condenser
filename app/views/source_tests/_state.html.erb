@@ -9,7 +9,7 @@
     <% if text %><pre class="statement-show-cache"><%= text %></pre><% end %>
   </div>
 <% else %>
-<details class="statement-show-details cached-test-state" <%= "open" if local_assigns[:force_open] || short %>>
+<details class="statement-show-details cached-test-state" <%= "open" if !local_assigns[:force_closed] && (local_assigns[:force_open] || short) %>>
   <summary><%= label %><% if !complete %> — <%= state["unavailable"] ? "Not captured" : "Partial preview (#{state["bytes"]} bytes total)" %><% end %></summary>
   <% if text %><pre class="statement-show-cache"><%= text %></pre><% end %>
 </details>

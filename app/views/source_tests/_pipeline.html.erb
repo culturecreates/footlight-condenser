@@ -36,6 +36,9 @@
     <% else %>
       <div class="cached-test-code-line"><span class="cached-test-step-index"><%= step.fetch("step") %><% if library_hint %><%= render "source_tests/info", hint: library_hint, glyph: "*" %><% end %></span> <code class="dsl-highlight"><%= highlighted_dsl(instruction) %></code><%= " · error" if step["error"] %></div>
     <% end %>
+    <% if (count_label = source_test_step_count_label(step)) %>
+      <span class="cached-test-secondary"><%= count_label %></span>
+    <% end %>
     <% if step["code_partial"] %><p class="cached-test-secondary">Executed instruction shortened at capture</p><% end %>
     <% %w[probe fetch error].each do |field| %>
       <% if step[field] %>

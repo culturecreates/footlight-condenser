@@ -38,4 +38,11 @@ module SourceTestsHelper
     return "Comparison unavailable" unless left && right && left["complete"] && right["complete"]
     left["value"] == right["value"] ? "Same value" : "Different value — inspect"
   end
+  # These are accumulator cardinalities, not match counts or item-level deltas.
+  def source_test_step_count_label(step)
+    before = source_test_value_count(step["input"])
+    after = source_test_value_count(step["output"])
+    return if before.nil? || after.nil?
+    "Accumulator entries: #{before} → #{after}"
+  end
 end
