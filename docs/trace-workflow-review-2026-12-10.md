@@ -65,6 +65,30 @@ is returned in the POST response, not kept in a cookie. Full server-side
 retention, formatting parity, draft execution, fresh acquisition, and a
 production-grade isolation review remain outstanding. Local tests pending.
 
+## Explicit Statement refresh receipt pilot
+
+For local development and tests, explicit Refresh & trace uses the real
+Statement refresh result and a bounded receipt adapter for the same diagnostic
+pipeline renderer as Source testing. It does not rerun the DSL. Recorded
+instructions, library origins, typed accumulator values, assertion evidence,
+filtered fetch signals and refresh errors are shown separately from the
+formatted candidate (before manual-link preservation), observed saved value
+and reported save outcome. No recorded steps does not imply successful
+extraction. Coordinated ResourceList work may not produce a single-source
+trace. Large values and omitted steps are marked; this is not unbounded
+full trace retention.
+
+The receipt lives in a private local tmp directory with 30-minute expiry on
+access, 32-entry eviction and 1.6 MB per-entry limit; only a Statement-scoped
+opaque handle is stored in session. Inspection never fetches or refreshes.
+Retention failure does not change the normal refresh response. Ordinary
+cookie-enabled trace and nonlocal/production requests retain the legacy
+compact contract. The local store is not a production distributed store.
+Shared deployment storage, capture-time resource hardening and broader
+trace/format/save parity qualification remain future gates. Full trace body
+logging from the controller and runner helper is removed; other legacy DSL
+logging is outside this change. Focused tests added; runtime execution pending.
+
 ## Next implementation sequence
 
 1. Establish an execution receipt from the *actual* expanded DSL and formatting

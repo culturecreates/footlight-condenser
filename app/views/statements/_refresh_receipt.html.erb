@@ -23,7 +23,7 @@
   <%= render "source_tests/state", state: receipt["formatted_candidate"], label: "Formatted candidate before manual-link preservation", force_open: false %>
 <% end %>
 <% if receipt["saved_value"] %>
-  <%= render "source_tests/state", state: receipt["saved_value"], label: "Persisted value at refresh completion (#{receipt["saved_status"]})" %>
+  <%= render "source_tests/state", state: receipt["saved_value"], label: "Saved value observed at refresh completion (#{receipt["saved_status"]})" %>
 <% end %>
 <% if receipt["errors"] && receipt["errors"]["value"] != [] %>
   <%= render "source_tests/state", state: receipt["errors"], label: "Refresh errors", force_open: true %>

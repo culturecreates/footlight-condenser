@@ -74,10 +74,8 @@ module Dsl
         if result.key?(:trace_formatted_candidate)
           receipt[:formatted_candidate] = result[:trace_formatted_candidate]
         end
-        if result[:saved] == true
-          receipt[:saved_value] = capture.capture(statement.attribute_in_database("cache"), limit: VALUE_BYTES)
-          receipt[:saved_status] = statement.attribute_in_database("status")
-        end
+        receipt[:saved_value] = capture.capture(statement.attribute_in_database("cache"), limit: VALUE_BYTES)
+        receipt[:saved_status] = statement.attribute_in_database("status")
         JSON.parse(JSON.generate(receipt))
       end
     end
