@@ -6,6 +6,8 @@ module SourceTests
   # filesystem sandbox; callers must not expose this to untrusted authors.
   class CachedRun
     Unavailable = Class.new(StandardError)
+    AcquisitionUnavailable = Class.new(Unavailable)
+    SnapshotUnavailable = Class.new(Unavailable)
     LOCAL_STEPS = %w[xpath xpath_sanitize if_xpath unless_xpath css manual time_zone ruby assert_xpath assert_ruby absent_if_xpath url_xpath json accumulate uri %%RL-URL%%].freeze
     MAX_STEPS = 40
     MAX_ALGORITHM_BYTES = 16_000
@@ -173,8 +175,11 @@ module SourceTests
         "document_observed_at" => document.successful_refresh.iso8601,
         "document_namespace" => document.provenance.fetch(:namespace),
         "planned_steps" => steps.size, "recorded_at" => Time.current.iso8601)
-    rescue Dsl::LibraryExpander::Error, EventLifecycle::NoFetchSandbox::Unavailable,
-           DocumentProvider::Unavailable, DocumentSnapshots::Unavailable, Distillator::CachedDocumentResolver::Unavailable => error
+    rescue DocumentSnapshots::Unavailable => error
+      raise SnapshotUnavailable, error.message
+    rescue DocumentProvider::Unavailable, Distillator::CachedDocumentResolver::Unavailable => error
+      raise AcquisitionUnavailable, error.message
+    rescue Dsl::LibraryExpander::Error, EventLifecycle::NoFetchSandbox::Unavailable => error
       raise Unavailable, error.message
     end
   end

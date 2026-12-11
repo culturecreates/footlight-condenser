@@ -45,6 +45,11 @@ class SourceTestsController < ApplicationController
     render_test_result
   rescue SourceTests::CachedRun::Unavailable => error
     @test_error = error.message
+    @failure_kind = case error
+    when SourceTests::CachedRun::SnapshotUnavailable then "snapshot"
+    when SourceTests::CachedRun::AcquisitionUnavailable then "acquisition"
+    else "diagnostic"
+    end
     render_test_result(status: :unprocessable_entity)
   end
 
@@ -52,7 +57,7 @@ class SourceTestsController < ApplicationController
 
   def render_test_result(status: :ok)
     if params[:comparison] == "1"
-      render json: { receipt: @receipt, error: @test_error, cached_token: @cached_snapshot_token, fresh_token: @fresh_snapshot_token }, status: status
+      render json: { receipt: @receipt, error: @test_error, failure_kind: @failure_kind, cached_token: @cached_snapshot_token, fresh_token: @fresh_snapshot_token }, status: status
     elsif params[:inline] == "1"
       render partial: "source_tests/inline_result", status: status
     else

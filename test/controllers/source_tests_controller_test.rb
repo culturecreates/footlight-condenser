@@ -113,6 +113,19 @@ class SourceTestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "comparison distinguishes acquisition snapshot and diagnostic failures" do
+    [
+      [SourceTests::CachedRun::AcquisitionUnavailable, "acquisition"],
+      [SourceTests::CachedRun::SnapshotUnavailable, "snapshot"],
+      [SourceTests::CachedRun::Unavailable, "diagnostic"]
+    ].each do |exception, kind|
+      SourceTests::CachedRun.expects(:call).raises(exception, "Unavailable evidence")
+      post source_cached_test_path(@source), params: { comparison: "1", webpage_id: @webpage.id, draft_algorithm: "xpath=//h1" }
+      assert_response :unprocessable_entity
+      assert_equal kind, JSON.parse(response.body).fetch("failure_kind")
+    end
+  end
+
   test "invalid draft requests do not execute DSL" do
     SourceTests::CachedRun.expects(:call).never
     post source_cached_test_path(@source), params: { webpage_id: @webpage.id, draft_algorithm: { code: "ruby=1" } }

@@ -591,6 +591,10 @@ class SourcesControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-compare-page=?] .source-sample-reason", first.id.to_s, text: "Single saved value"
     assert_select "[data-compare-page=?] .source-sample-reason", second.id.to_s, text: "No saved Statement"
     assert_select "[data-dsl-blocks] [data-comparison-final]", 1
+    assert_select "[data-dsl-blocks] [data-comparison-saved]", 1
+    assert_select "[data-comparison-saved-row] td", 2
+    assert_select "[data-comparison-saved-row] td a[href=?]", statement_path(statements(:one))
+    assert_select "[data-comparison-saved-row] td .comparison-note", text: "No saved Statement"
   end
 
   test "comparison editor accepts only distinct compatible webpages of the same Source" do

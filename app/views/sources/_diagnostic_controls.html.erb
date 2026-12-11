@@ -36,6 +36,7 @@
       <%= link_to "Single webpage", edit_source_path(source), class: "operator-editor__button" %>
     <% end %>
     <% if comparison_pages.size >= 2 %>
+      <% saved_statements = source.statements.where(webpage_id: comparison_pages.map(&:id)).index_by(&:webpage_id) %>
       <section class="source-comparison" data-source-comparison data-endpoint="<%= source_cached_test_path(source) %>" hidden>
         <div class="source-comparison-toolbar">
           <strong>Compare <%= comparison_pages.size %> webpages</strong>
@@ -58,6 +59,26 @@
               <% end %>
             </tr></thead>
             <tbody data-comparison-results></tbody>
+            <tbody><tr data-comparison-saved-row><th scope="row">Saved Statement (at open)</th>
+              <% comparison_pages.each do |page| %>
+                <td>
+                  <% if (statement = saved_statements[page.id]) %>
+                    <%= link_to "Statement ##{statement.id}", statement_path(statement), target: "_blank", rel: "noopener" %>
+                    <strong> · <%= statement.status %><%= " · manual" if statement.manual? %></strong>
+                    <small class="comparison-note"><%= statement.cache_refreshed&.iso8601 || "Refresh time unknown" %></small>
+                    <% if statement.cache.nil? %>
+                      <span class="comparison-note">No saved value</span>
+                    <% else %>
+                      <% captured = SourceTests::CachedRun::ReceiptTracer.capture(statement.cache, limit: 8_000) %>
+                      <% unless captured["complete"] %><small class="comparison-note">Partial saved value (<%= captured["bytes"] %> bytes)</small><% end %>
+                      <pre><%= captured["complete"] ? captured["value"] : captured["preview"] %></pre>
+                    <% end %>
+                  <% else %>
+                    <span class="comparison-note">No saved Statement</span>
+                  <% end %>
+                </td>
+              <% end %>
+            </tr></tbody>
           </table>
         </div>
       </section>

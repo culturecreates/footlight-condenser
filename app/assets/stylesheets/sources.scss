@@ -540,3 +540,11 @@
 }
 
 .source-sample-reason { font-weight: 650 !important; color: var(--operator-ink); }
+
+/* Acquisition modes retain independent evidence within each webpage column. */
+.comparison-page-actions { display: flex; gap: .3rem; align-items: center; margin: .25rem 0; }
+.comparison-page-actions select { min-width: 0; max-width: 100%; font-size: .8rem; }
+.comparison-evidence-mode + .comparison-evidence-mode { border-top: 1px solid var(--operator-line); margin-top: .4rem; padding-top: .4rem; }
+.comparison-mode-label { display: block; font-size: .75rem; color: var(--operator-muted); margin-bottom: .15rem; }
+.comparison-evidence-mode > .comparison-note { display: block; }
+.comparison-failure { display: block; overflow-wrap: anywhere; }

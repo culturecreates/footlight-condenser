@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {comparisonSelection,compareWebpages,comparisonSlots,comparisonRevisionMismatch,comparisonBlockResults,comparisonStepsForSlot} from "../../app/javascript/source_comparison.js";
+import {comparisonSelection,compareWebpages,comparisonSlots,comparisonRevisionMismatch,comparisonBlockResults,comparisonStepsForSlot,comparisonTargets,mergeComparisonEvidence,comparisonCurrentEvidence,comparisonOutcomeSummary} from "../../app/javascript/source_comparison.js";
 test("two to five distinct webpages, one Source",()=>{
  const c=(page,source="12")=>({webpageId:String(page),sourceId:source,editorPath:"/sources/"+source+"/edit"});
  assert.equal(comparisonSelection([c(1)]).valid,false);
@@ -39,4 +39,35 @@ test("block columns use webpage identity and original source slot, including lib
  assert.equal(comparisonBlockResults(results,draft,"ruby=$array;$$LIBRARY$$"),null);
  b.receipt.source_updated_at="r2";
  assert.equal(comparisonBlockResults(results,draft,draft),null);
+});
+
+test("cached and fresh results survive independent runs, including acquisition failures and stale drafts",()=>{
+ const evidence=new Map(),draft="xpath=//h1";
+ const cached=new Map([["1",{error:"No document",failure_kind:"acquisition"}],["2",{receipt:{outcome:"completed",source_updated_at:"r1"}}]]);
+ const fresh=new Map([["1",{receipt:{outcome:"completed",source_updated_at:"r1"}}],["2",{error:"HTTP 404",failure_kind:"acquisition"}]]);
+ mergeComparisonEvidence(evidence,cached,draft,"cached");
+ mergeComparisonEvidence(evidence,fresh,draft,"fresh");
+ assert.equal(evidence.get("2").cached.payload,cached.get("2"));
+ assert.equal(evidence.get("2").fresh.payload,fresh.get("2"));
+ assert.equal(comparisonCurrentEvidence(evidence,draft).size,4);
+ assert.equal(comparisonOutcomeSummary(comparisonCurrentEvidence(evidence,draft)),"2 acquisition failures · 2 completed");
+ const revised="xpath=//h2";
+ mergeComparisonEvidence(evidence,new Map([["1",{receipt:{outcome:"completed_empty"}}]]),revised,"repeat_fresh");
+ assert.equal(comparisonCurrentEvidence(evidence,revised).size,1);
+ assert.equal(evidence.get("1").cached.draft,draft);
+ assert.equal(evidence.get("2").fresh.draft,draft);
+ assert.equal(comparisonOutcomeSummary(comparisonCurrentEvidence(evidence,revised)),"1 empty");
+});
+test("partial pin availability, and expired snapshot does not invalidate other evidence",async()=>{
+ const snapshots=new Map([["1",{fresh:"fresh-1"}],["2",{cached:"cache-2",fresh:"fresh-2"}],["3",{}]]);
+ const pages=["1","2","3"];
+ assert.deepEqual(comparisonTargets(pages,"repeat_cached",snapshots),["2"]);
+ assert.deepEqual(comparisonTargets(pages,"repeat_fresh",snapshots),["1","2"]);
+ assert.deepEqual(comparisonTargets(pages,"cached",snapshots),pages);
+ const results=await compareWebpages({pages:comparisonTargets(pages,"repeat_cached",snapshots),draft:"xpath=//h1",mode:"repeat_cached",snapshots,
+  execute:async({page})=>({error:"expired",failure_kind:"snapshot",cached_token:"cache-2",fresh_token:"fresh-2"})});
+ assert.equal(results.size,1);
+ assert.equal(comparisonOutcomeSummary(results),"1 snapshot failure");
+ assert.deepEqual(comparisonTargets(pages,"repeat_cached",snapshots),[]);
+ assert.deepEqual(comparisonTargets(pages,"repeat_fresh",snapshots),["1","2"]);
 });
