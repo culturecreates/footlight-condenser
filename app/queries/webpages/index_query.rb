@@ -97,6 +97,7 @@ module Webpages
     end
 
     def apply_filters(scope)
+      scope = scope.where(website_id: OperatorWebsiteScope.active_ids) if filters[:operational_only]
       scope = filter_term(scope)
       scope = scope.where(website_id: filters[:website_id]) if filters[:website_id].present?
       scope = scope.where(language: filters[:language]) if filters[:language].present?

@@ -178,7 +178,7 @@
         <% end %>
         <% Distillator::WebsiteIndexGroups::LABELS.except(:scheduled).each do |key, label| %>
           <% next if groups[key].empty? %>
-          <details class="website-index-category" id="website-list-<%= key %>" <%= "open" if @filters.except(:view).present? %>>
+          <details class="website-index-category" id="website-list-<%= key %>" <%= "open" if @site_scope.in?(%w[inactive templates tests]) || @filters.except(:view, :site_scope).present? %>>
             <summary><%= label %> (<%= groups[key].size %>)</summary>
             <%= render "index_table", websites: groups[key], group: key %>
           </details>

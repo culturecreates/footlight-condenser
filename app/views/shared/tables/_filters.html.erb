@@ -100,7 +100,10 @@ source_id = local_assigns[:source_id]
       <div class="source-filter-grid">
         <div>
           <%= label_tag :seedurl, "Website" %>
-          <%= select_tag :seedurl, options_for_select(operational_website_options(filters[:seedurl]), filters[:seedurl].presence || "all") %>
+          <% direct_lookup = filters[:seedurl].blank? && (filters[:rdf_uri].present? || filters[:source].present?) %>
+          <% website_options = operational_website_options(filters[:seedurl]) %>
+          <% website_options.unshift(["Explicit resource / Source lookup", ""]) if direct_lookup %>
+          <%= select_tag :seedurl, options_for_select(website_options, direct_lookup ? "" : (filters[:seedurl].presence || "all")) %>
         </div>
         <div>
           <%= label_tag :rdf_uri, "Rdf uri" %>

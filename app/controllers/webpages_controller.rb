@@ -55,7 +55,7 @@ class WebpagesController < ApplicationController
 
     query_filters = @filters
     if request.format.html? && website.nil? && @filters[:website_id].blank?
-      query_filters = @filters.merge(website_id: OperatorWebsiteScope.active_ids)
+      query_filters = @filters.merge(operational_only: true)
     end
     filtered_scope = Webpages::IndexQuery.scope(website: website, filters: query_filters)
 

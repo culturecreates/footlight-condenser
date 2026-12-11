@@ -418,7 +418,8 @@ class WebsitesController < ApplicationController
       @websites = @websites.to_a.select { |website| helpers.website_matches_cohort_filter?(website, @filters[:cohort]) }
     end
 
-    @transition_eligible_ids = Distillator::EventSiteSelection.eligible_ids(@websites)
+    transition_sites = html_dashboard && !@retry_transition_batch && !@dashboard_selection_id ? Health::PortfolioScope.select(@websites.to_a) : @websites
+    @transition_eligible_ids = Distillator::EventSiteSelection.eligible_ids(transition_sites)
     website_rows = @websites.to_a
     if html_dashboard || @filters[:validation] || params[:inventory_freshness] == "true"
       @inventory_data_as_of = Time.current

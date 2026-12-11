@@ -31,6 +31,12 @@ module ApplicationHelper
     @list_of_websites ||= Website.all.order(:name)
   end
 
+  def operational_website_choices(selected_id = nil)
+    relation = OperatorWebsiteScope.relation
+    relation = relation.or(Website.where(id: selected_id)) if selected_id.present?
+    relation.order(:name, :id)
+  end
+
   def operational_website_options(selected_seedurl = nil)
     sites = OperatorWebsiteScope.relation.order(:name, :id).to_a
     options = [["All operational websites", "all"]] + sites.map { |site| ["#{site.name} (#{site.seedurl})", site.seedurl] }
