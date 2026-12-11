@@ -3,6 +3,7 @@ class EntityLinkingController < ApplicationController
 
   def index
     @report = Health::EntityBacklog.call(website: @website)
+    @location_name = params[:location_name].to_s
     respond_to do |format|
       format.html
       format.json { render json: @report }

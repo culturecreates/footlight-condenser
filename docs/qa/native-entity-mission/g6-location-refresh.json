@@ -27,5 +27,26 @@
     "Synchronous operator workflow; Redis/real-worker rescheduling not qualified",
     "Deferred/failed outcomes are retained; retry explicitly from fresh evidence using a new operation request",
     "Actual browser bulk control and final full regression pending"
-  ]
+  ],
+  "group_selection_validation": {
+    "status": "PASS",
+    "command": "bash script/run_local_tests.sh --pghost 127.0.0.1 --pgport 55450 --db footlight_condenser_native_revision2_test -- test/controllers/entity_linking_locations_controller_test.rb test/services/entity_linking/location_refresh_test.rb test/services/entity_linking/link_edit_test.rb --seed 20261210",
+    "tests": 12,
+    "assertions": 67,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 3.596779,
+    "exit_status": 0,
+    "scope": "Explicit group picker narrows choices while preserving full review inventory; unknown group does not select unrelated rows. Existing refresh and undo tests retained.",
+    "source_sha256": {
+      "app/controllers/entity_linking_controller.rb": "511027c7209a0b9dd1d81735883040ad2dc36a7e0f985eecffb2ef90843994ce",
+      "app/controllers/entity_linking/locations_controller.rb": "a6f6ac0242b48eba3d9181a6f9f420e9a94ae8740cc006bd035c676fd75fc488",
+      "app/views/entity_linking/index.html.erb": "e254e082a409ca5459ee145eff4891505a6874d9f55ce3ea38b4ec3f1098c1eb",
+      "app/views/entity_linking/_groups.html.erb": "eaff9bfc61d47ad3c0cde4f09b0ca0533ec00dc6886ace21f4914feab8eeacb9",
+      "test/controllers/entity_linking_locations_controller_test.rb": "6f66707eadc376f78887236a09e8fa8a9013a401980bb981a4b5652450331b97"
+    },
+    "browser": "PENDING",
+    "initial_command_error": "Nonexistent link_edit_integrity_test.rb rejected before tests; corrected to existing link_edit_test.rb. Not counted as a software failure or passing run."
+  }
 }

@@ -5,11 +5,14 @@
   <% @bulk_results.each do |result| %><p><%= link_to "Statement ##{result[:statement_id]}", statement_path(result[:statement_id]) %> · <%= result[:status].humanize %></p><% end %>
   <p>Protected or ambiguous Statements remain unchanged. Retry failed/deferred items from fresh evidence; completed requests reuse saved outcomes.</p>
 </section><% end %>
-<details><summary>Refresh eligible Location Statements after resolving a Place</summary>
+<details id="location-refresh" <%= 'open' if @location_name.present? %>><summary>Refresh eligible Location Statements after resolving a Place</summary>
   <p>Uses the existing DSL and reconciliation. At most50 selected items; reviewed, stale, ambiguous and non-current items are held. Each result is recorded separately.</p>
-  <% ids = @report[:groups].select { |group| group[:property] == 'Location' }.flat_map { |group| group[:members] }.reject { |member| member[:manual] }.map { |member| member[:statement_id] }.uniq.first(50) %>
+  <% selected_groups = @report[:groups].select { |group| group[:property] == 'Location' && (@location_name.blank? || group[:name] == @location_name) } %>
+  <% if @location_name.present? %><p>Selected group: <strong><%= @location_name %></strong>. <%= link_to 'Show Website selection', website_entity_linking_path(@website, anchor: 'location-refresh') %></p><% end %>
+  <% ids = selected_groups.flat_map { |group| group[:members] }.reject { |member| member[:manual] }.map { |member| member[:statement_id] }.uniq.first(50) %>
   <% if ids.any? %><%= form_with url: refresh_website_entity_locations_path(@website), method: :post, local: true do %>
     <%= hidden_field_tag :request_key, SecureRandom.uuid %>
+    <%= hidden_field_tag :location_name, @location_name %>
     <% Statement.includes(:webpage, source: :property).where(id: ids).order(:id).each do |row| %>
       <p><%= check_box_tag 'statement_ids[]', row.id, false, id: "location-refresh-#{row.id}" %><%= label_tag "location-refresh-#{row.id}", "Statement ##{row.id} · #{row.webpage.url}" %>
       <%= hidden_field_tag "versions[#{row.id}]", EntityLinking::LinkEdit.version(row) %></p>
