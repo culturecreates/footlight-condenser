@@ -1,4 +1,18 @@
 class ReportsController < ApplicationController
+  def index
+    @reports = MonitoringWeeklyReport.order(week_on: :desc).paginate(page: params[:page], per_page: 20)
+    @current_captured = MonitoringWeeklyReport.exists?(week_on: MonitoringWeeklyReport.current_week)
+  end
+
+  def show
+    @report = MonitoringWeeklyReport.find(params[:id])
+  end
+
+  def create
+    report = Monitoring::WeeklyReportCapture.call
+    redirect_to report_path(report), notice: 'Saved monitoring observations captured. No email sent.', status: :see_other
+  end
+
     include HarmonizedIndexParams
 
     def source

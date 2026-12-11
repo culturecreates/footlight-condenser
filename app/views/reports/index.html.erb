@@ -1,0 +1,6 @@
+<h1>Reports</h1>
+<p>Saved weekly monitoring observations · Monday–Sunday, America/Toronto. Historical weeks appear only when a capture exists.</p>
+<%= button_to "Capture current observations", reports_path, method: :post %>
+<% unless @current_captured %><p>No observations have been captured for the current week.</p><% end %>
+<ul><% @reports.each do |report| %><li><%= link_to "#{report.week_on} – #{report.week_on + 6.days}", report_path(report) %> · Captured <%= report.captured_at.in_time_zone(MonitoringWeeklyReport::TIME_ZONE) %><%= report.closed? ? " · Completed week" : " · Current week" %></li><% end %></ul>
+<%= will_paginate @reports %>
