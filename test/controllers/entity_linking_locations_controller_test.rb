@@ -10,6 +10,9 @@ class EntityLinkingLocationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     page = health_event(1)
     row = page.statements.find_by!(source: @sources.fetch(@location_property))
+    # Held/failed rows remain in the review groups after a POST from the
+    # namespaced LocationsController, whose partial lookup differs from GET.
+    row.update_columns(cache: ['Unresolved venue after refresh', 'Place'].to_json, status: 'missing')
     EntityLinking::LocationRefresh.expects(:call).with do |**options|
       options[:website] == @site && options[:statement_ids] == [row.id.to_s] && options[:versions] == { row.id.to_s => 'version' }
     end.returns([{ statement_id: row.id, status: 'held_ambiguous_or_unknown' }])
@@ -17,6 +20,7 @@ class EntityLinkingLocationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select '[aria-label="Location refresh outcomes"]', text: /Held ambiguous or unknown/
     assert_select '#entity-backlog'
+    assert_select '#entity-backlog', text: /Unresolved venue after refresh/
   end
 
   test 'group selection narrows explicit refresh choices while retaining the complete review inventory' do
