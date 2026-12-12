@@ -23,3 +23,12 @@
 .event-review-document { padding: .7rem 0; border-bottom: 1px solid #999; }
 .event-review-document dd { margin: .2rem 0 .7rem; overflow-wrap: anywhere; }
 @media (max-width: 800px) { .event-review-heading { display: block; } .event-review-workspace { padding: 0 .6rem 2rem; } .event-review-inspector { width: 96vw; } }
+.event-review-visual-layout { display: grid; grid-template-columns: 380px 1fr; gap: 1.2rem; margin-top: 1rem; align-items: start; }
+.event-review-field-stack { max-height: 80vh; overflow: auto; }
+.event-review-field-card { border: 3px solid; border-radius: .3rem; margin-bottom: .8rem; padding: .7rem; color: #111; }
+.event-review-field-card h2 { font-size: 1.05rem; margin: 0 0 .4rem; }
+.event-review-field-card p, .event-review-field-card label { font-size: .875rem; }
+.event-review-field-card .event-review-text { max-height: 14rem; padding: .4rem; margin: .4rem 0; color: #111; }
+.event-review-capture-column { min-width: 0; }
+.event-review-capture-column iframe { width: 100%; height: 77vh; border: 2px solid var(--operator-line, #777); background: white; }
+@media (max-width: 1000px) { .event-review-visual-layout { grid-template-columns: 1fr; } .event-review-field-stack { max-height: 50vh; } }

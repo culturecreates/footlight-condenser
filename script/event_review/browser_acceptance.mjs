@@ -85,8 +85,35 @@ try {
   report.checks.push('Outlier finishing filter with sample explanation and count spike');
   if (process.env.EVENT_REVIEW_SCREENSHOT) {
     const image = await call('Page.captureScreenshot', { format: 'png' });
+    await writeFile(process.env.EVENT_REVIEW_SCREENSHOT.replace(/\.png$/, '-grid.png'), Buffer.from(image.data, 'base64'));
+  }
+  await call('Page.navigate', { url: origin + `/websites/${fixture.website_id}/event_reviews/visual?webpage_id=${fixture.english_page_id}` });
+  await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound === 'true' && !!document.querySelector('[data-review-visual-capture]')`);
+  assert(await evaluate(`document.body.innerText.includes('Shown capture: fr')`), 'Default-language capture was not selected');
+  assert(await evaluate(`document.querySelectorAll('[data-visual-field]').length >= 8`), 'Simultaneous bilingual/shared field cards missing');
+  assert(await evaluate(`document.querySelector('[data-review-visual-capture]').contentDocument === null`), 'Publisher capture is not origin-isolated');
+  const frameTree = await call('Page.getFrameTree');
+  const world = await call('Page.createIsolatedWorld', { frameId: frameTree.frameTree.childFrames[0].frame.id, worldName: 'review-validation' });
+  const inFrame = async expression => (await call('Runtime.evaluate', { expression, contextId: world.executionContextId, returnByValue: true })).result.value;
+  assert(await inFrame(`document.querySelectorAll('[style*="outline:3px solid"]').length`) >= 5, 'All mappable fields were not outlined simultaneously');
+  assert(await inFrame(`[...document.querySelectorAll('[style*="outline:3px solid"]')].every(node=>getComputedStyle(node).outlineWidth==='3px')`), 'Borders exist in markup but are not visibly rendered');
+  const cardColors = await evaluate(`[...document.querySelectorAll('[data-visual-field]')].map(node=>getComputedStyle(node).borderTopColor)`);
+  const borderColors = await inFrame(`[...document.querySelectorAll('[style*="outline:3px solid"]')].map(node=>getComputedStyle(node).outlineColor)`);
+  assert(borderColors.every(color => cardColors.includes(color)), 'Captured element borders do not match extracted-value card colors');
+  assert(await inFrame(`document.body.innerText.includes('Publisher metadata / non-visible matches')`), 'Metadata distinction missing');
+  assert(await inFrame(`document.querySelectorAll('script,iframe,link,base').length`) === 0, 'Unsafe publisher elements remain');
+  report.checks.push('Simultaneous vivid field borders, bilingual value cards, default-language ownership and opaque sandbox; metadata is distinct');
+  if (process.env.EVENT_REVIEW_SCREENSHOT) {
+    const image = await call('Page.captureScreenshot', { format: 'png' });
     await writeFile(process.env.EVENT_REVIEW_SCREENSHOT, Buffer.from(image.data, 'base64'));
   }
+  await call('Page.navigate', { url: origin + `/websites/${fixture.website_id}/event_reviews/visual?webpage_id=${fixture.english_page_id}&language_page=1` });
+  await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound === 'true' && document.body.innerText.includes('Shown capture: en')`);
+  const enTree = await call('Page.getFrameTree');
+  const enWorld = await call('Page.createIsolatedWorld', { frameId: enTree.frameTree.childFrames[0].frame.id, worldName: 'review-validation-en' });
+  const enCount = (await call('Runtime.evaluate', { expression: `document.querySelectorAll('[style*="outline:3px solid"]').length`, contextId: enWorld.executionContextId, returnByValue: true })).result.value;
+  assert(enCount === 2, 'Shared fields were incorrectly highlighted on the non-default page');
+  report.checks.push('Secondary-language capture highlights only that language’s Title/Description; shared fields remain default-owned');
   await call('Emulation.setDeviceMetricsOverride', { width: 540, height: 900, deviceScaleFactor: 1, mobile: false });
   assert(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 2`), 'Page-wide overflow at narrow width');
   report.checks.push('Narrow-width horizontal scrolling stays inside the comparison grid');

@@ -13,6 +13,12 @@ Open **Event review** in a Website's context navigation (`/websites/:website_id/
 
 ## Batching and evidence currency
 
+### Simultaneous visual comparison
+
+**All fields: visual comparison** opens the default-language saved capture next to the effective selected values. Every mappable XPath/CSS field is highlighted simultaneously: vivid borders on all matched elements correspond to the extracted field cards' background colors. The same Property keeps its color across languages, with textual labels so color is not the sole identifier. Both language values remain readable; opening the second page is optional. Shared/language-neutral fields map only to the Website's default language; language-specific Sources map only to their own page. The optional secondary capture does not duplicate shared-field highlights.
+
+Metadata and hidden matches are represented in an explicitly labelled strip, not falsely attributed to visible text. Missing/invalid selectors, fixed/manual values, Ruby/JSON transformations and other-document Sources remain explicit. Selectors are a diagnostic projection of current Source definitions onto the saved document, not proof of the historical execution. Input borders do not certify a transformed final value. The preview preserves embedded styles but strips scripts, remote assets, navigation, frames and active forms; an empty iframe sandbox plus an early restrictive CSP isolates the captured HTML. Visual layout is approximate, not a live screenshot. Missing captures, provisional identities and bounded-resource limits remain inconclusive.
+
 Select only compared field values, at most 50 on the current page. A common note/reference must apply to each value; split different causes into separate batches. Selection cannot silently expand to all matching pages or all fields of an Event. All targets bind to the inspected Statement/Source/library/identity/counterpart/document/linked-metadata versions. Changed/expired evidence rejects the complete batch; exact request-key retries return the original receipts. Saved human findings are versioned history, not a perpetual claim of current correctness. Existing deletion semantics null references while preserving the original target snapshot.
 
 ## Odd-one-out finishing tool

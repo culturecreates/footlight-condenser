@@ -14,6 +14,7 @@ Rails.application.routes.draw do
   scope 'websites/:website_id', as: :website do
     resources :event_reviews, only: [:index, :create] do
       get :evidence, on: :collection
+      get :visual, on: :collection
     end
   end
   resources :health_portfolio_reports, only: %i[index create show update] do

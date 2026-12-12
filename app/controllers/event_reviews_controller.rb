@@ -29,6 +29,28 @@ class EventReviewsController < ApplicationController
     head :not_found
   end
 
+  def visual
+    page = @website.webpages.event_pages.find(Integer(params[:webpage_id].to_s, 10))
+    pages = @website.webpages.event_pages.where(rdf_uri: Webpages::PublisherUrl.identity_variants(page.rdf_uri)).order(:id)
+    unless params[:language_page] == '1'
+      page = pages.find_by(language: @website.default_language)
+      raise EventReviews::VisualCapture::Unavailable, 'No default-language representation; shared-field visual evidence is unavailable.' unless page
+    end
+    @visual = EventReviews::VisualCapture.new(page)
+    @tokens = @visual.fields.to_h do |field|
+      evidence = EventReviews::Evidence.new(field[:statement], website: @website)
+      shown = evidence.documents.find { |document| document[:webpage_id] == page.id }
+      raise EventReviews::Assess::Conflict, 'Capture changed while preparing comparison. Reopen it before assessing.' unless shown && shown[:fingerprint] == @visual.document.fingerprint
+      [field[:statement].id, EventReviews::Assess.token(evidence)]
+    end
+    @request_key = SecureRandom.uuid
+    @filters = {}
+  rescue EventReviews::VisualCapture::Unavailable, EventReviews::Assess::Conflict => error
+    render plain: error.message, status: :unprocessable_entity
+  rescue ArgumentError
+    head :not_found
+  end
+
   def create
     tokens = params.slice(:evidence_tokens).permit(evidence_tokens: {}).fetch(:evidence_tokens, {}).to_h
     receipts = EventReviews::Assess.call(website: @website, statement_ids: params[:statement_ids], tokens: tokens,

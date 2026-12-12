@@ -51,6 +51,7 @@
               <th scope="row"><strong><%= truncate(row[:title], length: 100) %></strong><br><small><%= row[:identity] %></small><p><%= row[:cohort] %><%= ' · Identity pending' if row[:pending] %></p>
                 <%= link_to 'Statements', statements_path(seedurl: @website.seedurl, rdf_uri: row[:pages].first.rdf_uri) %>
                 <% row[:pages].each do |page| %><%= link_to "Webpage #{page.language.presence || 'und'}", webpage_path(page) %><% end %>
+                <p><%= link_to 'All fields: visual comparison', visual_website_event_reviews_path(@website, webpage_id: row[:pages].first.id) %></p>
               </th>
               <% (@query.property ? [@query.property.label] : %w[Title Dates Location Price]).each do |label| %>
                 <td>
@@ -78,17 +79,7 @@
       </table>
     </div></div>
     <%= will_paginate @query.rows %>
-    <fieldset class="event-review-assessment-fields">
-      <legend>Assess the selected field values</legend>
-      <p>One explanation applies to every selected value. Split the batch when causes or supporting evidence differ. Positive assessments require checking the capture and recording the reference; an improvement needs evidence beyond a common name or a high match score.</p>
-      <label>Finding <%= f.select :verdict, EventReviewAssessment::VERDICTS.map { |key, value| [value, key] }, selected: 'inconclusive' %></label>
-      <label>Capture fidelity <%= f.select :capture_assessment, EventReviewAssessment::CAPTURES.map { |key, value| [value, key] } %></label>
-      <label>Reviewer label <%= f.text_field :reviewer, required: true, minlength: 2, maxlength: 100 %></label>
-      <small>Self-declared label under shared administrative authentication; not a verified individual account.</small>
-      <label>Evidence reference <%= f.text_field :reference, maxlength: 2000, placeholder: 'Which publisher section, independent venue address or dated reference was checked?' %></label>
-      <label>Explanation <%= f.text_area :note, required: true, minlength: 12, maxlength: 4000, rows: 3, placeholder: 'What is faithful, missing, wrong or deliberately improved? What remains uncertain?' %></label>
-      <%= f.submit 'Save selected field assessments', data: { review_submit: true }, disabled: true %>
-    </fieldset>
+    <%= render 'assessment_fields', form: f %>
     <noscript><p>Interactive selection requires JavaScript. Each Compare evidence link still opens a read-only inspection page.</p></noscript>
   <% end %>
   <aside class="event-review-inspector" data-review-inspector hidden aria-labelledby="event-review-inspector-title">

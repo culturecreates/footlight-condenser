@@ -28,9 +28,9 @@ export function initializeEventReviews(root = globalThis.document) {
     workspace.querySelectorAll('[data-review-target]').forEach(input => { input.checked = false; });
     update();
   });
-  function close() { request?.abort(); panel.hidden = true; activeLink?.focus({ preventScroll: true }); }
-  workspace.querySelector('[data-review-close]').addEventListener('click', close);
-  workspace.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) close(); });
+  function close() { request?.abort(); if (panel) panel.hidden = true; activeLink?.focus({ preventScroll: true }); }
+  workspace.querySelector('[data-review-close]')?.addEventListener('click', close);
+  workspace.addEventListener('keydown', event => { if (event.key === 'Escape' && panel && !panel.hidden) close(); });
   workspace.querySelectorAll('[data-review-evidence]').forEach(link => link.addEventListener('click', async event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();

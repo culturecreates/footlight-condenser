@@ -14,6 +14,24 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test 'visual comparison defaults to the default-language page with all field cards and an empty-sandbox capture' do
+    en = health_event(2, rdf_uri: @page.rdf_uri, language: 'en')
+    review_capture(en)
+    get visual_website_event_reviews_path(@site, webpage_id: en.id)
+    assert_response :success
+    assert_select 'iframe[data-review-visual-capture][sandbox=""]', count: 1
+    assert_select 'article[data-visual-field]', minimum: 3
+    assert_match 'Shown capture: <strong>fr</strong>', response.body
+    assert_select 'input[data-review-target]:not([disabled])'
+    assert_select 'form[action=?][method=post]', website_event_reviews_path(@site)
+    get visual_website_event_reviews_path(@site, webpage_id: en.id, language_page: '1')
+    assert_response :success
+    assert_match 'Shown capture: <strong>en</strong>', response.body
+    other = Website.create!(name: 'Outside', seedurl: 'outside-visual')
+    get visual_website_event_reviews_path(other, webpage_id: en.id)
+    assert_response :not_found
+  end
+
   test 'multi-Event grid uses established bilingual identities preserves rows and offers field focus without fetching' do
     health_event(2, rdf_uri: @page.rdf_uri, language: 'en')
     health_event(3, dates: false)
