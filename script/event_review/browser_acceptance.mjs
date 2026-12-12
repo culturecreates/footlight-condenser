@@ -64,7 +64,10 @@ try {
     }
     throw Error('Wait failed: ' + expression + (last ? ' — ' + last : ''));
   };
-  if (fixture.signal_case) {
+  if (fixture.hybrid_cases) {
+    const { hybridBrowserChecks } = await import('../content_review/r17_browser_checks.mjs');
+    await hybridBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record, report });
+  } else if (fixture.signal_case) {
     const { signalBrowserChecks } = await import('../content_review/r16_browser_checks.mjs');
     await signalBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record });
     if (process.env.EVENT_REVIEW_SCREENSHOT) {
