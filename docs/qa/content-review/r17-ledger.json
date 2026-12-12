@@ -1,7 +1,7 @@
 {
   "goal": "R17.1 hybrid visual correspondence",
   "base": "48f06598",
-  "state": "Hybrid 18d full regression passed; multi-document inspection and nested-empty metric correction focused tests passed; checkpoint before browser/full qualification",
+  "state": "Implementation, real saved evidence, browser, full regression and preservation verified; independent human/authorization limits remain",
   "contracts": [
     "No arbitrary Ruby or DSL execution",
     "Retained-value correspondence before paint",
@@ -10,10 +10,9 @@
     "Raw metadata remains authentic, not replaced by normalized text"
   ],
   "next": [
-    "Commit and push coherent multi-document checkpoint",
-    "Real saved capture inventory and browser; controlled two/three-page browser fixture",
-    "Final guarded full Rails/JS and preservation at pinned source",
-    "Final reports and private evidence archive; keep draft"
+    "Keep PR75 draft; independent human semantic/efficiency acceptance",
+    "Obtain authentic saved ticket-page receipts for real multi-document acceptance without live acquisition",
+    "Named-user/Website authorization before content-manager release"
   ],
   "first_real_inventory": {
     "source": "062dca4bac563687ee50d7dac0084f274f30fe72",
@@ -34,8 +33,8 @@
   ],
   "recovery_evidence": {
     "library_file_id": "libfile_f521adb2116081919efeb2780748bfb0",
-    "version": 0,
-    "scope": "R16 and R17 initial/final mapping inventories, browser structure checks and manual blank-preview finding; final regression pending"
+    "version": 1,
+    "scope": "Final source-pinned raw reports, logs, failure history and helpers; checkpoint-v0 retained"
   },
   "rendering_finding": {
     "source": "0696735b0f625df7387e12d009bf56e5534fdfd2",
@@ -80,5 +79,7 @@
       "fallback_wrappers": 8,
       "publisher_field_removed": "Operator-reported FAIL for Source extraction contract, not independently fetched."
     }
-  }
+  },
+  "final_report": "docs/qa/content-review/r16-r17-acceptance.json",
+  "validated_source": "5615e7bba5cd2735535e92a67baa59f313851892"
 }

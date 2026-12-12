@@ -1,11 +1,12 @@
 {
   "goal": "R16 signal relevance and real-world ergonomics",
   "base": "584080bb003c3df108291f93b0baa230494d0b5d",
-  "state": "R16 focused, real Danse, then PdA and browser acceptance passed; final integrated regression follows R17.1",
+  "state": "Implementation, real saved evidence, browser, full regression and preservation verified; independent human/authorization limits remain",
   "safety": "New disposable original/work DBs; immutable dump verified. Prior acceptance evidence retained unchanged.",
   "next": [
-    "R17.1 hybrid mapping and thin Metadata strip, as requested",
-    "Final full regression and preservation verification; publish separate R16/R17 evidence"
+    "Keep PR75 draft; independent human semantic/efficiency acceptance",
+    "Obtain authentic saved ticket-page receipts for real multi-document acceptance without live acquisition",
+    "Named-user/Website authorization before content-manager release"
   ],
   "baseline": {
     "identities": 8,
@@ -44,5 +45,12 @@
       "status": "PASS",
       "no_remote_requests_allowed": true
     }
+  },
+  "final_report": "docs/qa/content-review/r16-r17-acceptance.json",
+  "validated_source": "5615e7bba5cd2735535e92a67baa59f313851892",
+  "recovery_evidence": {
+    "library_file_id": "libfile_f521adb2116081919efeb2780748bfb0",
+    "version": 1,
+    "scope": "Final source-pinned raw reports, logs, failure history and helpers; checkpoint-v0 retained"
   }
 }

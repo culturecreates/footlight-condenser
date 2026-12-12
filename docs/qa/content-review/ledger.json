@@ -184,5 +184,13 @@
   "current_checkpoint_note": "Final full Rails/JS and browser acceptance complete at this clean source. The report checkpoint changes documentation only; compare implementation fingerprints before reusing results.",
   "latest_remote_before_this_checkpoint": "090840ceaf2dabeb6c0b71425baf96679b48611b",
   "validated_source": "090840ceaf2dabeb6c0b71425baf96679b48611b",
-  "validated_tree": "3f2e9474fe3ab44ee4100cb47c22abd745d97c13"
+  "validated_tree": "3f2e9474fe3ab44ee4100cb47c22abd745d97c13",
+  "later_checkpoint": {
+    "validated_source": "5615e7bba5cd2735535e92a67baa59f313851892",
+    "report": "docs/qa/content-review/r16-r17-acceptance.json",
+    "scope": "R16 signal separation and R17 hybrid/multi-document review. Original R1-R15 evidence remains pinned to its original sources.",
+    "rails_tests": 3912,
+    "assertions": 25577,
+    "javascript": 70
+  }
 }
