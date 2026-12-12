@@ -92,8 +92,10 @@ try {
   await record('Inspector provenance and inert capture; explicit inspected-only field selection');
   await evaluate(`document.querySelector('[data-review-clear]').click(); document.querySelector('[data-review-evidence="${fixture.targets[0]}"]').click()`);
   await wait(`!document.querySelector('[data-review-next]').disabled`);
+  const followingId = await evaluate(`(()=>{const links=[...document.querySelectorAll('[data-review-evidence]')];const index=links.findIndex(link=>link.dataset.reviewEvidence===${JSON.stringify(String(fixture.targets[0]))});return links[index+1]?.dataset.reviewEvidence;})()`);
+  assert(followingId, 'No following field in the actual ordered population');
   await evaluate(`document.querySelector('[data-review-next]').click()`);
-  await wait(`!document.querySelector('[data-review-target="${fixture.targets[1]}"]').disabled`);
+  await wait(`!document.querySelector('[data-review-target="${followingId}"]').disabled`);
   assert(await evaluate(`document.querySelector('[data-review-selected-count]').textContent`) === '0 field values selected', 'Next comparison silently selected or approved a value');
   await record('Next comparison opens the following field without selecting it or saving a finding');
   await evaluate(`document.querySelector('[data-review-evidence="${fixture.targets[4]}"]').click()`);
