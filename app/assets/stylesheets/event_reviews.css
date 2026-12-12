@@ -32,5 +32,9 @@
 .event-review-field-card p, .event-review-field-card label { font-size: .875rem; }
 .event-review-field-card .event-review-text { max-height: 14rem; padding: .4rem; margin: .4rem 0; color: #111; }
 .event-review-capture-column { min-width: 0; }
+.event-review-metadata { max-height: 18rem; overflow: auto; border: 1px solid var(--operator-line, #777); padding: .6rem; margin-bottom: .75rem; }
+.event-review-metadata h3 { margin-top: 0; }
+.event-review-metadata-field { border: 3px solid; border-radius: .25rem; padding: .45rem; margin: .5rem 0; color: #111; overflow-wrap: anywhere; }
+.event-review-metadata-field:target, .event-review-field-card:target { outline: 3px dashed currentColor; outline-offset: 2px; }
 .event-review-capture-column iframe { width: 100%; height: 77vh; box-sizing: border-box; border: 2px solid var(--operator-line, #777); background: white; }
 @media (max-width: 1000px) { .event-review-visual-layout { grid-template-columns: 1fr; } .event-review-field-stack { max-height: 50vh; } }

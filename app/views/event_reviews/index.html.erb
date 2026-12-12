@@ -19,7 +19,7 @@
     <label>Population <%= f.select :cohort, options_for_select([['Current or time unresolved', 'active'], ['Current resolved', 'current'], ['Time unresolved', 'unresolved'], ['Confirmed history', 'historical'], ['All saved Events', 'all']], @query.scope) %></label>
     <label>Search <%= f.search_field :term, value: @filters['term'], placeholder: 'Title, identity or saved value' %></label>
     <label>Finding <%= f.select :review_filter, options_for_select([['All', 'all'], ['Missing values', 'missing'], ['Changed values', 'changed'], ['Failed latest attempt', 'failed'], ['Ambiguous identity/ownership', 'ambiguous'], ['Local evidence unavailable', 'evidence_unavailable']], @filters.fetch('review_filter', 'all')) %></label>
-    <label>Human assessment <%= f.select :review_state, options_for_select([['Any history', 'all'], ['Needs current assessment', 'needs_assessment'], ['Same evidence assessed', 'current_assessment'], ['Evidence changed since assessment', 'stale_assessment']], @filters.fetch('review_state', 'all')) %></label>
+    <label>Human assessment <%= f.select :review_state, options_for_select([['Any history', 'all'], ['Needs assessment / unresolved', 'needs_assessment'], ['Recorded issues or uncertainty', 'recorded_findings'], ['Same evidence assessed', 'current_assessment'], ['Evidence changed since assessment', 'stale_assessment']], @filters.fetch('review_state', 'all')) %></label>
     <label>Per page <%= f.select :per_page, options_for_select([10, 25, 50], @filters.fetch('per_page', 25).to_i) %></label>
     <label><%= f.check_box :odd_only, checked: @filters['odd_only'] == '1' %> Odd ones out only</label>
     <%= f.submit 'Apply' %>
@@ -85,6 +85,7 @@
                 </td>
               <% end %>
               <td><strong><%= row[:attention] %> attention signals</strong>
+                <% row[:human_findings].each do |finding| %><p>Recorded human finding: <%= EventReviewAssessment::VERDICTS[finding.verdict] %>. Compare current evidence; this is not a technical status or publication decision.</p><% end %>
                 <% row[:oddities].each do |target, reason| %><p><%= link_to target.source.property.label, website_event_reviews_path(@website, @filters.merge(property_id: target.source.property_id, term: row[:title], page: 1)) %>: <%= reason %></p><% end %>
                 <p>Transport, extraction, review and publication are separate facts.</p></td>
             </tr>

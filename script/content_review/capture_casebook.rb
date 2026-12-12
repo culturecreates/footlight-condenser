@@ -26,7 +26,7 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
         jsonld: parsed&.css('script[type="application/ld+json"]')&.first(3)&.map { |node| node.text.truncate(4000) }, sources: [] }
       sources.each do |source|
         row = selected[source.id]
-        result = { id: source.id, property: source.property.label, saved: row&.cache, saved_status: row&.status, manual: row&.manual, extraction_at: row&.cache_refreshed,
+        result = { id: source.id, statement_id: row&.id, selected: row&.selected_individual?, property: source.property.label, saved: row&.cache, saved_status: row&.status, manual: row&.manual, extraction_at: row&.cache_refreshed,
           recorded_attempt: row&.fetch_provenance&.dig('attempt')&.slice('result', 'recorded_at') }
         begin
           receipt = SourceTests::CachedRun.call(source: source, webpage: page, expected_fingerprint: document&.fingerprint)

@@ -1,6 +1,6 @@
 // Consumes a pinned real-data manifest through the existing browser harness.
 // No assessment writes, refresh, discovery or remote browser requests.
-export async function realBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record, report, screenshot }) {
+export async function realBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record, report, screenshot, checkpoint }) {
   report.real_cases = [];
   for (const site of fixture.real_cases) {
     const url = origin + `/websites/${site.website_id}/event_reviews?cohort=all&per_page=50`;
@@ -28,12 +28,14 @@ export async function realBrowserChecks(fixture, { origin, call, evaluate, wait,
         await wait(`document.body?.innerText.includes(${JSON.stringify(item.visual.reason)})`);
         assert(await evaluate(`document.querySelectorAll('[data-review-visual-capture]').length`) === 0, 'Unavailable evidence became a visual success');
         report.real_cases.push({ identity: item.identity, status: 'INCONCLUSIVE', reason: item.visual.reason });
+        await checkpoint();
         continue;
       }
       await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound === 'true' && !!document.querySelector('[data-review-visual-capture]')`);
       assert(await evaluate(`document.body.innerText.includes('Shown capture: fr')`), 'Real default-language capture was not selected');
       assert(await evaluate(`document.querySelectorAll('[data-visual-field]').length`) === item.visual.fields, 'Real effective-field count mismatch');
       assert(await evaluate(`document.querySelector('[data-review-visual-capture]').contentDocument === null`), 'Real capture sandbox is parent-accessible');
+      if (item.visual.metadata > 0) assert(await evaluate(`(()=>{const panel=document.querySelector('[data-review-metadata]');return !!panel&&panel.getBoundingClientRect().height>0&&getComputedStyle(panel).visibility==='visible';})()`), 'Tool metadata is hidden by publisher styles');
       const tree = await call('Page.getFrameTree');
       const world = await call('Page.createIsolatedWorld', { frameId: tree.frameTree.childFrames[0].frame.id, worldName: 'real-review-validation' });
       const inner = async expression => (await call('Runtime.evaluate', { expression, contextId: world.executionContextId, returnByValue: true })).result.value;
@@ -43,6 +45,7 @@ export async function realBrowserChecks(fixture, { origin, call, evaluate, wait,
       assert(await inner(`document.querySelectorAll('script,iframe,link,base,[href],[onclick],[onload]').length`) === 0, 'Active publisher elements remain');
       assert(await inner(`[...document.querySelectorAll('[style*="outline:3px solid"]')].every(node=>getComputedStyle(node).outlineWidth==='3px')`), 'Real outlines are not rendered');
       report.real_cases.push({ identity: item.identity, status: 'PASS_RENDERING', fields: item.visual.fields, outlined_elements: outlineColors.length, metadata_matches: item.visual.metadata, milliseconds: Date.now()-started });
+      await checkpoint();
       if (site.seedurl === 'dansedanse-ca' && item === site.sample[0]) {
         await screenshot('danse-default');
         const english = await evaluate(`[...document.querySelectorAll('nav[aria-label="Captured Event languages"] a')].find(link=>link.textContent.includes('en'))?.href`);

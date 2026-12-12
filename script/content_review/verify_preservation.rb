@@ -2,8 +2,8 @@
 # algorithm. Only isolated local databases are admitted; both reads are pinned.
 require 'pg'
 require 'json'
-source = PG.connect(host: '127.0.0.1', port: 5548, user: 'agent', dbname: 'footlight_condenser_review_original', options: '-c default_transaction_read_only=on')
-target = PG.connect(host: '127.0.0.1', port: 5548, user: 'agent', dbname: 'footlight_condenser_review_work', options: '-c default_transaction_read_only=on')
+source = PG.connect(host: '127.0.0.1', port: Integer(ENV.fetch('PGPORT', '5548')), user: ENV.fetch('PGUSER', 'agent'), dbname: 'footlight_condenser_review_original', options: '-c default_transaction_read_only=on')
+target = PG.connect(host: '127.0.0.1', port: Integer(ENV.fetch('PGPORT', '5548')), user: ENV.fetch('PGUSER', 'agent'), dbname: 'footlight_condenser_review_work', options: '-c default_transaction_read_only=on')
 [source, target].each { |connection| connection.exec("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL timezone='UTC'") }
 result = { source: ENV.fetch('REVIEW_SOURCE'), status: 'PASS', tables: {}, intentional_metadata: 'ar_internal_metadata schema_sha1 reflects the authorized additive migrations; no content exception' }
 source.exec("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").column_values(0).each do |table|

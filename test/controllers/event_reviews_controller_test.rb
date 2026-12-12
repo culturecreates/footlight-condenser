@@ -66,6 +66,19 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test 'publisher styles cannot hide tool-owned metadata and its links locate the corresponding field' do
+    @statement.source.update!(algorithm_value: 'xpath=//meta/@content')
+    @cache.update!(body: '<style>section,details,summary{display:none!important}</style><meta content="2027-05-01"><h1>Saved page</h1>')
+    get visual_website_event_reviews_path(@site, webpage_id: @page.id)
+    assert_response :success
+    assert_select '[data-review-metadata] #event-review-metadata-' + @statement.id.to_s
+    assert_select 'a[href=?]', '#event-review-field-' + @statement.id.to_s, text: 'Corresponding extracted value'
+    assert_select '[data-review-metadata] script', count: 0
+    html = Nokogiri::HTML(response.body).at_css('iframe')['srcdoc']
+    refute_includes html, 'Corresponding extracted value'
+    assert_includes html, "style-src 'unsafe-inline'"
+  end
+
   test 'multi-Event grid uses established bilingual identities preserves rows and offers field focus without fetching' do
     health_event(2, rdf_uri: @page.rdf_uri, language: 'en')
     health_event(3, dates: false)

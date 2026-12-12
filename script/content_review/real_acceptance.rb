@@ -7,7 +7,7 @@ ActiveRecord::Base.logger = Logger.new(File::NULL)
 ActiveJob::Base.queue_adapter = :test
 as_of = Time.iso8601('2026-12-11T15:30:00Z')
 result = { source: ENV.fetch('REVIEW_SOURCE'), as_of: as_of.iso8601, harness_sha256: Digest::SHA256.file(__FILE__).hexdigest, status: 'PASS_WITH_LIMITATIONS', sites: {}, rdf: {} }
-checkpoint = -> { File.write('/tmp/content-review-results/real-acceptance-progress.json', JSON.pretty_generate(result)) }
+checkpoint = -> { File.write(File.join(ENV.fetch('REVIEW_OUTPUT_DIR', '/tmp/content-review-results'), 'real-acceptance-progress.json'), JSON.pretty_generate(result)) }
 ActiveRecord::Base.transaction(isolation: :repeatable_read) do
   ActiveRecord::Base.connection.execute('SET TRANSACTION READ ONLY')
   %w[dansedanse-ca placedesarts-com amphitheatrecogeco-com].each do |seed|
@@ -41,7 +41,7 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
         capture_observed_at: item[:document]&.successful_refresh, http_status: item[:document]&.http_response_code)
       begin
         visual = EventReviews::VisualCapture.new(item[:default_page])
-        current[:visual] = { status: 'PASS_RENDERABLE', fields: visual.fields.size, outlined: visual.fields.sum { |field| field[:outlined] }, metadata: visual.fields.sum { |field| field[:metadata] }, unmapped: visual.fields.count { |field| field[:warnings].any? }, bytes: visual.html.bytesize }
+        current[:visual] = { status: 'PASS_RENDERABLE', fields: visual.fields.size, outlined: visual.fields.sum { |field| field[:outlined] }, metadata: visual.fields.sum { |field| field[:metadata] }, unmapped: visual.fields.count { |field| field[:outlined].zero? && field[:metadata].zero? }, with_warnings: visual.fields.count { |field| field[:warnings].any? }, bytes: visual.html.bytesize }
       rescue EventReviews::VisualCapture::Unavailable => error
         current[:visual] = { status: 'INCONCLUSIVE', reason: error.message }
       end
@@ -64,10 +64,10 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
     graph = BilingualAcceptance::Graph.new(nodes: generated.fetch(:nodes), site: seed)
     rdf = { selected: uris.size, roots: graph.roots.size, failures: generated.fetch(:failures), graph_sha256: Digest::SHA256.hexdigest(graph.canonical) }
     if seed != 'dansedanse-ca'
-      prior = JSON.parse(File.read("/workspace/scratch/bdfe72e18079/runtime/native-mission-rdf-baseline/#{seed}-private.json"))
+      prior = JSON.parse(File.read(File.join(ENV.fetch("REVIEW_SNAPSHOT_RDF_DIR", "/workspace/scratch/bdfe72e18079/runtime/native-mission-rdf-baseline"), "#{seed}-private.json")))
       baseline = BilingualAcceptance::Graph.new(nodes: prior.fetch('nodes'), site: seed)
       comparison = baseline.compare(graph)
-      frozen = BilingualAcceptance::Graph.new(nodes: JSON.parse(File.read("/workspace/scratch/bdfe72e18079/upload/#{seed}.json")), site: seed)
+      frozen = BilingualAcceptance::Graph.new(nodes: JSON.parse(File.read(File.join(ENV.fetch("REVIEW_FROZEN_RDF_DIR", "/workspace/scratch/bdfe72e18079/upload"), "#{seed}.json"))), site: seed)
       published = frozen.compare(graph)
       rdf.merge!(retained_snapshot_comparison: comparison.fetch('status'), missing_triples: comparison.fetch('missing').size,
         extra_triples: comparison.fetch('extra').size, preexisting_failures_unchanged: prior.fetch('failures').sort_by { |row| row.fetch('identity') } == generated.fetch(:failures).sort_by { |row| row.fetch('identity') },

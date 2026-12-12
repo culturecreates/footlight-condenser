@@ -20,7 +20,7 @@ module EventReviews
       @odd_only = odd_only == '1'
       @population_filters, @health_webpage = population_filters, health_webpage
       @review_filter = REVIEW_FILTERS.include?(review_filter) ? review_filter : 'all'
-      @review_state = %w[all needs_assessment current_assessment stale_assessment].include?(review_state) ? review_state : 'all'
+      @review_state = %w[all needs_assessment current_assessment stale_assessment recorded_findings].include?(review_state) ? review_state : 'all'
       @as_of = as_of
     end
 
@@ -31,7 +31,8 @@ module EventReviews
         @health_membership = Health::AffectedPopulation.new(evidence, @population_filters).review_membership
       end
       @total_pages, @inspected_pages = evidence.total_pages, evidence.pages.size
-      @properties = Property.joins(:sources).where(sources: { website_id: @website.id }).distinct.order(:id).to_a
+      applicable = Statements::RefreshWebpageStatementsService.property_ids_for_class_name('Event', [])
+      @properties = Property.joins(:sources).where(id: applicable, sources: { website_id: @website.id }).distinct.order(:id).to_a
       @property = @properties.find { |item| item.id.to_s == @property_id }
       raise ArgumentError, 'Property is outside this Website' if @property_id.present? && !@property
       if @property_id.blank? && (source_id = @population_filters[:population_source_id])
@@ -66,17 +67,25 @@ module EventReviews
           cohort: evidence.current_resolved.key?(identity) ? 'Current' : evidence.historical.key?(identity) ? 'Confirmed history' : 'Time unresolved' }
       end
       @patterns = Patterns.call(list.flat_map { |row| row[:targets] })
+      latest = EventReviewAssessment.where(statement_id: list.flat_map { |row| row[:targets].map(&:id) }, website_id: @website.id)
+        .select('DISTINCT ON (statement_id) id, statement_id, evidence_version, verdict').order(:statement_id, id: :desc).index_by(&:statement_id)
       list.each do |row|
+        row[:human_findings] = row[:targets].filter_map do |target|
+          previous = latest[target.id]
+          previous if previous && !(EventReviewAssessment::POSITIVE + ['expected_absence']).include?(previous.verdict)
+        end
         row[:oddities] = row[:targets].flat_map { |target| patterns[:findings].fetch(target.id, []).map { |reason| [target, reason] } }
-        row[:attention] += row[:oddities].size
+        row[:attention] += row[:oddities].size + row[:human_findings].size
         row[:priority] = [row[:priority], 1].min if row[:oddities].any?
+        row[:priority] = 0 if row[:human_findings].any?
       end
       list.select! { |row| review_match?(row, evidence) }
       if @review_state != 'all'
-        latest = EventReviewAssessment.where(statement_id: list.flat_map { |row| row[:targets].map(&:id) }, website_id: @website.id).order(:id).to_a.group_by(&:statement_id).transform_values(&:last)
         list.select! do |row|
           row[:targets].any? do |target|
             previous = latest[target.id]
+            next row[:human_findings].any? { |finding| finding.statement_id == target.id } if @review_state == 'recorded_findings'
+            next true if @review_state == 'needs_assessment' && previous&.verdict == 'inconclusive'
             current = previous && previous.evidence_version == Evidence.new(target, website: @website).version
             @review_state == 'current_assessment' ? current : @review_state == 'stale_assessment' ? previous && !current : !current
           end || (@review_state == 'needs_assessment' && row[:targets].empty?)

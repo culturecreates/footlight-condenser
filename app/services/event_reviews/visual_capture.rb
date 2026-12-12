@@ -8,7 +8,7 @@ module EventReviews
     MAX_FIELDS = 100
     MAX_NODES = 15_000
     MAX_MATCHES = 120
-    attr_reader :page, :pages, :fields, :html, :document
+    attr_reader :page, :pages, :fields, :html, :document, :metadata
 
     def initialize(page)
       @page = page
@@ -45,31 +45,7 @@ module EventReviews
       policy['http-equiv'] = 'Content-Security-Policy'
       policy['content'] = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
       head.prepend_child(policy)
-      body = parsed.at_css('body') || parsed.root
-      if metadata.any?
-        strip = Nokogiri::XML::Node.new('section', parsed)
-        strip['style'] = 'display:block!important;padding:12px!important;background:white!important;color:black!important;border:2px solid #555!important'
-        heading = Nokogiri::XML::Node.new('strong', parsed)
-        heading.content = 'Publisher metadata / non-visible matches (not visible page content)'
-        strip.add_child(heading)
-        metadata.group_by { |item| item[:statement_id] }.each_value do |matches|
-          item = matches.first
-          chip = Nokogiri::XML::Node.new('details', parsed)
-          chip['style'] = "display:block!important;padding:6px!important;margin:8px 0!important;color:black!important;background:#{item[:background]}!important;border:3px solid #{item[:color]}!important"
-          summary = Nokogiri::XML::Node.new('summary', parsed)
-          summary['style'] = 'display:list-item!important;color:black!important;cursor:pointer!important'
-          summary.content = "#{item[:label]} — #{matches.size} metadata / hidden matches"
-          chip.add_child(summary)
-          matches.each do |match|
-            text = Nokogiri::XML::Node.new('pre', parsed)
-            text['style'] = 'white-space:pre-wrap!important;overflow-wrap:anywhere!important;color:black!important'
-            text.content = match[:value]
-            chip.add_child(text)
-          end
-          strip.add_child(chip)
-        end
-        body.prepend_child(strip)
-      end
+      @metadata = metadata.group_by { |item| item[:statement_id] }
       @html = parsed.to_html
     rescue Distillator::CachedDocumentResolver::Unavailable, Nokogiri::XML::SyntaxError => error
       raise Unavailable, "Visual capture unavailable (#{error.class.name}); use text inspection"

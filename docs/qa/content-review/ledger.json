@@ -33,7 +33,9 @@
     "R4": {
       "goal": "Simultaneous overlays",
       "status": "NOT TESTED",
-      "evidence": [],
+      "evidence": [
+        "Actual clean-sourcee0a6024e browser passed88 real cases:52renderable and36 correctly unavailable, exactHealth populations and4K/narrow layouts. Manual screenshot inspection showed publisher CSS could hide in-frame toolmetadata; current trusted-panel fix and stronger regression passed, new browser run required."
+      ],
       "blocker": null
     },
     "R5": {
@@ -70,7 +72,8 @@
       "goal": "Efficient assessments",
       "status": "IN PROGRESS",
       "evidence": [
-        "Same-evidence/stale/unassessed filters, unchanged-evidence guidance, no-save next comparison and position-only restoration; never restores selection/proof automatically."
+        "Same-evidence/stale/unassessed filters, unchanged-evidence guidance, no-save next comparison and position-only restoration; never restores selection/proof automatically.",
+        "Recorded issues/uncertainty now participate in review triage; current inconclusive findings remain available for later review. Lightweight latest-receipt SQL avoids loading full history snapshots. Event-only canonical Property graph prevents Organization/Place fields being offered as Event extraction fields."
       ],
       "blocker": null
     },
@@ -87,7 +90,8 @@
       "goal": "Diagnosis and correction",
       "status": "IN PROGRESS",
       "evidence": [
-        "Existing Source Raw/Blocks debugger opens the exact Webpage in a separate tab, preserving review context. No new executor."
+        "Existing Source Raw/Blocks debugger opens the exact Webpage in a separate tab, preserving review context. No new executor.",
+        "ControlledQA loop at a1eed9cf19bd0def46cc749ae19d580e82d9ac2e passed via normal Statement refresh with authentic pinned PageFetch provenance, manual/unrelated preservation, stale original opinion and concurrent retry1receipt. OriginalSource was not faulty; obsolete selector explicitlyseeded only on newQA copy."
       ],
       "blocker": null
     },
@@ -95,14 +99,17 @@
       "goal": "Danse Danse closed loop",
       "status": "INCONCLUSIVE",
       "evidence": [
-        "Recovered Danse fixture has7 current identities and no missing current publication requirements. December11 reported2 missing/14 failed attempts/blocked cycle must not be manufactured to match. Current dataset-specific investigation continues."
+        "Recovered Danse fixture has7 current identities and no missing current publication requirements. December11 reported2 missing/14 failed attempts/blocked cycle must not be manufactured to match. Current dataset-specific investigation continues.",
+        "Actual retained-input diagnosis on QA copied Sources818/1133 reproduced falsefailed checks:labelEvent status casing versus whitelistEvent Status; VirtualLocation Source returns empty string rather than array. Label-case regression failed before fix and150focused tests passed after. QA Source normalization and positive/hybrid passthrough still pending."
       ],
       "blocker": null
     },
     "R13": {
       "goal": "Efficiency measurement",
       "status": "NOT TESTED",
-      "evidence": [],
+      "evidence": [
+        "Reproducible counterbalanced independent-review timing/accuracy protocol delivered; no human timings or adjudicated accuracy evidence available."
+      ],
       "blocker": null
     },
     "R14": {
@@ -132,11 +139,11 @@
   },
   "safety": "Fresh disposable original/work databases only; original dump unchanged; no live HTTP, merge, deployment, publication or operational writes.",
   "next": [
-    "Push corrected failure-population harness and bilingual Date caution",
-    "Actual real-data browser acceptance",
-    "Controlled QA failed-attempt correction and concurrent retry",
-    "Cogeco same-document0/12/11 diagnostics",
-    "Final census,50-table/RDF comparisons,full regressions and consolidated assessment"
+    "Push trusted-metadata/triage/reproducible harness milestone",
+    "Execute optionalSource QA normalization and Cogeco diagnostics",
+    "Final read-only census,50-table preservation and retained/frozen RDF comparisons",
+    "Qualify final real and synthetic browser workflows",
+    "Sequential full Rails and JS regression,final evidence bundle/goal report/PR update"
   ],
   "milestone_validation": {
     "focused": {
@@ -171,5 +178,7 @@
     "source": "18e361e4fa2011bd45ce41a52c88392126037232",
     "cause": "Fixture manually markedproblem and incorrectly expected successful same-value refresh to clear a sticky operator review state. Core protection remains unchanged. Corrected harness uses actual failed extraction/failed_attempts Health population.",
     "scope": "New review-loop-20261212-attempt1 QA Website only; original data unchanged; retain as negative review-protection evidence."
-  }
+  },
+  "current_checkpoint_note": "Final app refinements validated by153 focused tests/1142 assertions,0 failures/errors/skips,17.336007s. Freeze app/test/config bytes after this checkpoint unless acceptance exposes a defect.",
+  "latest_remote_before_this_checkpoint": "e0a6024e85d5389d6b5ed1fb0ce41f7f4b2da5bf"
 }

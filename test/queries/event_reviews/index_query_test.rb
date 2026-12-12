@@ -5,6 +5,31 @@ class EventReviews::IndexQueryTest < ActiveSupport::TestCase
   self.fixture_table_names = []
   setup { build_review_site }
 
+  test 'Property focus uses the canonical Event source graph rather than unrelated Website entity properties' do
+    place = RdfsClass.find_or_create_by!(name: 'Place')
+    property = Property.create!(rdfs_class: place, label: 'Place-only name', uri: 'http://schema.org/name')
+    @site.sources.create!(property: property, selected: true, language: '', algorithm_value: 'manual=Venue')
+    query = EventReviews::IndexQuery.new(website: @site).call
+    assert_includes query.properties, @date_property
+    refute_includes query.properties, property
+    assert_raises(ArgumentError) { EventReviews::IndexQuery.new(website: @site, property_id: property.id).call }
+  end
+
+  test 'unresolved human findings remain in review triage without altering technical status or silently qualifying changed evidence' do
+    original_status = @statement.status
+    review_assess(verdict: 'inconclusive', note: 'A plausible value is not independently established by the retained capture.')
+    query = ->(state) { EventReviews::IndexQuery.new(website: @site, property_id: @date_property.id, review_state: state).call }
+    assert_equal 1, query.call('recorded_findings').total_events
+    assert_equal 1, query.call('needs_assessment').total_events
+    assert_equal 1, query.call('current_assessment').total_events
+    assert_equal 'inconclusive', query.call('all').rows.sole[:human_findings].sole.verdict
+    review_assess
+    assert_equal 0, query.call('recorded_findings').total_events
+    assert_equal 0, query.call('needs_assessment').total_events
+    assert_equal original_status, @statement.reload.status
+    assert_equal 2, EventReviewAssessment.count
+  end
+
   test 'assessment history filters distinguish unchanged evidence from changed capture without silently reapproving' do
     review_assess
     query = ->(state) { EventReviews::IndexQuery.new(website: @site, property_id: @date_property.id, review_state: state).call }

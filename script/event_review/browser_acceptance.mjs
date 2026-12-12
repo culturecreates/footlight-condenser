@@ -71,7 +71,7 @@ try {
       const captured = await call('Page.captureScreenshot', { format: 'png' });
       await writeFile(process.env.EVENT_REVIEW_SCREENSHOT.replace(/\.png$/, '-' + name + '.png'), Buffer.from(captured.data, 'base64'));
     };
-    await realBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record, report, screenshot });
+    await realBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record, report, screenshot, checkpoint: saveReport });
   } else {
   const url = origin + `/websites/${fixture.website_id}/event_reviews?property_id=${fixture.date_property_id}`;
   await call('Page.navigate', { url });
@@ -118,7 +118,7 @@ try {
   const cardColors = await evaluate(`[...document.querySelectorAll('[data-visual-field]')].map(node=>getComputedStyle(node).borderTopColor)`);
   const borderColors = await inFrame(`[...document.querySelectorAll('[style*="outline:3px solid"]')].map(node=>getComputedStyle(node).outlineColor)`);
   assert(borderColors.every(color => cardColors.includes(color)), 'Captured element borders do not match extracted-value card colors');
-  assert(await inFrame(`document.body.innerText.includes('Publisher metadata / non-visible matches')`), 'Metadata distinction missing');
+  assert(await evaluate(`document.querySelector('[data-review-metadata]')?.innerText.includes('Publisher metadata / non-visible matches')`), 'Metadata distinction missing');
   assert(await inFrame(`document.querySelectorAll('script,iframe,link,base').length`) === 0, 'Unsafe publisher elements remain');
   await record('Simultaneous vivid field borders, bilingual value cards, default-language ownership and opaque sandbox; metadata is distinct');
   if (process.env.EVENT_REVIEW_SCREENSHOT) {

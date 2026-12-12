@@ -38,9 +38,8 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     assert_includes html.at_css('h1')['title'], 'Title'
     assert_includes html.at_css('h1')['title'], 'Location'
     assert_includes html.at_css('h1')['style'], '6px'
-    assert_match '2 metadata / hidden matches', html.at_css('section details summary').text
-    assert_equal %w[first second], html.css('section details pre').map(&:text)
-    refute html.at_css('section details').key?('open')
+    assert_equal %w[first second], preview.metadata.values.flatten.map { |item| item[:value] }
+    assert_empty html.css('section details')
   end
 
   test 'shared fields only map on default language while each description maps only on its own page' do
@@ -70,7 +69,7 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     assert_empty parsed.css('script,iframe,link,base,[onclick],[onerror],[onfocus],[href],[srcset]')
     assert_empty parsed.css('img[src]')
     assert_equal "default-src 'none'", parsed.at_css('meta[http-equiv="Content-Security-Policy"]')['content'].split(';').first
-    assert_match 'Publisher metadata / non-visible matches', parsed.text
+    assert_equal ['https://publisher.example/photo.jpg'], preview.metadata.values.flatten.map { |item| item[:value] }
     photo = preview.fields.find { |field| field[:statement].source_id == source.id }
     assert_equal 1, photo[:metadata]
     assert_equal 0, photo[:outlined]
@@ -121,7 +120,7 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     location = preview.fields.find { |field| field[:statement].source.property_id == @location_property.id }
     assert_equal 1, location[:outlined]
     assert_equal 1, location[:metadata]
-    assert_match '2027-05-01', Nokogiri::HTML(preview.html).text
-    assert_match 'https://publisher.example/venue', Nokogiri::HTML(preview.html).text
+    assert_includes preview.metadata.values.flatten.map { |item| item[:value] }, '2027-05-01'
+    assert_includes preview.metadata.values.flatten.map { |item| item[:value] }, 'https://publisher.example/venue'
   end
 end
