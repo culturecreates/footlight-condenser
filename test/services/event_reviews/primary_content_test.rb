@@ -75,8 +75,10 @@ class EventReviews::PrimaryContentTest < ActiveSupport::TestCase
     assert_nil content.thumbnail(row)
     asset = review_capture(Struct.new(:url).new('https://images.example/poster.png'), body: 'data:image/png;base64,iVBORw0KGgo=')
     assert_equal asset.body, content.thumbnail(row)
+    version = EventReviews::Evidence.new(row).version
     asset.update!(body: '<svg>unsafe</svg>', html: '<svg>unsafe</svg>')
     assert_nil content.thumbnail(row)
+    refute_equal version, EventReviews::Evidence.new(row).version
     asset.update!(body: 'data:image/png;base64,iVBORw0KGgo=', http_response_code: 404)
     assert_nil content.thumbnail(row)
   end

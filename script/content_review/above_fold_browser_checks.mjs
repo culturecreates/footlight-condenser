@@ -6,7 +6,7 @@ export async function aboveFoldBrowserChecks(fixture,{origin,call,evaluate,wait,
     for(const [width,height] of [[1920,1080],[3840,2160]]){
       await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
       await call('Emulation.setPageScaleFactor',{pageScaleFactor:1});
-      await evaluate(`sessionStorage.clear()`);
+      await evaluate(`(()=>{try{sessionStorage.clear()}catch{}})()`);
       await call('Page.navigate',{url:origin+`/websites/${sample.website_id}/event_reviews/visual?webpage_id=${sample.webpage_id}`});
       await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound==='true'&&document.querySelectorAll('[data-primary-group]').length===10`);
       await evaluate(`document.fonts.ready.then(()=>{scrollTo(0,0);document.querySelector('.event-review-field-stack').scrollTop=0;})`);

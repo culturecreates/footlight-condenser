@@ -10,7 +10,7 @@ module EventReviews
   class Evidence
     MAX_BYTES = 2_000_000
     MAX_TEXT = 24_000
-    attr_reader :statement, :website, :documents, :snapshot, :version, :ownership, :linked_entities, :entity_context_error, :document_chain
+    attr_reader :statement, :website, :documents, :snapshot, :version, :ownership, :linked_entities, :entity_context_error, :document_chain, :photo_evidence
 
     def initialize(statement, website: statement.webpage.website)
       @statement, @website = statement, website
@@ -22,6 +22,7 @@ module EventReviews
       @ownership = effective_ownership
       @documents = @pages.map { |page| inspect_page(page) }
       @document_chain = DocumentChain.new(statement)
+      @photo_evidence = PhotoEvidence.new(statement) if ['Photo', 'Image'].include?(statement.source.property.label)
       @linked_entities = local_entity_context
       @snapshot = { 'statement_id' => statement.id, 'website_id' => website.id, 'identity' => statement.webpage.rdf_uri,
         'statement' => statement.attributes.slice('source_id', 'webpage_id', 'cache', 'status', 'manual', 'selected_individual', 'updated_at', 'fetch_provenance').as_json,
@@ -29,6 +30,7 @@ module EventReviews
         'representations' => @pages.map { |page| page.attributes.slice('id', 'url', 'rdf_uri', 'language', 'resource_list_identity_pending').as_json },
         'selected_family' => @family.map { |row| row.attributes.slice('id', 'source_id', 'webpage_id', 'cache', 'manual', 'status', 'updated_at').as_json },
         'documents' => documents.map { |document| document.except(:text, :jsonld, :preview_truncated).deep_stringify_keys },
+        'photo_evidence' => photo_evidence&.snapshot,
         'additional_inputs' => document_chain.snapshot.deep_stringify_keys,
         'linked_entities' => linked_entities, 'entity_context_error' => entity_context_error, 'ownership' => ownership }
       @version = Digest::SHA256.hexdigest(JSON.generate(snapshot))

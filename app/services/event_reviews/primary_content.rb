@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require 'base64'
-
 module EventReviews
   # Presentation of existing saved values only. No extraction, reconciliation,
   # applicability policy, image acquisition, or publication decisions.
@@ -116,31 +114,7 @@ module EventReviews
     end
 
     def thumbnail(row)
-      values(row).first(3).each do |value|
-        return value if inline_raster?(value)
-        next unless value.match?(%r{\Ahttps?://}i)
-        document = Distillator::CachedDocumentResolver.call(website: row.webpage.website, url: value, wringer: nil, local_only: true)
-        next unless document && document.http_response_code.to_i.between?(200, 299) && document.successful_refresh
-        data = document.content
-        next unless data.is_a?(String) && data.bytesize <= 128_000
-        return data if inline_raster?(data)
-        bytes = data.b
-        mime = if bytes.start_with?("\x89PNG\r\n\x1a\n".b) then 'png'
-        elsif bytes.start_with?("\xff\xd8\xff".b) then 'jpeg'
-        elsif bytes.start_with?('GIF87a', 'GIF89a') then 'gif'
-        elsif bytes.start_with?('RIFF') && bytes.byteslice(8, 4) == 'WEBP' then 'webp'
-        end
-        return "data:image/#{mime};base64,#{Base64.strict_encode64(bytes)}" if mime
-      end
-      nil
-    rescue Distillator::CachedDocumentResolver::Unavailable
-      nil
-    end
-
-    private
-
-    def inline_raster?(value)
-      value.bytesize < 256_000 && value.match?(%r{\Adata:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=\s]+\z}i)
+      (@evidence[row.id]&.photo_evidence || PhotoEvidence.new(row)).thumbnail
     end
   end
 end
