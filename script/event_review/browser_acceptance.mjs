@@ -22,7 +22,7 @@ const pending = new Map();
 const call = (method, params = {}) => new Promise((resolve, reject) => { const id = ++serial; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })); });
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const assert = (condition, message) => { if (!condition) throw Error(message); };
-const timeout = setTimeout(() => { browser.kill('SIGTERM'); process.exitCode = 1; }, 90000);
+const timeout = setTimeout(() => { browser.kill('SIGTERM'); process.exitCode = 1; }, fixture.real_cases ? 300000 : 90000);
 const report = { source: fixture.source, source_tree: fixture.source_tree, working_tree_clean: fixture.working_tree_clean,
   fixture: fixture.fixture, started_at: new Date().toISOString(), web_security_enabled: true, checks: [], blocked_external: 0 };
 const saveReport = async () => {
@@ -64,6 +64,15 @@ try {
     }
     throw Error('Wait failed: ' + expression + (last ? ' — ' + last : ''));
   };
+  if (fixture.real_cases) {
+    const { realBrowserChecks } = await import('../content_review/real_browser_checks.mjs');
+    const screenshot = async name => {
+      if (!process.env.EVENT_REVIEW_SCREENSHOT) return;
+      const captured = await call('Page.captureScreenshot', { format: 'png' });
+      await writeFile(process.env.EVENT_REVIEW_SCREENSHOT.replace(/\.png$/, '-' + name + '.png'), Buffer.from(captured.data, 'base64'));
+    };
+    await realBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record, report, screenshot });
+  } else {
   const url = origin + `/websites/${fixture.website_id}/event_reviews?property_id=${fixture.date_property_id}`;
   await call('Page.navigate', { url });
   await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound === 'true'`);
@@ -127,6 +136,7 @@ try {
   report.narrow_layout = await evaluate(`({viewport:innerWidth,width:document.documentElement.scrollWidth,overflow:[...document.body.querySelectorAll('*')].map(node=>({tag:node.tagName,cls:node.className,right:node.getBoundingClientRect().right,width:node.getBoundingClientRect().width})).filter(node=>node.right>innerWidth+2).slice(0,20)})`);
   assert(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 2`), 'Page-wide overflow at narrow width');
   await record('Narrow-width horizontal scrolling stays inside the comparison grid');
+  }
   report.status = 'PASS';
   report.finished_at = new Date().toISOString();
   await saveReport();

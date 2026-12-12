@@ -10,7 +10,7 @@ module EventReviews
     attr_reader :properties, :scope, :total_events, :total_pages, :inspected_pages, :property, :rows, :patterns, :health_membership
 
     def initialize(website:, property_id: nil, cohort: nil, term: '', sort: 'attention', direction: 'asc', page: 1, per_page: 25, odd_only: nil,
-      population_filters: {}, health_webpage: nil, review_filter: 'all', review_state: 'all')
+      population_filters: {}, health_webpage: nil, review_filter: 'all', review_state: 'all', as_of: Time.current)
       @website, @term = website, term.to_s.strip.downcase
       @sort = SORTS.include?(sort) ? sort : 'attention'
       @direction = %w[asc desc].include?(direction) ? direction : 'asc'
@@ -21,10 +21,11 @@ module EventReviews
       @population_filters, @health_webpage = population_filters, health_webpage
       @review_filter = REVIEW_FILTERS.include?(review_filter) ? review_filter : 'all'
       @review_state = %w[all needs_assessment current_assessment stale_assessment].include?(review_state) ? review_state : 'all'
+      @as_of = as_of
     end
 
     def call
-      evidence = Health::Evidence.new(website: @website, webpage: @health_webpage)
+      evidence = Health::Evidence.new(website: @website, webpage: @health_webpage, as_of: @as_of)
       if @population_filters.present?
         raise ArgumentError, 'Invalid Health population' unless Health::AffectedPopulation.valid_filters?(@population_filters, webpage: @health_webpage)
         @health_membership = Health::AffectedPopulation.new(evidence, @population_filters).review_membership
