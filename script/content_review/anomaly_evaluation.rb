@@ -32,7 +32,8 @@ fixtures.fetch('cases').each_with_index do |item, ordinal|
   end
   result = EventReviews::Patterns.call(rows)
   findings = result[:findings].fetch(rows.last.id, [])
-  report[:scenarios] << item.merge('prompted' => findings.any?, 'findings' => findings, 'excluded' => result[:cohorts].sole[:excluded])
+  report[:scenarios] << item.merge('prompted' => findings.any?, 'findings' => findings, 'excluded' => result[:cohorts].sole[:excluded],
+    'source_observations' => result[:observations], 'exclusion_causes' => result[:cohorts].sole[:exclusions])
 end
 report[:counts] = { scenarios: report[:scenarios].size,
   true_prompts: report[:scenarios].count { |item| item['needs_investigation'] && item['prompted'] },
@@ -40,5 +41,5 @@ report[:counts] = { scenarios: report[:scenarios].size,
   unnecessary_prompts: report[:scenarios].count { |item| !item['needs_investigation'] && item['prompted'] },
   correct_ordinary: report[:scenarios].count { |item| !item['needs_investigation'] && !item['prompted'] } }
 report[:status] = 'PASS_EXECUTED_WITH_KNOWN_LIMITATIONS'
-report[:qualification] = 'Measures finishing prompts only; does not claim semantic defect classification or human review accuracy. Identical metric shapes deliberately have different independent truth labels.'
+report[:qualification] = 'Event-prompt counts exclude separately recorded Source observations and measurement-exclusion causes; does not claim semantic defect classification or human review accuracy. Identical metric shapes deliberately have different independent truth labels.'
 puts JSON.pretty_generate(report)
