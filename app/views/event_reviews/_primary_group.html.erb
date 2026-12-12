@@ -4,7 +4,7 @@
   <% if fields.empty? %>
     <p class="event-review-content-state <%= 'is-missing' if group[:required] %>"><%= @visual.additional_input ? 'See Event capture' : group[:required] ? 'Missing required value' : group[:configured] ? 'No saved Statement' : 'Not configured' %></p>
   <% else %>
-    <% group[:values].first(group[:key] == 'offer' ? 3 : 2).each do |equivalents| %><% row = equivalents.first[:statement]; values = @primary.values(row) %>
+    <% @primary.preview_values(group).first(group[:key] == 'offer' ? 3 : 2).each do |equivalents| %><% row = equivalents.first[:statement]; values = @primary.values(row) %>
       <div class="event-review-primary-value" style="border-color:<%= equivalents.first[:color] %>;background-color:<%= equivalents.first[:background] %>">
         <% if group[:key] == 'photo' %>
           <% thumbnail = @primary.thumbnail(row) %>
@@ -25,7 +25,7 @@
     <% end %>
     <% if group[:values].size > (group[:key] == 'offer' ? 3 : 2) %><p><%= group[:values].size %> distinct saved fields / values · inspect all</p><% end %>
     <details class="event-review-full-content" data-review-value-details>
-      <summary><%= group[:key] == 'description' ? 'Full text' : 'Full value' %> &amp; evidence</summary>
+      <summary><%= { 'description' => 'Full text', 'photo' => 'Inspect image', 'dates' => 'All dates', 'performer' => 'All names', 'offer' => 'Offer details' }.fetch(group[:key], 'Inspect') %></summary>
       <% group[:values].each do |equivalents| %><% row = equivalents.first[:statement] %>
         <h3><%= row.source.property.label %> · <%= equivalents.map { |field| field[:statement].source.language.presence || field[:statement].webpage.language }.uniq.join(' / ').upcase %></h3>
         <% if group[:key] == 'description' %><div class="event-review-description-full"><%= @primary.values(row).map { |value| CGI.unescapeHTML(strip_tags(value)) }.join("\n\n") %></div>

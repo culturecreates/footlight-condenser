@@ -53,6 +53,13 @@ module EventReviews
       row.cache.to_s.strip.present? ? [row.cache.to_s] : []
     end
 
+    def preview_values(group)
+      return group[:values] unless group[:key] == 'location' && group[:values].any? { |items| values(items.first[:statement]).any? }
+      group[:values].reject do |items|
+        items.all? { |field| values(field[:statement]).empty? && state(field, group) == ['absence', 'Expected alternative absence'] }
+      end
+    end
+
     def text(row)
       values(row).map { |value| CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(value)) }.join(' · ')
     end
@@ -64,11 +71,15 @@ module EventReviews
       return ['failure', values(row).any? ? 'Extraction failed · retained value' : 'Extraction failed'] if failed
       document = @evidence[row.id]&.documents&.find { |item| item[:webpage_id] == row.webpage_id }
       return ['unavailable', 'Evidence unavailable'] if document && document[:state] == 'unavailable'
-      return ['unavailable', 'Retained capture · latest attempt failed'] if document && document[:state] == 'retained_failure'
+      # A retained primary capture is one document-level warning, shown in the
+      # header. Do not repeat it on every field or hide field-specific failures.
       if values(row).empty?
         previous = @assessments[row.id]
         return ['absence', 'Expected absence · reviewed'] if previous&.verdict == 'expected_absence' && previous.evidence_version == @evidence[row.id]&.version
-        return ['missing', 'Missing required value'] if group[:required]
+        required = group[:required] && (@requirements.fetch(row.webpage_id, {}).key?(row.source.property.label) ||
+          (row.source.property.label == 'VirtualLocation' && @requirements.dig(row.webpage_id, 'Location') == []))
+        return ['missing', 'Missing required value'] if required
+        return ['absence', 'Expected alternative absence'] if Events::ResourcePublishability::LOCATION_LABELS.include?(row.source.property.label)
         return ['absence', 'Optional absence']
       end
       return ['manual', 'Manual / protected'] if row.manual?

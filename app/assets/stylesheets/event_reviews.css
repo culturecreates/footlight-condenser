@@ -89,3 +89,8 @@
 .event-review-photo-unavailable[hidden] { display: none; }
 .event-review-primary-dates .event-review-primary-preview { display: block; overflow: visible; }
 .event-review-primary-offer .event-review-primary-value { border-left: 4px solid; padding-left: .3rem; }
+.event-review-visual-heading .event-review-capture-info { flex-basis: auto; }
+.event-review-visual-heading .event-review-capture-info[open] { flex-basis: 100%; }
+.event-review-primary-preview { font-size: 1rem; line-height: 1.35; }
+.event-review-primary-title .event-review-primary-preview { font-size: 1.1rem; }
+.event-review-primary-group p, .event-review-primary-group span, .event-review-primary-group strong { font-size: 1rem; }

@@ -66,6 +66,21 @@ class EventReviews::PrimaryContentTest < ActiveSupport::TestCase
     assert_equal ['unavailable', 'Evidence unavailable'], EventReviews::PrimaryContent.new(EventReviews::VisualCapture.new(@page), evidence: {@statement.id=>evidence}).state(field, group)
   end
 
+  test 'valid physical Location keeps its empty virtual alternative expected and document-level retention does not repeat per field' do
+    virtual = Property.create!(rdfs_class: @event_class, label: 'VirtualLocation', uri: 'http://schema.org/virtualLocation')
+    source = @site.sources.create!(property: virtual, selected: true, language: '', algorithm_value: 'xpath=//virtual')
+    row = @page.statements.create!(source: source, cache: '[]', selected_individual: true, status: 'missing')
+    summary = content
+    group = summary.groups.find { |item| item[:key] == 'location' }
+    field = group[:fields].find { |item| item[:statement].id == row.id }
+    assert_equal ['absence', 'Expected alternative absence'], summary.state(field, group)
+    refute summary.preview_values(group).flatten.include?(field)
+    assert group[:fields].include?(field), 'Full evidence remains accessible'
+    evidence = Struct.new(:documents).new([{webpage_id:@page.id,state:'retained_failure'}])
+    state = EventReviews::PrimaryContent.new(EventReviews::VisualCapture.new(@page), evidence: {@statement.id=>evidence}).state({statement:@statement}, {required:true})
+    assert_nil state, 'Document warning is represented once by the capture header'
+  end
+
   test 'Photo thumbnails use only safe bounded saved raster evidence and never fetch image URLs or accept HTML SVG or failure bodies' do
     photo = Property.create!(rdfs_class: @event_class, label: 'Photo', uri: 'http://schema.org/image')
     source = @site.sources.create!(property: photo, selected: true, language: '', algorithm_value: 'xpath=//meta/@content')
