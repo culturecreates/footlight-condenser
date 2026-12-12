@@ -1,6 +1,6 @@
 <% fields = group[:fields]; colors = group[:colors] %>
 <section class="event-review-primary-group event-review-primary-<%= group[:key] %>" data-primary-group="<%= group[:key] %>" style="border-color:<%= colors[:color] %>;background-color:<%= colors[:background] %>">
-  <h2><%= group[:label] %><%= ' URL' if group[:key] == 'offer' %></h2>
+  <h2><span><%= group[:label] %><%= ' URL' if group[:key] == 'offer' %></span><% if fields.any? { |field| field[:statement].manual? } %><span class="event-review-manual-marker">Manual / protected</span><% end %></h2>
   <% if fields.empty? %>
     <p class="event-review-content-state <%= 'is-missing' if group[:required] %>"><%= @visual.additional_input ? 'See Event capture' : group[:required] ? 'Missing required value' : group[:configured] ? 'No saved Statement' : 'Not configured' %></p>
   <% else %>
@@ -16,11 +16,10 @@
           <p class="event-review-primary-preview"><%= @primary.dates(row) %></p>
         <% elsif values.any? %>
           <% if group[:key] == 'offer' %><strong class="event-review-offer-label"><%= row.source.property.label.delete_prefix('AggregateOffer ').presence || 'Offer' %></strong><% end %>
-          <% if ['title', 'description'].include?(group[:key]) %><span class="event-review-language"><%= equivalents.map { |field| field[:statement].source.language.presence || field[:statement].webpage.language }.uniq.join(' / ').upcase %></span><% end %>
-          <p class="event-review-primary-preview"><%= group[:key] == 'offer' && row.source.property.label.include?('URL') ? values.map { |value| event_review_compact_url(value) }.join(' · ') : @primary.text(row) %></p>
+          <p class="event-review-primary-preview"><% if ['title', 'description'].include?(group[:key]) %><span class="event-review-language"><%= equivalents.map { |field| field[:statement].source.language.presence || field[:statement].webpage.language }.uniq.join(' / ').upcase %></span><% end %><%= group[:key] == 'offer' && row.source.property.label.include?('URL') ? values.map { |value| event_review_compact_url(value) }.join(' · ') : event_review_primary_text(@primary.text(row), row.source.property.label) %></p>
           <% if values.size > 1 %><span class="event-review-value-count"><%= values.size %> values</span><% end %>
         <% end %>
-        <% equivalents.map { |field| @primary.state(field, group) }.compact.uniq.each do |kind, label| %><span class="event-review-content-state is-<%= kind %>"><%= label %></span><% end %>
+        <% equivalents.map { |field| @primary.state(field, group) }.compact.uniq.reject { |kind, _label| kind == 'manual' }.each do |kind, label| %><span class="event-review-content-state is-<%= kind %>"><%= label %></span><% end %>
       </div>
     <% end %>
     <% if group[:values].size > (group[:key] == 'offer' ? 3 : 2) %><p><%= group[:values].size %> distinct saved fields / values · inspect all</p><% end %>

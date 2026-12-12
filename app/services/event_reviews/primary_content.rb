@@ -18,7 +18,10 @@ module EventReviews
       @requirements = Events::ResourcePublishability.required_fields_by_page(visual.pages)
       configured = visual.page.website.sources.where(selected: true).includes(:property).to_a
       @groups = GROUPS.map do |key, label, labels|
-        fields = visual.fields.select { |field| labels.include?(field[:statement].source.property.label) }.sort_by do |field|
+        fields = visual.fields.select do |field|
+          row = field[:statement]
+          labels.include?(row.source.property.label) && (row.source.language.present? || row.webpage.language.to_s.downcase == visual.page.website.default_language.to_s.downcase)
+        end.sort_by do |field|
           row = field[:statement]
           [labels.index(row.source.property.label), row.source.language == visual.page.website.default_language ? 0 : 1, row.id]
         end
@@ -34,13 +37,16 @@ module EventReviews
     def values(row)
       raw = JSON.parse(row.cache.to_s)
       return [] if raw.nil?
-      if ['Location', 'VirtualLocation', 'Performed by', 'Organized by', 'Event type', 'Event status'].include?(row.source.property.label)
+      if ['Location', 'VirtualLocation', 'Performed by', 'Organized by', 'Event type', 'Event status', 'Attendance mode'].include?(row.source.property.label)
         entries = raw.is_a?(Array) && raw.first.is_a?(String) && raw.second.is_a?(String) ? [raw] : raw
         if entries.is_a?(Array) && entries.all? { |entry| entry.is_a?(Array) }
           return entries.filter_map do |entry|
             next if entry.empty?
             names = entry.drop(2).filter_map { |pair| pair.first if pair.is_a?(Array) && pair.size == 2 && pair.first.is_a?(String) }
-            ([entry.first] + names).select { |item| item.is_a?(String) && item.present? }.uniq.join(' · ').presence
+            raw_name = entry.first.to_s
+            next raw_name.presence if names.empty?
+            names = names.uniq
+            names.any? { |name| name == raw_name || name.start_with?("#{raw_name} ·") } ? names.join(' / ') : "#{names.join(' / ')} (publisher: #{raw_name})"
           end
         end
       end

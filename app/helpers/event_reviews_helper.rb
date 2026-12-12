@@ -58,6 +58,14 @@ module EventReviewsHelper
     value.to_s
   end
 
+  def event_review_primary_text(value, label)
+    return value unless ['Event status', 'Attendance mode'].include?(label)
+    key = value.sub(%r{\Ahttps?://schema\.org/}, '')
+    { 'EventScheduled' => 'Scheduled', 'EventCancelled' => 'Cancelled', 'EventPostponed' => 'Postponed',
+      'EventRescheduled' => 'Rescheduled', 'EventMovedOnline' => 'Moved online', 'OfflineEventAttendanceMode' => 'In person',
+      'OnlineEventAttendanceMode' => 'Online', 'MixedEventAttendanceMode' => 'In person and online' }.fetch(key, value)
+  end
+
   def event_review_compact_url(value)
     uri = URI.parse(value.to_s)
     uri.is_a?(URI::HTTP) && uri.host.present? && uri.userinfo.nil? ? "#{uri.host}#{uri.path == '/' ? '' : uri.path}" : 'Saved offer identifier'

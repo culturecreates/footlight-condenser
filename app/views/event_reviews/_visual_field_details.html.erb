@@ -1,6 +1,7 @@
 <% statement = field[:statement] %>
 <article class="event-review-field-card" id="event-review-field-<%= statement.id %>" style="background-color:<%= field[:background] %>;border-color:<%= field[:color] %>" data-visual-field="<%= statement.id %>">
   <p><strong><%= statement.source.property.label %> · <%= statement.source.language.presence || 'Shared' %></strong> · <%= statement.status %><%= ' · Manual/protected' if statement.manual? %></p>
+  <% if statement.source.language.blank? && statement.webpage.language != @website.default_language %><p>Supplementary <%= statement.webpage.language.upcase %> page: advisory evidence for a shared Property; the default-language value remains authoritative.</p><% end %>
   <label><%= check_box_tag 'statement_ids[]', statement.id, false, id: "visual-review-target-#{statement.id}", disabled: true, data: { review_target: statement.id } %> Assess this inspected value</label>
   <%= hidden_field_tag "evidence_tokens[#{statement.id}]", @tokens.fetch(statement.id), data: { review_token: statement.id } %>
   <%= link_to 'Text evidence and Trace', evidence_website_event_reviews_path(@website, statement_id: statement.id) %>
@@ -15,6 +16,7 @@
     <% field[:warnings].uniq.each do |warning| %><p><strong><%= warning %></strong></p><% end %>
     <pre class="event-review-text"><%= statement.cache %></pre>
   </details>
+  <% if (photo = @visual_evidence[statement.id]&.photo_evidence) %><details><summary>Saved image provenance</summary><p>Read-only local image evidence; no publisher request. Availability, status and fingerprint are bound to this assessment version.</p><pre class="event-review-text"><%= JSON.pretty_generate(photo.snapshot) %></pre></details><% end %>
   <%= render 'document_chain', statement: statement, chain: field[:document_chain] %>
   <% if @visual.metadata.key?(statement.id) %><p><a href="#event-review-metadata-<%= statement.id %>">Locate metadata inputs</a></p><% end %>
 </article>

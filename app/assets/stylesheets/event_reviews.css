@@ -94,3 +94,6 @@
 .event-review-primary-preview { font-size: 1rem; line-height: 1.35; }
 .event-review-primary-title .event-review-primary-preview { font-size: 1.1rem; }
 .event-review-primary-group p, .event-review-primary-group span, .event-review-primary-group strong { font-size: 1rem; }
+.event-review-primary-group h2 { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0 .5rem; }
+.event-review-manual-marker { font-size: 1rem; font-weight: normal; }
+.event-review-primary-value .event-review-language { margin-right: .5rem; }

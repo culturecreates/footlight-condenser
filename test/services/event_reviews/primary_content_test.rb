@@ -42,10 +42,21 @@ class EventReviews::PrimaryContentTest < ActiveSupport::TestCase
     assert_includes content.dates(@statement), 'performance count unknown'
   end
 
+  test 'shared secondary-language values are supplementary and never duplicate authoritative principal content' do
+    en = health_event(2, rdf_uri: @page.rdf_uri, language: 'en')
+    en.statements.find_by!(source: @statement.source).update_columns(cache: '["2030-01-01T01:00:00-05:00"]')
+    review_capture(en)
+    summary = content
+    group = summary.groups.find { |item| item[:key] == 'dates' }
+    assert_equal [@statement.id], group[:fields].map { |field| field[:statement].id }
+    assert summary.secondary.any? { |field| field[:statement].webpage_id == en.id && field[:statement].source_id == @statement.source_id }
+    assert_equal '["2030-01-01T01:00:00-05:00"]', en.statements.find_by!(source: @statement.source).reload.cache
+  end
+
   test 'Location and performer names show saved linked labels rather than RDF identifiers or class names' do
     row = @page.statements.find_by!(source: @sources.fetch(@location_property))
     row.update_columns(cache: ['Publisher venue', 'Place', ['Maison symphonique · Montréal', 'https://example.org/K1']].to_json)
-    assert_equal 'Publisher venue · Maison symphonique · Montréal', content.text(row)
+    assert_equal 'Maison symphonique · Montréal (publisher: Publisher venue)', content.text(row)
     refute_includes content.text(row), 'https://example.org/K1'
   end
 

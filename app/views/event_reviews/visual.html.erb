@@ -21,7 +21,7 @@
           <% @primary.groups.each do |group| %><%= render 'primary_group', group: group %><% end %>
         </div>
         <% if @primary.secondary.any? %>
-          <details class="event-review-secondary"><summary>Secondary Properties · <%= @primary.secondary.size %> saved fields</summary>
+          <details class="event-review-secondary"><summary>Secondary Properties and advisory evidence · <%= @primary.secondary.size %> saved fields</summary>
             <% @primary.secondary.each do |field| %>
               <details data-review-value-details><summary><%= field[:statement].source.property.label %> · full value and evidence</summary>
                 <pre class="event-review-text"><%= event_review_value(field[:statement].cache) %></pre>
