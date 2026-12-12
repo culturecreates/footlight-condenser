@@ -9,6 +9,7 @@ WebMock.disable_net_connect!(allow_localhost: false)
 # Rails' test environment. Ordinary controller tests retain their normal setup.
 ApplicationController.allow_forgery_protection = true
 ApplicationController.forgery_protection_origin_check = true
+Rails.application.env_config['action_dispatch.show_exceptions'] = :all
 server = Puma::Server.new(Rails.application)
 server.add_tcp_listener('127.0.0.1', Integer(ENV.fetch('EVENT_REVIEW_PORT', '4310')))
 Signal.trap('TERM') { server.stop }

@@ -79,4 +79,33 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     @page.update!(resource_list_identity_pending: true)
     assert_raises(EventReviews::VisualCapture::Unavailable) { EventReviews::VisualCapture.new(@page) }
   end
+
+  test 'reversing the default language moves shared highlights with effective ownership and preserves identities' do
+    en = health_event(2, rdf_uri: @page.rdf_uri, language: 'en')
+    review_capture(en, body: @html)
+    identities = @site.webpages.pluck(:id, :rdf_uri)
+    @site.update!(default_language: 'en')
+    english = EventReviews::VisualCapture.new(en)
+    shared = english.fields.find { |field| field[:statement].source_id == @statement.source_id }
+    assert_equal en.id, shared[:statement].webpage_id
+    assert_equal 1, shared[:outlined]
+    french = EventReviews::VisualCapture.new(@page)
+    assert_equal 0, french.fields.find { |field| field[:statement].source_id == @statement.source_id }[:outlined]
+    assert_equal identities, @site.webpages.pluck(:id, :rdf_uri)
+  end
+
+  test 'hidden inputs and attributes expose their values as non-visible evidence without inventing visible text' do
+    @statement.source.update!(algorithm_value: 'xpath=//input[@type="hidden"]/@value')
+    @sources.fetch(@location_property).update!(algorithm_value: 'xpath=//a/@href')
+    @cache.update!(body: '<input type="hidden" value="2027-05-01"><a href="https://publisher.example/venue">Venue details</a>')
+    preview = EventReviews::VisualCapture.new(@page)
+    dates = preview.fields.find { |field| field[:statement].id == @statement.id }
+    assert_equal 0, dates[:outlined]
+    assert_equal 1, dates[:metadata]
+    location = preview.fields.find { |field| field[:statement].source.property_id == @location_property.id }
+    assert_equal 1, location[:outlined]
+    assert_equal 1, location[:metadata]
+    assert_match '2027-05-01', Nokogiri::HTML(preview.html).text
+    assert_match 'https://publisher.example/venue', Nokogiri::HTML(preview.html).text
+  end
 end

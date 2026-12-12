@@ -111,11 +111,13 @@ module EventReviews
         nodes.first(MAX_MATCHES).each do |node|
           element = node.element? ? node : node.parent
           next unless element&.element?
-          hidden = element.ancestors.to_a.push(element).any? { |parent| %w[head script style meta link title].include?(parent.name) || parent['hidden'] || parent['style'].to_s.match?(/display\s*:\s*none/i) }
-          if hidden
+          hidden = element.ancestors.to_a.push(element).any? { |parent| %w[head script style meta link title].include?(parent.name) || parent['hidden'] ||
+            (parent.name == 'input' && parent['type'].to_s.downcase == 'hidden') || parent['style'].to_s.match?(/display\s*:\s*none/i) }
+          if hidden || node.is_a?(Nokogiri::XML::Attr)
             metadata << colors.merge(label: "#{row.source.property.label} · #{language.presence || 'Shared'}", value: (node.is_a?(Nokogiri::XML::Attr) ? node.value : node.text).to_s.truncate(500))
             field[:metadata] += 1
-          else
+          end
+          unless hidden
             mappings[element] << colors[:color]
             field[:outlined] += 1
           end

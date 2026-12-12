@@ -28,7 +28,7 @@ language_pages = {}
   title = ['Concert du solstice', 'La scène autrement', 'Une soirée de découvertes', 'Festival des lumières'][index % 4] + " #{index + 1}"
   dates = Array.new(index == 11 ? 12 : index == 4 ? 0 : index.odd? ? 2 : 1) { |n| "2027-01-#{(n + 10).to_s.rjust(2, '0')}T20:00:00-05:00" }
   %w[fr en].each do |language|
-    page = site.webpages.create!(url: "https://publisher.example/#{language}/performance-#{index}", rdf_uri: "footlight:#{site.seedurl}_event-#{index}", rdfs_class: event, language: language)
+    page = site.webpages.create!(url: "https://publisher.example/#{site.seedurl}/#{language}/performance-#{index}", rdf_uri: "footlight:#{site.seedurl}_event-#{index}", rdfs_class: event, language: language)
     language_pages[language] = page.id if index.zero?
     values = { 'Title' => language == 'fr' ? title : "Discovery concert #{index + 1}", 'Dates' => dates.to_json,
       'Location' => ['Place des Arts', 'Place', ['Place des Arts · Montréal', venue.rdf_uri]].to_json,
