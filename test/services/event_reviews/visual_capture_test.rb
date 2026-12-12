@@ -27,6 +27,22 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     assert_equal before, Statement.order(:id).map(&:attributes)
   end
 
+  test 'overlapping visible inputs retain both labels and repeated metadata is grouped without hiding its values' do
+    @sources.fetch(@location_property).update!(algorithm_value: 'xpath=//h1')
+    photo = Property.create!(rdfs_class: @event_class, label: 'Photo', uri: 'http://schema.org/image')
+    source = @site.sources.create!(property: photo, selected: true, language: '', algorithm_value: 'xpath=//meta/@content')
+    @page.statements.create!(source: source, cache: 'https://publisher.example/a.jpg', selected_individual: true, status: 'ok')
+    @cache.update!(body: @html.sub('<head>', '<head><meta content="first"><meta content="second">'))
+    preview = EventReviews::VisualCapture.new(@page)
+    html = Nokogiri::HTML(preview.html)
+    assert_includes html.at_css('h1')['title'], 'Title'
+    assert_includes html.at_css('h1')['title'], 'Location'
+    assert_includes html.at_css('h1')['style'], '6px'
+    assert_match '2 metadata / hidden matches', html.at_css('section details summary').text
+    assert_equal %w[first second], html.css('section details pre').map(&:text)
+    refute html.at_css('section details').key?('open')
+  end
+
   test 'shared fields only map on default language while each description maps only on its own page' do
     en = health_event(2, rdf_uri: @page.rdf_uri, language: 'en')
     review_capture(en, body: @html.sub('Description française', 'English description'))

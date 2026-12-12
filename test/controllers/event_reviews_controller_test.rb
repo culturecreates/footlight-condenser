@@ -22,6 +22,9 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'a[href*="population_field=Location"][href*="term=Event"]', text: 'Back to Event review'
     assert_select 'a[href=?]', edit_source_path(@statement.source, webpage_id: @page.id), text: /Source debugger/
     assert_equal before, Statement.order(:id).map(&:attributes)
+    get website_health_path(@site)
+    assert_response :success
+    assert_select 'a[href*="event_reviews"][href*="population=current_requirements"]', text: 'Review Events'
   end
 
   test 'invalid Health handoffs and cross-Website page identifiers fail closed' do

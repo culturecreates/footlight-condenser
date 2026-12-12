@@ -21,7 +21,9 @@ module EventReviews
       parsed = Nokogiri::HTML.parse(document.content, nil, nil, Nokogiri::XML::ParseOptions::NONET | Nokogiri::XML::ParseOptions::RECOVER)
       raise Unavailable, 'Document is too large for bounded visual matching; use text inspection' if parsed.xpath('//*').size > MAX_NODES
       scope = Statement.where(webpage_id: pages.map(&:id), selected_individual: true, source_id: @site.sources.select(:id))
-      rows = Statements::EffectiveSelection.apply(scope).includes(:webpage, source: :property).sort_by { |row| [row.source.property_id, row.source.language.to_s, row.id] }
+      rows = Statements::EffectiveSelection.apply(scope).includes(:webpage, source: :property).sort_by do |row|
+        [row.source.property_id, row.source.language.blank? || row.source.language == @site.default_language ? 0 : 1, row.source.language.to_s, row.id]
+      end
       raise Unavailable, 'Too many selected fields for this bounded visual comparison; use Property focus' if rows.size > MAX_FIELDS
       mappings = Hash.new { |hash, key| hash[key] = [] }
       metadata = []
@@ -50,10 +52,20 @@ module EventReviews
         heading = Nokogiri::XML::Node.new('strong', parsed)
         heading.content = 'Publisher metadata / non-visible matches (not visible page content)'
         strip.add_child(heading)
-        metadata.each do |item|
-          chip = Nokogiri::XML::Node.new('p', parsed)
-          chip['style'] = "display:block!important;padding:6px!important;color:black!important;background:#{item[:background]}!important;border:3px solid #{item[:color]}!important"
-          chip.content = "#{item[:label]}: #{item[:value]}"
+        metadata.group_by { |item| item[:statement_id] }.each_value do |matches|
+          item = matches.first
+          chip = Nokogiri::XML::Node.new('details', parsed)
+          chip['style'] = "display:block!important;padding:6px!important;margin:8px 0!important;color:black!important;background:#{item[:background]}!important;border:3px solid #{item[:color]}!important"
+          summary = Nokogiri::XML::Node.new('summary', parsed)
+          summary['style'] = 'display:list-item!important;color:black!important;cursor:pointer!important'
+          summary.content = "#{item[:label]} — #{matches.size} metadata / hidden matches"
+          chip.add_child(summary)
+          matches.each do |match|
+            text = Nokogiri::XML::Node.new('pre', parsed)
+            text['style'] = 'white-space:pre-wrap!important;overflow-wrap:anywhere!important;color:black!important'
+            text.content = match[:value]
+            chip.add_child(text)
+          end
           strip.add_child(chip)
         end
         body.prepend_child(strip)
@@ -115,7 +127,7 @@ module EventReviews
           hidden = element.ancestors.to_a.push(element).any? { |parent| %w[head script style meta link title].include?(parent.name) || parent['hidden'] ||
             (parent.name == 'input' && parent['type'].to_s.downcase == 'hidden') || parent['style'].to_s.match?(/display\s*:\s*none/i) }
           if hidden || node.is_a?(Nokogiri::XML::Attr)
-            metadata << colors.merge(label: "#{row.source.property.label} · #{language.presence || 'Shared'}", value: (node.is_a?(Nokogiri::XML::Attr) ? node.value : node.text).to_s.truncate(500))
+            metadata << colors.merge(statement_id: row.id, label: "#{row.source.property.label} · #{language.presence || 'Shared'} · Source ##{row.source_id}", value: (node.is_a?(Nokogiri::XML::Attr) ? node.value : node.text).to_s.truncate(500))
             field[:metadata] += 1
           end
           unless hidden

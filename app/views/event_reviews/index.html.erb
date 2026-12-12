@@ -34,6 +34,7 @@
         <%= cohort[:measured] %> measured / <%= cohort[:excluded] %> excluded;
         <% if cohort[:mean] %>median <%= cohort[:median].round(2) %>, middle half <%= cohort[:typical].map { |v| v.round(2) }.join('–') %>, mean <%= cohort[:mean].round(2) %>, σ <%= cohort[:sigma].round(2) %>.<% else %>No measurable values.<% end %>
         <%= 'Insufficient sample for statistical flags.' unless cohort[:statistics_available] %>
+        <%= cohort[:distinct_saved_values] %> distinct saved values; most common occurs <%= cohort[:most_common_count] %> times. Concentration can be legitimate for Locations, Types or Statuses.
         <%= 'ALL measured values are empty: investigate the Source/capture; similarity is not evidence of correctness.' if cohort[:systemic_empty] %>
       </p>
     <% end %>

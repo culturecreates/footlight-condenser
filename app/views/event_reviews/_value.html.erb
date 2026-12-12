@@ -1,8 +1,11 @@
 <% label = statement.source.property.label; value = event_review_parsed_value(statement.cache) %>
-<% if label == 'Dates' && value.is_a?(Array) && value.all? { |item| item.is_a?(String) } %>
+<% if statement.cache.blank? || value.nil? %>
+  <p class="event-review-unknown">No saved value. Capture completeness and publisher absence remain separate questions.</p>
+<% elsif label == 'Dates' && value.is_a?(Array) && value.all? { |item| item.is_a?(String) } %>
   <p><strong><%= value.size %> saved performances</strong> · original offsets retained</p>
   <% value.first(12).each do |date| %><div><%= event_review_date(date) %></div><% end %>
   <% if value.size > 12 %><details><summary>Remaining <%= value.size - 12 %> performances</summary><% value.drop(12).each do |date| %><div><%= event_review_date(date) %></div><% end %></details><% end %>
+<% elsif value == [] %><p class="event-review-unknown">Saved empty array. This does not establish publisher completeness or expected absence.</p>
 <% elsif %w[Location Performed\ by Organized\ by].include?(label) && (entities = event_review_entity_values(value)) %>
   <% entities.each do |entity| %><p>Publisher value: <strong><%= entity.first %></strong> · <%= entity[1] %><br>
     <% entity.drop(2).each do |name, uri| %>Selected entity: <%= name %> · <%= uri %><br><% end %></p><% end %>

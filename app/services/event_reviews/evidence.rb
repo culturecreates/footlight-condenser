@@ -86,7 +86,7 @@ module EventReviews
       return metadata.merge(state: 'unavailable', reason: 'Saved content is absent or exceeds the inspection limit.') unless content.is_a?(String) && content.present? && content.bytesize <= MAX_BYTES
       fingerprint = document.fingerprint
       parsed = Nokogiri::HTML.parse(content, nil, nil, Nokogiri::XML::ParseOptions::NONET | Nokogiri::XML::ParseOptions::RECOVER)
-      title, script_count = parsed.at_css('title')&.text, parsed.css('script').size
+      title, script_count = parsed.at_css('title')&.text&.truncate(500), parsed.css('script').size
       blocks = parsed.css('script[type="application/ld+json"]').first(12).map do |node|
         begin
           value = JSON.parse(node.text)

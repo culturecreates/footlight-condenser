@@ -47,6 +47,7 @@ class EventReviewsController < ApplicationController
       evidence = EventReviews::Evidence.new(field[:statement], website: @website)
       shown = evidence.documents.find { |document| document[:webpage_id] == page.id }
       raise EventReviews::Assess::Conflict, 'Capture changed while preparing comparison. Reopen it before assessing.' unless shown && shown[:fingerprint] == @visual.document.fingerprint
+      @capture_signals ||= shown[:signals]
       [field[:statement].id, EventReviews::Assess.token(evidence)]
     end
     @request_key = SecureRandom.uuid
