@@ -1,0 +1,118 @@
+{
+  "branch": "feat/event-review-evidence-20261212",
+  "starting_head": "20b00e75dec5454837d580d45664fc0e0dc24df7",
+  "pull_request": 75,
+  "brief_sha256": "c2f303c9b33072d529169eaffbe32d1de042e45f1d7d5e99e5fe0fb506c61cf3",
+  "baseline_evidence": "Prior synthetic acceptance remains qualified only at e2b558bf; no new feature is qualified by it.",
+  "recovery": "Remote PR75 head checked unchanged. Original dirty assessment worktree preserved. Lost temporary worktree recovered into /tmp/condenser-content-review; existing runtimes reused.",
+  "goals": {
+    "R1": {
+      "goal": "Real-data fixtures",
+      "status": "IN PROGRESS",
+      "evidence": [],
+      "blocker": null
+    },
+    "R2": {
+      "goal": "Multi-Event workspace",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R3": {
+      "goal": "Capture provenance",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R4": {
+      "goal": "Simultaneous overlays",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R5": {
+      "goal": "Fidelity and improvements",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R6": {
+      "goal": "Publisher defects and exceptions",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R7": {
+      "goal": "Odd-one-out analysis",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R8": {
+      "goal": "Bilingual review",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R9": {
+      "goal": "Efficient assessments",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R10": {
+      "goal": "Health-to-Review",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R11": {
+      "goal": "Diagnosis and correction",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R12": {
+      "goal": "Danse Danse closed loop",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R13": {
+      "goal": "Efficiency measurement",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    },
+    "R14": {
+      "goal": "Content-manager authorization",
+      "status": "BLOCKED",
+      "evidence": [],
+      "blocker": "Named-user and Website-membership infrastructure not present; remain administrative pilot."
+    },
+    "R15": {
+      "goal": "Integrated preservation",
+      "status": "NOT TESTED",
+      "evidence": [],
+      "blocker": null
+    }
+  },
+  "datasets": {
+    "reduced_dump": {
+      "library_file_id": "libfile_d780d50513c8819189ae352b8916c35b",
+      "sha256": "001fd9082543d61211e06bd9d245d38d3603d97be7e6e0efab5280e8428b49ed",
+      "expected_pda_pages": 406,
+      "intentional_omissions": 569
+    },
+    "reduced_evidence": "libfile_50bd91103998819192c6475bc2bda41a",
+    "integration_evidence": "libfile_117646822e208191ba5f7d2440e4436b"
+  },
+  "safety": "Fresh disposable original/work databases only; original dump unchanged; no live HTTP, merge, deployment, publication or operational writes.",
+  "next": [
+    "Verify reduced restore and actual Website populations",
+    "Preserve baseline fingerprints",
+    "Implement canonical Health population handoff and diagnostic context",
+    "Independent real-data review and targeted QA corrections",
+    "Final sequential regression and preservation accounting"
+  ]
+}
