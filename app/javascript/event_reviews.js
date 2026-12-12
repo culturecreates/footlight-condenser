@@ -18,7 +18,8 @@ export function initializeEventReviews(root = globalThis.document) {
   const submit = workspace.querySelector('[data-review-submit]');
   let activeLink;
   let request;
-  const links = [...workspace.querySelectorAll('[data-review-evidence]')];
+  const seen = new Set();
+  const links = [...workspace.querySelectorAll('[data-review-evidence]')].filter(link => workspace.querySelector(`[data-review-target="${link.dataset.reviewEvidence}"]`) && !seen.has(link.dataset.reviewEvidence) && seen.add(link.dataset.reviewEvidence));
   const next = workspace.querySelector('[data-review-next]');
   next?.addEventListener('click', () => nextReviewLink(links, activeLink)?.click());
   // Save position, never selection or inspection tokens. Returning to a list
@@ -56,7 +57,7 @@ export function initializeEventReviews(root = globalThis.document) {
     request?.abort();
     const pending = new AbortController();
     request = pending;
-    activeLink = link;
+    activeLink = links.find(candidate => candidate.dataset.reviewEvidence === link.dataset.reviewEvidence) || link;
     if (next) next.disabled = !nextReviewLink(links, activeLink);
     panel.hidden = false;
     content.textContent = 'Loading saved evidence…';
@@ -67,8 +68,11 @@ export function initializeEventReviews(root = globalThis.document) {
       if (request !== pending || String(result.statement_id) !== link.dataset.reviewEvidence) return;
       content.innerHTML = result.html; // Escaped Rails partial, never publisher HTML.
       const id = link.dataset.reviewEvidence;
-      workspace.querySelector(`[data-review-token="${id}"]`).value = result.token;
-      workspace.querySelector(`[data-review-target="${id}"]`).disabled = false;
+      const token = workspace.querySelector(`[data-review-token="${id}"]`);
+      const target = workspace.querySelector(`[data-review-target="${id}"]`);
+      // Context values outside the current Property focus remain inspectable,
+      // without silently expanding the assessable batch to another Property.
+      if (token && target) { token.value = result.token; target.disabled = false; }
       workspace.querySelector('[data-review-close]').focus({ preventScroll: true });
     } catch (error) {
       if (error.name !== 'AbortError') content.textContent = 'Saved evidence is unavailable. Selection was not enabled; no fetch or refresh was attempted.';

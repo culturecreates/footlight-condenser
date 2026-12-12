@@ -98,6 +98,31 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_equal before, Statement.order(:id).map(&:attributes)
   end
 
+  test 'grid values open evidence directly and identical bilingual titles collapse without sharing assessment tokens' do
+    en = health_event(2, rdf_uri: @page.rdf_uri, language: 'en')
+    title = @page.statements.find_by!(source: @sources.fetch(@title_property))
+    other = en.statements.find_by!(source: @sources.fetch(@title_property))
+    # Distinct language-specific Sources retain independently assessable evidence.
+    title.source.update!(language: 'fr')
+    en_source = title.source.dup
+    en_source.language = 'en'
+    en_source.save!
+    other.update_columns(source_id: en_source.id, cache: title.cache)
+    before = Statement.order(:id).map(&:attributes)
+    get website_event_reviews_path(@site)
+    assert_response :success
+    assert_select 'a.event-review-inspect-value[data-review-evidence=?]', @statement.id.to_s
+    assert_select '[data-review-signal-summary]', text: /Operational:/
+    assert_select 'th[scope=row] strong', text: title.cache, count: 1
+    [title, other].each do |row|
+      assert_select 'input[data-review-target=?][disabled]', row.id.to_s, count: 1
+      assert_select 'input[data-review-token=?]', row.id.to_s, count: 1
+    end
+    assert_select 'td', text: /attention signals/, count: 0
+    assert_select 'details', text: /Identity, Webpages and technical evidence/
+    assert_equal before, Statement.order(:id).map(&:attributes)
+  end
+
   test 'inspector escapes saved content and reports malformed publisher JSON as source evidence' do
     @cache.update!(body: '<h1>Visible event</h1><script type="application/ld+json">{"bad":</script><p>&lt;script&gt;untrusted&lt;/script&gt;</p>')
     get evidence_website_event_reviews_path(@site, statement_id: @statement.id, format: :json)

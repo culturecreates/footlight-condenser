@@ -14,7 +14,9 @@ class EventReviews::PatternsTest < ActiveSupport::TestCase
     original_status = rows.first.status
     report = EventReviews::Patterns.call(rows)
     assert_equal 5, report[:cohorts].sole[:most_common_count]
-    assert rows.all? { |row| report[:findings][row.id].any? { |reason| reason.include?('Repeated identical') } }
+    assert report[:findings].values.all?(&:empty?)
+    assert_equal 'repeated_text', report[:observations].sole[:kind]
+    assert_equal 5, report[:observations].sole[:event_count]
     rows.last.update_columns(fetch_provenance: { 'attempt' => { 'result' => 'failed' } })
     changed = EventReviews::Patterns.call(rows)
     assert_equal [4, 1], changed[:cohorts].sole.values_at(:measured, :excluded)
@@ -51,10 +53,14 @@ class EventReviews::PatternsTest < ActiveSupport::TestCase
 
   test 'finishing flags expose count spikes empties sample size and two-sigma evidence' do
     rows = count_rows([1, 1, 1, 2, 1, 1, 12, 0])
+    rows[-2].update_columns(cache: Array.new(12, '2027-05-01T20:00:00-04:00').to_json)
     report = EventReviews::Patterns.call(rows)
     assert report[:findings][rows[-2].id].any? { |reason| reason.include?('Unusually many') }
-    assert_includes report[:findings][rows[-2].id], 'Value count outside mean ± 2σ'
-    assert_includes report[:findings][rows.last.id], 'Empty saved value'
+    assert_equal 1, report[:findings][rows[-2].id].size
+    assert_includes report[:details][rows[-2].id]['value_count'], 'Value count outside mean ± 2σ'
+    assert report[:details][rows[-2].id]['value_count'].any? { |proof| proof.include?('robust upper fence') }
+    assert_includes report[:details][rows[-2].id]['value_count'], 'Saved content length also exceeds the robust length boundary'
+    assert_equal ['Empty saved value where comparable Events normally contain this Property'], report[:findings][rows.last.id]
     assert_empty report[:findings][rows.first.id]
     assert_equal 8, report[:cohorts].sole[:measured]
     assert report[:cohorts].sole[:statistics_available]
@@ -98,4 +104,16 @@ class EventReviews::PatternsTest < ActiveSupport::TestCase
     rows.last.update_columns(cache: 'A' * 5000)
     assert_includes EventReviews::Patterns.call(rows)[:findings][rows.last.id], 'Unusually long saved content'
   end
+  test 'exclusions report each cause without counting a retained or unavailable result as empty' do
+    rows = count_rows([1, 1, 1, 1, 1])
+    rows[0].update_columns(manual: true)
+    rows[1].update_columns(fetch_provenance: { 'attempt' => { 'result' => 'failed' } })
+    rows[2].update_columns(cache: '{"broken":')
+    report = EventReviews::Patterns.call(rows, available: ->(row) { row.id != rows[3].id })
+    assert_equal({ manual: 1, failed_extraction: 1, malformed_structure: 1, unavailable_evidence: 1 }, report[:cohorts].sole[:exclusions])
+    assert_equal [1, 4], report[:cohorts].sole.values_at(:measured, :excluded)
+    assert_empty report[:observations]
+    assert_empty report[:findings]
+  end
+
 end

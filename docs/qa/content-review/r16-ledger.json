@@ -1,1 +1,26 @@
-{"goal":"R16 signal relevance and real-world ergonomics","base":"584080bb003c3df108291f93b0baa230494d0b5d","state":"Baseline reconstruction","safety":"New disposable original/work DBs; immutable dump verified. Prior acceptance evidence retained unchanged.","next":["Record Danse baseline before edits","Separate operational, changes, anomalies and cohort observations using canonical Health/publication contracts","Targeted regression and actual Danse validation before PdA","Browser, final regression and non-mutation checks; push checkpoints"]}
+{
+  "goal": "R16 signal relevance and real-world ergonomics",
+  "base": "584080bb003c3df108291f93b0baa230494d0b5d",
+  "state": "Signal model and compact grid implemented; focused regression passed",
+  "safety": "New disposable original/work DBs; immutable dump verified. Prior acceptance evidence retained unchanged.",
+  "next": [
+    "Pinned actual Danse acceptance before PdA",
+    "Browser direct inspection, scoped batch and unique next-value checks",
+    "Final regression, non-mutation proof and evidence checkpoint"
+  ],
+  "baseline": {
+    "identities": 8,
+    "selected_values": 320,
+    "combined_attention": 474,
+    "statistical_reasons": 154,
+    "uniform_empty_cohorts": 19
+  },
+  "validation": {
+    "focused_tests": 62,
+    "assertions": 405,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 9.017188
+  }
+}

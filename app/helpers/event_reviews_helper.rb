@@ -1,4 +1,13 @@
 module EventReviewsHelper
+  def event_review_inspect(statement, body)
+    link_to body, evidence_website_event_reviews_path(@website || statement.webpage.website, **(@filters || {}), statement_id: statement.id),
+      data: { review_evidence: statement.id }, class: 'event-review-inspect-value', title: 'Inspect saved evidence for this value'
+  end
+
+  def event_review_field_groups(targets, label)
+    label == 'Title' ? targets.group_by(&:cache).values : targets.map { |row| [row] }
+  end
+
   def event_review_parsed_value(value)
     JSON.parse(value.to_s)
   rescue JSON::ParserError

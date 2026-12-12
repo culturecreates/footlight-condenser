@@ -45,6 +45,7 @@ class EventReviews::IndexQueryTest < ActiveSupport::TestCase
   test 'reference cohort precedes search outlier filtering and pagination' do
     13.times do |index|
       page = index.zero? ? @page : health_event(index + 1)
+      review_capture(page) unless index.zero?
       row = page.statements.find_by!(source: @statement.source)
       row.update_columns(cache: Array.new(index == 12 ? 12 : 1, '2027-05-01').to_json)
     end

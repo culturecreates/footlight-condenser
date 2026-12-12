@@ -92,7 +92,7 @@ try {
   await record('Inspector provenance and inert capture; explicit inspected-only field selection');
   await evaluate(`document.querySelector('[data-review-clear]').click(); document.querySelector('[data-review-evidence="${fixture.targets[0]}"]').click()`);
   await wait(`!document.querySelector('[data-review-next]').disabled`);
-  const followingId = await evaluate(`(()=>{const links=[...document.querySelectorAll('[data-review-evidence]')];const index=links.findIndex(link=>link.dataset.reviewEvidence===${JSON.stringify(String(fixture.targets[0]))});return links[index+1]?.dataset.reviewEvidence;})()`);
+  const followingId = await evaluate(`(()=>{const ids=[...new Set([...document.querySelectorAll('[data-review-evidence]')].map(link=>link.dataset.reviewEvidence).filter(id=>document.querySelector('[data-review-target="'+id+'"]')))];const index=ids.indexOf(${JSON.stringify(String(fixture.targets[0]))});return ids[index+1];})()`);
   assert(followingId, 'No following field in the actual ordered population');
   await evaluate(`document.querySelector('[data-review-next]').click()`);
   await wait(`!document.querySelector('[data-review-target="${followingId}"]').disabled`);
