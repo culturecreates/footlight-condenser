@@ -5,6 +5,14 @@
 <pre class="event-review-text"><%= event_review_value(statement.cache) %></pre>
 <p>Status: <%= statement.status %> · <%= statement.manual? ? 'Manual override: automated refresh must preserve this value.' : 'Source-derived value' %> · Ownership: <%= @evidence.ownership %></p>
 <p><strong>Extraction input:</strong> <%= @evidence.binding %></p>
+<% if @evidence.documents.map { |document| document[:language] }.uniq.size > 1 %>
+  <p>Established identity ownership is separate from independent bilingual Date evidence. Matching titles or a shared RDF identity does not prove Date parity; this inspector does not rerun extraction.</p>
+  <% if statement.source.property.label == 'Dates' %>
+    <% @evidence.documents.each do |document| %>
+      <% if statement.source.language.blank? || statement.source.language == document[:language] %><%= link_to "Dates debugger on #{document[:language]} page (explicit diagnostic)", edit_source_path(statement.source, webpage_id: document[:webpage_id]), target: '_blank', rel: 'noopener' %> <% end %>
+    <% end %>
+  <% end %>
+<% end %>
 <% unless @evidence.positive_eligible? %><p class="event-review-boundary">Positive assessment held: successful local capture and unambiguous selected ownership are required. You may record an unresolved issue.</p><% end %>
 <% if @assessment %>
   <details><summary>Previous operator assessment — <%= @assessment.evidence_version == @evidence.version ? 'same evidence version' : 'STALE: evidence changed' %></summary>

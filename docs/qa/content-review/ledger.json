@@ -78,7 +78,8 @@
       "goal": "Health-to-Review",
       "status": "IN PROGRESS",
       "evidence": [
-        "Canonical Health membership now drives Event review before pagination, retaining Source, field and page scope. Focused18 tests/128 assertions passed, zero failures/errors/skips;3.577853s. Final source-pinned qualification pending."
+        "Canonical Health membership now drives Event review before pagination, retaining Source, field and page scope. Focused18 tests/128 assertions passed, zero failures/errors/skips;3.577853s. Final source-pinned qualification pending.",
+        "All15 canonical population handoffs across Danse/PdA/Cogeco matched at a fixed as-of time, including504 PdA missing Statements across255 identities before pagination."
       ],
       "blocker": null
     },
@@ -113,7 +114,9 @@
     "R15": {
       "goal": "Integrated preservation",
       "status": "NOT TESTED",
-      "evidence": [],
+      "evidence": [
+        "All50 original tables/original columns preserved. Retained PdA198 and Cogeco97 RDF roots:zero missing/extra triples. Four original PdA EventSeries failures unchanged; frozen published discrepancies remainFAIL. Actual browser and final regression pending."
+      ],
       "blocker": null
     }
   },
@@ -129,11 +132,11 @@
   },
   "safety": "Fresh disposable original/work databases only; original dump unchanged; no live HTTP, merge, deployment, publication or operational writes.",
   "next": [
-    "Push capture/fidelity workspace checkpoint",
-    "Re-run saved casebook with compatible class scope only",
-    "Qualify Danse/PdA actual browser and Cogeco draft diagnostics",
-    "Preserve baseline and generated RDF before/after authorized QA operations",
-    "Final sequential full regressions and goal assessment"
+    "Push corrected failure-population harness and bilingual Date caution",
+    "Actual real-data browser acceptance",
+    "Controlled QA failed-attempt correction and concurrent retry",
+    "Cogeco same-document0/12/11 diagnostics",
+    "Final census,50-table/RDF comparisons,full regressions and consolidated assessment"
   ],
   "milestone_validation": {
     "focused": {
@@ -154,5 +157,19 @@
       "postgres": "17.12"
     },
     "qualification": "App/test bytes stable during focused run; final full/browsers still pending."
+  },
+  "durable_evidence": {
+    "library_file_id": "libfile_4be4a10e840081919a3be7347af1d42c",
+    "file_id": "file_00000000d36c81f58b793ba5e97397ec",
+    "version": 0,
+    "name": "content-review-real-evidence.zip",
+    "source": "a7a5db88deeb1245714764f4524d3d8b51191025",
+    "scope": "50-table preservation,15 Health populations,8/40/40 sample,Danse diagnostics,retained RDF. Initial inventory counts cache rows rather than usable HTML; corrected census pending."
+  },
+  "closed_loop_attempt1": {
+    "status": "FAIL_QA_HARNESS_EXPECTATION",
+    "source": "18e361e4fa2011bd45ce41a52c88392126037232",
+    "cause": "Fixture manually markedproblem and incorrectly expected successful same-value refresh to clear a sticky operator review state. Core protection remains unchanged. Corrected harness uses actual failed extraction/failed_attempts Health population.",
+    "scope": "New review-loop-20261212-attempt1 QA Website only; original data unchanged; retain as negative review-protection evidence."
   }
 }

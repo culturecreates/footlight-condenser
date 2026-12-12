@@ -61,6 +61,7 @@
               <th scope="row"><strong><%= truncate(row[:title], length: 100) %></strong><br><small><%= row[:identity] %></small><p><%= row[:cohort] %><%= ' · Identity pending' if row[:pending] %></p>
                 <%= link_to 'Statements', statements_path(seedurl: @website.seedurl, rdf_uri: row[:pages].first.rdf_uri) %>
                 <% row[:pages].each do |page| %><%= link_to "Webpage #{page.language.presence || 'und'}", webpage_path(page) %><% end %>
+                <% if row[:pages].map(&:language).uniq.size > 1 %><p><small>Established language representations; independent Date agreement is not implied by pairing.</small></p><% end %>
                 <p><%= link_to 'All fields: visual comparison', visual_website_event_reviews_path(@website, **@filters, webpage_id: row[:pages].first.id) %></p>
                 <% if row[:health_statement_ids].any? %>
                   <p>Health evidence: <%= safe_join(row[:health_statement_ids].sort.map { |id| link_to "Statement ##{id}", statement_path(id) }, ', ') %>. Effective/manual values remain authoritative even when the latest attempt failed.</p>
