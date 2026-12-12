@@ -5,6 +5,18 @@ class EventReviews::IndexQueryTest < ActiveSupport::TestCase
   self.fixture_table_names = []
   setup { build_review_site }
 
+  test 'assessment history filters distinguish unchanged evidence from changed capture without silently reapproving' do
+    review_assess
+    query = ->(state) { EventReviews::IndexQuery.new(website: @site, property_id: @date_property.id, review_state: state).call }
+    assert_equal 1, query.call('current_assessment').total_events
+    assert_equal 0, query.call('needs_assessment').total_events
+    @cache.update!(body: '<h1>A changed captured performance</h1>')
+    assert_equal 0, query.call('current_assessment').total_events
+    assert_equal 1, query.call('stale_assessment').total_events
+    assert_equal 1, query.call('needs_assessment').total_events
+    assert_equal 1, EventReviewAssessment.count
+  end
+
   test 'reference cohort precedes search outlier filtering and pagination' do
     13.times do |index|
       page = index.zero? ? @page : health_event(index + 1)

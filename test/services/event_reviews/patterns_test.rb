@@ -5,6 +5,41 @@ class EventReviews::PatternsTest < ActiveSupport::TestCase
   self.fixture_table_names = []
   setup { build_review_site }
 
+  test 'repeated plausible titles are systemic prompts and failed latest attempts are excluded' do
+    rows = count_rows([1, 1, 1, 1, 1]).map do |dates|
+      title = dates.webpage.statements.find_by!(source: @sources.fetch(@title_property))
+      title.update_columns(cache: 'The publisher festival homepage')
+      title
+    end
+    original_status = rows.first.status
+    report = EventReviews::Patterns.call(rows)
+    assert_equal 5, report[:cohorts].sole[:most_common_count]
+    assert rows.all? { |row| report[:findings][row.id].any? { |reason| reason.include?('Repeated identical') } }
+    rows.last.update_columns(fetch_provenance: { 'attempt' => { 'result' => 'failed' } })
+    changed = EventReviews::Patterns.call(rows)
+    assert_equal [4, 1], changed[:cohorts].sole.values_at(:measured, :excluded)
+    assert_empty changed[:findings][rows.last.id]
+    assert_equal original_status, rows.first.reload.status
+  end
+
+  test 'numeric price extremes and short descriptions are prompts without changing legitimate exceptions' do
+    pages = count_rows([1, 1, 1, 1, 1, 1]).map(&:webpage)
+    price = Property.create!(rdfs_class: @event_class, label: 'Price', uri: 'http://schema.org/price')
+    description = Property.create!(rdfs_class: @event_class, label: 'Description', uri: 'http://schema.org/description')
+    price_source = @site.sources.create!(property: price, selected: true, language: '', algorithm_value: 'xpath=//price')
+    desc_source = @site.sources.create!(property: description, selected: true, language: 'fr', algorithm_value: 'xpath=//description')
+    rows = pages.each_with_index.flat_map do |page, index|
+      [page.statements.create!(source: price_source, selected_individual: true, cache: index == 5 ? '999' : '35', status: 'ok'),
+        page.statements.create!(source: desc_source, selected_individual: true, cache: index == 5 ? 'A brief but legitimate listing.' : "Performance #{index}. " * 30, status: 'ok')]
+    end
+    original_status = rows.last.status
+    report = EventReviews::Patterns.call(rows)
+    assert report[:findings][rows[-2].id].any? { |reason| reason.include?('Extreme saved price') }
+    assert_includes report[:findings][rows.last.id], 'Unusually short saved description'
+    assert_equal 'A brief but legitimate listing.', rows.last.reload.cache
+    assert_equal original_status, rows.last.status
+  end
+
   def count_rows(counts)
     counts.each_with_index.map do |count, index|
       page = index.zero? ? @page : health_event(index + 1)

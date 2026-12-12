@@ -10,7 +10,7 @@ module EventReviews
     attr_reader :properties, :scope, :total_events, :total_pages, :inspected_pages, :property, :rows, :patterns, :health_membership
 
     def initialize(website:, property_id: nil, cohort: nil, term: '', sort: 'attention', direction: 'asc', page: 1, per_page: 25, odd_only: nil,
-      population_filters: {}, health_webpage: nil, review_filter: 'all')
+      population_filters: {}, health_webpage: nil, review_filter: 'all', review_state: 'all')
       @website, @term = website, term.to_s.strip.downcase
       @sort = SORTS.include?(sort) ? sort : 'attention'
       @direction = %w[asc desc].include?(direction) ? direction : 'asc'
@@ -20,6 +20,7 @@ module EventReviews
       @odd_only = odd_only == '1'
       @population_filters, @health_webpage = population_filters, health_webpage
       @review_filter = REVIEW_FILTERS.include?(review_filter) ? review_filter : 'all'
+      @review_state = %w[all needs_assessment current_assessment stale_assessment].include?(review_state) ? review_state : 'all'
     end
 
     def call
@@ -70,6 +71,16 @@ module EventReviews
         row[:priority] = [row[:priority], 1].min if row[:oddities].any?
       end
       list.select! { |row| review_match?(row, evidence) }
+      if @review_state != 'all'
+        latest = EventReviewAssessment.where(statement_id: list.flat_map { |row| row[:targets].map(&:id) }, website_id: @website.id).order(:id).to_a.group_by(&:statement_id).transform_values(&:last)
+        list.select! do |row|
+          row[:targets].any? do |target|
+            previous = latest[target.id]
+            current = previous && previous.evidence_version == Evidence.new(target, website: @website).version
+            @review_state == 'current_assessment' ? current : @review_state == 'stale_assessment' ? previous && !current : !current
+          end || (@review_state == 'needs_assessment' && row[:targets].empty?)
+        end
+      end
       list.select! { |row| row[:oddities].any? } if @odd_only
       list.select! { |row| [row[:identity], row[:title], row[:targets].map(&:cache).join(' ')].join(' ').downcase.include?(@term) } if @term.present?
       list.sort_by! { |row| @sort == 'title' ? [row[:title].downcase, row[:identity]] : [row[:priority], -row[:attention], row[:title].downcase, row[:identity]] }

@@ -1,6 +1,6 @@
 class EventReviewsController < ApplicationController
   HEALTH_FILTERS = (Health::AffectedPopulation::FILTER_KEYS - [:population_page] + [:health_webpage_id]).freeze
-  FILTERS = (%i[property_id cohort term sort direction page per_page odd_only review_filter] + HEALTH_FILTERS).freeze
+  FILTERS = (%i[property_id cohort term sort direction page per_page odd_only review_filter review_state] + HEALTH_FILTERS).freeze
   before_action :load_website
   before_action :private_response
   rescue_from ActiveRecord::RecordNotFound, with: -> { head :not_found }
@@ -60,7 +60,8 @@ class EventReviewsController < ApplicationController
     tokens = params.slice(:evidence_tokens).permit(evidence_tokens: {}).fetch(:evidence_tokens, {}).to_h
     receipts = EventReviews::Assess.call(website: @website, statement_ids: params[:statement_ids], tokens: tokens,
       request_key: params[:request_key], verdict: params[:verdict], reviewer: params[:reviewer], note: params[:note],
-      reference: params[:reference], capture_assessment: params[:capture_assessment])
+      reference: params[:reference], capture_assessment: params[:capture_assessment],
+      diagnoses: params[:diagnoses], transformation_effect: params[:transformation_effect])
     redirect_to website_event_reviews_path(@website, params.slice(*FILTERS).permit(*FILTERS).to_h),
       status: :see_other, notice: "Saved #{receipts.size} field assessments. Event content, review status, identity and publication were unchanged."
   rescue EventReviews::Assess::Conflict => error

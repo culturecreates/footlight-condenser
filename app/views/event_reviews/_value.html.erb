@@ -1,0 +1,19 @@
+<% label = statement.source.property.label; value = event_review_parsed_value(statement.cache) %>
+<% if label == 'Dates' && value.is_a?(Array) && value.all? { |item| item.is_a?(String) } %>
+  <p><strong><%= value.size %> saved performances</strong> · original offsets retained</p>
+  <% value.first(12).each do |date| %><div><%= event_review_date(date) %></div><% end %>
+  <% if value.size > 12 %><details><summary>Remaining <%= value.size - 12 %> performances</summary><% value.drop(12).each do |date| %><div><%= event_review_date(date) %></div><% end %></details><% end %>
+<% elsif %w[Location Performed\ by Organized\ by].include?(label) && (entities = event_review_entity_values(value)) %>
+  <% entities.each do |entity| %><p>Publisher value: <strong><%= entity.first %></strong> · <%= entity[1] %><br>
+    <% entity.drop(2).each do |name, uri| %>Selected entity: <%= name %> · <%= uri %><br><% end %></p><% end %>
+  <small>Address, geographical ambiguity and independent match evidence: Compare evidence.</small>
+<% elsif %w[Price AggregateOffer Offer].include?(label) && value.is_a?(Hash) %>
+  <% value.slice('price', 'lowPrice', 'highPrice', 'priceCurrency', 'availability', 'offerCount').each do |key, item| %><p><strong><%= key.humanize %>:</strong> <%= item.to_s.truncate(500) %></p><% end %>
+  <details><summary>Complete saved offer structure</summary><pre class="event-review-text"><%= event_review_value(statement.cache) %></pre></details>
+<% elsif %w[Photo Image].include?(label) %>
+  <% if (image = event_review_inline_image(statement.cache)) %><%= image_tag image, alt: 'Saved inline image evidence', class: 'event-review-image' %><% else %><p>No safe inline image evidence. External images are not loaded automatically.</p><% end %>
+  <div class="event-review-value"><%= event_review_value(statement.cache).truncate(400) %></div>
+<% elsif label == 'Description' %>
+  <div class="event-review-value"><%= event_review_value(statement.cache).truncate(400) %></div>
+  <% if statement.cache.to_s.length > 400 %><details><summary>Read complete saved description</summary><div class="event-review-text"><%= event_review_value(statement.cache) %></div></details><% end %>
+<% else %><div class="event-review-value"><%= truncate(event_review_value(statement.cache), length: 400) %></div><% end %>

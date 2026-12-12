@@ -8,9 +8,16 @@ class EventReviewAssessment < ApplicationRecord
     'source_defect' => 'Publisher content is missing or defective',
     'extraction_mismatch' => 'Extraction does not reflect the captured page',
     'exceptional_page' => 'Exceptional page needs a Source adjustment',
+    'capture_defect' => 'Acquisition or capture is unsuitable',
+    'expected_absence' => 'Expected absence; applicability checked',
+    'transformation_defect' => 'Transformation changes or loses meaning',
+    'entity_mismatch' => 'Linked entity is wrong or insufficiently supported',
+    'unsupported_enrichment' => 'Added information is not supported',
     'inconclusive' => 'Insufficient evidence — keep for investigation'
   }.freeze
   POSITIVE = %w[faithful supported_improvement].freeze
+  DIAGNOSES = %w[capture_defect publisher_defect expected_absence extraction_mismatch exceptional_layout transformation_defect entity_mismatch insufficient_evidence].freeze
+  TRANSFORM_EFFECTS = %w[preserves_meaning adds_supported_information removes_irrelevant_material corrects_verified_deficiency unsupported_assumption loses_meaningful_information].freeze
   CAPTURES = {
     'not_verified' => 'Capture fidelity not independently verified',
     'consistent' => 'I checked the capture against publisher evidence',

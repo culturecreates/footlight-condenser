@@ -14,11 +14,19 @@ module EventReviews
         expires_in: 30.minutes, purpose: 'event_review_evidence')
     end
 
-    def self.call(website:, statement_ids:, tokens:, request_key:, verdict:, reviewer:, note:, reference:, capture_assessment:)
+    def self.call(website:, statement_ids:, tokens:, request_key:, verdict:, reviewer:, note:, reference:, capture_assessment:, diagnoses: [], transformation_effect: nil)
       ids = Array(statement_ids).map { |value| Integer(value.to_s, 10) }.uniq.sort
       raise ArgumentError, 'Choose 1–50 inspected values' unless ids.size.between?(1, MAX_TARGETS)
       raise ArgumentError, 'Invalid request key' unless request_key.to_s.match?(EntityLinking::GooglePlaces::TOKEN)
       input = [ids, ids.map { |id| tokens[id.to_s] }, verdict, reviewer, note, reference, capture_assessment]
+      causes = Array(diagnoses).reject(&:blank?).uniq.sort
+      raise ArgumentError, 'Unknown diagnosis' unless causes.all? { |cause| EventReviewAssessment::DIAGNOSES.include?(cause) }
+      raise ArgumentError, 'Unknown transformation effect' if transformation_effect.present? && !EventReviewAssessment::TRANSFORM_EFFECTS.include?(transformation_effect)
+      context = {}
+      context['diagnoses'] = causes if causes.any?
+      context['transformation_effect'] = transformation_effect if transformation_effect.present?
+      # Empty optional context keeps prior receipt digests/retries compatible.
+      input << context if context.any?
       digest = Digest::SHA256.hexdigest(JSON.generate(input))
       EventReviewAssessment.transaction do
         website.lock!
@@ -46,7 +54,8 @@ module EventReviews
         evidence.map do |item|
           EventReviewAssessment.create!(website: website, statement: item.statement, request_key: request_key, input_digest: digest,
             verdict: verdict, reviewer: reviewer.to_s.strip, note: note.to_s.strip, reference: reference.to_s.strip,
-            capture_assessment: capture_assessment, evidence_version: item.version, evidence: item.snapshot)
+            capture_assessment: capture_assessment, evidence_version: item.version,
+            evidence: context.any? ? item.snapshot.merge('review_context' => context) : item.snapshot)
         end
       end
     rescue ArgumentError, TypeError => error

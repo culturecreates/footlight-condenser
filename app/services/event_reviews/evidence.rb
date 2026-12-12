@@ -86,6 +86,7 @@ module EventReviews
       return metadata.merge(state: 'unavailable', reason: 'Saved content is absent or exceeds the inspection limit.') unless content.is_a?(String) && content.present? && content.bytesize <= MAX_BYTES
       fingerprint = document.fingerprint
       parsed = Nokogiri::HTML.parse(content, nil, nil, Nokogiri::XML::ParseOptions::NONET | Nokogiri::XML::ParseOptions::RECOVER)
+      title, script_count = parsed.at_css('title')&.text, parsed.css('script').size
       blocks = parsed.css('script[type="application/ld+json"]').first(12).map do |node|
         begin
           value = JSON.parse(node.text)
@@ -96,9 +97,17 @@ module EventReviews
       end
       parsed.css('script,style,iframe,object,embed,template,noscript').remove
       text = (parsed.at_css('body') || parsed).text.gsub(/\s+/, ' ').strip
+      signals = CaptureSignals.call(original_url: page.url, final_url: document.final_url, title: title, text: text, script_count: script_count)
+      temporal = if page.id != statement.webpage_id || document.successful_refresh.nil? || statement.cache_refreshed.nil?
+        'Relationship to this extraction is unknown or belongs to its counterpart.'
+      elsif document.successful_refresh > statement.cache_refreshed
+        'Retained capture is newer than the saved extraction timestamp; it is not automatically the extraction input.'
+      else
+        'Cache success timestamp is at or before extraction; only recorded fingerprints can establish the actual input.'
+      end
       good = document.http_response_code.to_i.between?(200, 299) && document.successful_refresh.present?
       metadata.merge(state: good ? 'saved_success' : 'retained_failure', eligible: good, fingerprint: fingerprint,
-        text: text.truncate(MAX_TEXT), preview_truncated: text.length > MAX_TEXT,
+        text: text.truncate(MAX_TEXT), preview_truncated: text.length > MAX_TEXT, signals: signals, title: title, temporal_relationship: temporal,
         jsonld: blocks, reason: good ? 'Saved successful response; visual completeness and current accuracy are not certified.' :
           'Latest HTTP attempt was unsuccessful; retained content is historical evidence, not a successful current capture.')
     rescue Distillator::CachedDocumentResolver::Unavailable, Nokogiri::XML::SyntaxError

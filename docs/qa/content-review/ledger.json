@@ -16,14 +16,18 @@
     },
     "R2": {
       "goal": "Multi-Event workspace",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "IN PROGRESS",
+      "evidence": [
+        "Typed Dates/offsets, entity names/URIs, structured offers, expanded descriptions and safe inline-only images. Finding and current/stale assessment filters added. Final browser qualification pending."
+      ],
       "blocker": null
     },
     "R3": {
       "goal": "Capture provenance",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "IN PROGRESS",
+      "evidence": [
+        "Capture signals distinguish possible challenge/soft404/landing redirects/render shells and temporal relationship. HTTP200 never certifies completeness."
+      ],
       "blocker": null
     },
     "R4": {
@@ -34,8 +38,10 @@
     },
     "R5": {
       "goal": "Fidelity and improvements",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "IN PROGRESS",
+      "evidence": [
+        "Multiple diagnosis and transformation-effect rationale stored separately inside assessment evidence metadata; prior empty-context request digests remain compatible."
+      ],
       "blocker": null
     },
     "R6": {
@@ -46,20 +52,26 @@
     },
     "R7": {
       "goal": "Odd-one-out analysis",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "IN PROGRESS",
+      "evidence": [
+        "Added repeated Title/Description systemic prompts, short descriptions, numeric Price extremes; corrected exclusion of recorded nested failed attempts. No automatic defect/repair."
+      ],
       "blocker": null
     },
     "R8": {
       "goal": "Bilingual review",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "IN PROGRESS",
+      "evidence": [
+        "Existing saved Danse captures:7/8 independently executed FR/EN Date results identical. Gauthier first EN performance returns00:00 versusFR20:00 on2027-04-28; no identity change or automatic correction. Remaining raw publisher diagnosis underway."
+      ],
       "blocker": null
     },
     "R9": {
       "goal": "Efficient assessments",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "IN PROGRESS",
+      "evidence": [
+        "Same-evidence/stale/unassessed filters, unchanged-evidence guidance, no-save next comparison and position-only restoration; never restores selection/proof automatically."
+      ],
       "blocker": null
     },
     "R10": {
@@ -117,10 +129,30 @@
   },
   "safety": "Fresh disposable original/work databases only; original dump unchanged; no live HTTP, merge, deployment, publication or operational writes.",
   "next": [
-    "Push canonical Health handoff checkpoint",
-    "Qualify actual captured Danse and stratified PdA sample",
-    "Add capture signals, review taxonomy/currency and property presentations",
-    "Targeted isolated correction and preservation accounting",
-    "Sequential final regressions and browser qualification"
-  ]
+    "Push capture/fidelity workspace checkpoint",
+    "Re-run saved casebook with compatible class scope only",
+    "Qualify Danse/PdA actual browser and Cogeco draft diagnostics",
+    "Preserve baseline and generated RDF before/after authorized QA operations",
+    "Final sequential full regressions and goal assessment"
+  ],
+  "milestone_validation": {
+    "focused": {
+      "tests": 50,
+      "assertions": 318,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "seconds": 6.795974
+    },
+    "javascript": {
+      "tests": 70,
+      "failures": 0
+    },
+    "runtime": {
+      "node": "26.14.0",
+      "ruby": "3.4.12",
+      "postgres": "17.12"
+    },
+    "qualification": "App/test bytes stable during focused run; final full/browsers still pending."
+  }
 }

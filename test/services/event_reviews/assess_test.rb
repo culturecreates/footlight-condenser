@@ -5,6 +5,19 @@ class EventReviews::AssessTest < ActiveSupport::TestCase
   self.fixture_table_names = []
   setup { build_review_site }
 
+  test 'diagnoses and transformation effects are separate accountable opinions with exact retry protection' do
+    before = @statement.attributes
+    args = { verdict: 'supported_improvement', note: 'The independently verified address disambiguates the publisher venue abbreviation.',
+      diagnoses: %w[publisher_defect entity_mismatch], transformation_effect: 'adds_supported_information', request_key: SecureRandom.uuid }
+    receipt = review_assess([@statement], **args).sole
+    assert_equal args[:diagnoses].sort, receipt.evidence.dig('review_context', 'diagnoses')
+    assert_equal 'adds_supported_information', receipt.evidence.dig('review_context', 'transformation_effect')
+    assert_equal receipt.id, review_assess([@statement], **args).sole.id
+    assert_raises(EventReviews::Assess::Conflict) { review_assess([@statement], **args.merge(transformation_effect: 'unsupported_assumption')) }
+    assert_raises(ArgumentError) { review_assess([@statement], diagnoses: ['invented diagnosis']) }
+    assert_equal before, @statement.reload.attributes
+  end
+
   test 'field assessment and exact retry preserve all Statements identities selected Sources and generated RDF' do
     before = Statement.order(:id).map(&:attributes)
     pages = Webpage.order(:id).map(&:attributes)

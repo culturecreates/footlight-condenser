@@ -27,9 +27,10 @@ module EventReviews
       metadata = []
       @fields = rows.map { |row| map_field(row, parsed, mappings, metadata) }
       sanitize!(parsed)
-      mappings.each do |node, colors|
+      mappings.each do |node, inputs|
         next unless node.parent
-        colors = colors.uniq
+        colors = inputs.map { |input| input[:color] }.uniq
+        node['title'] = inputs.map { |input| input[:label] }.uniq.join(' | ')
         rings = colors.each_with_index.map { |color, index| "0 0 0 #{3 + index * 3}px #{color}" }.join(',')
         node['style'] = "#{node['style']};outline:3px solid #{colors.first}!important;outline-offset:2px!important;box-shadow:#{rings}!important"
       end
@@ -71,7 +72,7 @@ module EventReviews
 
     def map_field(row, parsed, mappings, metadata)
       colors = self.class.colors(row.source.property_id)
-      field = colors.merge(statement: row, match_count: 0, outlined: 0, metadata: 0, warnings: [])
+      field = colors.merge(statement: row, match_count: 0, outlined: 0, metadata: 0, warnings: [], inputs: [])
       language = row.source.language.to_s.downcase
       target = language.presence || @site.default_language.to_s.downcase
       unless page.language.to_s.downcase == target
@@ -118,8 +119,9 @@ module EventReviews
             field[:metadata] += 1
           end
           unless hidden
-            mappings[element] << colors[:color]
+            mappings[element] << { color: colors[:color], label: "#{row.source.property.label} · #{language.presence || 'Shared'} · Source ##{row.source_id}" }
             field[:outlined] += 1
+            field[:inputs] << element.text.to_s.squish.truncate(500) if field[:inputs].size < 5
           end
         end
       end
