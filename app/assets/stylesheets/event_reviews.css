@@ -14,7 +14,8 @@
 .event-review-cell-meta, .event-review-assessment-history { font-size: .875rem; }
 .event-review-cell label { display: block; margin-bottom: .35rem; }
 .event-review-unknown { font-style: italic; }
-.event-review-assessment-fields { margin-top: 1.5rem; display: grid; gap: .8rem; max-width: 65rem; }
+.event-review-assessment-fields { margin-top: 1.5rem; display: grid; gap: .8rem; width: 100%; min-width: 0; max-width: 65rem; box-sizing: border-box; overflow-wrap: anywhere; }
+.event-review-assessment-fields > * { min-width: 0; }
 .event-review-assessment-fields input, .event-review-assessment-fields textarea, .event-review-assessment-fields select { max-width: 100%; }
 .event-review-inspector { position: fixed; inset: 0 0 0 auto; width: 88vw; max-width: 760px; padding: 1rem 1.5rem; box-sizing: border-box; background: var(--operator-surface, #fff); color: var(--operator-ink, #222); border-left: 2px solid #717171; box-shadow: -8px 0 30px #0003; overflow: auto; z-index: 1000; }
 .event-review-inspector[hidden] { display: none; }
@@ -30,5 +31,5 @@
 .event-review-field-card p, .event-review-field-card label { font-size: .875rem; }
 .event-review-field-card .event-review-text { max-height: 14rem; padding: .4rem; margin: .4rem 0; color: #111; }
 .event-review-capture-column { min-width: 0; }
-.event-review-capture-column iframe { width: 100%; height: 77vh; border: 2px solid var(--operator-line, #777); background: white; }
+.event-review-capture-column iframe { width: 100%; height: 77vh; box-sizing: border-box; border: 2px solid var(--operator-line, #777); background: white; }
 @media (max-width: 1000px) { .event-review-visual-layout { grid-template-columns: 1fr; } .event-review-field-stack { max-height: 50vh; } }

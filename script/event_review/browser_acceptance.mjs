@@ -23,7 +23,12 @@ const call = (method, params = {}) => new Promise((resolve, reject) => { const i
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const assert = (condition, message) => { if (!condition) throw Error(message); };
 const timeout = setTimeout(() => { browser.kill('SIGTERM'); process.exitCode = 1; }, 90000);
-const report = { source: fixture.source, fixture: fixture.fixture, web_security_enabled: true, checks: [], blocked_external: 0 };
+const report = { source: fixture.source, source_tree: fixture.source_tree, working_tree_clean: fixture.working_tree_clean,
+  fixture: fixture.fixture, started_at: new Date().toISOString(), web_security_enabled: true, checks: [], blocked_external: 0 };
+const saveReport = async () => {
+  if (process.env.EVENT_REVIEW_BROWSER_REPORT) await writeFile(process.env.EVENT_REVIEW_BROWSER_REPORT, JSON.stringify(report, null, 2));
+};
+const record = async message => { report.checks.push(message); await saveReport(); };
 try {
   let port;
   for (let i = 0; i < 100; i++) { try { port = (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; break; } catch { await delay(100); } }
@@ -43,6 +48,7 @@ try {
     }
   };
   await call('Page.enable'); await call('Runtime.enable');
+  report.browser = await call('Browser.getVersion');
   await call('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
   await call('Emulation.setDeviceMetricsOverride', { width: 1580, height: 1080, deviceScaleFactor: 1, mobile: false });
   const evaluate = async expression => {
@@ -64,28 +70,28 @@ try {
   assert(await evaluate(`document.querySelectorAll('tr[data-review-identity]').length`) === 14, 'Logical Event grouping failed');
   assert(await evaluate(`document.querySelectorAll('[data-review-target]:not([disabled])').length`) === 0, 'Uninspected values selectable');
   assert(await evaluate(`!!document.querySelector('.table-density-switch')`), 'Shared density gear missing');
-  report.checks.push('14 logical Events from 28 bilingual pages; selection disabled until comparison; shared density');
+  await record('14 logical Events from 28 bilingual pages; selection disabled until comparison; shared density');
   const rejected = await evaluate(`(async()=>{const response=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'verdict=inconclusive'});return response.status;})()`);
   assert(rejected === 422, 'Missing CSRF token was not rejected');
-  report.checks.push('Browser POST without CSRF token rejected before assessment');
+  await record('Browser POST without CSRF token rejected before assessment');
   await evaluate(`document.querySelector('[data-review-evidence="${fixture.targets[0]}"]').click()`);
   await wait(`!document.querySelector('[data-review-target="${fixture.targets[0]}"]').disabled`);
   assert(await evaluate(`document.querySelector('[data-review-inspector-content]').innerText.includes('Recorded final URL')`), 'Capture provenance missing');
   assert(await evaluate(`document.querySelectorAll('[data-review-inspector] iframe, [data-review-inspector] img, [data-review-inspector] script').length`) === 0, 'Publisher assets executed');
   await evaluate(`document.querySelector('[data-review-close]').click(); document.querySelector('[data-review-select-inspected]').click()`);
   assert(await evaluate(`document.querySelector('[data-review-selected-count]').textContent`) === '1 field values selected', 'Bulk scope included unseen values');
-  report.checks.push('Inspector provenance and inert capture; explicit inspected-only field selection');
+  await record('Inspector provenance and inert capture; explicit inspected-only field selection');
   await evaluate(`document.querySelector('[data-review-evidence="${fixture.targets[4]}"]').click()`);
   await wait(`!document.querySelector('[data-review-target="${fixture.targets[4]}"]').disabled`);
   assert(await evaluate(`document.querySelector('[data-review-inspector-content]').innerText.includes('MALFORMED')`), 'Malformed publisher JSON hidden');
   await evaluate(`document.querySelector('[data-review-close]').click(); document.querySelector('[data-review-clear]').click(); document.querySelector('[data-review-target="${fixture.targets[4]}"]').click(); document.querySelector('#verdict').value='source_defect'; document.querySelector('#reviewer').value='Browser QA'; document.querySelector('#note').value='Publisher has no Dates and its JSON-LD is malformed; the extraction issue may be legitimate.'; document.querySelector('[data-review-submit]').click()`);
   await wait(`document.body?.innerText.includes('Saved 1 field assessments')`);
-  report.checks.push('Actual CSRF-protected assessment POST and redirect; publisher defect remains separate from Statement review');
+  await record('Actual CSRF-protected assessment POST and redirect; publisher defect remains separate from Statement review');
   await call('Page.navigate', { url: url + '&odd_only=1' });
   await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound === 'true'`);
   assert(await evaluate(`document.body.innerText.includes('Unusually many values: 12')`), 'Count outlier missing');
   assert(await evaluate(`document.querySelectorAll('tr[data-review-identity]').length < 14`), 'Outlier finishing filter failed');
-  report.checks.push('Outlier finishing filter with sample explanation and count spike');
+  await record('Outlier finishing filter with sample explanation and count spike');
   if (process.env.EVENT_REVIEW_SCREENSHOT) {
     const image = await call('Page.captureScreenshot', { format: 'png' });
     await writeFile(process.env.EVENT_REVIEW_SCREENSHOT.replace(/\.png$/, '-grid.png'), Buffer.from(image.data, 'base64'));
@@ -105,7 +111,7 @@ try {
   assert(borderColors.every(color => cardColors.includes(color)), 'Captured element borders do not match extracted-value card colors');
   assert(await inFrame(`document.body.innerText.includes('Publisher metadata / non-visible matches')`), 'Metadata distinction missing');
   assert(await inFrame(`document.querySelectorAll('script,iframe,link,base').length`) === 0, 'Unsafe publisher elements remain');
-  report.checks.push('Simultaneous vivid field borders, bilingual value cards, default-language ownership and opaque sandbox; metadata is distinct');
+  await record('Simultaneous vivid field borders, bilingual value cards, default-language ownership and opaque sandbox; metadata is distinct');
   if (process.env.EVENT_REVIEW_SCREENSHOT) {
     const image = await call('Page.captureScreenshot', { format: 'png' });
     await writeFile(process.env.EVENT_REVIEW_SCREENSHOT, Buffer.from(image.data, 'base64'));
@@ -116,13 +122,23 @@ try {
   const enWorld = await call('Page.createIsolatedWorld', { frameId: enTree.frameTree.childFrames[0].frame.id, worldName: 'review-validation-en' });
   const enCount = (await call('Runtime.evaluate', { expression: `document.querySelectorAll('[style*="outline:3px solid"]').length`, contextId: enWorld.executionContextId, returnByValue: true })).result.value;
   assert(enCount === 2, 'Shared fields were incorrectly highlighted on the non-default page');
-  report.checks.push('Secondary-language capture highlights only that language’s Title/Description; shared fields remain default-owned');
+  await record('Secondary-language capture highlights only that language’s Title/Description; shared fields remain default-owned');
   await call('Emulation.setDeviceMetricsOverride', { width: 540, height: 900, deviceScaleFactor: 1, mobile: false });
+  report.narrow_layout = await evaluate(`({viewport:innerWidth,width:document.documentElement.scrollWidth,overflow:[...document.body.querySelectorAll('*')].map(node=>({tag:node.tagName,cls:node.className,right:node.getBoundingClientRect().right,width:node.getBoundingClientRect().width})).filter(node=>node.right>innerWidth+2).slice(0,20)})`);
   assert(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 2`), 'Page-wide overflow at narrow width');
-  report.checks.push('Narrow-width horizontal scrolling stays inside the comparison grid');
+  await record('Narrow-width horizontal scrolling stays inside the comparison grid');
   report.status = 'PASS';
-  if (process.env.EVENT_REVIEW_BROWSER_REPORT) await writeFile(process.env.EVENT_REVIEW_BROWSER_REPORT, JSON.stringify(report, null, 2));
+  report.finished_at = new Date().toISOString();
+  await saveReport();
   console.log(JSON.stringify(report));
+} catch (error) {
+  report.status = 'FAIL'; report.error = error.message; report.finished_at = new Date().toISOString();
+  await saveReport();
+  if (socket?.readyState === WebSocket.OPEN && process.env.EVENT_REVIEW_SCREENSHOT) {
+    const image = await call('Page.captureScreenshot', { format: 'png' });
+    await writeFile(process.env.EVENT_REVIEW_SCREENSHOT.replace(/\.png$/, '-failure.png'), Buffer.from(image.data, 'base64'));
+  }
+  throw error;
 } finally {
   clearTimeout(timeout); socket?.close(); browser.kill('SIGTERM'); await delay(100); await rm(profile, { recursive: true, force: true });
 }
