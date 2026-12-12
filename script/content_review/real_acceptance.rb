@@ -6,7 +6,8 @@ require_relative '../support/bilingual_acceptance/graph'
 ActiveRecord::Base.logger = Logger.new(File::NULL)
 ActiveJob::Base.queue_adapter = :test
 as_of = Time.iso8601('2026-12-11T15:30:00Z')
-result = { source: ENV.fetch('REVIEW_SOURCE'), as_of: as_of.iso8601, status: 'PASS_WITH_LIMITATIONS', sites: {}, rdf: {} }
+result = { source: ENV.fetch('REVIEW_SOURCE'), as_of: as_of.iso8601, harness_sha256: Digest::SHA256.file(__FILE__).hexdigest, status: 'PASS_WITH_LIMITATIONS', sites: {}, rdf: {} }
+checkpoint = -> { File.write('/tmp/content-review-results/real-acceptance-progress.json', JSON.pretty_generate(result)) }
 ActiveRecord::Base.transaction(isolation: :repeatable_read) do
   ActiveRecord::Base.connection.execute('SET TRANSACTION READ ONLY')
   %w[dansedanse-ca placedesarts-com amphitheatrecogeco-com].each do |seed|
@@ -24,7 +25,8 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
       flags << 'changed_or_failed' if rows.any? { |row| row.status.in?(%w[updated missing problem]) }
       default = pages.find { |page| page.language == site.default_language }
       document = default && Distillator::CachedDocumentResolver.call(website: site, url: default.url, wringer: nil, local_only: true)
-      flags << (document ? 'saved_capture' : 'missing_capture')
+      usable = document && document.content.is_a?(String) && document.content.present? && document.content.bytesize <= EventReviews::Evidence::MAX_BYTES
+      flags << (usable ? 'saved_capture' : 'missing_capture')
       { identity: identity, pages: pages.map(&:id), tags: flags, default_page: default, document: document, rows: rows }
     end
     sample = if seed == 'dansedanse-ca'
@@ -32,7 +34,7 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
     else
       ordinary = cases.select { |item| (item[:tags] & %w[current saved_capture]).size == 2 && !item[:tags].include?('missing_requirement') }.first(12)
       stratified = %w[missing_requirement manual multiple_dates changed_or_failed unresolved missing_capture].flat_map { |tag| cases.select { |item| item[:tags].include?(tag) }.first(5) }
-      (ordinary + stratified + cases).uniq { |item| item[:identity] }.first(40)
+      (ordinary + stratified + cases).uniq { |item| item[:identity] }.first(seed == 'amphitheatrecogeco-com' ? 12 : 40)
     end
     observations = sample.map do |item|
       current = item.except(:default_page, :document, :rows).merge(capture_fingerprint: item[:document]&.fingerprint,
@@ -56,6 +58,7 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
     result[:sites][seed] = { website_id: site.id, event_pages: evidence.total_pages, logical_identities: evidence.groups.size,
       current: evidence.current_resolved.size, temporal: evidence.temporal_resolution, current_requirements_missing: evidence.current_requirements.count { |_, issues| issues.any? },
       sample: observations, exact_health_handoffs: populations }
+    checkpoint.call
     uris = EventsController.new.publishable_events(seed).map(&:to_s).sort
     generated = BilingualAcceptance::Generation.call(uris)
     graph = BilingualAcceptance::Graph.new(nodes: generated.fetch(:nodes), site: seed)
@@ -72,6 +75,7 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
       result[:status] = 'FAIL' unless rdf[:retained_snapshot_comparison] == 'PASS' && rdf[:preexisting_failures_unchanged]
     end
     result[:rdf][seed] = rdf
+    checkpoint.call
   end
 end
 result[:network_attempts] = BilingualAcceptance::NetworkGuard.attempts

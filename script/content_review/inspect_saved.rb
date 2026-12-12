@@ -21,12 +21,13 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
     evidence.groups.each do |identity, pages|
       captures = pages.map do |page|
         doc = Distillator::CachedDocumentResolver.call(website: site, url: page.url, wringer: nil, local_only: true)
-        { id: page.id, language: page.language, url: page.url, available: doc.present?,
+        { id: page.id, language: page.language, url: page.url, record_present: doc.present?, available: !!(doc && doc.content.is_a?(String) && doc.content.present? && doc.content.bytesize <= EventReviews::Evidence::MAX_BYTES),
           http_status: doc&.http_response_code, observed_at: doc&.successful_refresh, provider: doc&.provenance&.dig(:provider),
           fingerprint: doc&.fingerprint }
       end
       data[:events] << { identity: identity, current: evidence.current_resolved.key?(identity), captures: captures }
     end
+    data[:cache_records] = data[:events].sum { |event| event[:captures].count { |capture| capture[:record_present] } }
     data[:available_captures] = data[:events].sum { |event| event[:captures].count { |capture| capture[:available] } }
     report[:websites] << data
   end
