@@ -15,12 +15,14 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
     evidence = Health::Evidence.new(website: site, as_of: as_of)
     selected = Statement.where(webpage_id: evidence.pages.map(&:id), selected_individual: true).includes(:webpage, source: :property)
     effective = Statements::EffectiveSelection.apply(selected).to_a.group_by(&:webpage_id)
+    failed_pages = Health::AcquisitionObservation.new(evidence).failed_attempt_rows(evidence.pages.map(&:id)).map { |item| item[:webpage_id] }.uniq
     cases = evidence.groups.map do |identity, pages|
       rows = pages.flat_map { |page| effective.fetch(page.id, []) }
       flags = []
       flags << (evidence.current_resolved.key?(identity) ? 'current' : 'unresolved')
       flags << 'missing_requirement' if evidence.current_requirements.fetch(identity, []).any?
       flags << 'manual' if rows.any?(&:manual?)
+      flags << 'failed_attempt' if pages.any? { |page| failed_pages.include?(page.id) }
       flags << 'multiple_dates' if rows.any? { |row| row.source.property.label == 'Dates' && (JSON.parse(row.cache.to_s).size > 1 rescue false) }
       flags << 'changed_or_failed' if rows.any? { |row| row.status.in?(%w[updated missing problem]) }
       default = pages.find { |page| page.language == site.default_language }
@@ -32,9 +34,14 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
     sample = if seed == 'dansedanse-ca'
       cases
     else
-      ordinary = cases.select { |item| (item[:tags] & %w[current saved_capture]).size == 2 && !item[:tags].include?('missing_requirement') }.first(12)
+      ordinary = cases.select { |item| (item[:tags] & %w[current saved_capture]).size == 2 && !item[:tags].include?('missing_requirement') && !item[:tags].include?('failed_attempt') }.first(12)
       stratified = %w[missing_requirement manual multiple_dates changed_or_failed unresolved missing_capture].flat_map { |tag| cases.select { |item| item[:tags].include?(tag) }.first(5) }
-      (ordinary + stratified + cases).uniq { |item| item[:identity] }.first(seed == 'amphitheatrecogeco-com' ? 12 : 40)
+      if seed == 'amphitheatrecogeco-com'
+        varied = ordinary.first(5) + cases.select { |item| item[:tags].include?('failed_attempt') } + cases.select { |item| item[:tags].include?('unresolved') && item[:tags].include?('saved_capture') }.first(2) + cases.select { |item| item[:tags].include?('missing_capture') }.first(2)
+        (varied + cases).uniq { |item| item[:identity] }.first(12)
+      else
+        (ordinary + stratified + cases).uniq { |item| item[:identity] }.first(40)
+      end
     end
     observations = sample.map do |item|
       current = item.except(:default_page, :document, :rows).merge(capture_fingerprint: item[:document]&.fingerprint,
