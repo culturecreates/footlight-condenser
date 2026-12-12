@@ -21,6 +21,10 @@ export async function aboveFoldBrowserChecks(fixture,{origin,call,evaluate,wait,
       assert(layout.groups.every(group=>group.visible&&group.top>=0&&group.labelBottom<height),'Principal Property identification requires scrolling');
       assert(layout.groups.every(group=>parseFloat(group.font)>=16),'Primary labels were reduced below comfortable baseline');
       assert(layout.minimumContentFont>=16,'Primary content text fell below 16px');
+      if(sample.name==='complex-bilingual-thumbnail') {
+        assert(layout.photo.some(photo=>photo.loaded&&!photo.hidden),'Available saved image did not render as a thumbnail');
+        assert(await evaluate(`document.querySelector('[data-primary-group="title"] .event-review-language').textContent.includes('FR / EN')`),'Identical bilingual Title did not combine');
+      }
       assert(layout.enabled===0,'Clamped previews silently enabled assessment');
       // All full content remains accessible; only opened fields may enter a batch.
       const description=await evaluate(`(()=>{const d=document.querySelector('[data-primary-group="description"] [data-review-value-details]');if(!d)return false;d.open=true;return true;})()`);
