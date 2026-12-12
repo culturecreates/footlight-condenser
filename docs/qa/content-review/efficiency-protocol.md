@@ -1,0 +1,15 @@
+# Independent review-efficiency protocol
+
+Status: **NOT TESTED with human reviewers**. Automated browser timing is not human review efficiency or accuracy. Do not claim speed or defect-detection gains from UI regression passes.
+
+Use the pinned real-data sample manifest plus a separate controlled fixture. A reviewer who did not author the Sources independently labels publisher facts and uncertainty from retained original captures and independent venue/address references. Keep this ground truth separate from Condenser's outputs. Do not seed defects into an original Website.
+
+Include six deliberately different contracts: correct publisher/correct extraction → faithful; correct publisher/incorrect extraction → extraction defect; incorrect publisher/faithful extraction → publisher defect; incomplete publisher/supported improvement → valid enrichment; correct publisher/unsupported improvement → introduced error; unknown capture/plausible value → inconclusive. Include legitimate unusual EventSeries, expected optional absence, manual corrections, wrong homonyms, uniform empty output and plausible systemic failures. A second reviewer adjudicates disagreement without forcing unknown evidence into true/false labels.
+
+Counterbalance the order of three workflows to reduce learning effects: Statements/Webpage investigation, single-Event comparison, and multi-Event Property focus with overlays/outlier prompts. Use matched independent subsets or rotate them between reviewers; do not let a reviewer repeat the same known answers and attribute memorization to the interface. Fix datasets, Source revisions, time horizon and hardware/resolution, recording both ordinary desktop and 4K.
+
+For each case record reviewer, workflow, start/stop time, interruption time, Event and Property, navigation actions, captures opened, finding, confidence, reference, whether correction was proposed and whether any positive assessment is unsupported. Record time from the initial Health finding to a defensible diagnosis separately from editing/refresh time. Classify ordinary cases, known defects, legitimate variations and uncertain evidence separately.
+
+Report median/range time per Event and Property, navigation/capture counts, defect recall, missed defects, unnecessary warnings, false defect conclusions and unsupported positive assessments. Publish denominators, disagreement and unknown counts; do not silently remove hard cases. Outlier detection measures investigation prompts, not semantic error detection: a legitimate EventSeries may appropriately be flagged for inspection. Uniform plausible wrong output can evade statistical detection.
+
+Accept a workflow improvement only after independent labels show no observed loss in relevant defect detection or increase in unsupported approvals for the measured sample. Report uncertainty; a small pilot does not prove universal equivalence. If human timing or adjudication is unavailable, deliver the fixture/protocol and leave this acceptance pending.

@@ -11,6 +11,9 @@
     <% unless @population[:complete_scope] %><strong>Partial scope — not a full-site count.</strong><% end %>
   </p>
   <p>Recalculated from saved evidence at <time datetime="<%= @population[:as_of] %>"><%= @population[:as_of] %></time>. Counts can change between page visits. Header sorting applies to the displayed page only. No refresh, repair or publication.</p>
+  <% unless @population[:discovery] || @population[:filters][:population_type] == 'resource_list' %>
+    <p><%= link_to 'Review these Events with captured publisher evidence', website_event_reviews_path(@health_website, **@population[:filters], health_webpage_id: @health_webpage&.id) %> · Retains the complete filtered Health population, before pagination; recalculates saved evidence when opened.</p>
+  <% end %>
   <% if @population[:discovery] %>
     <% if (capture = @population[:capture]) %><p>Capture: <%= capture[:kind] %> #<%= capture[:run_id] %> · <%= capture[:observed_at] || "Unknown observation time" %>.</p><% end %>
     <p>Configured capture, not a complete live publisher catalogue. A URL may have multiple saved webpages.</p>

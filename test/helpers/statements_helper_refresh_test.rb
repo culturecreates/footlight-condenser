@@ -274,15 +274,17 @@ class StatementsHelperRefreshTest < ActionView::TestCase
   end
 
   test "an empty Event Status is a successful check without inferring Scheduled" do
-    stat = empty_optional_fixture(label: "Event Status")
-    before = stat.cache_changed
-    stub_empty_observed_dsl
-    result = refresh_statement_helper(stat)
-    assert_empty result[:errors]
-    assert result[:saved]
-    assert_equal "[]", stat.reload.cache
-    assert_equal before, stat.cache_changed
-    assert_equal "empty", stat.fetch_provenance.dig("attempt", "result")
+    ["Event Status", "Event status"].each do |label|
+      stat = empty_optional_fixture(label: label)
+      before = stat.cache_changed
+      stub_empty_observed_dsl
+      result = refresh_statement_helper(stat)
+      assert_empty result[:errors]
+      assert result[:saved]
+      assert_equal "[]", stat.reload.cache
+      assert_equal before, stat.cache_changed
+      assert_equal "empty", stat.fetch_provenance.dig("attempt", "result")
+    end
   end
 
   test "empty VirtualLocation can complete when same resolved page supplies usable physical Location" do

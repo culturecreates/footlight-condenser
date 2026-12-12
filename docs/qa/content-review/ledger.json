@@ -1,0 +1,188 @@
+{
+  "branch": "feat/event-review-evidence-20261212",
+  "starting_head": "20b00e75dec5454837d580d45664fc0e0dc24df7",
+  "pull_request": 75,
+  "brief_sha256": "c2f303c9b33072d529169eaffbe32d1de042e45f1d7d5e99e5fe0fb506c61cf3",
+  "baseline_evidence": "Prior synthetic acceptance remains qualified only at e2b558bf; no new feature is qualified by it.",
+  "recovery": "Resume from current PR75 remote head. Source/test/config fingerprints identify qualifying implementation; do not rerun completed campaigns absent a relevant change. Private reports retain failed harness attempts and original evidence. Restore only into new isolated DBs if /tmp is lost.",
+  "goals": {
+    "R1": {
+      "goal": "Real-data fixtures",
+      "status": "PASS",
+      "evidence": [
+        "Pinned reduced dump, all 8 Danse identities, stratified 40 PdA and 12 Cogeco identities; 569 omissions preserved. Not the December 11 staging observation."
+      ]
+    },
+    "R2": {
+      "goal": "Multi-Event workspace",
+      "status": "PASS",
+      "evidence": [
+        "Canonical multi-Event/Property review, typed values, finding/history filters, bounded paging and safe position restoration; real and synthetic browser checks."
+      ]
+    },
+    "R3": {
+      "goal": "Capture provenance",
+      "status": "PASS",
+      "evidence": [
+        "Authentic local status/time/provider/fingerprint, retained failure and missing-body distinctions; capture warnings are signals, not certification."
+      ]
+    },
+    "R4": {
+      "goal": "Simultaneous overlays",
+      "status": "PASS",
+      "evidence": [
+        "49 real renderings and 11 explicit missing-evidence holds; simultaneous matching colors, default/secondary scope, trusted metadata panel and inert sandbox. Approximate layout only; saved CSS still hides some DOM matches."
+      ]
+    },
+    "R5": {
+      "goal": "Fidelity and improvements",
+      "status": "INCONCLUSIVE",
+      "evidence": [
+        "Verdict/rationale safety, supported-improvement references and protected manual values tested. Independent real-world semantic adjudication remains pending; no accuracy claim."
+      ]
+    },
+    "R6": {
+      "goal": "Publisher defects and exceptions",
+      "status": "PASS",
+      "evidence": [
+        "Controlled malformed JSON, obsolete selectors, optional absence, physical/virtual/hybrid and wrong-input boundaries exercised. Real optional-value defects explained; not a certification of every publisher page."
+      ]
+    },
+    "R7": {
+      "goal": "Odd-one-out analysis",
+      "status": "INCONCLUSIVE",
+      "evidence": [
+        "Cohort/statistical behavior and nine independently specified synthetic examples measured. Four useful prompts, two misses, two unnecessary prompts, one correct ordinary case. Scalar-price support does not qualify arbitrary structured offer/range semantics."
+      ]
+    },
+    "R8": {
+      "goal": "Bilingual review",
+      "status": "PASS",
+      "evidence": [
+        "Established/default/shared ownership and optional translated evidence retained; existing lifecycle regression included in full suite. Gauthier secondary Date discrepancy is advisory only, with no current publication impact or mandatory work."
+      ]
+    },
+    "R9": {
+      "goal": "Efficient assessments",
+      "status": "PASS",
+      "evidence": [
+        "Inspected-only bounded atomic versioned decisions, mixed stale batches and exact retries tested; actual next-value navigation and diagnosis POST passed. Changed observations conservatively reopen evidence; no automatic reapproval."
+      ]
+    },
+    "R10": {
+      "goal": "Health-to-Review",
+      "status": "PASS",
+      "evidence": [
+        "All 15 complete canonical Health memberships equal review membership before pagination, including empty populations and overlapping Statement/Event scope."
+      ]
+    },
+    "R11": {
+      "goal": "Diagnosis and correction",
+      "status": "PASS",
+      "evidence": [
+        "Existing debugger/Raw/Blocks and same-document correction path reused. Controlled QA loop preserved manual/unrelated values and identities, cleared the technical failed-attempt finding, and produced one concurrent-retry receipt."
+      ]
+    },
+    "R12": {
+      "goal": "Danse Danse closed loop",
+      "status": "INCONCLUSIVE",
+      "evidence": [
+        "All recovered QA findings accounted for; optional-value mechanisms qualified locally. Exact staging diagnostic #35, 14 failed attempts and blocked cycle unavailable. Gauthier is resolved as non-authoritative advisory evidence, not an outstanding defect."
+      ]
+    },
+    "R13": {
+      "goal": "Efficiency measurement",
+      "status": "NOT TESTED",
+      "evidence": [
+        "Counterbalanced independent human timing/accuracy protocol delivered; automated browser timings do not qualify human efficiency."
+      ]
+    },
+    "R14": {
+      "goal": "Content-manager authorization",
+      "status": "BLOCKED",
+      "evidence": [
+        "Named users and Website-membership authorization unavailable. Shared administrative pilot only; self-declared reviewer labels are not authenticated attribution."
+      ]
+    },
+    "R15": {
+      "goal": "Integrated preservation",
+      "status": "INCONCLUSIVE",
+      "evidence": [
+        "Final full regression and retained-data/RDF preservation pass. Frozen published parity remains a pre-existing FAIL for PdA/Cogeco; four original PdA EventSeries export failures remain unaccepted."
+      ]
+    }
+  },
+  "datasets": {
+    "reduced_dump": {
+      "library_file_id": "libfile_d780d50513c8819189ae352b8916c35b",
+      "sha256": "001fd9082543d61211e06bd9d245d38d3603d97be7e6e0efab5280e8428b49ed",
+      "expected_pda_pages": 406,
+      "intentional_omissions": 569,
+      "cache_coverage": "Danse16/16; PdA202/406; Cogeco40 usable bodies/97 cache rows. Missing body is INCONCLUSIVE."
+    },
+    "reduced_evidence": "libfile_50bd91103998819192c6475bc2bda41a",
+    "integration_evidence": "libfile_117646822e208191ba5f7d2440e4436b"
+  },
+  "safety": "Fresh disposable original/work databases only; original dump unchanged; no live HTTP, merge, deployment, publication or operational writes.",
+  "next": [
+    "Human counterbalanced accuracy/efficiency pilot",
+    "Named-user/membership authorization milestone before restricted rollout",
+    "Obtain exact staging diagnostic/cycle evidence for causal replay if still operationally relevant",
+    "Retain historical published-RDF/EventSeries failures as separate blockers; do not expand this mission into correcting them"
+  ],
+  "milestone_validation": {
+    "focused": {
+      "tests": 153,
+      "assertions": 1142,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "seconds": 17.336007
+    },
+    "rails_full": {
+      "tests": 3880,
+      "assertions": 25348,
+      "failures": 0,
+      "errors": 0,
+      "skips": 1,
+      "seconds": 268.514094,
+      "process_seconds": 276.255189685,
+      "seed": 32551,
+      "exit_status": 0
+    },
+    "javascript": {
+      "tests": 70,
+      "passed": 70,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "exit_status": 0,
+      "milliseconds": 264.669114
+    },
+    "runtime": {
+      "ruby": "ruby 3.4.12 (2026-10-23 revision 366f5fdc00) +PRISM [x86_64-linux]",
+      "node": "v26.14.0",
+      "postgres": "postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)"
+    }
+  },
+  "durable_evidence": {
+    "library_file_id": "libfile_4be4a10e840081919a3be7347af1d42c",
+    "file_id": "file_00000000c89c81f5974f8ab21f8c2035",
+    "version": 1,
+    "name": "content-review-real-evidence.zip",
+    "source": "090840ceaf2dabeb6c0b71425baf96679b48611b",
+    "scope": "Final source-pinned saved-input, real/synthetic browser, full-regression, optional-recovery and 50-table/retained-RDF preservation evidence. Earlier checkpoint retained and labelled.",
+    "bytes": 771246,
+    "sha256": "e455a5d060ed7214ee142d692ff33843f1dfe98a914687be2550c2d5ed64bd64"
+  },
+  "closed_loop_attempt1": {
+    "status": "FAIL_QA_HARNESS_EXPECTATION",
+    "source": "18e361e4fa2011bd45ce41a52c88392126037232",
+    "cause": "Fixture manually markedproblem and incorrectly expected successful same-value refresh to clear a sticky operator review state. Core protection remains unchanged. Corrected harness uses actual failed extraction/failed_attempts Health population.",
+    "scope": "New review-loop-20261212-attempt1 QA Website only; original data unchanged; retain as negative review-protection evidence."
+  },
+  "current_checkpoint_note": "Final full Rails/JS and browser acceptance complete at this clean source. The report checkpoint changes documentation only; compare implementation fingerprints before reusing results.",
+  "latest_remote_before_this_checkpoint": "090840ceaf2dabeb6c0b71425baf96679b48611b",
+  "validated_source": "090840ceaf2dabeb6c0b71425baf96679b48611b",
+  "validated_tree": "3f2e9474fe3ab44ee4100cb47c22abd745d97c13"
+}

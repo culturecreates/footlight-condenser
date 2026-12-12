@@ -490,7 +490,7 @@ module StatementsHelper
             document[:fingerprint] == assertion[:document_fingerprint]
         end
     end
-    return false unless declared_absence || EMPTY_EVENT_CHECK_LABELS.include?(label) ||
+    return false unless declared_absence || EMPTY_EVENT_CHECK_LABELS.any? { |known| known.casecmp?(label.to_s) } ||
       (label == "VirtualLocation" &&
         Events::ResourcePublishability.new(Webpage.event_pages.where(id: stat.webpage_id)).usable_physical_location?)
 

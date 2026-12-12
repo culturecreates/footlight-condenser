@@ -1,0 +1,14 @@
+{
+  "qualification": "Independent synthetic scenario specifications, not labels inferred from extraction output; no human accuracy study",
+  "cases": [
+    {"id":"ordinary_dates","property":"Dates","background":"one_date","target":"one_date","needs_investigation":false,"semantic_defect":false,"reference":"Publisher specifies one performance per Event."},
+    {"id":"related_calendar_leak","property":"Dates","background":"one_date","target":"many_dates","needs_investigation":true,"semantic_defect":true,"reference":"Independent fixture specification has one performance; seeded output includes unrelated shows."},
+    {"id":"legitimate_eventseries","property":"Dates","background":"one_date","target":"many_dates","needs_investigation":false,"semantic_defect":false,"reference":"Publisher independently specifies twelve legitimate performances; identical metric shape to the defect case."},
+    {"id":"publisher_date_tbd","property":"Dates","background":"one_date","target":"empty","needs_investigation":true,"semantic_defect":false,"reference":"Publisher says schedule to be announced. Publication readiness remains unresolved."},
+    {"id":"repeated_wrong_titles","property":"Title","background":"repeated_title","target":"repeated_title","needs_investigation":true,"semantic_defect":true,"reference":"Fixture publisher pages each have distinct titles; output incorrectly repeats the site heading."},
+    {"id":"plausible_wrong_unique_title","property":"Title","background":"ordinary_title","target":"wrong_unique_title","needs_investigation":true,"semantic_defect":true,"reference":"Wrong but plausible individual title is independently known from the fixture; counts/length look ordinary."},
+    {"id":"price_decimal_loss","property":"Price","background":"ordinary_price","target":"extreme_price","needs_investigation":true,"semantic_defect":true,"reference":"Publisher price is CAD 9.99; seeded transform loses the decimal and returns 999."},
+    {"id":"legitimate_short_description","property":"Description","background":"long_description","target":"short_description","needs_investigation":false,"semantic_defect":false,"reference":"Publisher intentionally supplies one brief sentence; no meaningful text was lost."},
+    {"id":"malformed_saved_structure","property":"Title","background":"ordinary_title","target":"malformed","needs_investigation":true,"semantic_defect":true,"reference":"Corrupted saved structure; must be excluded from statistical measurement and investigated through format/status evidence."}
+  ]
+}

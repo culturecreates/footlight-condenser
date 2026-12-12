@@ -1,0 +1,105 @@
+<% content_for :compact_operator_context, true %>
+<section class="event-review-workspace" data-event-review-workspace>
+  <header class="event-review-heading">
+    <div><h1>Event review — <%= @website.name %></h1><p>Compare captured publisher evidence, saved extraction and intentional improvements across Events.</p></div>
+    <%= link_to 'Website Health', website_health_path(@website) %>
+  </header>
+  <p class="event-review-boundary">Administrative pilot · assessments record a human opinion about saved evidence. They do not approve publication, alter Statements or certify the live page. Named content-manager permissions remain a separate rollout prerequisite.</p>
+  <% if (membership = @query.health_membership) %>
+    <section class="event-review-boundary" aria-label="Originating Health population">
+      <strong><%= membership[:label] %></strong> · <%= membership[:total] %> <%= membership[:unit] %> across <%= membership[:event_count] %> logical Event identities.
+      <p>Recalculated saved evidence at <%= membership[:as_of] %>; this is not a historical diagnostic receipt. Additional review filters can narrow this population. <%= 'Partial Health scope.' unless membership[:complete_scope] %></p>
+      <%= link_to 'Return to originating Health population', event_review_health_path %>
+    </section>
+  <% end %>
+  <details><summary>Recommended verification order</summary><p>First compare several ordinary examples for each Source and language, then missing/failed and exceptional pages, then intentional corrections against independent references. Include both normal and unusual Events; a sample estimates neither whole-site completeness nor statistical accuracy. Use odd-one-out screening last. A consistent Source can still be consistently wrong.</p></details>
+  <%= form_with url: website_event_reviews_path(@website), method: :get, local: true, class: 'event-review-filters' do |f| %>
+    <% @filters.slice(*EventReviewsController::HEALTH_FILTERS.map(&:to_s)).each do |key, value| %><%= hidden_field_tag key, value %><% end %>
+    <label>Review field <%= f.select :property_id, options_for_select([['Overview', '']] + @query.properties.map { |p| ["#{p.id} · #{p.label} (#{p.rdfs_class.name})", p.id] }, @query.property&.id) %></label>
+    <label>Population <%= f.select :cohort, options_for_select([['Current or time unresolved', 'active'], ['Current resolved', 'current'], ['Time unresolved', 'unresolved'], ['Confirmed history', 'historical'], ['All saved Events', 'all']], @query.scope) %></label>
+    <label>Search <%= f.search_field :term, value: @filters['term'], placeholder: 'Title, identity or saved value' %></label>
+    <label>Finding <%= f.select :review_filter, options_for_select([['All', 'all'], ['Missing values', 'missing'], ['Changed values', 'changed'], ['Failed latest attempt', 'failed'], ['Ambiguous identity/ownership', 'ambiguous'], ['Local evidence unavailable', 'evidence_unavailable']], @filters.fetch('review_filter', 'all')) %></label>
+    <label>Human assessment <%= f.select :review_state, options_for_select([['Any history', 'all'], ['Needs assessment / unresolved', 'needs_assessment'], ['Recorded issues or uncertainty', 'recorded_findings'], ['Same evidence assessed', 'current_assessment'], ['Evidence changed since assessment', 'stale_assessment']], @filters.fetch('review_state', 'all')) %></label>
+    <label>Per page <%= f.select :per_page, options_for_select([10, 25, 50], @filters.fetch('per_page', 25).to_i) %></label>
+    <label><%= f.check_box :odd_only, checked: @filters['odd_only'] == '1' %> Odd ones out only</label>
+    <%= f.submit 'Apply' %>
+  <% end %>
+  <p><strong><%= @query.total_events %> Event identities</strong> in this filtered saved scope · <%= @query.inspected_pages %>/<%= @query.total_pages %> source Webpages inspected. <%= 'PARTIAL population: not a complete site census.' if @query.inspected_pages < @query.total_pages %> Default order: missing/conflicting data first, then changed or unreviewed values.</p>
+  <p>Dates and capture fidelity can remain unknown. Archive dates are not used as proof of expiration. The original publisher page may itself be wrong.</p>
+  <details class="event-review-patterns"><summary>Odd-one-out finishing tool — compare like-for-like Sources and languages</summary>
+    <p>Flags are investigation prompts, never errors or corrections. Statistics use the selected saved cohort before search, outlier filtering and pagination. Manual overrides and failed/unmeasurable results are excluded. At least five comparable values are required for statistical flags. An empty result is shown separately; failed extraction is not counted as zero. Value count uses top-level field entries, not JSON nesting or linked-URI count.</p>
+    <p>Count spikes use a robust quartile fence and mean ± 2σ; unusually long content uses a median-based boundary. Small samples, consistently wrong output and uniformly missing captures can defeat this aid. It cannot verify extraction fidelity.</p>
+    <% @query.patterns[:cohorts].each do |cohort| %>
+      <p><strong><%= cohort[:property] %> · Source #<%= cohort[:source_id] %> · <%= cohort[:language].presence || 'und' %></strong>:
+        <%= cohort[:measured] %> measured / <%= cohort[:excluded] %> excluded;
+        <% if cohort[:mean] %>median <%= cohort[:median].round(2) %>, middle half <%= cohort[:typical].map { |v| v.round(2) }.join('–') %>, mean <%= cohort[:mean].round(2) %>, σ <%= cohort[:sigma].round(2) %>.<% else %>No measurable values.<% end %>
+        <%= 'Insufficient sample for statistical flags.' unless cohort[:statistics_available] %>
+        <%= cohort[:distinct_saved_values] %> distinct saved values; most common occurs <%= cohort[:most_common_count] %> times. Concentration can be legitimate for Locations, Types or Statuses.
+        <%= 'ALL measured values are empty: investigate the Source/capture; similarity is not evidence of correctness.' if cohort[:systemic_empty] %>
+      </p>
+    <% end %>
+    <% if @query.patterns[:cohorts].empty? %><p>No comparable selected values. Check Source configuration and capture evidence first.</p><% end %>
+  </details>
+  <%= form_with url: website_event_reviews_path(@website), method: :post, local: true, html: { id: 'event-review-assessment-form', 'data-turbo': false } do |f| %>
+    <%= f.hidden_field :request_key, value: @request_key %>
+    <% @filters.each do |key, value| %><%= hidden_field_tag key, value %><% end %>
+    <div class="event-review-batch">
+      <button type="button" data-review-select-inspected>Select inspected values on this page</button>
+      <button type="button" data-review-clear>Clear selection</button>
+      <strong data-review-selected-count aria-live="polite">0 field values selected</strong>
+      <span>Compare a value before selecting it. Selection never includes unseen pages.</span>
+    </div>
+    <div class="harmonized-table-shell"><div class="event-review-grid-scroll" tabindex="0" role="region" aria-label="Event comparison results">
+      <table class="cache-table event-review-grid" data-table-density-key="event-review">
+        <thead><tr>
+          <th scope="col"><%= event_review_sort('title', 'Event') %></th>
+          <% (@query.property ? [@query.property.label] : %w[Title Dates Location Price]).each do |label| %><th scope="col"><%= label %></th><% end %>
+          <th scope="col"><%= event_review_sort('attention', 'Review attention') %></th>
+        </tr></thead>
+        <tbody>
+          <% @query.rows.each do |row| %>
+            <tr data-review-identity="<%= row[:identity] %>">
+              <th scope="row"><strong><%= truncate(row[:title], length: 100) %></strong><br><small><%= row[:identity] %></small><p><%= row[:cohort] %><%= ' · Identity pending' if row[:pending] %></p>
+                <%= link_to 'Statements', statements_path(seedurl: @website.seedurl, rdf_uri: row[:pages].first.rdf_uri) %>
+                <% row[:pages].each do |page| %><%= link_to "Webpage #{page.language.presence || 'und'}", webpage_path(page) %><% end %>
+                <% if row[:pages].map(&:language).uniq.size > 1 %><p><small>Established language representations; independent Date agreement is not implied by pairing.</small></p><% end %>
+                <p><%= link_to 'All fields: visual comparison', visual_website_event_reviews_path(@website, **@filters, webpage_id: row[:pages].first.id) %></p>
+                <% if row[:health_statement_ids].any? %>
+                  <p>Health evidence: <%= safe_join(row[:health_statement_ids].sort.map { |id| link_to "Statement ##{id}", statement_path(id) }, ', ') %>. Effective/manual values remain authoritative even when the latest attempt failed.</p>
+                <% end %>
+              </th>
+              <% (@query.property ? [@query.property.label] : %w[Title Dates Location Price]).each do |label| %>
+                <td>
+                  <% targets = Array(row[:fields][label]).select { |s| !@query.property || s.source.property_id == @query.property.id } %>
+                  <% if targets.empty? %><span class="event-review-unknown">No selected Statement — evidence unavailable</span><% end %>
+                  <% targets.each do |statement| %>
+                    <article class="event-review-cell" data-review-statement="<%= statement.id %>">
+                      <div class="event-review-cell-meta"><strong><%= statement.source.language.presence || 'Shared' %></strong> · <%= statement.status %><%= ' · Manual/protected' if statement.manual? %></div>
+                      <%= render 'value', statement: statement %>
+                      <% if @latest[statement.id] %><p class="event-review-assessment-history">Last opinion: <%= EventReviewAssessment::VERDICTS[@latest[statement.id].verdict] %>. Compare to check currency.</p><% end %>
+                      <label><%= check_box_tag 'statement_ids[]', statement.id, false, id: "review-target-#{statement.id}", disabled: true, data: { review_target: statement.id } %> Assess this value</label>
+                      <%= hidden_field_tag "evidence_tokens[#{statement.id}]", '', data: { review_token: statement.id } %>
+                      <%= link_to 'Compare evidence', evidence_website_event_reviews_path(@website, **@filters, statement_id: statement.id), data: { review_evidence: statement.id } %>
+                    </article>
+                  <% end %>
+                </td>
+              <% end %>
+              <td><strong><%= row[:attention] %> attention signals</strong>
+                <% row[:human_findings].each do |finding| %><p>Recorded human finding: <%= EventReviewAssessment::VERDICTS[finding.verdict] %>. Compare current evidence; this is not a technical status or publication decision.</p><% end %>
+                <% row[:oddities].each do |target, reason| %><p><%= link_to target.source.property.label, website_event_reviews_path(@website, @filters.merge(property_id: target.source.property_id, term: row[:title], page: 1)) %>: <%= reason %></p><% end %>
+                <p>Transport, extraction, review and publication are separate facts.</p></td>
+            </tr>
+          <% end %>
+          <% if @query.rows.empty? %><tr><td colspan="<%= @query.property ? 3 : 6 %>">No Events match these filters. This is not proof of publisher absence.</td></tr><% end %>
+        </tbody>
+      </table>
+    </div></div>
+    <%= will_paginate @query.rows %>
+    <%= render 'assessment_fields', form: f %>
+    <noscript><p>Interactive selection requires JavaScript. Each Compare evidence link still opens a read-only inspection page.</p></noscript>
+  <% end %>
+  <aside class="event-review-inspector" data-review-inspector hidden aria-labelledby="event-review-inspector-title">
+    <div class="event-review-inspector-toolbar"><h2 id="event-review-inspector-title">Evidence comparison</h2><button type="button" data-review-next>Next value (no finding saved)</button><button type="button" data-review-close>Close comparison</button></div>
+    <div data-review-inspector-content></div>
+  </aside>
+</section>
