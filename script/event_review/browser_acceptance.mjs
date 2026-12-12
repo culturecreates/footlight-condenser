@@ -1,0 +1,88 @@
+// Actual browser workflow on a disposable fixture; blocks every external request.
+// BROWSER_EXECUTABLE or QA_CHROMIUM_MODULE selects an already installed browser.
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const fixture = JSON.parse(await readFile(process.env.EVENT_REVIEW_FIXTURE, 'utf8'));
+const origin = process.env.EVENT_REVIEW_ORIGIN || 'http://127.0.0.1:4310';
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw Error('Local disposable acceptance only');
+const module = process.env.QA_CHROMIUM_MODULE ? (await import(pathToFileURL(process.env.QA_CHROMIUM_MODULE))).default : null;
+const profile = await mkdtemp(path.join(tmpdir(), 'event-review-browser-'));
+const browser = spawn(module ? await module.executablePath() : process.env.BROWSER_EXECUTABLE || 'chromium',
+  [...(module?.args || []), '--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-background-networking',
+    '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore' });
+let socket, serial = 0;
+const pending = new Map();
+const call = (method, params = {}) => new Promise((resolve, reject) => { const id = ++serial; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })); });
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const assert = (condition, message) => { if (!condition) throw Error(message); };
+const timeout = setTimeout(() => { browser.kill('SIGTERM'); process.exitCode = 1; }, 90000);
+const report = { source: fixture.source, fixture: fixture.fixture, checks: [], blocked_external: 0 };
+try {
+  let port;
+  for (let i = 0; i < 100; i++) { try { port = (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; break; } catch { await delay(100); } }
+  assert(port, 'Browser did not start');
+  const pages = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+  socket = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  socket.onmessage = async event => {
+    const message = JSON.parse(event.data);
+    if (message.id && pending.has(message.id)) {
+      const waiter = pending.get(message.id); pending.delete(message.id);
+      message.error ? waiter.reject(Error(message.error.message)) : waiter.resolve(message.result);
+    } else if (message.method === 'Fetch.requestPaused') {
+      const request = message.params;
+      if (request.request.url.startsWith(origin + '/') || request.request.url.startsWith('data:')) await call('Fetch.continueRequest', { requestId: request.requestId });
+      else { report.blocked_external++; await call('Fetch.failRequest', { requestId: request.requestId, errorReason: 'BlockedByClient' }); }
+    }
+  };
+  await call('Page.enable'); await call('Runtime.enable');
+  await call('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
+  await call('Emulation.setDeviceMetricsOverride', { width: 1580, height: 1080, deviceScaleFactor: 1, mobile: false });
+  const evaluate = async expression => {
+    const result = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw Error(result.exceptionDetails.text);
+    return result.result.value;
+  };
+  const wait = async expression => { for (let i = 0; i < 150; i++) { if (await evaluate(expression)) return; await delay(100); } throw Error('Wait failed: ' + expression); };
+  const url = origin + `/websites/${fixture.website_id}/event_reviews?property_id=${fixture.date_property_id}`;
+  await call('Page.navigate', { url });
+  await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound === 'true'`);
+  assert(await evaluate(`document.querySelectorAll('tr[data-review-identity]').length`) === 14, 'Logical Event grouping failed');
+  assert(await evaluate(`document.querySelectorAll('[data-review-target]:not([disabled])').length`) === 0, 'Uninspected values selectable');
+  assert(await evaluate(`!!document.querySelector('.table-density-switch')`), 'Shared density gear missing');
+  report.checks.push('14 logical Events from 28 bilingual pages; selection disabled until comparison; shared density');
+  await evaluate(`document.querySelector('[data-review-evidence="${fixture.targets[0]}"]').click()`);
+  await wait(`!document.querySelector('[data-review-target="${fixture.targets[0]}"]').disabled`);
+  assert(await evaluate(`document.querySelector('[data-review-inspector-content]').innerText.includes('Recorded final URL')`), 'Capture provenance missing');
+  assert(await evaluate(`document.querySelectorAll('[data-review-inspector] iframe, [data-review-inspector] img, [data-review-inspector] script').length`) === 0, 'Publisher assets executed');
+  await evaluate(`document.querySelector('[data-review-close]').click(); document.querySelector('[data-review-select-inspected]').click()`);
+  assert(await evaluate(`document.querySelector('[data-review-selected-count]').textContent`) === '1 field values selected', 'Bulk scope included unseen values');
+  report.checks.push('Inspector provenance and inert capture; explicit inspected-only field selection');
+  await evaluate(`document.querySelector('[data-review-evidence="${fixture.targets[4]}"]').click()`);
+  await wait(`!document.querySelector('[data-review-target="${fixture.targets[4]}"]').disabled`);
+  assert(await evaluate(`document.querySelector('[data-review-inspector-content]').innerText.includes('MALFORMED')`), 'Malformed publisher JSON hidden');
+  await evaluate(`document.querySelector('[data-review-close]').click(); document.querySelector('[data-review-clear]').click(); document.querySelector('[data-review-target="${fixture.targets[4]}"]').click(); document.querySelector('#verdict').value='source_defect'; document.querySelector('#reviewer').value='Browser QA'; document.querySelector('#note').value='Publisher has no Dates and its JSON-LD is malformed; the extraction issue may be legitimate.'; document.querySelector('[data-review-submit]').click()`);
+  await wait(`document.body.innerText.includes('Saved 1 field assessments')`);
+  report.checks.push('Actual CSRF-protected assessment POST and redirect; publisher defect remains separate from Statement review');
+  await call('Page.navigate', { url: url + '&odd_only=1' });
+  await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound === 'true'`);
+  assert(await evaluate(`document.body.innerText.includes('Unusually many values: 12')`), 'Count outlier missing');
+  assert(await evaluate(`document.querySelectorAll('tr[data-review-identity]').length < 14`), 'Outlier finishing filter failed');
+  report.checks.push('Outlier finishing filter with sample explanation and count spike');
+  if (process.env.EVENT_REVIEW_SCREENSHOT) {
+    const image = await call('Page.captureScreenshot', { format: 'png' });
+    await writeFile(process.env.EVENT_REVIEW_SCREENSHOT, Buffer.from(image.data, 'base64'));
+  }
+  await call('Emulation.setDeviceMetricsOverride', { width: 540, height: 900, deviceScaleFactor: 1, mobile: false });
+  assert(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 2`), 'Page-wide overflow at narrow width');
+  report.checks.push('Narrow-width horizontal scrolling stays inside the comparison grid');
+  report.status = 'PASS';
+  if (process.env.EVENT_REVIEW_BROWSER_REPORT) await writeFile(process.env.EVENT_REVIEW_BROWSER_REPORT, JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(report));
+} finally {
+  clearTimeout(timeout); socket?.close(); browser.kill('SIGTERM'); await delay(100); await rm(profile, { recursive: true, force: true });
+}

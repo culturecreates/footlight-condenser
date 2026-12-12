@@ -1,0 +1,37 @@
+# Multi-Event evidence review
+
+Open **Event review** in a Website's context navigation (`/websites/:website_id/event_reviews`). This is an administrative pilot under existing authentication, not a substitute for individual accounts and Website-membership authorization. It uses the canonical Event identities and existing Health/effective-selection contracts. No publisher fetch, remote cache lookup, extraction execution or publication occurs when opening the grid/inspector or saving an assessment.
+
+## Review process
+
+1. **Triage the saved population.** Overview aligns Title, Dates, Location and Price. Focus a configured Property to compare that field across Events. Current, historically confirmed and time-unresolved records stay distinct. The bounded Health population and incomplete scope are reported explicitly. Missing Dates never prove expiration.
+2. **Check the capture.** Compare evidence opens inert text and structured-data blocks from local saved HTML, with original/final URL, HTTP status, authentic observation/attempt times, provider and SHA-256. HTTP 200 alone cannot establish the right Event or complete content. Retained HTML after HTTP 404 remains historical evidence. Cache absence is inconclusive, never an empty extraction. Text inspection does not reproduce layout, execute scripts or load images. A live publisher link is explicit, separate evidence, not an automatic request.
+3. **Check extraction fidelity.** Compare the saved effective value with the captured content, FR/EN representations and Source definition. Exact primary-document provenance is reported when available, including mismatch and incomplete dependencies. Legacy/missing provenance does not acquire an invented execution proof. A missing publisher venue, broken JSON-LD or an exceptional page can explain a legitimate missing result; syntax alone does not establish semantic correctness.
+4. **Check intentional improvements.** Saved linked-entity context can support inspection, but a common name or reconciliation score does not establish the right venue. Verify address/locality and an independent reference. Keep automatic reconciliation policy distinct from explicit human decisions. Existing entity review tools remain the correction path.
+5. **Record the finding.** Classify faithful extraction, supported correction/enrichment, publisher defect, extraction mismatch, exceptional page or inconclusive evidence. Record capture confidence separately. Positive findings require a successful local capture, unambiguous selected ownership, a capture check and reference; supported improvements need a substantive explanation. The reviewer is explicitly a self-declared label under current shared authentication, not a verified user identity.
+6. **Investigate or correct through the existing workflow.** An assessment does not clear technical `missing`/`problem`, change a value/manual choice, merge identities or permit export. Source defects go to the publisher; exceptional layouts/DSL defects to administrators; uncertain entity matches to existing reconciliation review. Never hide an issue simply to make a queue green.
+
+## Batching and evidence currency
+
+Select only compared field values, at most 50 on the current page. A common note/reference must apply to each value; split different causes into separate batches. Selection cannot silently expand to all matching pages or all fields of an Event. All targets bind to the inspected Statement/Source/library/identity/counterpart/document/linked-metadata versions. Changed/expired evidence rejects the complete batch; exact request-key retries return the original receipts. Saved human findings are versioned history, not a perpetual claim of current correctness. Existing deletion semantics null references while preserving the original target snapshot.
+
+## Odd-one-out finishing tool
+
+Use **Odd ones out only** after checking capture/Source readiness. Compare like-for-like Source/language cohorts before search and pagination. Manual values, known failures and malformed/unmeasurable structured results are excluded rather than counted as zero. At least five measured values are required for statistical flags.
+
+The panel reports sample/exclusion counts, median, middle-half range, mean and population standard deviation. Count spikes use an upper quartile fence with a one-entry tolerance and the requested mean ± 2σ signal. Length spikes use the greater of median + six median absolute deviations, three times median, and 200 characters. Empty saved values are explicit non-statistical prompts. Entity wrapper entries count as entries, not their nested array items or number of linked URIs.
+
+Flags are not defects: EventSeries may legitimately contain many Dates and optional fields may be empty. Uniform empty output raises a separate systemic warning. A consistently wrong Source producing plausible values can evade every pattern check. No percentages or statistical labels certify truth, extraction completeness or publisher catalogue coverage.
+
+## Verification
+
+Use the guarded runner on a disposable matching test database:
+
+```sh
+bash script/run_local_tests.sh --db footlight_condenser_event_review_test --pgport 5433 -- test/services/event_reviews test/controllers/event_reviews_controller_test.rb
+node --test test/javascript/event_reviews_test.mjs test/javascript/table_density_test.mjs
+```
+
+`script/event_review/seed_browser_fixture.rb` refuses any database other than the explicitly disposable review test database. It creates synthetic bilingual publisher evidence. `script/event_review/browser_acceptance.mjs` drives a real installed Chromium against loopback Puma and blocks every external request. It verifies identity grouping, inspection-gated selection, inert malformed-JSON evidence, actual POST/redirect, outlier filtering, density and narrow layout. Set `EVENT_REVIEW_FIXTURE` to the seed JSON, `EVENT_REVIEW_ORIGIN` to the loopback server, and `BROWSER_EXECUTABLE` or `QA_CHROMIUM_MODULE` to an existing browser. Optional report/screenshot paths are `EVENT_REVIEW_BROWSER_REPORT` and `EVENT_REVIEW_SCREENSHOT`.
+
+Production content-manager deployment remains contingent on named-user authorization. This feature does not complete live capture certification, rendered-page comparison, image galleries, provider validation, automated Source repair or historical published-RDF parity.
