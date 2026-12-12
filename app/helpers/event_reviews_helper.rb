@@ -1,4 +1,13 @@
 module EventReviewsHelper
+  def event_review_health_path
+    options = @filters.slice(*(Health::AffectedPopulation::FILTER_KEYS - [:population_page]).map(&:to_s)).symbolize_keys
+    if @filters['health_webpage_id'].present?
+      webpage_health_path(@filters['health_webpage_id'], **options)
+    else
+      website_health_path(@website, **options)
+    end
+  end
+
   def event_review_value(value)
     return 'No saved value' if value.blank?
     parsed = JSON.parse(value)

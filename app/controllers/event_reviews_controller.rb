@@ -1,12 +1,16 @@
 class EventReviewsController < ApplicationController
-  FILTERS = %i[property_id cohort term sort direction page per_page odd_only].freeze
+  HEALTH_FILTERS = (Health::AffectedPopulation::FILTER_KEYS - [:population_page] + [:health_webpage_id]).freeze
+  FILTERS = (%i[property_id cohort term sort direction page per_page odd_only review_filter] + HEALTH_FILTERS).freeze
   before_action :load_website
   before_action :private_response
   rescue_from ActiveRecord::RecordNotFound, with: -> { head :not_found }
 
   def index
-    @filters = params.slice(*FILTERS).permit(*FILTERS).to_h
-    @query = EventReviews::IndexQuery.new(website: @website, **@filters.symbolize_keys).call
+    @filters = review_filters
+    health_filters = @filters.slice(*(HEALTH_FILTERS - [:health_webpage_id]).map(&:to_s)).symbolize_keys
+    health_page = @website.webpages.event_pages.find(@filters['health_webpage_id']) if @filters['health_webpage_id'].present?
+    @query = EventReviews::IndexQuery.new(website: @website, **@filters.except(*HEALTH_FILTERS.map(&:to_s)).symbolize_keys,
+      population_filters: health_filters, health_webpage: health_page).call
     @request_key = SecureRandom.uuid
     @latest = EventReviewAssessment.where(website: @website,
       statement_id: @query.rows.flat_map { |row| row[:targets].map(&:id) }).order(:id).to_a.group_by(&:statement_id).transform_values(&:last)
@@ -15,6 +19,7 @@ class EventReviewsController < ApplicationController
   end
 
   def evidence
+    @filters = review_filters
     id = Integer(params[:statement_id].to_s, 10)
     statement = @website.webpages.event_pages.joins(:statements).where(statements: { id: id }).first!.statements.find(id)
     @evidence = EventReviews::Evidence.new(statement, website: @website)
@@ -30,6 +35,7 @@ class EventReviewsController < ApplicationController
   end
 
   def visual
+    @filters = review_filters
     page = @website.webpages.event_pages.find(Integer(params[:webpage_id].to_s, 10))
     pages = @website.webpages.event_pages.where(rdf_uri: Webpages::PublisherUrl.identity_variants(page.rdf_uri)).order(:id)
     unless params[:language_page] == '1'
@@ -44,7 +50,6 @@ class EventReviewsController < ApplicationController
       [field[:statement].id, EventReviews::Assess.token(evidence)]
     end
     @request_key = SecureRandom.uuid
-    @filters = {}
   rescue EventReviews::VisualCapture::Unavailable, EventReviews::Assess::Conflict => error
     render plain: error.message, status: :unprocessable_entity
   rescue ArgumentError
@@ -68,6 +73,12 @@ class EventReviewsController < ApplicationController
 
   def load_website
     @website = Website.find(params[:website_id])
+  end
+
+  def review_filters
+    values = params.slice(*FILTERS)
+    raise ArgumentError, 'Scalar review filters required' unless values.values.all? { |value| value.is_a?(String) }
+    values.permit(*FILTERS).to_h
   end
 
   # Administrative authentication and CSRF remain inherited. This does not

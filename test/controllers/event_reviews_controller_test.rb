@@ -5,6 +5,37 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
   self.fixture_table_names = []
   setup { build_review_site }
 
+  test 'Health content investigation preserves canonical scope and technical context without mutation' do
+    health_event(2, location: false)
+    before = Statement.order(:id).map(&:attributes)
+    filters = { population: 'current_requirements', population_field: 'Location', term: 'Event', per_page: '10' }
+    get website_health_path(@site, population: 'current_requirements', population_field: 'Location')
+    assert_response :success
+    assert_select 'a[href*="event_reviews"][href*="population_field=Location"]', text: /Review these Events/
+    get website_event_reviews_path(@site, **filters)
+    assert_response :success
+    assert_select 'tr[data-review-identity]', count: 1
+    assert_select 'section[aria-label="Originating Health population"]', text: /1 logical Event/
+    assert_select 'a[href*="population_field=Location"]', text: 'Return to originating Health population'
+    get evidence_website_event_reviews_path(@site, **filters, statement_id: @statement.id)
+    assert_response :success
+    assert_select 'a[href*="population_field=Location"][href*="term=Event"]', text: 'Back to Event review'
+    assert_select 'a[href=?]', edit_source_path(@statement.source, webpage_id: @page.id), text: /Source debugger/
+    assert_equal before, Statement.order(:id).map(&:attributes)
+  end
+
+  test 'invalid Health handoffs and cross-Website page identifiers fail closed' do
+    get website_event_reviews_path(@site, population: 'not-a-population')
+    assert_response :bad_request
+    get website_event_reviews_path(@site, population: ['problem_status'])
+    assert_response :bad_request
+    other = Website.create!(name: 'Unrelated', seedurl: 'unrelated-review')
+    get website_event_reviews_path(other, population: 'problem_status', health_webpage_id: @page.id)
+    assert_response :not_found
+    get website_event_reviews_path(@site, population_source_id: @statement.source_id)
+    assert_response :bad_request
+  end
+
   test 'new workspace does not inherit legacy controller authentication bypasses' do
     Rails.env.stubs(:test?).returns(false)
     Rails.env.stubs(:development?).returns(false)

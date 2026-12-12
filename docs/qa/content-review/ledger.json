@@ -9,7 +9,9 @@
     "R1": {
       "goal": "Real-data fixtures",
       "status": "IN PROGRESS",
-      "evidence": [],
+      "evidence": [
+        "Reduced dump restored into new original/work PostgreSQL17 databases; original read-only. Danse 16 pages/8 bilingual identities/16 captures; PdA406 pages/406 FR-only identities/202 captures; Cogeco97 pages/97 captures. Census needs final source-pinned rerun."
+      ],
       "blocker": null
     },
     "R2": {
@@ -62,20 +64,26 @@
     },
     "R10": {
       "goal": "Health-to-Review",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "IN PROGRESS",
+      "evidence": [
+        "Canonical Health membership now drives Event review before pagination, retaining Source, field and page scope. Focused18 tests/128 assertions passed, zero failures/errors/skips;3.577853s. Final source-pinned qualification pending."
+      ],
       "blocker": null
     },
     "R11": {
       "goal": "Diagnosis and correction",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "IN PROGRESS",
+      "evidence": [
+        "Existing Source Raw/Blocks debugger opens the exact Webpage in a separate tab, preserving review context. No new executor."
+      ],
       "blocker": null
     },
     "R12": {
       "goal": "Danse Danse closed loop",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "INCONCLUSIVE",
+      "evidence": [
+        "Recovered Danse fixture has7 current identities and no missing current publication requirements. December11 reported2 missing/14 failed attempts/blocked cycle must not be manufactured to match. Current dataset-specific investigation continues."
+      ],
       "blocker": null
     },
     "R13": {
@@ -109,10 +117,10 @@
   },
   "safety": "Fresh disposable original/work databases only; original dump unchanged; no live HTTP, merge, deployment, publication or operational writes.",
   "next": [
-    "Verify reduced restore and actual Website populations",
-    "Preserve baseline fingerprints",
-    "Implement canonical Health population handoff and diagnostic context",
-    "Independent real-data review and targeted QA corrections",
-    "Final sequential regression and preservation accounting"
+    "Push canonical Health handoff checkpoint",
+    "Qualify actual captured Danse and stratified PdA sample",
+    "Add capture signals, review taxonomy/currency and property presentations",
+    "Targeted isolated correction and preservation accounting",
+    "Sequential final regressions and browser qualification"
   ]
 }

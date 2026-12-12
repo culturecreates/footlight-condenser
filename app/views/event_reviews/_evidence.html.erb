@@ -52,6 +52,7 @@
   <p>Source #<%= statement.source_id %> · changed <%= statement.source.updated_at %></p>
   <pre class="event-review-text"><%= statement.source.algorithm_value %></pre>
   <%= link_to 'Statement and Trace', statement_path(statement) %> · <%= link_to 'Source', source_path(statement.source) %>
+  · <%= link_to 'Source debugger: Raw / Blocks (this Webpage selected)', edit_source_path(statement.source, webpage_id: statement.webpage_id), target: '_blank', rel: 'noopener' %>
   <% if Rails.env.test? || (Rails.env.development? && request.local?) %> · <%= link_to 'Test saved Source on this page', source_cached_test_path(statement.source, webpage_id: statement.webpage_id) %><% end %>
 </details>
 <% if %w[Location Performed\ by Organized\ by].include?(statement.source.property.label) %>

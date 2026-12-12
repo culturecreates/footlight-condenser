@@ -5,11 +5,20 @@
     <%= link_to 'Website Health', website_health_path(@website) %>
   </header>
   <p class="event-review-boundary">Administrative pilot · assessments record a human opinion about saved evidence. They do not approve publication, alter Statements or certify the live page. Named content-manager permissions remain a separate rollout prerequisite.</p>
+  <% if (membership = @query.health_membership) %>
+    <section class="event-review-boundary" aria-label="Originating Health population">
+      <strong><%= membership[:label] %></strong> · <%= membership[:total] %> <%= membership[:unit] %> across <%= membership[:event_count] %> logical Event identities.
+      <p>Recalculated saved evidence at <%= membership[:as_of] %>; this is not a historical diagnostic receipt. Additional review filters can narrow this population. <%= 'Partial Health scope.' unless membership[:complete_scope] %></p>
+      <%= link_to 'Return to originating Health population', event_review_health_path %>
+    </section>
+  <% end %>
   <details><summary>Recommended verification order</summary><p>First compare several ordinary examples for each Source and language, then missing/failed and exceptional pages, then intentional corrections against independent references. Include both normal and unusual Events; a sample estimates neither whole-site completeness nor statistical accuracy. Use odd-one-out screening last. A consistent Source can still be consistently wrong.</p></details>
   <%= form_with url: website_event_reviews_path(@website), method: :get, local: true, class: 'event-review-filters' do |f| %>
+    <% @filters.slice(*EventReviewsController::HEALTH_FILTERS.map(&:to_s)).each do |key, value| %><%= hidden_field_tag key, value %><% end %>
     <label>Review field <%= f.select :property_id, options_for_select([['Overview', '']] + @query.properties.map { |p| ["#{p.id} · #{p.label} (#{p.rdfs_class.name})", p.id] }, @query.property&.id) %></label>
     <label>Population <%= f.select :cohort, options_for_select([['Current or time unresolved', 'active'], ['Current resolved', 'current'], ['Time unresolved', 'unresolved'], ['Confirmed history', 'historical'], ['All saved Events', 'all']], @query.scope) %></label>
     <label>Search <%= f.search_field :term, value: @filters['term'], placeholder: 'Title, identity or saved value' %></label>
+    <label>Finding <%= f.select :review_filter, options_for_select([['All', 'all'], ['Missing values', 'missing'], ['Changed values', 'changed'], ['Failed latest attempt', 'failed'], ['Ambiguous identity/ownership', 'ambiguous'], ['Local evidence unavailable', 'evidence_unavailable']], @filters.fetch('review_filter', 'all')) %></label>
     <label>Per page <%= f.select :per_page, options_for_select([10, 25, 50], @filters.fetch('per_page', 25).to_i) %></label>
     <label><%= f.check_box :odd_only, checked: @filters['odd_only'] == '1' %> Odd ones out only</label>
     <%= f.submit 'Apply' %>
@@ -51,7 +60,10 @@
               <th scope="row"><strong><%= truncate(row[:title], length: 100) %></strong><br><small><%= row[:identity] %></small><p><%= row[:cohort] %><%= ' · Identity pending' if row[:pending] %></p>
                 <%= link_to 'Statements', statements_path(seedurl: @website.seedurl, rdf_uri: row[:pages].first.rdf_uri) %>
                 <% row[:pages].each do |page| %><%= link_to "Webpage #{page.language.presence || 'und'}", webpage_path(page) %><% end %>
-                <p><%= link_to 'All fields: visual comparison', visual_website_event_reviews_path(@website, webpage_id: row[:pages].first.id) %></p>
+                <p><%= link_to 'All fields: visual comparison', visual_website_event_reviews_path(@website, **@filters, webpage_id: row[:pages].first.id) %></p>
+                <% if row[:health_statement_ids].any? %>
+                  <p>Health evidence: <%= safe_join(row[:health_statement_ids].sort.map { |id| link_to "Statement ##{id}", statement_path(id) }, ', ') %>. Effective/manual values remain authoritative even when the latest attempt failed.</p>
+                <% end %>
               </th>
               <% (@query.property ? [@query.property.label] : %w[Title Dates Location Price]).each do |label| %>
                 <td>
@@ -64,7 +76,7 @@
                       <% if @latest[statement.id] %><p class="event-review-assessment-history">Last opinion: <%= EventReviewAssessment::VERDICTS[@latest[statement.id].verdict] %>. Compare to check currency.</p><% end %>
                       <label><%= check_box_tag 'statement_ids[]', statement.id, false, id: "review-target-#{statement.id}", disabled: true, data: { review_target: statement.id } %> Assess this value</label>
                       <%= hidden_field_tag "evidence_tokens[#{statement.id}]", '', data: { review_token: statement.id } %>
-                      <%= link_to 'Compare evidence', evidence_website_event_reviews_path(@website, statement_id: statement.id), data: { review_evidence: statement.id } %>
+                      <%= link_to 'Compare evidence', evidence_website_event_reviews_path(@website, **@filters, statement_id: statement.id), data: { review_evidence: statement.id } %>
                     </article>
                   <% end %>
                 </td>
