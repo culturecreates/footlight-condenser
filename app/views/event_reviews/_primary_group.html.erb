@@ -1,0 +1,37 @@
+<% fields = group[:fields]; colors = group[:colors] %>
+<section class="event-review-primary-group event-review-primary-<%= group[:key] %>" data-primary-group="<%= group[:key] %>" style="border-color:<%= colors[:color] %>;background-color:<%= colors[:background] %>">
+  <h2><%= group[:label] %><%= ' URL' if group[:key] == 'offer' %></h2>
+  <% if fields.empty? %>
+    <p class="event-review-content-state <%= 'is-missing' if group[:required] %>"><%= @visual.additional_input ? 'See Event capture' : group[:required] ? 'Missing required value' : group[:configured] ? 'No saved Statement' : 'Not configured' %></p>
+  <% else %>
+    <% group[:values].first(group[:key] == 'offer' ? 3 : 2).each do |equivalents| %><% row = equivalents.first[:statement]; values = @primary.values(row) %>
+      <div class="event-review-primary-value" style="border-color:<%= equivalents.first[:color] %>;background-color:<%= equivalents.first[:background] %>">
+        <% if group[:key] == 'photo' %>
+          <% thumbnail = @primary.thumbnail(row) %>
+          <% if thumbnail %><%= image_tag thumbnail, class: 'event-review-photo-thumbnail', alt: 'Saved Photo evidence', loading: 'eager', referrerpolicy: 'no-referrer', data: { review_photo: true } %>
+            <div class="event-review-photo-unavailable" data-review-photo-error hidden>Saved image unreadable</div>
+          <% else %><div class="event-review-photo-unavailable">Image evidence unavailable</div><% end %>
+          <% if values.any? %><span><%= values.size %> saved <%= 'image'.pluralize(values.size) %></span><% end %>
+        <% elsif group[:key] == 'dates' && values.any? %>
+          <p class="event-review-primary-preview"><%= @primary.dates(row) %></p>
+        <% elsif values.any? %>
+          <% if group[:key] == 'offer' %><strong class="event-review-offer-label"><%= row.source.property.label.delete_prefix('AggregateOffer ').presence || 'Offer' %></strong><% end %>
+          <% if ['title', 'description'].include?(group[:key]) %><span class="event-review-language"><%= equivalents.map { |field| field[:statement].source.language.presence || field[:statement].webpage.language }.uniq.join(' / ').upcase %></span><% end %>
+          <p class="event-review-primary-preview"><%= group[:key] == 'offer' && row.source.property.label.include?('URL') ? values.map { |value| event_review_compact_url(value) }.join(' · ') : @primary.text(row) %></p>
+          <% if values.size > 1 %><span class="event-review-value-count"><%= values.size %> values</span><% end %>
+        <% end %>
+        <% equivalents.map { |field| @primary.state(field, group) }.compact.uniq.each do |kind, label| %><span class="event-review-content-state is-<%= kind %>"><%= label %></span><% end %>
+      </div>
+    <% end %>
+    <% if group[:values].size > (group[:key] == 'offer' ? 3 : 2) %><p><%= group[:values].size %> distinct saved fields / values · inspect all</p><% end %>
+    <details class="event-review-full-content" data-review-value-details>
+      <summary><%= group[:key] == 'description' ? 'Full text' : 'Full value' %> &amp; evidence</summary>
+      <% group[:values].each do |equivalents| %><% row = equivalents.first[:statement] %>
+        <h3><%= row.source.property.label %> · <%= equivalents.map { |field| field[:statement].source.language.presence || field[:statement].webpage.language }.uniq.join(' / ').upcase %></h3>
+        <% if group[:key] == 'description' %><div class="event-review-description-full"><%= @primary.values(row).map { |value| CGI.unescapeHTML(strip_tags(value)) }.join("\n\n") %></div>
+        <% else %><pre class="event-review-text"><%= event_review_value(row.cache) %></pre><% end %>
+        <% equivalents.each do |field| %><%= render 'visual_field_details', field: field %><% end %>
+      <% end %>
+    </details>
+  <% end %>
+</section>

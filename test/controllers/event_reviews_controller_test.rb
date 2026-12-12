@@ -56,7 +56,10 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'iframe[data-review-visual-capture][sandbox=""]', count: 1
     assert_select 'article[data-visual-field]', minimum: 3
     assert_match 'Shown capture: <strong>fr</strong>', response.body
-    assert_select 'input[data-review-target]:not([disabled])'
+    # Clamped previews are not full inspections: new layout strengthens admission.
+    assert_select 'input[data-review-target]:not([disabled])', count: 0
+    assert_select '[data-primary-group]', count: 10
+    assert_select '[data-review-value-details]:not([open]) input[data-review-target][disabled]', minimum: 3
     assert_select 'form[action=?][method=post]', website_event_reviews_path(@site)
     get visual_website_event_reviews_path(@site, webpage_id: en.id, language_page: '1')
     assert_response :success

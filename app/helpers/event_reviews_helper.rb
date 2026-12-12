@@ -58,6 +58,13 @@ module EventReviewsHelper
     value.to_s
   end
 
+  def event_review_compact_url(value)
+    uri = URI.parse(value.to_s)
+    uri.is_a?(URI::HTTP) && uri.host.present? && uri.userinfo.nil? ? "#{uri.host}#{uri.path == '/' ? '' : uri.path}" : 'Saved offer identifier'
+  rescue URI::InvalidURIError
+    'Unrecognized saved URL'
+  end
+
   def event_review_safe_url(value)
     uri = URI.parse(value.to_s)
     value if uri.is_a?(URI::HTTP) && uri.host.present? && uri.userinfo.nil?

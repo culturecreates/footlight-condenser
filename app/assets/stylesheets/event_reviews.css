@@ -40,3 +40,52 @@
 .event-review-metadata-field:target, .event-review-field-card:target { outline: 3px dashed currentColor; outline-offset: 2px; }
 .event-review-capture-column iframe { width: 100%; height: 77vh; box-sizing: border-box; border: 2px solid var(--operator-line, #777); background: white; }
 @media (max-width: 1000px) { .event-review-visual-layout { grid-template-columns: 1fr; } .event-review-field-stack { max-height: 50vh; } }
+/* R17.3: content uses the first screen; technical detail is progressive. */
+.event-review-visual-page { max-width: none; margin: .6rem auto; padding-inline: 1rem; }
+.event-review-visual-heading { display: flex; gap: .2rem 1rem; align-items: baseline; flex-wrap: wrap; }
+.event-review-visual-heading h1 { font-size: 1.35rem; margin: .2rem 0; flex-basis: 100%; }
+.event-review-visual-heading h1 small { font-size: 1rem; font-weight: normal; }
+.event-review-visual-heading p, .event-review-visual-heading nav { margin: .2rem 0; font-size: 1rem; }
+.event-review-capture-info { flex-basis: 100%; font-size: 1rem; }
+.event-review-capture-info > summary { cursor: pointer; }
+.event-review-visual-page .event-review-batch { margin: .45rem 0; align-items: center; }
+.event-review-visual-page .event-review-visual-layout { grid-template-columns: minmax(600px, 42%) minmax(0,1fr); gap: 1rem; margin-top: .5rem; }
+.event-review-visual-page .event-review-field-stack { max-height: none; overflow: visible; min-width: 0; }
+.event-review-primary-content { display: grid; grid-template-columns: 150px repeat(2,minmax(0,1fr)); gap: .4rem; }
+.event-review-primary-group { min-width: 0; border: 2px solid; border-left-width: 6px; border-radius: 5px; padding: .4rem .6rem; color: #111; font-size: 1rem; line-height: 1.35; grid-column: 1 / -1; }
+.event-review-primary-group h2 { font-size: 1rem; font-weight: 750; line-height: 1.3; margin: 0 0 .15rem; }
+.event-review-primary-group p { margin: .1rem 0; }
+.event-review-primary-photo { grid-column: 1; }
+.event-review-primary-description { grid-column: 2 / -1; }
+.event-review-primary-type { grid-column: 1; }
+.event-review-primary-status { grid-column: 2; }
+.event-review-primary-attendance { grid-column: 3; }
+.event-review-primary-title .event-review-primary-preview { font-size: 1.1rem; font-weight: 650; }
+.event-review-primary-preview { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.event-review-primary-description .event-review-primary-preview { -webkit-line-clamp: 2; }
+.event-review-primary-dates .event-review-primary-preview { -webkit-line-clamp: 3; }
+.event-review-primary-photo .event-review-primary-value { display: flex; flex-direction: column; gap: .15rem; }
+.event-review-photo-thumbnail { width: 112px; height: 65px; object-fit: contain; background: #fff; }
+.event-review-photo-unavailable { min-height: 40px; display: grid; place-content: center; border: 1px dashed #777; font-size: 1rem; padding: .1rem; }
+.event-review-language, .event-review-value-count { font-size: 1rem; color: #333; }
+.event-review-language { font-weight: 650; margin-right: .4rem; }
+.event-review-content-state { display: inline-block; font-size: 1rem; margin: .1rem .3rem .1rem 0; }
+.event-review-content-state.is-missing, .event-review-content-state.is-failure { background: #fff; color: #8b1a00; font-weight: bold; border: 1px solid #8b1a00; padding: 0 .25rem; }
+.event-review-content-state.is-unavailable { background: #fff; color: #634600; border: 1px solid #8a6900; padding: 0 .25rem; }
+.event-review-offer-label { font-size: 1rem; margin-right: .35rem; }
+.event-review-primary-offer .event-review-primary-value { display: inline-flex; flex-wrap: wrap; gap: 0 .3rem; margin-right: .7rem; max-width: 100%; }
+.event-review-primary-offer .event-review-primary-preview { max-width: 100%; }
+.event-review-full-content > summary { cursor: pointer; width: fit-content; font-size: 1rem; text-decoration: underline; }
+.event-review-full-content[open] { grid-column: 1 / -1; }
+.event-review-description-full { white-space: pre-wrap; font-size: 1rem; line-height: 1.5; }
+.event-review-visual-page .event-review-capture-column h2 { font-size: 1.1rem; margin: .1rem 0 .5rem; }
+.event-review-visual-page .event-review-capture-column iframe { height: calc(100dvh - 240px); min-height: 600px; }
+.event-review-secondary { margin-top: .7rem; padding: .5rem; border: 1px solid #777; }
+.event-review-visual-page .event-review-field-card { margin-top: .5rem; font-size: 1rem; }
+.event-review-visual-page .event-review-field-card p, .event-review-visual-page .event-review-field-card label { font-size: 1rem; }
+@media (min-width: 2500px) { .event-review-visual-page .event-review-visual-layout { grid-template-columns: minmax(760px,25%) minmax(0,1fr); } }
+@media (max-width: 1100px) { .event-review-visual-page .event-review-visual-layout { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .event-review-primary-content { grid-template-columns: 115px repeat(2,minmax(0,1fr)); } .event-review-primary-type, .event-review-primary-status, .event-review-primary-attendance { grid-column: 1 / -1; } .event-review-photo-thumbnail { width: 85px; } }
+.event-review-photo-unavailable[hidden] { display: none; }
+.event-review-primary-dates .event-review-primary-preview { display: block; overflow: visible; }
+.event-review-primary-offer .event-review-primary-value { border-left: 4px solid; padding-left: .3rem; }

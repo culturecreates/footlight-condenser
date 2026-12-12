@@ -8,13 +8,30 @@ export function nextReviewLink(links, active) {
   return index >= 0 ? links[index + 1] || null : null;
 }
 
+export function markUnreadableReviewImages(workspace) {
+  workspace.querySelectorAll('[data-review-photo]').forEach(image => {
+    const failed = () => {
+      image.hidden = true;
+      const note = image.parentElement.querySelector('[data-review-photo-error]');
+      if (note) note.hidden = false;
+    };
+    image.addEventListener('error', failed);
+    if (image.complete && image.naturalWidth === 0) failed();
+  });
+}
+
 export function initializeEventReviews(root = globalThis.document) {
   const workspace = root.querySelector('[data-event-review-workspace]');
   if (!workspace || workspace.dataset.reviewBound === 'true') return;
   workspace.dataset.reviewBound = 'true';
-  workspace.querySelectorAll('a[href^="#event-review-metadata-"]').forEach(link => link.addEventListener('click', () => {
+  workspace.querySelectorAll('a[href^="#event-review-metadata-"],a[href^="#event-review-field-"]').forEach(link => link.addEventListener('click', () => {
     let node = workspace.querySelector(link.getAttribute('href'));
     while (node && node !== workspace) { if (node.tagName === 'DETAILS') node.open = true; node = node.parentElement; }
+  }));
+  markUnreadableReviewImages(workspace);
+  workspace.querySelectorAll('[data-review-value-details]').forEach(details => details.addEventListener('toggle', () => {
+    if (!details.open) return;
+    details.querySelectorAll('[data-review-target]').forEach(target => { target.disabled = false; });
   }));
   const panel = workspace.querySelector('[data-review-inspector]');
   const content = workspace.querySelector('[data-review-inspector-content]');

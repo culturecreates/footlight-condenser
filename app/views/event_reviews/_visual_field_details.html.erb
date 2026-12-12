@@ -1,0 +1,20 @@
+<% statement = field[:statement] %>
+<article class="event-review-field-card" id="event-review-field-<%= statement.id %>" style="background-color:<%= field[:background] %>;border-color:<%= field[:color] %>" data-visual-field="<%= statement.id %>">
+  <p><strong><%= statement.source.property.label %> · <%= statement.source.language.presence || 'Shared' %></strong> · <%= statement.status %><%= ' · Manual/protected' if statement.manual? %></p>
+  <label><%= check_box_tag 'statement_ids[]', statement.id, false, id: "visual-review-target-#{statement.id}", disabled: true, data: { review_target: statement.id } %> Assess this inspected value</label>
+  <%= hidden_field_tag "evidence_tokens[#{statement.id}]", @tokens.fetch(statement.id), data: { review_token: statement.id } %>
+  <%= link_to 'Text evidence and Trace', evidence_website_event_reviews_path(@website, statement_id: statement.id) %>
+  <details><summary>Source #<%= statement.source_id %> · mapping diagnostics</summary>
+    <p><%= field[:outlined] %> retained-value outlines · <%= field[:metadata] %> metadata/non-visible correspondences</p>
+    <small><%= field[:correspondences].group_by { |item| item[:kind] }.map { |kind, items| "#{kind.humanize}: #{items.size}" }.join(' · ').presence || 'No retained-value correspondence established' %></small>
+    <p>Unfiltered and approximate candidates are not highlighted. No arbitrary Ruby is executed. Saved values are comparison targets, not independent truth.</p>
+    <% field[:recognitions].each do |recognition| %><p><%= recognition %></p><% end %>
+    <% field[:correspondences].each do |item| %><p><%= item[:kind].humanize %> · <%= item[:confidence].humanize %> · <%= item[:path] %></p><% end %>
+    <% field[:diagnostics].each do |item| %><p><%= item[:kind].humanize %> · <%= item[:confidence].humanize %> · <%= item[:path] %></p><pre class="event-review-text"><%= item[:value] %></pre><% end %>
+    <% field[:inputs].each do |input| %><pre class="event-review-text"><%= input %></pre><% end %>
+    <% field[:warnings].uniq.each do |warning| %><p><strong><%= warning %></strong></p><% end %>
+    <pre class="event-review-text"><%= statement.cache %></pre>
+  </details>
+  <%= render 'document_chain', statement: statement, chain: field[:document_chain] %>
+  <% if @visual.metadata.key?(statement.id) %><p><a href="#event-review-metadata-<%= statement.id %>">Locate metadata inputs</a></p><% end %>
+</article>

@@ -47,8 +47,10 @@ class EventReviewsController < ApplicationController
       context = { statement_id: Integer(params[:input_statement_id].to_s, 10), dependency: Integer(params[:dependency].to_s, 10) }
     end
     @visual = EventReviews::VisualCapture.new(page, **context)
+    @visual_evidence = {}
     @tokens = @visual.fields.to_h do |field|
       evidence = EventReviews::Evidence.new(field[:statement], website: @website)
+      @visual_evidence[field[:statement].id] = evidence
       shown = evidence.documents.find { |document| document[:webpage_id] == page.id }
       raise EventReviews::Assess::Conflict, 'Capture changed while preparing comparison. Reopen it before assessing.' unless shown && shown[:fingerprint] == @visual.primary_fingerprint
       if @visual.additional_input
@@ -59,6 +61,8 @@ class EventReviewsController < ApplicationController
       @capture_signals ||= shown[:signals]
       [field[:statement].id, EventReviews::Assess.token(evidence)]
     end
+    assessments = EventReviewAssessment.where(website: @website, statement_id: @tokens.keys).order(:id).to_a.group_by(&:statement_id).transform_values(&:last)
+    @primary = EventReviews::PrimaryContent.new(@visual, evidence: @visual_evidence, assessments: assessments)
     @request_key = SecureRandom.uuid
   rescue EventReviews::VisualCapture::Unavailable, EventReviews::Assess::Conflict => error
     render plain: error.message, status: :unprocessable_entity

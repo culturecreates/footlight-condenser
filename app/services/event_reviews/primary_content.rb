@@ -18,9 +18,15 @@ module EventReviews
     def initialize(visual, evidence: {}, assessments: {})
       @visual, @evidence, @assessments = visual, evidence, assessments
       @requirements = Events::ResourcePublishability.required_fields_by_page(visual.pages)
+      configured = visual.page.website.sources.where(selected: true).includes(:property).to_a
       @groups = GROUPS.map do |key, label, labels|
-        fields = visual.fields.select { |field| labels.include?(field[:statement].source.property.label) }
+        fields = visual.fields.select { |field| labels.include?(field[:statement].source.property.label) }.sort_by do |field|
+          row = field[:statement]
+          [labels.index(row.source.property.label), row.source.language == visual.page.website.default_language ? 0 : 1, row.id]
+        end
         { key: key, label: label, fields: fields, values: fields.group_by { |field| [field[:statement].source.property_id, field[:statement].cache] }.values,
+          configured: configured.any? { |source| labels.include?(source.property.label) },
+          colors: fields.first&.slice(:color, :background) || (configured.find { |source| labels.include?(source.property.label) }&.then { |source| VisualCapture.colors(source.property_id) }) || { color: '#777', background: '#f4f4f4' },
           required: @requirements.values.any? { |requirements| (requirements.keys & labels).any? } }
       end
       used = groups.flat_map { |group| group[:fields] }
@@ -30,7 +36,7 @@ module EventReviews
     def values(row)
       raw = JSON.parse(row.cache.to_s)
       return [] if raw.nil?
-      if row.source.property.value_datatype == 'xsd:anyURI'
+      if ['Location', 'VirtualLocation', 'Performed by', 'Organized by', 'Event type', 'Event status'].include?(row.source.property.label)
         entries = raw.is_a?(Array) && raw.first.is_a?(String) && raw.second.is_a?(String) ? [raw] : raw
         if entries.is_a?(Array) && entries.all? { |entry| entry.is_a?(Array) }
           return entries.filter_map do |entry|
@@ -50,13 +56,13 @@ module EventReviews
     end
 
     def text(row)
-      values(row).map { |value| ActionController::Base.helpers.strip_tags(value) }.join(' · ')
+      values(row).map { |value| CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(value)) }.join(' · ')
     end
 
     def state(field, group)
       row = field[:statement]
       proof = row.fetch_provenance.to_h
-      failed = row.status == 'problem' || proof['result'] == 'failed' || proof.dig('attempt', 'result') == 'failed'
+      failed = row.status == 'problem' || proof['result'] == 'failed' || (proof['attempt'].is_a?(Hash) && proof['attempt']['result'] == 'failed')
       return ['failure', values(row).any? ? 'Extraction failed · retained value' : 'Extraction failed'] if failed
       document = @evidence[row.id]&.documents&.find { |item| item[:webpage_id] == row.webpage_id }
       return ['unavailable', 'Evidence unavailable'] if document && document[:state] == 'unavailable'
@@ -72,6 +78,8 @@ module EventReviews
     end
 
     def dates(row)
+      raw = JSON.parse(row.cache.to_s) rescue nil
+      return 'Structured Dates · performance count unknown; inspect full value' if raw.is_a?(Hash)
       entries = values(row)
       return 'No saved Dates' if entries.empty?
       stamps, date_only, unknown = [], [], []
@@ -87,7 +95,7 @@ module EventReviews
         unknown << value
       end
       days = (stamps.map(&:to_date) + date_only).sort
-      parts = ["#{entries.size} #{entries.size == 1 ? 'performance' : 'performances'}"]
+      parts = [stamps.size == entries.size ? "#{entries.size} #{entries.size == 1 ? 'performance' : 'performances'}" : "#{entries.size} saved Date entries (#{stamps.size} timed)"]
       parts << (days.first == days.last ? days.first.iso8601 : "#{days.first.iso8601} – #{days.last.iso8601}") if days.any?
       clocks = stamps.map { |stamp| stamp.strftime(stamp.sec.zero? ? '%H:%M' : '%H:%M:%S') }.uniq.sort
       if clocks.size <= 5
