@@ -3,6 +3,7 @@
 require 'cgi'
 require 'time'
 require 'bigdecimal'
+require 'ripper'
 
 module EventReviews
   # A bounded correspondence aid, not a Ruby/DSL executor. Only literal regular
@@ -29,19 +30,23 @@ module EventReviews
       refined = candidates.map { |item| item.merge(raw_value: item[:value]) }
       steps.select { |step| step.start_with?('ruby=') }.first(20).each do |step|
         expression = step.delete_prefix('ruby=')
-        next if expression.bytesize > 2_000
+        next if expression.bytesize > 2_000 || !literal_pipeline?(expression)
+        protected = literal_spans(expression)
         actions = []
         expression.to_enum(:scan, FILTER).each do
           match = Regexp.last_match
+          next if protected.any? { |range| range.cover?(match.begin(0)) }
           actions << [match.begin(0), :filter, match.captures]
         end
         expression.to_enum(:scan, INCLUDE_FILTER).each do
           match = Regexp.last_match
+          next if protected.any? { |range| range.cover?(match.begin(0)) }
           operation, _variable, _quote, literal = match.captures
           actions << [match.begin(0), :include, [operation, literal]] unless literal.include?('#{')
         end
         expression.to_enum(:scan, SUBSTITUTE).each do
           match = Regexp.last_match
+          next if protected.any? { |range| range.cover?(match.begin(0)) }
           actions << [match.begin(0), :substitute, match.captures]
         end
         actions.sort_by(&:first).each do |_, action, values|
@@ -67,7 +72,7 @@ module EventReviews
           recognitions << 'Literal regex timed out; no correspondence inferred from that filter'
           refined = []
         end
-        if expression.match?(/\A\s*\$array\.first\s*\z/)
+        if expression.match?(/\A\s*\$array\.first\s*\z/) || guarded_first?(expression)
           refined = refined.first(1)
           recognitions << 'First input'
         end
@@ -113,6 +118,32 @@ module EventReviews
     end
 
     private
+
+    def guarded_first?(expression)
+      expression.match?(/\A\s*\$array\.kind_of\?\(Array\)\s*\?\s*\(\s*\$array\.length\s*>\s*0\s*\?\s*\$array\.first\s*:\s*(?:""|'')\s*\)\s*:\s*\$array\s*\z/)
+    end
+
+    def literal_pipeline?(expression)
+      return false unless expression.lstrip.match?(/\A\[?\s*\$array\b/)
+      vars = expression.scan(/\|(\w+)\|/).flatten
+      allowed = %w[map select reject gsub sub strip squish uniq first compact join length kind_of? include? Array] + vars
+      Ripper.lex(expression).none? do |_position, type, text, _state|
+        %i[on_comment on_embexpr_beg].include?(type) ||
+          (type == :on_kw && !%w[do end].include?(text)) ||
+          (type == :on_op && %w[? && || = == != > < >= <=].include?(text) && !guarded_first?(expression)) ||
+          (%i[on_ident on_const].include?(type) && !allowed.include?(text)) || (type == :on_gvar && text != '$array')
+      end
+    end
+
+    def literal_spans(expression)
+      lines = [0]
+      expression.each_line { |line| lines << lines.last + line.bytesize }
+      Ripper.lex(expression).filter_map do |(line, column), type, text, _state|
+        next unless %i[on_tstring_content on_comment].include?(type)
+        first = expression.byteslice(0, lines[line - 1] + column).length
+        first...(first + text.length)
+      end
+    end
 
     def literal_regex(pattern, flags)
       return if pattern.include?('#{') || pattern.bytesize > 800
@@ -246,7 +277,10 @@ module EventReviews
       end
       if %w[Photo Image Facebook\ link].include?(@label)
         selector = %w[Photo Image].include?(@label) ? 'img[src],img[data-src],source[data-srcset]' : 'a[href]'
-        candidates += @parsed.css(selector).to_a.reject { |element| self.class.hidden?(element) || @rejected_elements.any? { |rejected| element == rejected || element.ancestors.include?(rejected) } }
+        candidates += @parsed.css(selector).to_a.reject do |element|
+          self.class.hidden?(element) || @rejected_elements.any? { |rejected| element == rejected || element.ancestors.include?(rejected) } ||
+            element.ancestors.to_a.push(element).any? { |parent| %w[nav header footer aside].include?(parent.name) || parent['class'].to_s.match?(/related|recommend|menu|calendar|list-events|event-card|show-card/i) }
+        end
       end
       found = candidates.first(2_000).filter_map do |element|
         next if existing.any? { |item| item[:element] == element }

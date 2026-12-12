@@ -139,4 +139,25 @@ class EventReviews::VisualCorrespondenceTest < ActiveSupport::TestCase
     assert_nil Nokogiri::HTML(result.html).at_css('#other-event')['style']
   end
 
+  test 'actual guarded Photo first-input idiom selects one retained metadata input and hides duplicates' do
+    row, result = field('Photo', 'https://publisher.example/poster.webp', 'xpath=//source/@data-srcset;ruby=$array.kind_of?(Array) ? ($array.length > 0 ? $array.first : "") : $array',
+      '<main><picture><source data-srcset="https://publisher.example/poster.webp"><source data-srcset="https://publisher.example/poster.webp"></picture></main>')
+    mapped = result.fields.find { |f| f[:statement].id == row.id }
+    assert_equal 1, mapped[:metadata]
+    assert_equal 0, mapped[:outlined], 'Source elements are intrinsically non-visible'
+    assert_includes mapped[:recognitions], 'First input'
+    assert_equal 'filtered_candidate', mapped[:diagnostics].sole[:kind]
+  end
+
+  test 'unrelated Ruby receivers and code-looking string literals cannot manufacture visual correspondence' do
+    ['xpath=//h1;ruby=$array.map{|e| unrelated.gsub(/Wrong/, "Retained")}',
+     'xpath=//h1;ruby=$array.map{|e| "e.gsub(/Wrong/, Retained)"}',
+     'xpath=//h1;ruby=$array.map{|e| false ? e.gsub(/Wrong/, "Retained") : e}'].each do |algorithm|
+      row, result = field('Title', 'Retained', algorithm, '<main><h1>Wrong</h1></main>')
+      mapped = result.fields.find { |f| f[:statement].id == row.id }
+      assert_equal 0, mapped[:outlined]
+      assert_empty mapped[:recognitions]
+    end
+  end
+
 end
