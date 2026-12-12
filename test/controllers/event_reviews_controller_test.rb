@@ -1,0 +1,70 @@
+require 'test_helper'
+
+class EventReviewsControllerTest < ActionDispatch::IntegrationTest
+  include EventReviewFixtures
+  self.fixture_table_names = []
+  setup { build_review_site }
+
+  test 'multi-Event grid uses established bilingual identities preserves rows and offers field focus without fetching' do
+    health_event(2, rdf_uri: @page.rdf_uri, language: 'en')
+    health_event(3, dates: false)
+    SourceTests::CachedRun.expects(:call).never
+    before = Statement.order(:id).map(&:attributes)
+    get website_event_reviews_path(@site)
+    assert_response :success
+    assert_equal 'no-store', response.headers['Cache-Control']
+    assert_select 'tr[data-review-identity]', count: 2
+    assert_select 'a[data-review-evidence]'
+    assert_select 'input[data-review-target][disabled]'
+    assert_select 'td', text: /No selected Statement/
+    assert_select 'input[name=odd_only]'
+    get website_event_reviews_path(@site, property_id: @date_property.id)
+    assert_response :success
+    assert_select 'thead th', count: 3
+    assert_equal before, Statement.order(:id).map(&:attributes)
+  end
+
+  test 'inspector escapes saved content and reports malformed publisher JSON as source evidence' do
+    @cache.update!(body: '<h1>Visible event</h1><script type="application/ld+json">{"bad":</script><p>&lt;script&gt;untrusted&lt;/script&gt;</p>')
+    get evidence_website_event_reviews_path(@site, statement_id: @statement.id, format: :json)
+    assert_response :success
+    payload = JSON.parse(response.body)
+    assert_equal @statement.id, payload['statement_id']
+    assert payload['token'].present?
+    assert_includes payload['html'], 'MALFORMED'
+    assert_includes payload['html'], '&lt;script&gt;untrusted&lt;/script&gt;'
+    refute_includes payload['html'], '<script>untrusted</script>'
+    refute_includes payload['html'], '<iframe'
+  end
+
+  test 'field POST saves only an assessment and rejects stale or cross-Website target data' do
+    get evidence_website_event_reviews_path(@site, statement_id: @statement.id, format: :json)
+    token = JSON.parse(response.body)['token']
+    params = { statement_ids: [@statement.id], evidence_tokens: { @statement.id.to_s => token }, request_key: SecureRandom.uuid,
+      verdict: 'source_defect', reviewer: 'QA reviewer', note: 'Publisher has a malformed structured schedule.', capture_assessment: 'not_verified' }
+    before = @statement.attributes
+    post website_event_reviews_path(@site), params: params
+    assert_response :see_other
+    assert_equal 1, EventReviewAssessment.count
+    assert_equal before, @statement.reload.attributes
+    @cache.update!(body: '<p>New capture</p>')
+    post website_event_reviews_path(@site), params: params.merge(request_key: SecureRandom.uuid)
+    assert_response :conflict
+    other = Website.create!(name: 'Other', seedurl: 'other-controller-review')
+    get evidence_website_event_reviews_path(other, statement_id: @statement.id, format: :json)
+    assert_response :not_found
+    get website_event_reviews_path(other, property_id: @date_property.id)
+    assert_response :bad_request
+  end
+
+  test 'known historical exclusions are separate and outlier reference cohort precedes pagination' do
+    confirm_health_history(@page)
+    @statement.update_columns(cache: '["2025-01-01"]')
+    get website_event_reviews_path(@site, cohort: 'historical')
+    assert_response :success
+    assert_select 'tr[data-review-identity]', count: 1
+    get website_event_reviews_path(@site, cohort: 'active')
+    assert_response :success
+    assert_select 'tr[data-review-identity]', count: 0
+  end
+end

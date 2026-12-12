@@ -1,0 +1,58 @@
+<% statement = @evidence.statement %>
+<h3><%= statement.source.property.label %> · <%= statement.source.language.presence || 'Shared' %></h3>
+<p><strong><%= statement.webpage.rdf_uri %></strong></p>
+<h4>1. Selected saved value</h4>
+<pre class="event-review-text"><%= event_review_value(statement.cache) %></pre>
+<p>Status: <%= statement.status %> · <%= statement.manual? ? 'Manual override: automated refresh must preserve this value.' : 'Source-derived value' %> · Ownership: <%= @evidence.ownership %></p>
+<p><strong>Extraction input:</strong> <%= @evidence.binding %></p>
+<% unless @evidence.positive_eligible? %><p class="event-review-boundary">Positive assessment held: successful local capture and unambiguous selected ownership are required. You may record an unresolved issue.</p><% end %>
+<% if @assessment %>
+  <details><summary>Previous operator assessment — <%= @assessment.evidence_version == @evidence.version ? 'same evidence version' : 'STALE: evidence changed' %></summary>
+    <p><%= EventReviewAssessment::VERDICTS[@assessment.verdict] %> · <%= @assessment.reviewer %> · <%= @assessment.created_at %></p>
+    <p><%= @assessment.note %></p><p>Reference: <%= @assessment.reference %></p>
+    <p>This is a recorded human assessment, not an independent certification of truth.</p>
+  </details>
+<% end %>
+<h4>2. Captured publisher evidence</h4>
+<p>Plain text from saved HTML. No scripts, images, frames or external assets are loaded. Hidden text may appear and visual layout is not reproduced. Opening this comparison does not fetch the publisher.</p>
+<% @evidence.documents.each do |document| %>
+  <details class="event-review-document" <%= 'open' if document[:webpage_id] == statement.webpage_id %>>
+    <summary><%= document[:language].presence || 'und' %> · <%= document[:state].humanize %> · HTTP <%= document[:http_status] || 'unknown' %></summary>
+    <p><%= document[:reason] %></p>
+    <dl><dt>Original URL</dt><dd><%= document[:url] %></dd><dt>Recorded final URL</dt><dd><%= document[:final_url].presence || 'Unknown — destination fidelity is not established' %></dd>
+      <dt>Successful observation</dt><dd><%= document[:observed_at] || 'Unknown' %></dd><dt>Latest attempt</dt><dd><%= document[:last_attempt_at] || 'Unknown' %></dd>
+      <dt>Provider</dt><dd><%= document[:provider] || 'Unavailable' %></dd><dt>Document SHA-256</dt><dd><%= document[:fingerprint] || 'Unavailable' %></dd></dl>
+    <% if document[:text] %><pre class="event-review-text"><%= document[:text] %></pre><% end %>
+    <% if document[:preview_truncated] %><p>Text preview truncated; this is not a complete document review.</p><% end %>
+    <% Array(document[:jsonld]).each_with_index do |block, index| %>
+      <details><summary>JSON-LD block <%= index + 1 %> — <%= block[:valid] ? 'parses as structured data' : 'MALFORMED or unsupported structure in saved publisher content' %></summary>
+        <pre class="event-review-text"><%= block[:text] %></pre><%= 'Block preview truncated.' if block[:truncated] %>
+      </details>
+    <% end %>
+    <% if document[:text] && Array(document[:jsonld]).empty? %><p>No JSON-LD block found. Other extraction formats may still be valid.</p><% end %>
+    <%= link_to 'Inspect Webpage', webpage_path(document[:webpage_id]) %>
+    <% if (url = event_review_safe_url(document[:url])) %><%= link_to 'Open publisher (live; separate evidence)', url, target: '_blank', rel: 'noopener noreferrer' %><% end %>
+  </details>
+<% end %>
+<h4>3. Extraction and improvement rationale</h4>
+<p>A missing value can faithfully reflect a deficient page. Malformed publisher JSON is a source defect, not automatically a DSL defect. A site exception may require a Source change. A corrected venue needs independent evidence such as address and locality; its common name alone does not establish identity.</p>
+<% if @assessment && @assessment.evidence.dig('statement', 'cache') != statement.cache %>
+  <h4>Value at the previous assessment</h4><pre class="event-review-text"><%= event_review_value(@assessment.evidence.dig('statement', 'cache')) %></pre>
+<% end %>
+<% @evidence.linked_entities.each do |entity| %>
+  <details><summary>Saved linked entity context — <%= entity['uri'] %></summary>
+    <% if entity['fields'].empty? %><p>No local metadata in this Website. The linked URI or a shared venue name alone does not verify the match. No external provider was called.</p><% end %>
+    <% entity['fields'].each do |field| %><p><strong><%= field['label'] %>:</strong> <%= field['value'] %> · <%= field['status'] %><%= ' · Manual' if field['manual'] %></p><% end %>
+    <p>Saved context is supporting evidence, not independent proof. Verify address/locality and record the reference before calling a correction more accurate.</p>
+  </details>
+<% end %>
+<details><summary>Source definition and administrative diagnostics</summary>
+  <p>Source #<%= statement.source_id %> · changed <%= statement.source.updated_at %></p>
+  <pre class="event-review-text"><%= statement.source.algorithm_value %></pre>
+  <%= link_to 'Statement and Trace', statement_path(statement) %> · <%= link_to 'Source', source_path(statement.source) %>
+  <% if Rails.env.test? || (Rails.env.development? && request.local?) %> · <%= link_to 'Test saved Source on this page', source_cached_test_path(statement.source, webpage_id: statement.webpage_id) %><% end %>
+</details>
+<% if %w[Location Performed\ by Organized\ by].include?(statement.source.property.label) %>
+  <p><%= link_to 'Existing entity linking and review', search_website_entity_linking_path(@website, property: statement.source.property.label, statement_id: statement.id) %></p>
+<% end %>
+<p><strong>Decision process:</strong> check the capture, compare the value, identify the cause, then explain any correction. Leave uncertainty visible. Assessing this value does not change its technical review status or publication eligibility.</p>

@@ -1,0 +1,58 @@
+require 'test_helper'
+
+class EventReviews::PatternsTest < ActiveSupport::TestCase
+  include EventReviewFixtures
+  self.fixture_table_names = []
+  setup { build_review_site }
+
+  def count_rows(counts)
+    counts.each_with_index.map do |count, index|
+      page = index.zero? ? @page : health_event(index + 1)
+      row = page.statements.find_by!(source: @statement.source)
+      row.update_columns(cache: Array.new(count) { |n| "2027-05-#{(n + 1).to_s.rjust(2, '0')}" }.to_json)
+      row
+    end
+  end
+
+  test 'finishing flags expose count spikes empties sample size and two-sigma evidence' do
+    rows = count_rows([1, 1, 1, 2, 1, 1, 12, 0])
+    report = EventReviews::Patterns.call(rows)
+    assert report[:findings][rows[-2].id].any? { |reason| reason.include?('Unusually many') }
+    assert_includes report[:findings][rows[-2].id], 'Value count outside mean ± 2σ'
+    assert_includes report[:findings][rows.last.id], 'Empty saved value'
+    assert_empty report[:findings][rows.first.id]
+    assert_equal 8, report[:cohorts].sole[:measured]
+    assert report[:cohorts].sole[:statistics_available]
+  end
+
+  test 'uniform emptiness is a systemic warning not statistical evidence that a Source works' do
+    rows = count_rows([0, 0, 0, 0, 0])
+    cohort = EventReviews::Patterns.call(rows)[:cohorts].sole
+    assert cohort[:systemic_empty]
+    assert_equal 0, cohort[:sigma]
+    assert_equal 0, cohort[:median]
+  end
+
+  test 'manual failures malformed values and languages never contaminate a normal Source distribution' do
+    rows = count_rows([1, 1, 1, 1, 20])
+    rows.last.update_columns(manual: true)
+    rows[-2].update_columns(cache: '[bad JSON')
+    rows[-3].update_columns(status: 'problem', cache: 'retained last good')
+    report = EventReviews::Patterns.call(rows)
+    assert_equal 2, report[:cohorts].sole[:measured]
+    assert_equal 3, report[:cohorts].sole[:excluded]
+    refute report[:cohorts].sole[:statistics_available]
+    refute report[:findings].key?(rows.last.id)
+    en = health_event(44, language: 'en').statements.find_by!(source: @statement.source)
+    assert_equal %w[en fr], EventReviews::Patterns.call(rows + [en])[:cohorts].map { |item| item[:language] }.sort
+  end
+
+  test 'an entity wrapper is one extracted entry and length spikes are independently visible' do
+    @location_property.update!(value_datatype: 'xsd:anyURI')
+    location = @page.statements.find_by!(source: @sources.fetch(@location_property))
+    assert_equal 1, EventReviews::Patterns.measure(location)[:count]
+    rows = count_rows([1, 1, 1, 1, 1, 1])
+    rows.last.update_columns(cache: 'A' * 5000)
+    assert_includes EventReviews::Patterns.call(rows)[:findings][rows.last.id], 'Unusually long saved content'
+  end
+end

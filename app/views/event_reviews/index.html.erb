@@ -1,0 +1,97 @@
+<% content_for :compact_operator_context, true %>
+<section class="event-review-workspace" data-event-review-workspace>
+  <header class="event-review-heading">
+    <div><h1>Event review — <%= @website.name %></h1><p>Compare captured publisher evidence, saved extraction and intentional improvements across Events.</p></div>
+    <%= link_to 'Website Health', website_health_path(@website) %>
+  </header>
+  <p class="event-review-boundary">Administrative pilot · assessments record a human opinion about saved evidence. They do not approve publication, alter Statements or certify the live page. Named content-manager permissions remain a separate rollout prerequisite.</p>
+  <%= form_with url: website_event_reviews_path(@website), method: :get, local: true, class: 'event-review-filters' do |f| %>
+    <label>Review field <%= f.select :property_id, options_for_select([['Overview', '']] + @query.properties.map { |p| ["#{p.id} · #{p.label} (#{p.rdfs_class.name})", p.id] }, @query.property&.id) %></label>
+    <label>Population <%= f.select :cohort, options_for_select([['Current or time unresolved', 'active'], ['Current resolved', 'current'], ['Time unresolved', 'unresolved'], ['Confirmed history', 'historical'], ['All saved Events', 'all']], @query.scope) %></label>
+    <label>Search <%= f.search_field :term, value: @filters['term'], placeholder: 'Title, identity or saved value' %></label>
+    <label>Per page <%= f.select :per_page, options_for_select([10, 25, 50], @filters.fetch('per_page', 25).to_i) %></label>
+    <label><%= f.check_box :odd_only, checked: @filters['odd_only'] == '1' %> Odd ones out only</label>
+    <%= f.submit 'Apply' %>
+  <% end %>
+  <p><strong><%= @query.total_events %> Event identities</strong> in this filtered saved scope · <%= @query.inspected_pages %>/<%= @query.total_pages %> source Webpages inspected. <%= 'PARTIAL population: not a complete site census.' if @query.inspected_pages < @query.total_pages %> Default order: missing/conflicting data first, then changed or unreviewed values.</p>
+  <p>Dates and capture fidelity can remain unknown. Archive dates are not used as proof of expiration. The original publisher page may itself be wrong.</p>
+  <details class="event-review-patterns"><summary>Odd-one-out finishing tool — compare like-for-like Sources and languages</summary>
+    <p>Flags are investigation prompts, never errors or corrections. Statistics use the selected saved cohort before search, outlier filtering and pagination. Manual overrides and failed/unmeasurable results are excluded. At least five comparable values are required for statistical flags. An empty result is shown separately; failed extraction is not counted as zero. Value count uses top-level field entries, not JSON nesting or linked-URI count.</p>
+    <p>Count spikes use a robust quartile fence and mean ± 2σ; unusually long content uses a median-based boundary. Small samples, consistently wrong output and uniformly missing captures can defeat this aid. It cannot verify extraction fidelity.</p>
+    <% @query.patterns[:cohorts].each do |cohort| %>
+      <p><strong><%= cohort[:property] %> · Source #<%= cohort[:source_id] %> · <%= cohort[:language].presence || 'und' %></strong>:
+        <%= cohort[:measured] %> measured / <%= cohort[:excluded] %> excluded;
+        <% if cohort[:mean] %>median <%= cohort[:median].round(2) %>, middle half <%= cohort[:typical].map { |v| v.round(2) }.join('–') %>, mean <%= cohort[:mean].round(2) %>, σ <%= cohort[:sigma].round(2) %>.<% else %>No measurable values.<% end %>
+        <%= 'Insufficient sample for statistical flags.' unless cohort[:statistics_available] %>
+        <%= 'ALL measured values are empty: investigate the Source/capture; similarity is not evidence of correctness.' if cohort[:systemic_empty] %>
+      </p>
+    <% end %>
+    <% if @query.patterns[:cohorts].empty? %><p>No comparable selected values. Check Source configuration and capture evidence first.</p><% end %>
+  </details>
+  <%= form_with url: website_event_reviews_path(@website), method: :post, local: true, html: { id: 'event-review-assessment-form', 'data-turbo': false } do |f| %>
+    <%= f.hidden_field :request_key, value: @request_key %>
+    <% @filters.each do |key, value| %><%= hidden_field_tag key, value %><% end %>
+    <div class="event-review-batch">
+      <button type="button" data-review-select-inspected>Select inspected values on this page</button>
+      <button type="button" data-review-clear>Clear selection</button>
+      <strong data-review-selected-count aria-live="polite">0 field values selected</strong>
+      <span>Compare a value before selecting it. Selection never includes unseen pages.</span>
+    </div>
+    <div class="harmonized-table-shell"><div class="event-review-grid-scroll" tabindex="0" role="region" aria-label="Event comparison results">
+      <table class="cache-table event-review-grid" data-table-density-key="event-review">
+        <thead><tr>
+          <th scope="col"><%= event_review_sort('title', 'Event') %></th>
+          <% (@query.property ? [@query.property.label] : %w[Title Dates Location Price]).each do |label| %><th scope="col"><%= label %></th><% end %>
+          <th scope="col"><%= event_review_sort('attention', 'Review attention') %></th>
+        </tr></thead>
+        <tbody>
+          <% @query.rows.each do |row| %>
+            <tr data-review-identity="<%= row[:identity] %>">
+              <th scope="row"><strong><%= truncate(row[:title], length: 100) %></strong><br><small><%= row[:identity] %></small><p><%= row[:cohort] %><%= ' · Identity pending' if row[:pending] %></p>
+                <%= link_to 'Statements', statements_path(seedurl: @website.seedurl, rdf_uri: row[:pages].first.rdf_uri) %>
+                <% row[:pages].each do |page| %><%= link_to "Webpage #{page.language.presence || 'und'}", webpage_path(page) %><% end %>
+              </th>
+              <% (@query.property ? [@query.property.label] : %w[Title Dates Location Price]).each do |label| %>
+                <td>
+                  <% targets = Array(row[:fields][label]).select { |s| !@query.property || s.source.property_id == @query.property.id } %>
+                  <% if targets.empty? %><span class="event-review-unknown">No selected Statement — evidence unavailable</span><% end %>
+                  <% targets.each do |statement| %>
+                    <article class="event-review-cell" data-review-statement="<%= statement.id %>">
+                      <div class="event-review-cell-meta"><strong><%= statement.source.language.presence || 'Shared' %></strong> · <%= statement.status %><%= ' · Manual/protected' if statement.manual? %></div>
+                      <div class="event-review-value"><%= truncate(event_review_value(statement.cache), length: 400) %></div>
+                      <% if @latest[statement.id] %><p class="event-review-assessment-history">Last opinion: <%= EventReviewAssessment::VERDICTS[@latest[statement.id].verdict] %>. Compare to check currency.</p><% end %>
+                      <label><%= check_box_tag 'statement_ids[]', statement.id, false, disabled: true, data: { review_target: statement.id } %> Assess this value</label>
+                      <%= hidden_field_tag "evidence_tokens[#{statement.id}]", '', data: { review_token: statement.id } %>
+                      <%= link_to 'Compare evidence', evidence_website_event_reviews_path(@website, statement_id: statement.id), data: { review_evidence: statement.id } %>
+                    </article>
+                  <% end %>
+                </td>
+              <% end %>
+              <td><strong><%= row[:attention] %> attention signals</strong>
+                <% row[:oddities].each do |target, reason| %><p><%= link_to target.source.property.label, website_event_reviews_path(@website, @filters.merge(property_id: target.source.property_id, term: row[:title], page: 1)) %>: <%= reason %></p><% end %>
+                <p>Transport, extraction, review and publication are separate facts.</p></td>
+            </tr>
+          <% end %>
+          <% if @query.rows.empty? %><tr><td colspan="6">No Events match these filters. This is not proof of publisher absence.</td></tr><% end %>
+        </tbody>
+      </table>
+    </div></div>
+    <%= will_paginate @query.rows %>
+    <fieldset class="event-review-assessment-fields">
+      <legend>Assess the selected field values</legend>
+      <p>One explanation applies to every selected value. Split the batch when causes or supporting evidence differ. Positive assessments require checking the capture and recording the reference; an improvement needs evidence beyond a common name or a high match score.</p>
+      <label>Finding <%= f.select :verdict, EventReviewAssessment::VERDICTS.map { |key, value| [value, key] }, selected: 'inconclusive' %></label>
+      <label>Capture fidelity <%= f.select :capture_assessment, EventReviewAssessment::CAPTURES.map { |key, value| [value, key] } %></label>
+      <label>Reviewer label <%= f.text_field :reviewer, required: true, minlength: 2, maxlength: 100 %></label>
+      <small>Self-declared label under shared administrative authentication; not a verified individual account.</small>
+      <label>Evidence reference <%= f.text_field :reference, maxlength: 2000, placeholder: 'Which publisher section, independent venue address or dated reference was checked?' %></label>
+      <label>Explanation <%= f.text_area :note, required: true, minlength: 12, maxlength: 4000, rows: 3, placeholder: 'What is faithful, missing, wrong or deliberately improved? What remains uncertain?' %></label>
+      <%= f.submit 'Save selected field assessments', data: { review_submit: true }, disabled: true %>
+    </fieldset>
+    <noscript><p>Interactive selection requires JavaScript. Each Compare evidence link still opens a read-only inspection page.</p></noscript>
+  <% end %>
+  <aside class="event-review-inspector" data-review-inspector hidden aria-labelledby="event-review-inspector-title">
+    <div class="event-review-inspector-toolbar"><h2 id="event-review-inspector-title">Evidence comparison</h2><button type="button" data-review-close>Close comparison</button></div>
+    <div data-review-inspector-content></div>
+  </aside>
+</section>

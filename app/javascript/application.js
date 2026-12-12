@@ -18,6 +18,7 @@ import "./pairing_section_state";
 import "./resource_list_polling";
 import "./health_table_sort";
 import "./table_density";
+import "./event_reviews";
 import "./transition_workflows";
 import "./wringer_reachability";
 import "./navigation/header";

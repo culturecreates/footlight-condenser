@@ -23,8 +23,16 @@ Implement a multi-Event review workspace with property-focused comparisons, capt
 4. Keep receipts bound to exact Statement, Source, identity and document fingerprints. Stale decisions never qualify changed evidence.
 5. Batch assessment must be explicit, bounded and atomic on stale evidence; it must not blanket-review all Event fields or modify content/publication.
 
+## First implemented checkpoint
+
+Native Website-scoped Event grid, property focus, safe text/JSON-LD inspector, exact-evidence human assessments and idempotent bounded batches are implemented. Statements and publication are not mutated by assessments. The finishing tool compares value count/length within Source/language cohorts, reports quartiles/mean/two-sigma, excludes manual/failed/unmeasurable values and exposes systemic emptiness. Historical classification reuses Health evidence.
+
+Observed focused verification: `bash script/run_local_tests.sh --db footlight_condenser_event_review_test --pgport 5548 --pghost 127.0.0.1 -- test/services/event_reviews test/controllers/event_reviews_controller_test.rb` — **20 tests /118 assertions, zero failures/errors/skips**, 2.948958s. New JS plus density: **4 passed**. App bundle and test assets compiled successfully using the existing installed dependencies. Environment: Ruby 3.4.12, PostgreSQL 17.12, disposable `/tmp` cluster; no original database opened. The helper used to start/stop that cluster is local environment orchestration, not a different test runner.
+
+Early failures were diagnosed and corrected: fixture support loading order; unsupported Sass `min()` units; fixture's pre-existing `updated` status; test asset preparation; disposable schema recreation. The original schema's unrelated extensions/constraints/order were preserved, with only the additive assessment table/FKs/version retained.
+
 ## Remaining work
 
-Build and validate the query, safe captured-document inspector, assessment receipts, property-aware multi-Event interface, focused regression coverage and operating guide. Commit/push milestones before long validation. Final checks must use isolated disposable databases and `script/run_local_tests.sh`.
+Validate actual browser interactions and presentation, extend independent query/selection/adversarial coverage where necessary, run the final regression suite and publish a draft PR with the operating/assessment process. Source/configuration fingerprints and exact results must be retained at every later checkpoint.
 
 The current application has no named-user/content-manager authorization model. This workspace inherits existing administrative authentication; authenticated reviewer text is not claimed. Production content-manager rollout remains contingent on the separate account/membership boundary.
