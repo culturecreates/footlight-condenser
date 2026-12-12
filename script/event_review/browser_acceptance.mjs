@@ -10,9 +10,12 @@ const fixture = JSON.parse(await readFile(process.env.EVENT_REVIEW_FIXTURE, 'utf
 const origin = process.env.EVENT_REVIEW_ORIGIN || 'http://127.0.0.1:4310';
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw Error('Local disposable acceptance only');
 const module = process.env.QA_CHROMIUM_MODULE ? (await import(pathToFileURL(process.env.QA_CHROMIUM_MODULE))).default : null;
+// Some serverless browser bundles disable web security by default. That would
+// invalidate an iframe-origin test; never carry that flag into qualification.
+const installedArgs = (module?.args || []).filter(argument => argument !== '--disable-web-security');
 const profile = await mkdtemp(path.join(tmpdir(), 'event-review-browser-'));
 const browser = spawn(module ? await module.executablePath() : process.env.BROWSER_EXECUTABLE || 'chromium',
-  [...(module?.args || []), '--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-background-networking',
+  [...installedArgs, '--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-background-networking',
     '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore' });
 let socket, serial = 0;
 const pending = new Map();
@@ -20,7 +23,7 @@ const call = (method, params = {}) => new Promise((resolve, reject) => { const i
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const assert = (condition, message) => { if (!condition) throw Error(message); };
 const timeout = setTimeout(() => { browser.kill('SIGTERM'); process.exitCode = 1; }, 90000);
-const report = { source: fixture.source, fixture: fixture.fixture, checks: [], blocked_external: 0 };
+const report = { source: fixture.source, fixture: fixture.fixture, web_security_enabled: true, checks: [], blocked_external: 0 };
 try {
   let port;
   for (let i = 0; i < 100; i++) { try { port = (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; break; } catch { await delay(100); } }
@@ -91,7 +94,7 @@ try {
   await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound === 'true' && !!document.querySelector('[data-review-visual-capture]')`);
   assert(await evaluate(`document.body.innerText.includes('Shown capture: fr')`), 'Default-language capture was not selected');
   assert(await evaluate(`document.querySelectorAll('[data-visual-field]').length >= 8`), 'Simultaneous bilingual/shared field cards missing');
-  assert(await evaluate(`document.querySelector('[data-review-visual-capture]').contentDocument === null`), 'Publisher capture is not origin-isolated');
+  await wait(`document.querySelector('[data-review-visual-capture]').contentDocument === null`);
   const frameTree = await call('Page.getFrameTree');
   const world = await call('Page.createIsolatedWorld', { frameId: frameTree.frameTree.childFrames[0].frame.id, worldName: 'review-validation' });
   const inFrame = async expression => (await call('Runtime.evaluate', { expression, contextId: world.executionContextId, returnByValue: true })).result.value;
