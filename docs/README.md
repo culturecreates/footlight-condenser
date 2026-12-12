@@ -21,7 +21,7 @@ For Website/Event health definitions and safe diagnostic scope, read
 resource/Statement quality and actual delivery evidence.
 
 For the native multi-Event comparison grid, capture fidelity, human extraction
-assessments and odd-one-out finishing tool, read [Event review](event-review-workspace.md).
+assessments and odd-one-out finishing tool, read [Event review](event-review-workspace.md). Real saved-evidence results and rollout limits are in the [content-review acceptance](qa/content-review/acceptance.md).
 
 | When changing… | Read first (as relevant) | Additional references when needed |
 | --- | --- | --- |

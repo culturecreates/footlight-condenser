@@ -9,7 +9,21 @@ Open **Event review** in a Website's context navigation (`/websites/:website_id/
 3. **Check extraction fidelity.** Compare the saved effective value with the captured content, FR/EN representations and Source definition. Exact primary-document provenance is reported when available, including mismatch and incomplete dependencies. Legacy/missing provenance does not acquire an invented execution proof. A missing publisher venue, broken JSON-LD or an exceptional page can explain a legitimate missing result; syntax alone does not establish semantic correctness.
 4. **Check intentional improvements.** Saved linked-entity context can support inspection, but a common name or reconciliation score does not establish the right venue. Verify address/locality and an independent reference. Keep automatic reconciliation policy distinct from explicit human decisions. Existing entity review tools remain the correction path.
 5. **Record the finding.** Classify faithful extraction, supported correction/enrichment, publisher defect, extraction mismatch, exceptional page or inconclusive evidence. Record capture confidence separately. Positive findings require a successful local capture, unambiguous selected ownership, a capture check and reference; supported improvements need a substantive explanation. The reviewer is explicitly a self-declared label under current shared authentication, not a verified user identity.
-6. **Investigate or correct through the existing workflow.** An assessment does not clear technical `missing`/`problem`, change a value/manual choice, merge identities or permit export. Source defects go to the publisher; exceptional layouts/DSL defects to administrators; uncertain entity matches to existing reconciliation review. Never hide an issue simply to make a queue green.
+6. **Investigate or correct through the existing workflow.** An assessment does not clear technical `missing`/`problem`, change a value/manual choice, merge identities or permit export. Publisher defects go to the publisher; exceptional layouts/DSL defects to administrators; uncertain entity matches to existing reconciliation review. Never hide an issue simply to make a queue green. For an authorized correction: retain the original finding, reproduce against the same document, check an unaffected representative, save explicitly, refresh only the affected Statement(s), then recalculate Health and inspect RDF.
+
+Use the finding filters for missing, changed, failed, ambiguous and unavailable evidence. Assessment filters distinguish unassessed, same-version, stale and recorded unresolved findings. An unchanged positive assessment needs no duplicate receipt; an inconclusive or negative finding stays available for investigation. **Next value** opens the next comparison without selecting or saving it. Position restoration preserves scrolling, never inspection tokens or selections.
+
+Record multiple diagnoses where causes coexist, and distinguish meaning-preserving normalization, supported added information, irrelevant text removal, verified correction, unsupported assumptions and lost meaning. Publisher content, capture, raw/transformed execution and the effective saved/manual value are separate layers. An extraction error can faithfully describe a publisher deficiency; faithful extraction does not itself satisfy missing publication requirements.
+
+### Shared properties and optional bilingual evidence
+
+For a language-neutral Property, assess fidelity against the authoritative default-language representation. A difference on a secondary-language page is supplementary publisher evidence; it does not require parity for publication readiness or create mandatory review work. Optional independent comparison can inform a future default-language change. Keep genuine selected-ownership conflicts and manually reviewed choices protected. Translated Title/Description values retain their own language-specific review.
+
+The Danse Danse Gauthier secondary Date difference is advisory, with no current publication impact: the selected French Dates are authoritative and correct. Do not initiate a correction or further investigation solely for that optional diagnostic difference.
+
+### Start from Health
+
+Use **Review Events** on an applicable Health issue or its affected-population page. The review uses that complete canonical population before pagination, retaining Website, Source, Property and page scope; an empty Health scope remains empty. Return navigation labels the recalculated Health population explicitly. Technical Statement drilldowns remain available. Scope is never reconstructed from an unrelated search term or a proposed ResourceList identity.
 
 ## Batching and evidence currency
 
@@ -17,7 +31,7 @@ Open **Event review** in a Website's context navigation (`/websites/:website_id/
 
 **All fields: visual comparison** opens the default-language saved capture next to the effective selected values. Every mappable XPath/CSS field is highlighted simultaneously: vivid borders on all matched elements correspond to the extracted field cards' background colors. The same Property keeps its color across languages, with textual labels so color is not the sole identifier. Both language values remain readable; opening the second page is optional. Shared/language-neutral fields map only to the Website's default language; language-specific Sources map only to their own page. The optional secondary capture does not duplicate shared-field highlights.
 
-Metadata and hidden matches are represented in an explicitly labelled strip, not falsely attributed to visible text. Missing/invalid selectors, fixed/manual values, Ruby/JSON transformations and other-document Sources remain explicit. Selectors are a diagnostic projection of current Source definitions onto the saved document, not proof of the historical execution. Input borders do not certify a transformed final value. The preview preserves embedded styles but strips scripts, remote assets, navigation, frames and active forms; an empty iframe sandbox plus an early restrictive CSP isolates the captured HTML. Visual layout is approximate, not a live screenshot. Missing captures, provisional identities and bounded-resource limits remain inconclusive.
+Metadata and known hidden matches appear in Condenser's trusted panel outside the publisher iframe, grouped by Statement/Source with matching colors and links to the corresponding value. Publisher CSS cannot hide that panel. Matched input excerpts remain readable when a visible projection is unsuitable. Missing/invalid selectors, fixed/manual values, Ruby/JSON transformations and other-document Sources remain explicit. Selectors are a diagnostic projection of current Source definitions onto the saved document, not proof of the historical execution. Input borders do not certify a transformed final value. The preview preserves embedded styles but strips scripts, remote assets, navigation, frames and active forms; an empty iframe sandbox plus an early restrictive CSP isolates the captured HTML. Saved CSS can still hide structurally matched publisher elements: an outlined-node count is not a visible-content or capture-completeness certificate. Visual layout is approximate, not a live screenshot. Missing captures, provisional identities and bounded-resource limits remain inconclusive.
 
 Select only compared field values, at most 50 on the current page. A common note/reference must apply to each value; split different causes into separate batches. Selection cannot silently expand to all matching pages or all fields of an Event. All targets bind to the inspected Statement/Source/library/identity/counterpart/document/linked-metadata versions. Changed/expired evidence rejects the complete batch; exact request-key retries return the original receipts. Saved human findings are versioned history, not a perpetual claim of current correctness. Existing deletion semantics null references while preserving the original target snapshot.
 
@@ -27,7 +41,7 @@ Use **Odd ones out only** after checking capture/Source readiness. Compare like-
 
 The panel reports sample/exclusion counts, median, middle-half range, mean and population standard deviation. Count spikes use an upper quartile fence with a one-entry tolerance and the requested mean ± 2σ signal. Length spikes use the greater of median + six median absolute deviations, three times median, and 200 characters. Empty saved values are explicit non-statistical prompts. Entity wrapper entries count as entries, not their nested array items or number of linked URIs.
 
-Flags are not defects: EventSeries may legitimately contain many Dates and optional fields may be empty. Uniform empty output raises a separate systemic warning. A consistently wrong Source producing plausible values can evade every pattern check. No percentages or statistical labels certify truth, extraction completeness or publisher catalogue coverage.
+Flags are not defects: EventSeries may legitimately contain many Dates and optional fields may be empty. Uniform empty output raises a separate systemic warning. Repeated Title/Description values, short descriptions and scalar Price extremes provide additional prompts; arbitrary structured price ranges and mixed currencies remain unqualified. A consistently wrong Source producing plausible values can evade every pattern check. No percentages or statistical labels certify truth, extraction completeness or publisher catalogue coverage.
 
 ## Verification
 
@@ -66,3 +80,24 @@ EVENT_REVIEW_FIXTURE=/tmp/review-fixture.json \
 Stop the fixture server afterward. Commit the implementation before qualification: the fixture records source/tree IDs and working-tree cleanliness, the verifier rejects source changes during the run, and the browser report saves completed checks incrementally, including failure diagnostics. Browser web security stays enabled; a serverless bundle's disabling flag is removed. External browser/server requests are blocked. The optional browser-module setting is an alternative to `BROWSER_EXECUTABLE`, not a dependency installed by the harness.
 
 See [the source-pinned acceptance record](qa/event-review/acceptance.md) for observed results and the preserved limitations. These synthetic results do not certify frozen published RDF parity or a real publisher's capture completeness.
+
+## Real saved-evidence acceptance
+
+The [December 12 real-data assessment](qa/content-review/acceptance.md) and [machine report](qa/content-review/acceptance.json) extend that earlier synthetic checkpoint. The [ledger](qa/content-review/ledger.json) identifies exact qualifying revisions; do not substitute results from another implementation. Human efficiency/accuracy remains pending under the [counterbalanced protocol](qa/content-review/efficiency-protocol.md).
+
+Restore the immutable reduced dump only into a **new** local `footlight_condenser_review_original`, make it read-only, then clone `footlight_condenser_review_work`. Apply current additive migrations only to the work copy, quarantine all schedules/monitoring and install the existing reduced-fixture omission guard. Preserve the original/frozen RDF evidence. These preparation operations are deliberately separate from the read-only entry point and must never target an existing development, staging or production database.
+
+With the original/work pair prepared and PostgreSQL17 running locally:
+
+```sh
+RAILS_ENV=development FOOTLIGHT_CONDENSER_DB_DEV=footlight_condenser_review_work \
+  PGHOST=127.0.0.1 PGPORT=5548 PGUSER=agent \
+  REVIEW_OUTPUT_DIR=/tmp/content-review-results \
+  REVIEW_SNAPSHOT_RDF_DIR=/path/to/original-snapshot-rdf \
+  REVIEW_FROZEN_RDF_DIR=/path/to/frozen-published-rdf \
+  bash script/content_review/run_saved_evidence.sh
+```
+
+Unset `DATABASE_URL`/connection overrides. Commit the harness before qualification. The entry point records source/tree/runtime, denies ordinary network/subprocess activity, uses read-only transactions and saves each stage separately. Existing CachedRun diagnostics use the established no-fetch sandbox. A stage completing is **EXECUTED**, not a claim that every comparison passed; inspect individual FAIL/INCONCLUSIVE results. The entry point performs no restore, reset, Source correction, discovery or publication.
+
+`closed_loop.rb` and `optional_absence.rb` are separate, explicit disposable-copy experiments. They are not part of the read-only driver and must not be run blindly against already corrected fixtures. Preserve failed attempts, their pinned source and their evidence rather than erasing them. Browser provenance can be supplied as `REVIEW_SOURCE`, `REVIEW_TREE` and `REVIEW_WORKING_TREE_CLEAN` by a checked shell wrapper so an offline Ruby guard need not permit Git subprocesses; verify the shell source/tree before and after the experiment.
