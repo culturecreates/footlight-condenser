@@ -64,7 +64,10 @@ try {
     }
     throw Error('Wait failed: ' + expression + (last ? ' — ' + last : ''));
   };
-  if (fixture.hybrid_cases) {
+  if (fixture.multipage_case) {
+    const { multipageBrowserChecks } = await import('../content_review/multipage_browser_checks.mjs');
+    await multipageBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record });
+  } else if (fixture.hybrid_cases) {
     const { hybridBrowserChecks } = await import('../content_review/r17_browser_checks.mjs');
     await hybridBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record, report });
   } else if (fixture.signal_case) {
