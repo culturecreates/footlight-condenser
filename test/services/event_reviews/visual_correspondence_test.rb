@@ -61,7 +61,7 @@ class EventReviews::VisualCorrespondenceTest < ActiveSupport::TestCase
     assert_equal 1, mapped[:outlined]
     assert_nil Nokogiri::HTML(result.html).at_css('#wrong')['style']
     location, result = field('Location', '["Verified Hall","Place",["Canonical Hall","urn:hall"]]', 'xpath=//script[@type="application/ld+json"];ruby=JSON.parse($array.first)',
-      '<html><head><script type="application/ld+json">{"name":"Verified Hall"}</script></head><body><main><h1>Verified Hall</h1><address id="venue">Verified Hall</address></main></body></html>')
+      '<html><head><script type="application/ld+json">{"name":"Verified Hall"}</script></head><body><main><h1>Verified Hall</h1><address id="venue">Verified Hall</address><section class="list-events__infos"><div class="location">Verified Hall</div></section></main></body></html>')
     mapped = result.fields.find { |f| f[:statement].id == location.id }
     assert_equal 1, mapped[:outlined]
     assert_equal 'corroborating_visible', mapped[:correspondences].sole[:kind]
@@ -112,6 +112,31 @@ class EventReviews::VisualCorrespondenceTest < ActiveSupport::TestCase
     assert_equal 2, mapped[:outlined]
     assert mapped[:correspondences].all? { |m| m[:confidence] == 'joined_inputs_match_saved_value' }
     assert_nil Nokogiri::HTML(result.html).at_css('#unrelated')['style']
+  end
+
+  test 'actual day-seven versus day-twenty-seven collision never claims the wrong retained performance' do
+    row, result = field('Dates', '["2026-11-07T20:00:00-05:00","2026-11-27T20:00:00-05:00"]', 'xpath=//h6 | //span[@class="hour"];ruby=unknown($array)',
+      '<main><div><h6>Vendredi 27 novembre 2026</h6><span class="hour">20h00</span></div></main>')
+    mapped = result.fields.find { |f| f[:statement].id == row.id }
+    assert_equal 2, mapped[:outlined]
+    assert mapped[:correspondences].all? { |match| match[:retained_indices] == [1] }
+  end
+
+  test 'known rejected door time cannot return through the supplementary context layer' do
+    row, result = field('Dates', '["2026-11-20T19:00:00-05:00"]', 'xpath=//ul/li;ruby=$array.reject{ |e| e.include? "Porte"}.join(" ")',
+      '<main><ul class="show_times__wrapper"><li>Le 20 novembre 2026</li><li>Porte 19h00</li><li>Spectacle 20h00</li></ul></main>')
+    mapped = result.fields.find { |f| f[:statement].id == row.id }
+    assert_equal 0, mapped[:outlined]
+    assert mapped[:recognitions].include?('Literal reject includes "Porte"')
+  end
+
+  test 'a direct visible Venue input prevents supplementary matches on unrelated event cards with the same Venue' do
+    row, result = field('Location', '["Verified Hall","Place"]', 'xpath=//a[@class="venue"]',
+      '<main><a class="venue" id="actual">Verified Hall</a><section><ul><li><div class="location" id="other-event">Verified Hall</div></li></ul></section></main>')
+    mapped = result.fields.find { |f| f[:statement].id == row.id }
+    assert_equal 1, mapped[:outlined]
+    assert_equal 'direct_input', mapped[:correspondences].sole[:kind]
+    assert_nil Nokogiri::HTML(result.html).at_css('#other-event')['style']
   end
 
 end

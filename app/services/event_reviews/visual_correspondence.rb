@@ -14,6 +14,7 @@ module EventReviews
     MONTHS_FR = %w[janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre].freeze
     REGEX_LITERAL = %r{/((?:\\.|[^/]){1,800})/([imx]*)}
     FILTER = /\.(select|reject)\s*\{\s*\|(\w+)\|\s*\2\s*=~\s*#{REGEX_LITERAL}\s*\}/
+    INCLUDE_FILTER = /\.(select|reject)\s*\{\s*\|(\w+)\|\s*\2\.include\?\s*\(?\s*(['"])([^'"\n]{1,100})\3\s*\)?\s*\}/
     SUBSTITUTE = /\.(gsub|sub)\(\s*#{REGEX_LITERAL}\s*,\s*(['"])((?:\\.|(?!\4).){0,300}?)\4\s*\)/
     attr_reader :retained, :recognitions
 
@@ -34,12 +35,21 @@ module EventReviews
           match = Regexp.last_match
           actions << [match.begin(0), :filter, match.captures]
         end
+        expression.to_enum(:scan, INCLUDE_FILTER).each do
+          match = Regexp.last_match
+          operation, _variable, _quote, literal = match.captures
+          actions << [match.begin(0), :include, [operation, literal]] unless literal.include?('#{')
+        end
         expression.to_enum(:scan, SUBSTITUTE).each do
           match = Regexp.last_match
           actions << [match.begin(0), :substitute, match.captures]
         end
         actions.sort_by(&:first).each do |_, action, values|
-          if action == :filter
+          if action == :include
+            operation, literal = values
+            refined.select! { |item| operation == 'select' ? item[:value].include?(literal) : !item[:value].include?(literal) }
+            recognitions << "Literal #{operation} includes #{literal.inspect}"
+          elsif action == :filter
             operation, _variable, pattern, flags = values
             regex = literal_regex(pattern, flags)
             next unless regex
@@ -66,6 +76,8 @@ module EventReviews
           recognitions << 'Unique input values'
         end
       end
+      @context_candidates = refined
+      @rejected_elements = candidates.reject { |item| refined.any? { |kept| kept[:node] == item[:node] } }.map { |item| item[:element] }
       matches = refined.filter_map do |item|
         indices = retained.each_index.select { |index| corresponds?(item[:value], [retained[index]]) }
         if indices.any?
@@ -186,12 +198,17 @@ module EventReviews
         next false unless stamp
         forms = [stamp.strftime('%Y-%m-%d'), "#{stamp.day} #{MONTHS[stamp.month - 1]} #{stamp.year}", "#{stamp.day} #{MONTHS_FR[stamp.month - 1]} #{stamp.year}"]
         clocks = [stamp.strftime('%H:%M'), stamp.strftime('%-Hh%M'), stamp.strftime('%Hh%M')]
-        next false unless forms.any? { |form| input.include?(form) } || clocks.include?(input)
+        next false unless forms.any? { |form| phrase?(input, form) } || clocks.include?(input)
         item[:element].ancestors.first(3).any? do |parent|
-          text = parent.xpath('.//text()[normalize-space()]').map(&:text).join(' ')
+          inputs = @context_candidates.select { |candidate| candidate[:element] == parent || candidate[:element].ancestors.include?(parent) }
+          text = inputs.map { |candidate| candidate[:value] }.join(' ')
           text.bytesize <= 2_000 && text.scan(/\b20\d{2}\b/).size == 1 && date_correspondence?(text, saved)
         end
       end
+    end
+
+    def phrase?(text, value)
+      text.match?(/(?<![[:digit:]])#{Regexp.escape(value)}(?![[:digit:]])/)
     end
 
     def date_correspondence?(value, saved)
@@ -202,20 +219,22 @@ module EventReviews
       date_forms = [stamp.strftime('%Y-%m-%d'), "#{stamp.day} #{MONTHS[stamp.month - 1]} #{stamp.year}", "#{stamp.day} #{MONTHS_FR[stamp.month - 1]} #{stamp.year}"]
       text = normalized.unicode_normalize(:nfkd).gsub(/\p{Mn}/, '')
       times = [stamp.strftime('%H:%M'), stamp.strftime('%-Hh%M'), stamp.strftime('%Hh%M')]
-      date_forms.any? { |form| text.include?(form) } && times.any? { |clock| text.include?(clock) }
+      date_forms.any? { |form| phrase?(text, form) } && times.any? { |clock| phrase?(text, clock) }
     rescue ArgumentError
       normalize(value) == normalize(saved)
     end
 
     def supplementary_matches(existing)
+      return [] if existing.any? { |item| !self.class.hidden?(item[:element]) }
       return [] if retained.empty? || !%w[Title Description Dates Location Price Photo Image Facebook\ link].include?(@label)
       # Metadata/structured/manual input is not visible content. Search only
       # bounded semantic elements; no body-sized or navigation coincidences.
       visible = @parsed.xpath('//body//text()[normalize-space()]').map(&:parent).uniq
       candidates = visible.select do |element|
         next false if self.class.hidden?(element) || element.text.bytesize > 4_000
+        next false if @rejected_elements.any? { |rejected| element == rejected || element.ancestors.include?(rejected) }
         chain = element.ancestors.to_a.push(element)
-        next false if chain.any? { |parent| %w[nav header footer aside].include?(parent.name) || parent['class'].to_s.match?(/related|recommend|menu|calendar/i) }
+        next false if chain.any? { |parent| %w[nav header footer aside].include?(parent.name) || parent['class'].to_s.match?(/related|recommend|menu|calendar|list-events|event-card|show-card/i) }
         case @label
         when 'Title' then %w[h1 h2].include?(element.name) || element['itemprop'] == 'name'
         when 'Location' then element.name == 'address' || chain.any? { |parent| [parent['class'], parent['itemprop']].compact.join(' ').match?(/venue|location|address/i) }
@@ -227,7 +246,7 @@ module EventReviews
       end
       if %w[Photo Image Facebook\ link].include?(@label)
         selector = %w[Photo Image].include?(@label) ? 'img[src],img[data-src],source[data-srcset]' : 'a[href]'
-        candidates += @parsed.css(selector).to_a.reject { |element| self.class.hidden?(element) }
+        candidates += @parsed.css(selector).to_a.reject { |element| self.class.hidden?(element) || @rejected_elements.any? { |rejected| element == rejected || element.ancestors.include?(rejected) } }
       end
       found = candidates.first(2_000).filter_map do |element|
         next if existing.any? { |item| item[:element] == element }

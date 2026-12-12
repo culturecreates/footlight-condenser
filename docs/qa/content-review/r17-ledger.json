@@ -1,1 +1,35 @@
-{"goal":"R17.1 hybrid visual correspondence","base":"48f06598","state":"Layered mapper and thin Metadata rectangle implemented; 71 focused tests/448 assertions passed; actual Source audit pending","contracts":["No arbitrary Ruby or DSL execution","Retained-value correspondence before paint","Approximate and unfiltered inputs remain diagnostics","Default-language ownership and inert sandbox retained","Raw metadata remains authentic, not replaced by normalized text"],"next":["Push this coherent checkpoint before real-source experiments","Audit actual Facebook/Title/Photo/Description/Dates/Location/Price correspondences and unmapped values","Browser metadata rectangle and selection safeguards","Final integrated regression and preservation; retain all R16 and earlier evidence"]}
+{
+  "goal": "R17.1 hybrid visual correspondence",
+  "base": "48f06598",
+  "state": "Real-Source audit identified and corrected day-substring and unrelated-Venue false correspondences; focused74/455 passed before final guard check",
+  "contracts": [
+    "No arbitrary Ruby or DSL execution",
+    "Retained-value correspondence before paint",
+    "Approximate and unfiltered inputs remain diagnostics",
+    "Default-language ownership and inert sandbox retained",
+    "Raw metadata remains authentic, not replaced by normalized text"
+  ],
+  "next": [
+    "Push this coherent checkpoint before real-source experiments",
+    "Audit actual Facebook/Title/Photo/Description/Dates/Location/Price correspondences and unmapped values",
+    "Browser metadata rectangle and selection safeguards",
+    "Final integrated regression and preservation; retain all R16 and earlier evidence"
+  ],
+  "first_real_inventory": {
+    "source": "062dca4bac563687ee50d7dac0084f274f30fe72",
+    "cases": 40,
+    "retained_values": 61,
+    "reported_mapped_values": 48,
+    "reported_unmapped_values": 13,
+    "raw_candidates": 401,
+    "outlines": 28,
+    "audit": "Four incorrect day/time retained-value memberships (7 vs27 and8 vs28) and one unnecessary related-event Venue highlight identified; these are not accepted final precision results."
+  },
+  "corrections": [
+    "Numeric boundaries for local dates and clocks",
+    "Rejected literal inputs cannot re-enter via context or supplementary matching",
+    "Use only active structural candidates for bounded Date/time context",
+    "Do not supplement an already established visible direct input",
+    "Exclude related-event cards from supplementary evidence"
+  ]
+}
