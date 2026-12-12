@@ -22,7 +22,7 @@ const pending = new Map();
 const call = (method, params = {}) => new Promise((resolve, reject) => { const id = ++serial; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })); });
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const assert = (condition, message) => { if (!condition) throw Error(message); };
-const timeout = setTimeout(() => { browser.kill('SIGTERM'); process.exitCode = 1; }, fixture.real_cases ? 300000 : 90000);
+const timeout = setTimeout(() => { browser.kill('SIGTERM'); process.exitCode = 1; }, fixture.real_cases || fixture.above_fold_cases ? 300000 : 90000);
 const report = { source: fixture.source, source_tree: fixture.source_tree, working_tree_clean: fixture.working_tree_clean,
   fixture: fixture.fixture, started_at: new Date().toISOString(), web_security_enabled: true, checks: [], blocked_external: 0 };
 const saveReport = async () => {
@@ -64,7 +64,10 @@ try {
     }
     throw Error('Wait failed: ' + expression + (last ? ' — ' + last : ''));
   };
-  if (fixture.multipage_case) {
+  if (fixture.above_fold_cases) {
+    const { aboveFoldBrowserChecks } = await import('../content_review/above_fold_browser_checks.mjs');
+    await aboveFoldBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record, report });
+  } else if (fixture.multipage_case) {
     const { multipageBrowserChecks } = await import('../content_review/multipage_browser_checks.mjs');
     await multipageBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record });
   } else if (fixture.hybrid_cases) {
