@@ -19,4 +19,13 @@ class EventReviewsHelperTest < ActionView::TestCase
     assert_equal [value], event_review_entity_values(value)
     assert_nil event_review_entity_values(['Venue', 'Place', 'untyped URI'])
   end
+  test 'enum presentations are readable without guessing unknown or multiple saved outcomes' do
+    assert_equal 'EventScheduled (publisher: old navigation text)', event_review_primary_text('EventScheduled (publisher: old navigation text)', 'Event status')
+    assert_equal 'Scheduled', event_review_primary_text('EventScheduled', 'Event status')
+    assert_equal 'In person', event_review_primary_text('https://schema.org/OfflineEventAttendanceMode', 'Attendance mode')
+    assert_equal 'EventScheduled / EventCancelled', event_review_primary_text('EventScheduled / EventCancelled', 'Event status')
+    assert_equal 'Unrecognized publisher status', event_review_primary_text('Unrecognized publisher status', 'Event status')
+    assert_equal 'EventScheduled', event_review_primary_text('EventScheduled', 'Description')
+  end
+
 end

@@ -60,6 +60,15 @@ class EventReviews::PrimaryContentTest < ActiveSupport::TestCase
     refute_includes content.text(row), 'https://example.org/K1'
   end
 
+  test 'saved enum names stay direct while their differing publisher inputs remain unchanged in evidence' do
+    property = Property.create!(rdfs_class: @event_class, label: 'Event status', uri: 'http://schema.org/eventStatus', value_datatype: 'xsd:anyURI')
+    source = @site.sources.create!(property: property, selected: true, language: '', algorithm_value: 'xpath=//status')
+    raw = ['Old navigation text', 'EventStatusType', ['EventScheduled', 'https://schema.org/EventScheduled']].to_json
+    row = @page.statements.create!(source: source, cache: raw, selected_individual: true, status: 'ok')
+    assert_equal ['EventScheduled'], content.values(row)
+    assert_equal raw, row.reload.cache
+  end
+
   test 'nested empty missing required optional absence unavailable evidence and failed retained values stay distinct' do
     summary = content
     group = summary.groups.find { |item| item[:key] == 'dates' }

@@ -60,6 +60,8 @@ module EventReviewsHelper
 
   def event_review_primary_text(value, label)
     return value unless ['Event status', 'Attendance mode'].include?(label)
+    # Only exact canonical saved enums are renamed. Unknown/multiple names
+    # and publisher text are never guessed into a status.
     key = value.sub(%r{\Ahttps?://schema\.org/}, '')
     { 'EventScheduled' => 'Scheduled', 'EventCancelled' => 'Cancelled', 'EventPostponed' => 'Postponed',
       'EventRescheduled' => 'Rescheduled', 'EventMovedOnline' => 'Moved online', 'OfflineEventAttendanceMode' => 'In person',

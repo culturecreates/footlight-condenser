@@ -46,6 +46,7 @@ module EventReviews
             raw_name = entry.first.to_s
             next raw_name.presence if names.empty?
             names = names.uniq
+            next names.join(' / ') if ['Event status', 'Attendance mode'].include?(row.source.property.label)
             names.any? { |name| name == raw_name || name.start_with?("#{raw_name} ·") } ? names.join(' / ') : "#{names.join(' / ')} (publisher: #{raw_name})"
           end
         end

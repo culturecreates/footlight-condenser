@@ -6,6 +6,7 @@
   <% else %>
     <% @primary.preview_values(group).first(group[:key] == 'offer' ? 3 : 2).each do |equivalents| %><% row = equivalents.first[:statement]; values = @primary.values(row) %>
       <div class="event-review-primary-value" style="border-color:<%= equivalents.first[:color] %>;background-color:<%= equivalents.first[:background] %>">
+        <% if group[:key] == 'offer' %><strong class="event-review-offer-label"><%= row.source.property.label.delete_prefix('AggregateOffer ').presence || 'Offer' %></strong><% end %>
         <% if group[:key] == 'photo' %>
           <% thumbnail = @primary.thumbnail(row) %>
           <% if thumbnail %><%= image_tag thumbnail, class: 'event-review-photo-thumbnail', alt: 'Saved Photo evidence', loading: 'eager', referrerpolicy: 'no-referrer', data: { review_photo: true } %>
@@ -15,7 +16,6 @@
         <% elsif group[:key] == 'dates' && values.any? %>
           <p class="event-review-primary-preview"><%= @primary.dates(row) %></p>
         <% elsif values.any? %>
-          <% if group[:key] == 'offer' %><strong class="event-review-offer-label"><%= row.source.property.label.delete_prefix('AggregateOffer ').presence || 'Offer' %></strong><% end %>
           <p class="event-review-primary-preview"><% if ['title', 'description'].include?(group[:key]) %><span class="event-review-language"><%= equivalents.map { |field| field[:statement].source.language.presence || field[:statement].webpage.language }.uniq.join(' / ').upcase %></span><% end %><%= group[:key] == 'offer' && row.source.property.label.include?('URL') ? values.map { |value| event_review_compact_url(value) }.join(' · ') : event_review_primary_text(@primary.text(row), row.source.property.label) %></p>
           <% if values.size > 1 %><span class="event-review-value-count"><%= values.size %> values</span><% end %>
         <% end %>
