@@ -1,7 +1,7 @@
 {
   "goal": "R17.1 hybrid visual correspondence",
   "base": "48f06598",
-  "state": "Real-Source audit identified and corrected day-substring and unrelated-Venue false correspondences; focused74/455 passed before final guard check",
+  "state": "Actual retained loading covers diagnosed; preview-only hiding implemented with challenge/matched-content safeguards; 77 focused tests/482 assertions passed; strengthened rendering browser pending",
   "contracts": [
     "No arbitrary Ruby or DSL execution",
     "Retained-value correspondence before paint",
@@ -31,5 +31,15 @@
     "Use only active structural candidates for bounded Date/time context",
     "Do not supplement an already established visible direct input",
     "Exclude related-event cards from supplementary evidence"
-  ]
+  ],
+  "recovery_evidence": {
+    "library_file_id": "libfile_f521adb2116081919efeb2780748bfb0",
+    "version": 0,
+    "scope": "R16 and R17 initial/final mapping inventories, browser structure checks and manual blank-preview finding; final regression pending"
+  },
+  "rendering_finding": {
+    "source": "0696735b0f625df7387e12d009bf56e5534fdfd2",
+    "cause": "Danse loader and PdA loading-veil active still covered captured content because publisher scripts are disabled. DOM checkVisibility did not detect occlusion.",
+    "correction": "Hide only empty/Loading-labelled recognized covers in the inert clone. Never remove original evidence, challenge text or matched field content. Strong browser now checks elementFromPoint ancestry."
+  }
 }

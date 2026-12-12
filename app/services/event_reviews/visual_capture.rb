@@ -8,7 +8,7 @@ module EventReviews
     MAX_FIELDS = 100
     MAX_NODES = 15_000
     MAX_MATCHES = 120
-    attr_reader :page, :pages, :fields, :html, :document, :metadata
+    attr_reader :page, :pages, :fields, :html, :document, :metadata, :presentation_adjustments
 
     def initialize(page)
       @page = page
@@ -28,6 +28,8 @@ module EventReviews
       mappings = Hash.new { |hash, key| hash[key] = [] }
       metadata = []
       @fields = rows.map { |row| map_field(row, parsed, mappings, metadata) }
+      @presentation_adjustments = []
+      hide_loading_covers!(parsed, mappings)
       sanitize!(parsed)
       mappings.each do |node, inputs|
         next unless node.parent
@@ -140,6 +142,19 @@ module EventReviews
     rescue Dsl::LibraryExpander::Error, Nokogiri::XML::XPath::SyntaxError, Nokogiri::CSS::SyntaxError
       field[:warnings] << 'Source selector could not be mapped safely; no fallback selector was invented.'
       field
+    end
+
+    def hide_loading_covers!(parsed, mappings)
+      # Script-disabled previews otherwise retain hydration loading veils forever.
+      # This changes only the inert projection, never captured evidence. Do not
+      # hide a challenge, meaningful publisher content, or any matched field.
+      parsed.css('.loader,.preloader,.loading-veil,.loading-overlay,#loader,#preloader').each do |node|
+        text = node.xpath('.//text()[not(ancestor::script) and not(ancestor::style)]').map(&:text).join(' ').squish
+        next unless text.blank? || text.match?(/\A(?:loading|chargement|please wait|veuillez patienter)[\s.!…]*\z/i)
+        next if mappings.keys.any? { |input| input == node || input.ancestors.include?(node) }
+        presentation_adjustments << 'A saved loading cover was hidden in this script-disabled preview. Underlying captured content is shown; the original document and capture confidence are unchanged.'
+        node.remove
+      end
     end
 
     def sanitize!(parsed)

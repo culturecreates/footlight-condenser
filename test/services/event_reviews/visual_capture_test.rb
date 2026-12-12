@@ -127,4 +127,24 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     assert_includes preview.metadata.values.flatten.map { |item| item[:value] }, '2027-05-01'
     assert_includes preview.metadata.values.flatten.map { |item| item[:value] }, 'https://publisher.example/venue'
   end
+  test 'inert preview hides only empty loading covers and preserves the original capture and all matched content' do
+    original = @html.sub('<body>', '<body><div class="loader"><span>Chargement…</span></div>')
+    @cache.update!(body: original)
+    before = @cache.reload.attributes
+    preview = EventReviews::VisualCapture.new(@page)
+    assert_nil Nokogiri::HTML(preview.html).at_css('.loader')
+    assert_equal 1, preview.presentation_adjustments.size
+    assert_includes preview.document.content, 'Chargement'
+    assert_equal before, @cache.reload.attributes
+    assert_includes Nokogiri::HTML(preview.html).at_css('h1')['style'], 'outline:'
+    @cache.update!(body: @html.sub('<h1>', '<div class="loader"><h1>').sub('</h1>', '</h1></div>'))
+    protected = EventReviews::VisualCapture.new(@page)
+    assert Nokogiri::HTML(protected.html).at_css('.loader h1')
+    assert_empty protected.presentation_adjustments
+    @cache.update!(body: @html.sub('<body>', '<body><div class="loading-overlay">Access denied</div>'))
+    challenge = EventReviews::VisualCapture.new(@page)
+    assert Nokogiri::HTML(challenge.html).at_css('.loading-overlay')
+    assert_empty challenge.presentation_adjustments
+  end
+
 end
