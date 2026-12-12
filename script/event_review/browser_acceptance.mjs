@@ -134,7 +134,10 @@ try {
   const cardColors = await evaluate(`[...document.querySelectorAll('[data-visual-field]')].map(node=>getComputedStyle(node).borderTopColor)`);
   const borderColors = await inFrame(`[...document.querySelectorAll('[style*="outline:3px solid"]')].map(node=>getComputedStyle(node).outlineColor)`);
   assert(borderColors.every(color => cardColors.includes(color)), 'Captured element borders do not match extracted-value card colors');
-  assert(await evaluate(`document.querySelector('[data-review-metadata]')?.innerText.includes('Publisher metadata / non-visible matches')`), 'Metadata distinction missing');
+  assert(await evaluate(`document.querySelector('details[data-review-metadata]:not([open]) > summary')?.textContent==='Metadata'`), 'Thin collapsed Metadata rectangle missing');
+  assert(await evaluate(`document.querySelector('[data-review-metadata]').getBoundingClientRect().height <= 48`), 'Metadata dominates the publisher preview');
+  await evaluate(`document.querySelector('a[href^="#event-review-metadata-"]').click()`);
+  assert(await evaluate(`document.querySelector('[data-review-metadata]').open`), 'Metadata correspondence link did not disclose its evidence');
   assert(await inFrame(`document.querySelectorAll('script,iframe,link,base').length`) === 0, 'Unsafe publisher elements remain');
   await record('Simultaneous vivid field borders, bilingual value cards, default-language ownership and opaque sandbox; metadata is distinct');
   if (process.env.EVENT_REVIEW_SCREENSHOT) {

@@ -12,6 +12,10 @@ export function initializeEventReviews(root = globalThis.document) {
   const workspace = root.querySelector('[data-event-review-workspace]');
   if (!workspace || workspace.dataset.reviewBound === 'true') return;
   workspace.dataset.reviewBound = 'true';
+  workspace.querySelectorAll('a[href^="#event-review-metadata-"]').forEach(link => link.addEventListener('click', () => {
+    let node = workspace.querySelector(link.getAttribute('href'));
+    while (node && node !== workspace) { if (node.tagName === 'DETAILS') node.open = true; node = node.parentElement; }
+  }));
   const panel = workspace.querySelector('[data-review-inspector]');
   const content = workspace.querySelector('[data-review-inspector-content]');
   const counter = workspace.querySelector('[data-review-selected-count]');

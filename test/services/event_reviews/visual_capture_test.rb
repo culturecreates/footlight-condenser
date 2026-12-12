@@ -8,7 +8,7 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     @sources.fetch(@title_property).update!(algorithm_value: 'xpath=//h1')
     @statement.source.update!(algorithm_value: 'xpath=//p[@class="dates"];ruby=$array.map{|v| v.strip}')
     @sources.fetch(@location_property).update!(algorithm_value: 'xpath=//p[@class="venue"]')
-    @html = '<html><head><style>h1{font-size:24px}</style></head><body><h1>Concert</h1><p class="dates">1 May 2027</p><p class="venue">Place des Arts</p><div class="description">Description française</div></body></html>'
+    @html = '<html><head><style>h1{font-size:24px}</style></head><body><h1>Event 1</h1><p class="dates">2027-05-01T20:00:00-04:00</p><p class="venue">Venue</p><div class="description">Description française</div></body></html>'
     @cache.update!(body: @html)
   end
 
@@ -29,16 +29,18 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
 
   test 'overlapping visible inputs retain both labels and repeated metadata is grouped without hiding its values' do
     @sources.fetch(@location_property).update!(algorithm_value: 'xpath=//h1')
+    @page.statements.find_by!(source: @sources.fetch(@title_property)).update_columns(cache: 'Venue')
+    @html = @html.sub('<h1>Event 1</h1>', '<h1>Venue</h1>')
     photo = Property.create!(rdfs_class: @event_class, label: 'Photo', uri: 'http://schema.org/image')
     source = @site.sources.create!(property: photo, selected: true, language: '', algorithm_value: 'xpath=//meta/@content')
-    @page.statements.create!(source: source, cache: 'https://publisher.example/a.jpg', selected_individual: true, status: 'ok')
-    @cache.update!(body: @html.sub('<head>', '<head><meta content="first"><meta content="second">'))
+    @page.statements.create!(source: source, cache: ['https://publisher.example/first.jpg','https://publisher.example/second.jpg'].to_json, selected_individual: true, status: 'ok')
+    @cache.update!(body: @html.sub('<head>', '<head><meta content="https://publisher.example/first.jpg"><meta content="https://publisher.example/second.jpg">'))
     preview = EventReviews::VisualCapture.new(@page)
     html = Nokogiri::HTML(preview.html)
     assert_includes html.at_css('h1')['title'], 'Title'
     assert_includes html.at_css('h1')['title'], 'Location'
     assert_includes html.at_css('h1')['style'], '6px'
-    assert_equal %w[first second], preview.metadata.values.flatten.map { |item| item[:value] }
+    assert_equal %w[https://publisher.example/first.jpg https://publisher.example/second.jpg], preview.metadata.values.flatten.map { |item| item[:value] }
     assert_empty html.css('section details')
   end
 
@@ -48,7 +50,7 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     property = Property.create!(rdfs_class: @event_class, label: 'Description', uri: 'http://schema.org/description')
     descriptions = %w[fr en].map do |lang|
       source = @site.sources.create!(property: property, selected: true, language: lang, algorithm_value: 'xpath=//div[@class="description"]')
-      (lang == 'fr' ? @page : en).statements.create!(source: source, cache: "Description #{lang}", selected_individual: true, status: 'ok')
+      (lang == 'fr' ? @page : en).statements.create!(source: source, cache: lang == 'fr' ? 'Description française' : 'English description', selected_individual: true, status: 'ok')
     end
     fr_preview = EventReviews::VisualCapture.new(@page)
     en_preview = EventReviews::VisualCapture.new(en)
@@ -111,6 +113,8 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
 
   test 'hidden inputs and attributes expose their values as non-visible evidence without inventing visible text' do
     @statement.source.update!(algorithm_value: 'xpath=//input[@type="hidden"]/@value')
+    @statement.update_columns(cache: '["2027-05-01"]')
+    @page.statements.find_by!(source: @sources.fetch(@location_property)).update_columns(cache: '["https://publisher.example/venue","Place"]')
     @sources.fetch(@location_property).update!(algorithm_value: 'xpath=//a/@href')
     @cache.update!(body: '<input type="hidden" value="2027-05-01"><a href="https://publisher.example/venue">Venue details</a>')
     preview = EventReviews::VisualCapture.new(@page)

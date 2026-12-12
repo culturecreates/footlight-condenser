@@ -40,7 +40,7 @@ language_pages = {}
       targets << row.id if language == 'fr' && label == 'Dates'
     end
     json = index == 4 ? '{"startDate":' : { '@type' => 'Event', name: title, startDate: dates.first }.to_json
-    html = "<html><head><meta property='og:image' content='https://publisher.example/photo.jpg'><style>body{font-family:system-ui;padding:24px;line-height:1.6}p{padding:12px;margin:20px 0}h1{font-size:28px}</style></head><body><main><h1>#{ERB::Util.html_escape(values['Title'])}</h1><p data-field='Location'>Venue: Place des Arts · Montréal, Québec.</p><p data-field='Dates'>#{dates.empty? ? 'Dates to be announced by the publisher.' : dates.join(' · ')}</p><p data-field='Price'>Price: #{values['Price']} CAD</p><p data-field='Description'>#{values['Description']}</p><script type='application/ld+json'>#{json}</script></main></body></html>"
+    html = "<html><head><meta property='og:image' content='https://publisher.example/photo.jpg'><style>body{font-family:system-ui;padding:24px;line-height:1.6}p{padding:12px;margin:20px 0}h1{font-size:28px}</style></head><body><main><h1>#{ERB::Util.html_escape(values['Title'])}</h1><p data-field='Location'>Place des Arts</p><address>Montréal, Québec.</address><p data-field='Dates'>#{dates.empty? ? 'Dates to be announced by the publisher.' : dates.join(' · ')}</p><p data-field='Price'>Price: #{values['Price']} CAD</p><p data-field='Description'>#{values['Description']}</p><script type='application/ld+json'>#{json}</script></main></body></html>"
     key = Distillator::WringerUrlKey.call(page.url)
     Distillator::FetchCache.create!(uri_key: key.uri_key, normalized_url: page.url, body: html, html: html,
       http_response_code: 200, successful_refresh: 2.hours.ago, scrape_date: 2.hours.ago, final_url: page.url)

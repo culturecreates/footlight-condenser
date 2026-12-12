@@ -60,7 +60,7 @@ module EventReviews
 
     def map_field(row, parsed, mappings, metadata)
       colors = self.class.colors(row.source.property_id)
-      field = colors.merge(statement: row, match_count: 0, outlined: 0, metadata: 0, warnings: [], inputs: [])
+      field = colors.merge(statement: row, match_count: 0, outlined: 0, metadata: 0, warnings: [], inputs: [], correspondences: [], diagnostics: [], recognitions: [], retained_values: [])
       language = row.source.language.to_s.downcase
       target = language.presence || @site.default_language.to_s.downcase
       unless page.language.to_s.downcase == target
@@ -78,6 +78,7 @@ module EventReviews
       end
       transformed = false
       selectors = 0
+      candidates = []
       steps.first(40).each do |step|
         type, _, expression = step.partition('=')
         if %w[ruby json].include?(type)
@@ -100,22 +101,40 @@ module EventReviews
         nodes.first(MAX_MATCHES).each do |node|
           element = node.element? ? node : node.parent
           next unless element&.element?
-          hidden = element.ancestors.to_a.push(element).any? { |parent| %w[head script style meta link title].include?(parent.name) || parent['hidden'] ||
-            (parent.name == 'input' && parent['type'].to_s.downcase == 'hidden') || parent['style'].to_s.match?(/display\s*:\s*none/i) }
-          if hidden || node.is_a?(Nokogiri::XML::Attr)
-            metadata << colors.merge(statement_id: row.id, label: "#{row.source.property.label} · #{language.presence || 'Shared'} · Source ##{row.source_id}", value: (node.is_a?(Nokogiri::XML::Attr) ? node.value : node.text).to_s.truncate(500))
-            field[:metadata] += 1
-          end
-          unless hidden
-            mappings[element] << { color: colors[:color], label: "#{row.source.property.label} · #{language.presence || 'Shared'} · Source ##{row.source_id}" }
-            field[:outlined] += 1
-            field[:inputs] << element.text.to_s.squish.truncate(500) if field[:inputs].size < 5
-          end
+          value = (node.is_a?(Nokogiri::XML::Attr) ? node.value : node.text).to_s
+          candidates << { node: node, element: element, value: value, hidden: VisualCorrespondence.hidden?(element), attribute: node.is_a?(Nokogiri::XML::Attr) }
         end
+      end
+      result = VisualCorrespondence.new(row, parsed, page_url: page.url).call(candidates, steps)
+      field[:diagnostics] = result[:diagnostics]
+      field[:recognitions] = result[:recognitions]
+      field[:retained_values] = result[:retained]
+      result[:matches].each do |item|
+        element = item[:element]
+        hidden = VisualCorrespondence.hidden?(element)
+        label = "#{row.source.property.label} · #{language.presence || 'Shared'} · Source ##{row.source_id} · #{item[:kind].humanize} · #{item[:confidence].humanize}"
+        field[:correspondences] << { path: item[:node].path, kind: item[:kind], confidence: item[:confidence], retained_indices: item[:retained_indices], visible: !hidden }
+        if hidden || item[:node].is_a?(Nokogiri::XML::Attr)
+          metadata << colors.merge(statement_id: row.id, label: label, value: (item[:raw_value] || item[:value]).truncate(500), kind: item[:kind], confidence: item[:confidence])
+          field[:metadata] += 1
+        end
+        unless hidden
+          mappings[element] << { color: colors[:color], label: label }
+          field[:outlined] += 1
+          field[:inputs] << element.text.to_s.squish.truncate(500) if field[:inputs].size < 5
+        end
+      end
+      # Non-corresponding metadata remains inspectable inside the collapsed strip,
+      # without promoting it to a retained-value highlight.
+      candidates.select { |item| item[:hidden] || item[:attribute] }.each do |item|
+        next if result[:matches].any? { |matched| matched[:node] == item[:node] }
+        metadata << { color: '#777', background: '#eee', statement_id: row.id,
+          label: "#{row.source.property.label} · Source ##{row.source_id} · Unfiltered metadata candidate", value: item[:value].truncate(500),
+          kind: 'unfiltered_candidate', confidence: 'not_established' }
       end
       field[:warnings] << 'No direct DOM selector (fixed/manual, structured-data or conditional Source).' if selectors.zero?
       field[:warnings] << 'No matching node in this saved capture.' if selectors.positive? && field[:match_count].zero?
-      field[:warnings] << 'Final value includes transformations; borders identify selector input, not proof of the final value.' if transformed
+      field[:warnings] << 'Final value includes transformations; matched inputs and corroborating content are not proof of arbitrary Ruby execution or semantic correctness.' if transformed
       field[:warnings] << 'Manual override: the outlined extraction input may differ from the saved manual value.' if row.manual?
       field
     rescue Dsl::LibraryExpander::Error, Nokogiri::XML::XPath::SyntaxError, Nokogiri::CSS::SyntaxError

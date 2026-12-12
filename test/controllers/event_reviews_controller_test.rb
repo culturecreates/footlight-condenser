@@ -74,6 +74,7 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select '[data-review-metadata] #event-review-metadata-' + @statement.id.to_s
     assert_select 'a[href=?]', '#event-review-field-' + @statement.id.to_s, text: 'Corresponding extracted value'
     assert_select '[data-review-metadata] script', count: 0
+    assert_select 'details[data-review-metadata]:not([open]) > summary', text: 'Metadata'
     html = Nokogiri::HTML(response.body).at_css('iframe')['srcdoc']
     refute_includes html, 'Corresponding extracted value'
     assert_includes html, "style-src 'unsafe-inline'"
