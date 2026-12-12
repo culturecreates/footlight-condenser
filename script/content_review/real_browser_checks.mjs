@@ -12,7 +12,8 @@ export async function realBrowserChecks(fixture, { origin, call, evaluate, wait,
     // Compare a live recalculated Health population, not a stale receipt count.
     await call('Page.navigate', { url: origin + `/websites/${site.website_id}/health?population=current_requirements` });
     await wait(`!!document.querySelector('[data-population-count]')`);
-    const count = await evaluate(`Number(document.querySelector('[data-population-count]').textContent.match(/\d+/)[0])`);
+    const count = await evaluate(`parseInt(document.querySelector('[data-population-count]').textContent, 10)`);
+    assert(Number.isFinite(count), 'Health count could not be read');
     const handoff = await evaluate(`document.querySelector('#health-affected-population a[href*="event_reviews"]')?.href`);
     assert(handoff, 'Health content investigation link missing');
     await call('Page.navigate', { url: handoff });
