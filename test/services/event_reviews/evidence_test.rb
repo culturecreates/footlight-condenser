@@ -75,4 +75,13 @@ class EventReviews::EvidenceTest < ActiveSupport::TestCase
     @cache.update!(body: '<p>Different document</p>')
     assert_match 'Different saved document', EventReviews::Evidence.new(@statement).binding
   end
+
+  test 'malformed stored entity shape stays inspectable and cannot receive a positive fidelity decision' do
+    location = @page.statements.find_by!(source: @sources.fetch(@location_property))
+    location.update_columns(cache: '{"bad":42}', status: 'missing')
+    evidence = EventReviews::Evidence.new(location)
+    assert_empty evidence.linked_entities
+    assert_match 'Malformed saved entity', evidence.entity_context_error
+    refute evidence.positive_eligible?
+  end
 end

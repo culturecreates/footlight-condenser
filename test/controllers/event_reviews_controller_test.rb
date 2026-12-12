@@ -5,6 +5,15 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
   self.fixture_table_names = []
   setup { build_review_site }
 
+  test 'new workspace does not inherit legacy controller authentication bypasses' do
+    Rails.env.stubs(:test?).returns(false)
+    Rails.env.stubs(:development?).returns(false)
+    get website_event_reviews_path(@site)
+    assert_response :unauthorized
+    get evidence_website_event_reviews_path(@site, statement_id: @statement.id, format: :json)
+    assert_response :unauthorized
+  end
+
   test 'multi-Event grid uses established bilingual identities preserves rows and offers field focus without fetching' do
     health_event(2, rdf_uri: @page.rdf_uri, language: 'en')
     health_event(3, dates: false)
@@ -43,9 +52,10 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
     params = { statement_ids: [@statement.id], evidence_tokens: { @statement.id.to_s => token }, request_key: SecureRandom.uuid,
       verdict: 'source_defect', reviewer: 'QA reviewer', note: 'Publisher has a malformed structured schedule.', capture_assessment: 'not_verified' }
     before = @statement.attributes
+    prior_count = EventReviewAssessment.count
     post website_event_reviews_path(@site), params: params
     assert_response :see_other
-    assert_equal 1, EventReviewAssessment.count
+    assert_equal prior_count + 1, EventReviewAssessment.count
     assert_equal before, @statement.reload.attributes
     @cache.update!(body: '<p>New capture</p>')
     post website_event_reviews_path(@site), params: params.merge(request_key: SecureRandom.uuid)

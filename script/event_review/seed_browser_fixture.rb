@@ -1,6 +1,6 @@
 # Explicit synthetic acceptance fixture, never an operational database.
 raise 'Disposable review test database required' unless Rails.env.test? &&
-  ActiveRecord::Base.connection_db_config.database == 'footlight_condenser_event_review_test'
+  ActiveRecord::Base.connection_db_config.database == 'footlight_condenser_event_review_ui_test'
 
 site = Website.create!(name: 'PdA-style review — synthetic evidence', seedurl: "review-browser-#{SecureRandom.hex(3)}", default_language: 'fr', city: 'Montréal', province: 'QC')
 event = RdfsClass.find_or_create_by!(name: 'Event')
@@ -42,5 +42,7 @@ targets = []
       http_response_code: 200, successful_refresh: 2.hours.ago, scrape_date: 2.hours.ago, final_url: page.url)
   end
 end
+require_relative 'fixture_fingerprints'
 puts JSON.generate(website_id: site.id, date_property_id: properties.fetch('Dates').id, targets: targets,
+  before: EventReviewFixtureFingerprints.call(site),
   source: `git rev-parse HEAD`.strip, fixture: 'synthetic_bilingual_publisher_evidence')

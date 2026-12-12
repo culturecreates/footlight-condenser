@@ -20,8 +20,9 @@
     <summary><%= document[:language].presence || 'und' %> · <%= document[:state].humanize %> · HTTP <%= document[:http_status] || 'unknown' %></summary>
     <p><%= document[:reason] %></p>
     <dl><dt>Original URL</dt><dd><%= document[:url] %></dd><dt>Recorded final URL</dt><dd><%= document[:final_url].presence || 'Unknown — destination fidelity is not established' %></dd>
-      <dt>Successful observation</dt><dd><%= document[:observed_at] || 'Unknown' %></dd><dt>Latest attempt</dt><dd><%= document[:last_attempt_at] || 'Unknown' %></dd>
+      <dt>Saved cache success timestamp</dt><dd><%= document[:observed_at] || 'Unknown' %></dd><dt>Latest cache attempt</dt><dd><%= document[:last_attempt_at] || 'Unknown' %></dd>
       <dt>Provider</dt><dd><%= document[:provider] || 'Unavailable' %></dd><dt>Document SHA-256</dt><dd><%= document[:fingerprint] || 'Unavailable' %></dd></dl>
+    <p>Cache timestamps may describe cache acceptance, including retained upstream content; they are not independent proof of when the publisher last changed or served this page.</p>
     <% if document[:text] %><pre class="event-review-text"><%= document[:text] %></pre><% end %>
     <% if document[:preview_truncated] %><p>Text preview truncated; this is not a complete document review.</p><% end %>
     <% Array(document[:jsonld]).each_with_index do |block, index| %>
@@ -35,6 +36,7 @@
   </details>
 <% end %>
 <h4>3. Extraction and improvement rationale</h4>
+<% if @evidence.entity_context_error %><p class="event-review-boundary"><%= @evidence.entity_context_error %></p><% end %>
 <p>A missing value can faithfully reflect a deficient page. Malformed publisher JSON is a source defect, not automatically a DSL defect. A site exception may require a Source change. A corrected venue needs independent evidence such as address and locality; its common name alone does not establish identity.</p>
 <% if @assessment && @assessment.evidence.dig('statement', 'cache') != statement.cache %>
   <h4>Value at the previous assessment</h4><pre class="event-review-text"><%= event_review_value(@assessment.evidence.dig('statement', 'cache')) %></pre>

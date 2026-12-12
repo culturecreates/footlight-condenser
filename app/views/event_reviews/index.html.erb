@@ -5,6 +5,7 @@
     <%= link_to 'Website Health', website_health_path(@website) %>
   </header>
   <p class="event-review-boundary">Administrative pilot · assessments record a human opinion about saved evidence. They do not approve publication, alter Statements or certify the live page. Named content-manager permissions remain a separate rollout prerequisite.</p>
+  <details><summary>Recommended verification order</summary><p>First compare several ordinary examples for each Source and language, then missing/failed and exceptional pages, then intentional corrections against independent references. Include both normal and unusual Events; a sample estimates neither whole-site completeness nor statistical accuracy. Use odd-one-out screening last. A consistent Source can still be consistently wrong.</p></details>
   <%= form_with url: website_event_reviews_path(@website), method: :get, local: true, class: 'event-review-filters' do |f| %>
     <label>Review field <%= f.select :property_id, options_for_select([['Overview', '']] + @query.properties.map { |p| ["#{p.id} · #{p.label} (#{p.rdfs_class.name})", p.id] }, @query.property&.id) %></label>
     <label>Population <%= f.select :cohort, options_for_select([['Current or time unresolved', 'active'], ['Current resolved', 'current'], ['Time unresolved', 'unresolved'], ['Confirmed history', 'historical'], ['All saved Events', 'all']], @query.scope) %></label>
@@ -60,7 +61,7 @@
                       <div class="event-review-cell-meta"><strong><%= statement.source.language.presence || 'Shared' %></strong> · <%= statement.status %><%= ' · Manual/protected' if statement.manual? %></div>
                       <div class="event-review-value"><%= truncate(event_review_value(statement.cache), length: 400) %></div>
                       <% if @latest[statement.id] %><p class="event-review-assessment-history">Last opinion: <%= EventReviewAssessment::VERDICTS[@latest[statement.id].verdict] %>. Compare to check currency.</p><% end %>
-                      <label><%= check_box_tag 'statement_ids[]', statement.id, false, disabled: true, data: { review_target: statement.id } %> Assess this value</label>
+                      <label><%= check_box_tag 'statement_ids[]', statement.id, false, id: "review-target-#{statement.id}", disabled: true, data: { review_target: statement.id } %> Assess this value</label>
                       <%= hidden_field_tag "evidence_tokens[#{statement.id}]", '', data: { review_token: statement.id } %>
                       <%= link_to 'Compare evidence', evidence_website_event_reviews_path(@website, statement_id: statement.id), data: { review_evidence: statement.id } %>
                     </article>
@@ -72,7 +73,7 @@
                 <p>Transport, extraction, review and publication are separate facts.</p></td>
             </tr>
           <% end %>
-          <% if @query.rows.empty? %><tr><td colspan="6">No Events match these filters. This is not proof of publisher absence.</td></tr><% end %>
+          <% if @query.rows.empty? %><tr><td colspan="<%= @query.property ? 3 : 6 %>">No Events match these filters. This is not proof of publisher absence.</td></tr><% end %>
         </tbody>
       </table>
     </div></div>

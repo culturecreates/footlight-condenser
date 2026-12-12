@@ -10,7 +10,7 @@ module EventReviews
   class Evidence
     MAX_BYTES = 2_000_000
     MAX_TEXT = 24_000
-    attr_reader :statement, :website, :documents, :snapshot, :version, :ownership, :linked_entities
+    attr_reader :statement, :website, :documents, :snapshot, :version, :ownership, :linked_entities, :entity_context_error
 
     def initialize(statement, website: statement.webpage.website)
       @statement, @website = statement, website
@@ -28,13 +28,13 @@ module EventReviews
         'representations' => @pages.map { |page| page.attributes.slice('id', 'url', 'rdf_uri', 'language', 'resource_list_identity_pending').as_json },
         'selected_family' => @family.map { |row| row.attributes.slice('id', 'source_id', 'webpage_id', 'cache', 'manual', 'status', 'updated_at').as_json },
         'documents' => documents.map { |document| document.except(:text, :jsonld, :preview_truncated).deep_stringify_keys },
-        'linked_entities' => linked_entities, 'ownership' => ownership }
+        'linked_entities' => linked_entities, 'entity_context_error' => entity_context_error, 'ownership' => ownership }
       @version = Digest::SHA256.hexdigest(JSON.generate(snapshot))
     end
 
     def positive_eligible?
       ownership == 'effective' && !statement.webpage.resource_list_identity_pending? &&
-        snapshot.dig('source', 'expansion_error').blank? &&
+        snapshot.dig('source', 'expansion_error').blank? && entity_context_error.nil? &&
         documents.any? { |document| document[:webpage_id] == statement.webpage_id && document[:eligible] }
     end
 
@@ -106,7 +106,15 @@ module EventReviews
     end
 
     def local_entity_context
-      return [] unless statement.source.property.value_datatype == 'xsd:anyURI'
+      return [] unless %w[Location Performed\ by Organized\ by].include?(statement.source.property.label)
+      return [] if statement.cache.blank?
+      value = JSON.parse(statement.cache)
+      return [] if value.nil? || value == []
+      entries = value.is_a?(Array) && value.first.is_a?(String) ? [value] : value
+      raise ArgumentError unless entries.is_a?(Array) && entries.all? do |entry|
+        entry.is_a?(Array) && entry.size >= 2 && entry.first(2).all? { |part| part.is_a?(String) } &&
+          entry.drop(2).all? { |pair| pair.is_a?(Array) && pair.size == 2 && pair.all? { |part| part.is_a?(String) } }
+      end
       uris = JsonUriWrapper.extract_uris_from_cache(statement.cache).uniq.first(20)
       uris.map do |uri|
         pages = Webpage.where(website_id: website.id, rdf_uri: Webpages::PublisherUrl.identity_variants(uri))
@@ -117,6 +125,7 @@ module EventReviews
           'status' => row.status, 'manual' => row.manual?, 'statement_id' => row.id, 'updated_at' => row.updated_at.as_json } } }
       end
     rescue JSON::ParserError, ArgumentError, TypeError
+      @entity_context_error = 'Malformed saved entity value: linked metadata cannot be interpreted safely.'
       []
     end
   end

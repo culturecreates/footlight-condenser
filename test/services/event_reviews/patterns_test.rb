@@ -33,6 +33,14 @@ class EventReviews::PatternsTest < ActiveSupport::TestCase
     assert_equal 0, cohort[:median]
   end
 
+  test 'recorded failed extraction is never measured as an empty successful value' do
+    @statement.update_columns(cache: '[]', status: 'missing', fetch_provenance: { 'result' => 'failed' })
+    assert_nil EventReviews::Patterns.measure(@statement)
+    report = EventReviews::Patterns.call([@statement])
+    assert_equal 0, report[:cohorts].sole[:measured]
+    refute report[:cohorts].sole[:systemic_empty]
+  end
+
   test 'manual failures malformed values and languages never contaminate a normal Source distribution' do
     rows = count_rows([1, 1, 1, 1, 20])
     rows.last.update_columns(manual: true)

@@ -20,6 +20,9 @@ For Website/Event health definitions and safe diagnostic scope, read
 [Website and Event health](website-event-health.md). It separates source coverage,
 resource/Statement quality and actual delivery evidence.
 
+For the native multi-Event comparison grid, capture fidelity, human extraction
+assessments and odd-one-out finishing tool, read [Event review](event-review-workspace.md).
+
 | When changing… | Read first (as relevant) | Additional references when needed |
 | --- | --- | --- |
 | Wringer-compatible fetches, cache, HTTP/renderer behavior | [Cache compatibility contract](distillator/cache_compatibility_contract.md), [Distillator/Wringer parity](distillator_wringer_parity.md) | [Wringer compatibility matrix](distillator/wringer_compatibility_matrix.md), [Phase 1 readiness](distillator_phase1_wringer_readiness.md) |

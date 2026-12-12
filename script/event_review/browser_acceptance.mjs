@@ -47,7 +47,14 @@ try {
     if (result.exceptionDetails) throw Error(result.exceptionDetails.text);
     return result.result.value;
   };
-  const wait = async expression => { for (let i = 0; i < 150; i++) { if (await evaluate(expression)) return; await delay(100); } throw Error('Wait failed: ' + expression); };
+  const wait = async expression => {
+    let last;
+    for (let i = 0; i < 150; i++) {
+      try { if (await evaluate(expression)) return; } catch (error) { last = error.message; }
+      await delay(100);
+    }
+    throw Error('Wait failed: ' + expression + (last ? ' — ' + last : ''));
+  };
   const url = origin + `/websites/${fixture.website_id}/event_reviews?property_id=${fixture.date_property_id}`;
   await call('Page.navigate', { url });
   await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound === 'true'`);
@@ -55,6 +62,9 @@ try {
   assert(await evaluate(`document.querySelectorAll('[data-review-target]:not([disabled])').length`) === 0, 'Uninspected values selectable');
   assert(await evaluate(`!!document.querySelector('.table-density-switch')`), 'Shared density gear missing');
   report.checks.push('14 logical Events from 28 bilingual pages; selection disabled until comparison; shared density');
+  const rejected = await evaluate(`(async()=>{const response=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'verdict=inconclusive'});return response.status;})()`);
+  assert(rejected === 422, 'Missing CSRF token was not rejected');
+  report.checks.push('Browser POST without CSRF token rejected before assessment');
   await evaluate(`document.querySelector('[data-review-evidence="${fixture.targets[0]}"]').click()`);
   await wait(`!document.querySelector('[data-review-target="${fixture.targets[0]}"]').disabled`);
   assert(await evaluate(`document.querySelector('[data-review-inspector-content]').innerText.includes('Recorded final URL')`), 'Capture provenance missing');
@@ -66,7 +76,7 @@ try {
   await wait(`!document.querySelector('[data-review-target="${fixture.targets[4]}"]').disabled`);
   assert(await evaluate(`document.querySelector('[data-review-inspector-content]').innerText.includes('MALFORMED')`), 'Malformed publisher JSON hidden');
   await evaluate(`document.querySelector('[data-review-close]').click(); document.querySelector('[data-review-clear]').click(); document.querySelector('[data-review-target="${fixture.targets[4]}"]').click(); document.querySelector('#verdict').value='source_defect'; document.querySelector('#reviewer').value='Browser QA'; document.querySelector('#note').value='Publisher has no Dates and its JSON-LD is malformed; the extraction issue may be legitimate.'; document.querySelector('[data-review-submit]').click()`);
-  await wait(`document.body.innerText.includes('Saved 1 field assessments')`);
+  await wait(`document.body?.innerText.includes('Saved 1 field assessments')`);
   report.checks.push('Actual CSRF-protected assessment POST and redirect; publisher defect remains separate from Statement review');
   await call('Page.navigate', { url: url + '&odd_only=1' });
   await wait(`document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound === 'true'`);

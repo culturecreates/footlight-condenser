@@ -11,10 +11,11 @@ class EventReviews::AssessTest < ActiveSupport::TestCase
     sources = Source.order(:id).map(&:attributes)
     rdf = JsonldGenerator.dump_events([@page.rdf_uri])
     key = SecureRandom.uuid
+    prior_count = EventReviewAssessment.count
     tokens = { @statement.id.to_s => EventReviews::Assess.token(EventReviews::Evidence.new(@statement)) }
     first = review_assess(request_key: key, tokens: tokens).sole
     assert_equal first.id, review_assess(request_key: key, tokens: tokens).sole.id
-    assert_equal 1, EventReviewAssessment.count
+    assert_equal prior_count + 1, EventReviewAssessment.count
     assert_equal 'faithful', first.verdict
     assert_equal @page.rdf_uri, first.evidence['identity']
     assert_equal before, Statement.order(:id).map(&:attributes)

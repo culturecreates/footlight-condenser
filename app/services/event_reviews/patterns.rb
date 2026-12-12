@@ -7,7 +7,7 @@ module EventReviews
     MIN_SAMPLE = 5
 
     def self.measure(row)
-      return if row.manual? || row.status == 'problem' || row.cache.to_s.include?('abort_update')
+      return if row.manual? || row.status == 'problem' || row.fetch_provenance.to_h['result'] == 'failed'
       text = row.cache.to_s.strip
       return { count: 0, length: 0 } if text.empty?
       begin
@@ -20,7 +20,7 @@ module EventReviews
       when Array
         if row.source.property.value_datatype == 'xsd:anyURI' && value.first.is_a?(String) && value[1].is_a?(String)
           [value]
-        else value.reject { |item| item.nil? || item == '' }
+        else value.reject { |item| item.nil? || (item.is_a?(String) && item.strip.empty?) }
         end
       when Hash then return
       when NilClass then []
