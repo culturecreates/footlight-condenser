@@ -64,7 +64,15 @@ try {
     }
     throw Error('Wait failed: ' + expression + (last ? ' — ' + last : ''));
   };
-  if (fixture.real_cases) {
+  if (fixture.signal_case) {
+    const { signalBrowserChecks } = await import('../content_review/r16_browser_checks.mjs');
+    await signalBrowserChecks(fixture, { origin, call, evaluate, wait, assert, record });
+    if (process.env.EVENT_REVIEW_SCREENSHOT) {
+      await call('Emulation.setDeviceMetricsOverride', { width: 1580, height: 1080, deviceScaleFactor: 1, mobile: false });
+      const captured = await call('Page.captureScreenshot', { format: 'png' });
+      await writeFile(process.env.EVENT_REVIEW_SCREENSHOT, Buffer.from(captured.data, 'base64'));
+    }
+  } else if (fixture.real_cases) {
     const { realBrowserChecks } = await import('../content_review/real_browser_checks.mjs');
     const screenshot = async name => {
       if (!process.env.EVENT_REVIEW_SCREENSHOT) return;
