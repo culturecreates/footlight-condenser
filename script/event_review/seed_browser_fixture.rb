@@ -50,5 +50,7 @@ require_relative 'fixture_fingerprints'
 puts JSON.generate(website_id: site.id, date_property_id: properties.fetch('Dates').id, targets: targets,
   before: EventReviewFixtureFingerprints.call(site),
   default_page_id: language_pages.fetch('fr'), english_page_id: language_pages.fetch('en'),
-  source: `git rev-parse HEAD`.strip, source_tree: `git rev-parse HEAD^{tree}`.strip,
-  working_tree_clean: `git status --porcelain`.strip.empty?, fixture: 'synthetic_bilingual_publisher_evidence')
+  source: ENV.fetch('REVIEW_SOURCE') { `git rev-parse HEAD`.strip },
+  source_tree: ENV.fetch('REVIEW_TREE') { `git rev-parse HEAD^{tree}`.strip },
+  working_tree_clean: ENV.fetch('REVIEW_WORKING_TREE_CLEAN') { `git status --porcelain`.strip.empty?.to_s } == 'true',
+  fixture: 'synthetic_bilingual_publisher_evidence')

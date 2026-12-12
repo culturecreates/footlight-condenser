@@ -44,9 +44,13 @@ export async function realBrowserChecks(fixture, { origin, call, evaluate, wait,
       assert(outlineColors.every(color=>colors.includes(color)), 'Real mapped colors differ');
       assert(await inner(`document.querySelectorAll('script,iframe,link,base,[href],[onclick],[onload]').length`) === 0, 'Active publisher elements remain');
       assert(await inner(`[...document.querySelectorAll('[style*="outline:3px solid"]')].every(node=>getComputedStyle(node).outlineWidth==='3px')`), 'Real outlines are not rendered');
-      report.real_cases.push({ identity: item.identity, status: 'PASS_RENDERING', fields: item.visual.fields, outlined_elements: outlineColors.length, metadata_matches: item.visual.metadata, milliseconds: Date.now()-started });
+      const visibility = await inner(`(()=>{const nodes=[...document.querySelectorAll('[style*="outline:3px solid"]')];return {visible:nodes.filter(node=>node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&node.getBoundingClientRect().width>0&&node.getBoundingClientRect().height>0).length,total:nodes.length};})()`);
+      report.real_cases.push({ identity: item.identity, status: 'PASS_RENDERING', fields: item.visual.fields, outlined_elements: outlineColors.length, browser_visible_outlines: visibility.visible, hidden_by_saved_layout: visibility.total-visibility.visible,
+        qualification: 'Structural outlines are not proof that saved publisher CSS exposes every matched input; metadata and input excerpts remain available.', metadata_matches: item.visual.metadata, milliseconds: Date.now()-started });
       await checkpoint();
       if (site.seedurl === 'dansedanse-ca' && item === site.sample[0]) {
+        await evaluate(`document.querySelector('[data-review-visual-capture]').scrollIntoView({block:'start'})`);
+        await inner(`document.querySelector('[style*="outline:3px solid"]')?.scrollIntoView({block:'center'})`);
         await screenshot('danse-default');
         const english = await evaluate(`[...document.querySelectorAll('nav[aria-label="Captured Event languages"] a')].find(link=>link.textContent.includes('en'))?.href`);
         assert(english, 'Real English counterpart link missing');
@@ -57,7 +61,11 @@ export async function realBrowserChecks(fixture, { origin, call, evaluate, wait,
         const shared = (await call('Runtime.evaluate', { expression: `document.querySelectorAll('[title*=" · Shared · Source"]').length`, contextId: enWorld.executionContextId, returnByValue: true })).result.value;
         assert(shared === 0, 'Shared real fields incorrectly mapped on English');
         await record('Danse Danse: optional English capture retains only its own language mappings');
-      } else if (site.seedurl === 'placedesarts-com' && item === site.sample[0]) await screenshot('pda-default');
+      } else if (site.seedurl === 'placedesarts-com' && item === site.sample[0]) {
+        await evaluate(`document.querySelector('[data-review-visual-capture]').scrollIntoView({block:'start'})`);
+        await inner(`document.querySelector('[style*="outline:3px solid"]')?.scrollIntoView({block:'center'})`);
+        await screenshot('pda-default');
+      }
     }
     for (const width of [3840, 540]) {
       await call('Emulation.setDeviceMetricsOverride', { width, height: width === 3840 ? 2160 : 900, deviceScaleFactor: 1, mobile: false });

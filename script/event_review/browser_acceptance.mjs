@@ -90,10 +90,16 @@ try {
   await evaluate(`document.querySelector('[data-review-close]').click(); document.querySelector('[data-review-select-inspected]').click()`);
   assert(await evaluate(`document.querySelector('[data-review-selected-count]').textContent`) === '1 field values selected', 'Bulk scope included unseen values');
   await record('Inspector provenance and inert capture; explicit inspected-only field selection');
+  await evaluate(`document.querySelector('[data-review-clear]').click(); document.querySelector('[data-review-evidence="${fixture.targets[0]}"]').click()`);
+  await wait(`!document.querySelector('[data-review-next]').disabled`);
+  await evaluate(`document.querySelector('[data-review-next]').click()`);
+  await wait(`!document.querySelector('[data-review-target="${fixture.targets[1]}"]').disabled`);
+  assert(await evaluate(`document.querySelector('[data-review-selected-count]').textContent`) === '0 field values selected', 'Next comparison silently selected or approved a value');
+  await record('Next comparison opens the following field without selecting it or saving a finding');
   await evaluate(`document.querySelector('[data-review-evidence="${fixture.targets[4]}"]').click()`);
   await wait(`!document.querySelector('[data-review-target="${fixture.targets[4]}"]').disabled`);
   assert(await evaluate(`document.querySelector('[data-review-inspector-content]').innerText.includes('MALFORMED')`), 'Malformed publisher JSON hidden');
-  await evaluate(`document.querySelector('[data-review-close]').click(); document.querySelector('[data-review-clear]').click(); document.querySelector('[data-review-target="${fixture.targets[4]}"]').click(); document.querySelector('#verdict').value='source_defect'; document.querySelector('#reviewer').value='Browser QA'; document.querySelector('#note').value='Publisher has no Dates and its JSON-LD is malformed; the extraction issue may be legitimate.'; document.querySelector('[data-review-submit]').click()`);
+  await evaluate(`document.querySelector('[data-review-close]').click(); document.querySelector('[data-review-clear]').click(); document.querySelector('[data-review-target="${fixture.targets[4]}"]').click(); document.querySelector('#verdict').value='source_defect'; document.querySelector('#reviewer').value='Browser QA'; document.querySelector('input[name="diagnoses[]"][value="publisher_defect"]').checked=true; document.querySelector('#note').value='Publisher has no Dates and its JSON-LD is malformed; the extraction issue may be legitimate.'; document.querySelector('[data-review-submit]').click()`);
   await wait(`document.body?.innerText.includes('Saved 1 field assessments')`);
   await record('Actual CSRF-protected assessment POST and redirect; publisher defect remains separate from Statement review');
   await call('Page.navigate', { url: url + '&odd_only=1' });
