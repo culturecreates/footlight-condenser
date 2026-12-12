@@ -67,6 +67,8 @@ other_document = Distillator::CachedDocumentResolver.call(website: site, url: pr
 unaffected = SourceTests::CachedRun.call(source: source, webpage: protected.webpage, expected_fingerprint: other_document.fingerprint, draft_algorithm: correct_algorithm)
 raise 'Draft did not demonstrate the selector correction' unless wrong['outcome'] == 'completed_empty' && right['outcome'] == 'completed' && unaffected['outcome'] == 'completed'
 source.update!(algorithm_value: correct_algorithm)
+target.reload # Source edit and refresh are separate requests in the real UI.
+raise 'Fresh Source definition not loaded' unless target.source.algorithm_value == correct_algorithm
 refresh = ApplicationController.helpers.refresh_statement_helper(target, page_fetch: page_fetch)
 raise "Targeted refresh failed: #{refresh[:errors].inspect}" unless refresh[:saved] && refresh[:errors].empty?
 target.reload
