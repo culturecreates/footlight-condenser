@@ -31,7 +31,7 @@ module EventReviews
       when Array
         if row.source.property.value_datatype == 'xsd:anyURI' && value.first.is_a?(String) && value[1].is_a?(String)
           [value]
-        else value.reject { |item| item.nil? || (item.is_a?(String) && item.strip.empty?) }
+        else value.reject { |item| !content_present?(item) }
         end
       when Hash then return
       when NilClass then []
@@ -121,11 +121,24 @@ module EventReviews
           measured: counts.size, excluded: group.size - counts.size, exclusions: exclusions.to_h, event_count: event_count(measured), mean: mean, sigma: sigma,
           median: median, typical: q1 && [q1, q3], robust_upper: upper,
           distinct_saved_values: repeated.size, most_common_count: dominant&.size || 0,
+          empty_event_count: event_count(empty), nonempty_event_count: event_count(measured - empty),
           systemic_empty: systemic_empty, statistics_available: counts.size >= MIN_SAMPLE }
       end
       observations.sort_by! { |item| [item[:kind] == 'uniform_empty_required' ? 0 : item[:kind] == 'repeated_text' ? 1 : 2, -item[:event_count], item[:source_id], item[:language].to_s] }
       { findings: findings, cohorts: cohorts, details: details, observations: observations }
     end
+
+    # Empty nested extraction wrappers such as [[]] contain no value. Preserve
+    # nonempty entity tuples as one entry rather than flattening their fields.
+    def self.content_present?(value)
+      case value
+      when Array then value.any? { |item| content_present?(item) }
+      when NilClass then false
+      when String then value.strip.present?
+      else true
+      end
+    end
+    private_class_method :content_present?
 
     def self.event_count(rows)
       rows.map { |row, _| ResourceLists::ReviewedImportManifest.identity(row.webpage.rdf_uri) }.uniq.size

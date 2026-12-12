@@ -50,7 +50,7 @@
     <p>Finishing prompts are not defects. Cohorts precede search, finding filters and pagination; at least five comparable measured values are required. Expected alternative Location absence and current expected-absence findings are not anomalies. Uniform emptiness stays at Source level. Saved CSS/capture evidence is not certified by these statistics.</p>
     <% @query.patterns[:cohorts].each do |cohort| %>
       <p><strong><%= cohort[:property] %> · Source #<%= cohort[:source_id] %> · <%= cohort[:language].presence || 'und' %></strong>:
-        <%= cohort[:measured] %> measured / <%= cohort[:excluded] %> excluded.
+        <%= cohort[:measured] %> measured / <%= cohort[:excluded] %> excluded. <%= cohort[:empty_event_count] %> Events with empty values / <%= cohort[:nonempty_event_count] %> with nonempty values.
         <% cohort[:exclusions].each do |cause, count| %><span><%= cause.to_s.humanize %>: <%= count %>.</span> <% end %>
         <% if cohort[:mean] %>median <%= cohort[:median].round(2) %>, middle half <%= cohort[:typical].map { |v| v.round(2) }.join('–') %>, mean <%= cohort[:mean].round(2) %>, σ <%= cohort[:sigma].round(2) %>; robust upper fence <%= cohort[:robust_upper].round(2) %>.<% else %>No measurable values.<% end %>
         <%= 'Insufficient sample for statistical flags.' unless cohort[:statistics_available] %>

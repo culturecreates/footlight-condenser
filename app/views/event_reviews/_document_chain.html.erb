@@ -1,0 +1,23 @@
+<% if chain[:documents].any? || statement.source.algorithm_value.to_s.match?(/(?:\A|;)\s*(?:url|renderjs_url|post_url|json_url|api|accumulate)=/) %>
+  <details class="event-review-input-chain">
+    <summary>Additional saved inputs · <%= chain[:documents].size %> recorded</summary>
+    <p>Inputs for the retained value, in recorded observation order. These are not execution steps. No links are followed and no Ruby, refresh or fetch is run.</p>
+    <%= link_to 'Event capture', visual_website_event_reviews_path(@website, **@filters, webpage_id: statement.webpage_id, language_page: '1') %>
+    <% chain[:warnings].each do |warning| %><p class="event-review-boundary"><%= warning %></p><% end %>
+    <% chain[:documents].each do |input| %>
+      <div data-review-additional-input="<%= input[:index] %>">
+        <p><strong>Additional input <%= input[:index] + 1 %> · <%= input[:state].humanize %></strong></p>
+        <p><%= input[:reason] %></p>
+        <% if input[:state] == 'recorded_capture' %>
+          <%= link_to 'Inspect saved input', visual_website_event_reviews_path(@website, **@filters, webpage_id: statement.webpage_id, language_page: '1', input_statement_id: statement.id, dependency: input[:index]) %>
+          <details><summary>Input provenance</summary>
+            <p>Local URL: <%= input[:url] %> · SHA-256 <%= input[:fingerprint] %></p>
+            <p>Current saved cache: HTTP <%= input[:http_status] || 'unknown' %> · success <%= input[:observed_at] || 'unknown' %> · latest attempt <%= input[:last_attempt_at] || 'unknown' %> · provider <%= input.dig(:provenance, :provider) %> · namespace <%= input.dig(:provenance, :namespace) %></p>
+            <p>Original extraction receipt: HTTP <%= input[:receipt]['http_status'] || 'unknown' %> · observation <%= input[:receipt]['source_fetched_at'] || 'unknown' %> · backend <%= input[:receipt]['backend'] || 'unknown' %></p>
+            <p>A retained body can match the recorded fingerprint even after an unsuccessful later attempt. Its current HTTP status is preserved, not upgraded.</p>
+          </details>
+        <% end %>
+      </div>
+    <% end %>
+  </details>
+<% end %>

@@ -42,6 +42,23 @@ class EventReviews::PatternsTest < ActiveSupport::TestCase
     assert_equal original_status, rows.last.status
   end
 
+  test 'nested empty Event Type wrappers are absent while nonempty entity tuples remain one value' do
+    source = @statement.source
+    source.property.update!(label: 'Event type', value_datatype: 'xsd:anyURI')
+    rows = count_rows([0, 0, 0, 0, 0])
+    rows.each { |row| row.update_columns(cache: '[[]]', status: 'updated') }
+    report = EventReviews::Patterns.call(rows, required: ->(_row) { false })
+    assert_equal 0, EventReviews::Patterns.measure(rows.first)[:count]
+    assert_equal 5, report[:cohorts].sole[:empty_event_count]
+    assert_equal 'uniform_empty_optional', report[:observations].sole[:kind]
+    assert_equal 5, report[:observations].sole[:event_count]
+    assert report[:findings].values.all?(&:empty?)
+    rows.first.update_columns(cache: '[[],["C3R NoEventTypeFound","EventType"]]')
+    assert_equal 1, EventReviews::Patterns.measure(rows.first)[:count]
+    assert_equal 4, EventReviews::Patterns.call(rows)[:cohorts].sole[:empty_event_count]
+    assert_equal 'updated', rows.last.reload.status
+  end
+
   def count_rows(counts)
     counts.each_with_index.map do |count, index|
       page = index.zero? ? @page : health_event(index + 1)

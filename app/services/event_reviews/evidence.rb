@@ -10,7 +10,7 @@ module EventReviews
   class Evidence
     MAX_BYTES = 2_000_000
     MAX_TEXT = 24_000
-    attr_reader :statement, :website, :documents, :snapshot, :version, :ownership, :linked_entities, :entity_context_error
+    attr_reader :statement, :website, :documents, :snapshot, :version, :ownership, :linked_entities, :entity_context_error, :document_chain
 
     def initialize(statement, website: statement.webpage.website)
       @statement, @website = statement, website
@@ -21,6 +21,7 @@ module EventReviews
         .includes(:webpage, source: :property).order(:id)
       @ownership = effective_ownership
       @documents = @pages.map { |page| inspect_page(page) }
+      @document_chain = DocumentChain.new(statement)
       @linked_entities = local_entity_context
       @snapshot = { 'statement_id' => statement.id, 'website_id' => website.id, 'identity' => statement.webpage.rdf_uri,
         'statement' => statement.attributes.slice('source_id', 'webpage_id', 'cache', 'status', 'manual', 'selected_individual', 'updated_at', 'fetch_provenance').as_json,
@@ -28,6 +29,7 @@ module EventReviews
         'representations' => @pages.map { |page| page.attributes.slice('id', 'url', 'rdf_uri', 'language', 'resource_list_identity_pending').as_json },
         'selected_family' => @family.map { |row| row.attributes.slice('id', 'source_id', 'webpage_id', 'cache', 'manual', 'status', 'updated_at').as_json },
         'documents' => documents.map { |document| document.except(:text, :jsonld, :preview_truncated).deep_stringify_keys },
+        'additional_inputs' => document_chain.snapshot.deep_stringify_keys,
         'linked_entities' => linked_entities, 'entity_context_error' => entity_context_error, 'ownership' => ownership }
       @version = Digest::SHA256.hexdigest(JSON.generate(snapshot))
     end
@@ -40,12 +42,14 @@ module EventReviews
 
     def binding
       document = documents.find { |item| item[:webpage_id] == statement.webpage_id }
-      primary = statement.fetch_provenance.to_h['primary'].to_h
+      proof = statement.fetch_provenance.to_h.deep_stringify_keys
+      proof = proof.key?('saved') ? (proof['saved'].is_a?(Hash) ? proof['saved'] : {}) : proof.except('attempt')
+      primary = proof['primary'].is_a?(Hash) ? proof['primary'] : {}
       return 'Not recorded: compare the saved values manually' if primary['fingerprint'].blank?
       return 'Different saved document: this is not the extraction input' unless document && primary['fingerprint'] == document[:fingerprint] &&
         primary['identity'] == Digest::SHA256.hexdigest(statement.webpage.url)
-      return 'Primary document matches; additional inputs are incomplete' if statement.fetch_provenance.to_h['dependencies_incomplete'] ||
-        statement.fetch_provenance.to_h.fetch('dependencies', []).any?
+      return 'Primary document matches; additional inputs are incomplete' if proof['dependencies_incomplete'] ||
+        Array(proof['dependencies']).any?
       'Primary document fingerprint matches the recorded extraction input; semantic fidelity still requires review'
     end
 

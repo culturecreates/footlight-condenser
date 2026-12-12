@@ -89,6 +89,56 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     assert_match 'No matching node', EventReviews::VisualCapture.new(@page).fields.find { |item| item[:statement].id == @statement.id }[:warnings].join
   end
 
+  test 'rendered and other document transitions cannot project retained secondary-page values onto the main page' do
+    SourceTests::CachedRun.expects(:call).never
+    @statement.update_columns(cache: '["2027-05-01T20:00:00-04:00"]')
+    %w[renderjs_url post_url json_url api accumulate].each do |operation|
+      @statement.source.update!(algorithm_value: "xpath=//p[@class='dates'];#{operation}=$array.first;xpath=//p")
+      field = EventReviews::VisualCapture.new(@page).fields.find { |item| item[:statement].id == @statement.id }
+      assert_equal 0, field[:outlined], operation
+      assert_empty field[:correspondences], operation
+      assert_match 'changes document context', field[:warnings].join, operation
+    end
+  end
+
+  test 'two additional saved pages show only corroborating retained values with no Ruby or DSL execution' do
+    SourceTests::CachedRun.expects(:call).never
+    @statement.source.property.update!(label: 'Price')
+    @statement.source.update!(algorithm_value: 'xpath=//p[@class="price"];renderjs_url=$array.first;xpath=//a/@href;renderjs_url=$array.first;ruby=raise "must never run";xpath=//p[@class="price"]')
+    @statement.update_columns(cache: '["32.00"]')
+    inputs = %w[https://tickets.example/selection https://tickets.example/performance].map do |url|
+      review_capture(Struct.new(:url).new(url), body: '<p class="price">32,00 $</p><p class="price">99,00 $</p><script>throw "blocked"</script>')
+    end
+    receipt = ->(cache) { { 'identity' => Digest::SHA256.hexdigest(cache.normalized_url), 'fingerprint' => Digest::SHA256.hexdigest(cache.body), 'cache_id' => cache.id } }
+    @statement.update_columns(fetch_provenance: { 'saved' => { 'primary' => receipt.call(@cache), 'dependencies' => inputs.map(&receipt) } })
+    before = Statement.order(:id).map(&:attributes)
+    inputs.each_index do |index|
+      preview = EventReviews::VisualCapture.new(@page, statement_id: @statement.id, dependency: index)
+      field = preview.fields.sole
+      assert_equal 1, field[:outlined]
+      assert_equal ['corroborating_dependency'], field[:correspondences].map { |item| item[:kind] }.uniq
+      assert_match 'not established', field[:warnings].join
+      assert_empty Nokogiri::HTML(preview.html).css('script')
+      assert_includes Nokogiri::HTML(preview.html).css('p').first['style'], 'outline:'
+      assert_nil Nokogiri::HTML(preview.html).css('p').last['style']
+    end
+    assert_equal before, Statement.order(:id).map(&:attributes)
+    assert_raises(EventReviews::VisualCapture::Unavailable) { EventReviews::VisualCapture.new(@page, statement_id: @statement.id, dependency: 2) }
+    assert_raises(EventReviews::VisualCapture::Unavailable) { EventReviews::VisualCapture.new(@page, statement_id: @statement.id + 999, dependency: 0) }
+  end
+
+  test 'Cultur3R category selector removal leaves empty and fallback values without invented highlights' do
+    @statement.source.property.update!(label: 'Event type')
+    @statement.source.update!(algorithm_value: %q{ruby=$array << "C3R NoEventTypeFound";if_xpath=//a/@href;renderjs_url=$array.uniq.second.gsub(/\/202.*/,'');ruby=$array.clear();xpath=//div[@class="tuxCmsEdit__webEventSelection--category"]/span})
+    @cache.update!(body: '<h1>Event</h1><a href="https://tickets.example/event">Tickets</a>')
+    ['[[]]', '[["C3R NoEventTypeFound","EventType"]]'].each do |value|
+      @statement.update_columns(cache: value, status: 'updated')
+      preview = EventReviews::VisualCapture.new(@page)
+      assert_equal 0, preview.fields.find { |item| item[:statement].id == @statement.id }[:outlined]
+      assert_equal 'updated', @statement.reload.status
+    end
+  end
+
   test 'missing captures and provisional identities do not manufacture a visual success' do
     @cache.destroy!
     assert_raises(EventReviews::VisualCapture::Unavailable) { EventReviews::VisualCapture.new(@page) }

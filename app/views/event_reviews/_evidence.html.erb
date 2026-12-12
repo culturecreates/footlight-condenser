@@ -47,6 +47,7 @@
     <% if (url = event_review_safe_url(document[:url])) %><%= link_to 'Open publisher (live; separate evidence)', url, target: '_blank', rel: 'noopener noreferrer' %><% end %>
   </details>
 <% end %>
+<%= render 'document_chain', statement: statement, chain: @evidence.document_chain.snapshot %>
 <h4>3. Extraction and improvement rationale</h4>
 <p>Raw/transformed execution values are not inferred from the effective saved value. Use the existing Trace or a same-document draft test when execution evidence is required; a manual correction may differ from the latest extraction. No extraction is rerun here.</p>
 <% if @evidence.entity_context_error %><p class="event-review-boundary"><%= @evidence.entity_context_error %></p><% end %>

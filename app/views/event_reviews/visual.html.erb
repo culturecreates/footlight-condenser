@@ -27,6 +27,7 @@
               <% field[:correspondences].each do |item| %><p><%= item[:kind].humanize %> · <%= item[:confidence].humanize %> · <%= item[:path] %></p><% end %>
               <% field[:diagnostics].each do |item| %><p><%= item[:kind].humanize %> · <%= item[:confidence].humanize %> · <%= item[:path] %></p><pre class="event-review-text"><%= item[:value] %></pre><% end %>
             </details>
+            <%= render 'document_chain', statement: statement, chain: field[:document_chain] %>
             <% if @visual.metadata.key?(statement.id) %><p><a href="#event-review-metadata-<%= statement.id %>">Locate metadata inputs</a></p><% end %>
             <% if field[:inputs].any? %><details><summary>Show matched input excerpts</summary><p>First five selector inputs; hover an outlined element to identify its Properties and Sources. These excerpts do not execute transformations.</p><% field[:inputs].each do |input| %><pre class="event-review-text"><%= input %></pre><% end %></details><% end %>
             <% field[:warnings].uniq.each do |warning| %><p><strong><%= warning %></strong></p><% end %>
@@ -36,7 +37,8 @@
           </article>
         <% end %>
       </div>
-      <div class="event-review-capture-column"><h2>Captured page — <%= @visual.page.language %></h2>
+      <div class="event-review-capture-column"><h2><%= @visual.additional_input ? 'Recorded additional input' : 'Captured page' %> — <%= @visual.page.language %></h2>
+        <% if @visual.additional_input %><p class="event-review-boundary">Corroborating document, not an established selector-stage replay. <%= @visual.additional_input[:url] %> · <%= @visual.additional_input[:reason] %></p><% end %>
         <% if @visual.metadata.any? %>
           <details class="event-review-metadata" data-review-metadata aria-label="Publisher metadata and non-visible matches">
             <summary>Metadata</summary><p>Source inputs, not visible page content. Kept outside the publisher document so its styles cannot hide these diagnostics.</p>

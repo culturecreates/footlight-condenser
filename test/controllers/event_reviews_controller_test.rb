@@ -66,6 +66,28 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test 'authenticated additional input is navigable in the same sandbox and a changed dependency invalidates assessment' do
+    @statement.source.update!(algorithm_value: 'renderjs_url=$array.first;xpath=//p')
+    input = review_capture(Struct.new(:url).new('https://tickets.example/review'), body: '<p>2027-05-01T20:00:00-04:00</p>')
+    receipt = ->(cache) { { 'identity' => Digest::SHA256.hexdigest(cache.normalized_url), 'cache_id' => cache.id, 'fingerprint' => Digest::SHA256.hexdigest(cache.body) } }
+    @statement.update_columns(fetch_provenance: { 'saved' => { 'primary' => receipt.call(@cache), 'dependencies' => [receipt.call(input)] } })
+    before = Statement.order(:id).map(&:attributes)
+    get visual_website_event_reviews_path(@site, webpage_id: @page.id)
+    assert_response :success
+    assert_select 'a[href*="input_statement_id"][href*="dependency=0"]', text: 'Inspect saved input'
+    get visual_website_event_reviews_path(@site, webpage_id: @page.id, input_statement_id: @statement.id, dependency: 0)
+    assert_response :success
+    assert_select 'iframe[data-review-visual-capture][sandbox=""]'
+    assert_select 'article[data-visual-field]', count: 1
+    assert_match 'Corroborating document', response.body
+    get visual_website_event_reviews_path(@site, webpage_id: @page.id, input_statement_id: @statement.id, dependency: 1)
+    assert_response :unprocessable_entity
+    old_token = EventReviews::Assess.token(EventReviews::Evidence.new(@statement))
+    input.update!(body: '<p>changed capture</p>', html: '<p>changed capture</p>')
+    assert_raises(EventReviews::Assess::Conflict) { review_assess(tokens: { @statement.id.to_s => old_token }) }
+    assert_equal before, Statement.order(:id).map(&:attributes)
+  end
+
   test 'publisher styles cannot hide tool-owned metadata and its links locate the corresponding field' do
     @statement.source.update!(algorithm_value: 'xpath=//meta/@content')
     @cache.update!(body: '<style>section,details,summary{display:none!important}</style><meta content="2027-05-01"><h1>Saved page</h1>')

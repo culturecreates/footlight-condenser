@@ -1,7 +1,7 @@
 {
   "goal": "R17.1 hybrid visual correspondence",
   "base": "48f06598",
-  "state": "Actual retained loading covers diagnosed; preview-only hiding implemented with challenge/matched-content safeguards; 77 focused tests/482 assertions passed; strengthened rendering browser pending",
+  "state": "Hybrid 18d full regression passed; multi-document inspection and nested-empty metric correction focused tests passed; checkpoint before browser/full qualification",
   "contracts": [
     "No arbitrary Ruby or DSL execution",
     "Retained-value correspondence before paint",
@@ -10,10 +10,10 @@
     "Raw metadata remains authentic, not replaced by normalized text"
   ],
   "next": [
-    "Push this coherent checkpoint before real-source experiments",
-    "Audit actual Facebook/Title/Photo/Description/Dates/Location/Price correspondences and unmapped values",
-    "Browser metadata rectangle and selection safeguards",
-    "Final integrated regression and preservation; retain all R16 and earlier evidence"
+    "Commit and push coherent multi-document checkpoint",
+    "Real saved capture inventory and browser; controlled two/three-page browser fixture",
+    "Final guarded full Rails/JS and preservation at pinned source",
+    "Final reports and private evidence archive; keep draft"
   ],
   "first_real_inventory": {
     "source": "062dca4bac563687ee50d7dac0084f274f30fe72",
@@ -41,5 +41,44 @@
     "source": "0696735b0f625df7387e12d009bf56e5534fdfd2",
     "cause": "Danse loader and PdA loading-veil active still covered captured content because publisher scripts are disabled. DOM checkVisibility did not detect occlusion.",
     "correction": "Hide only empty/Loading-labelled recognized covers in the inert clone. Never remove original evidence, challenge text or matched field content. Strong browser now checks elementFromPoint ancestry."
+  },
+  "validated_prior_source": {
+    "sha": "18d176d17d798143b01c4fea472f2a4f9561cbab",
+    "rails_tests": 3903,
+    "assertions": 25481,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1,
+    "javascript_passed": 70,
+    "browser_sites": 3,
+    "qualification": "Does not qualify subsequent multi-document code."
+  },
+  "multipage": {
+    "focused_tests": 65,
+    "assertions": 442,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 6.940288,
+    "contracts": [
+      "All rendered/post/JSON/API/accumulate context changes held on the main capture",
+      "Read only retained-value receipts; never attempt-only evidence",
+      "Exact local URL identity, body fingerprint and QA namespace required",
+      "Additional pages are corroborating matches; step-level extraction proof is not invented",
+      "Missing/changed dependencies remain INCONCLUSIVE; stale tokens rejected",
+      "Nested empty wrappers count as zero without changing Statements or publication semantics"
+    ],
+    "actual_snapshot": {
+      "gaspe_price_statements": 63,
+      "culture3r_type_statements": 212,
+      "recorded_dependency_provenance": 0
+    },
+    "user_evidence": {
+      "culture3r_active_matching": 166,
+      "first_page_rows": 100,
+      "empty_wrappers": 92,
+      "fallback_wrappers": 8,
+      "publisher_field_removed": "Operator-reported FAIL for Source extraction contract, not independently fetched."
+    }
   }
 }

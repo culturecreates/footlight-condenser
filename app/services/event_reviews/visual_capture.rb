@@ -8,9 +8,10 @@ module EventReviews
     MAX_FIELDS = 100
     MAX_NODES = 15_000
     MAX_MATCHES = 120
-    attr_reader :page, :pages, :fields, :html, :document, :metadata, :presentation_adjustments
+    DOCUMENT_CONTEXT_STEPS = %w[url urls renderjs_url post_url json_url api accumulate url_xpath uri %%RL-URL%% get_sorted_calendars].freeze
+    attr_reader :page, :pages, :fields, :html, :document, :metadata, :presentation_adjustments, :additional_input, :primary_fingerprint
 
-    def initialize(page)
+    def initialize(page, statement_id: nil, dependency: nil)
       @page = page
       @site = page.website
       @pages = @site.webpages.event_pages.where(rdf_uri: Webpages::PublisherUrl.identity_variants(page.rdf_uri)).order(:id).to_a
@@ -18,13 +19,24 @@ module EventReviews
       @document = Distillator::CachedDocumentResolver.call(website: @site, url: page.url, wringer: nil, local_only: true)
       raise Unavailable, 'No bounded local capture; no fetch was attempted' unless document && document.content.is_a?(String) &&
         document.content.present? && document.content.bytesize <= Evidence::MAX_BYTES
-      parsed = Nokogiri::HTML.parse(document.content, nil, nil, Nokogiri::XML::ParseOptions::NONET | Nokogiri::XML::ParseOptions::RECOVER)
-      raise Unavailable, 'Document is too large for bounded visual matching; use text inspection' if parsed.xpath('//*').size > MAX_NODES
+      @primary_fingerprint = document.fingerprint
       scope = Statement.where(webpage_id: pages.map(&:id), selected_individual: true, source_id: @site.sources.select(:id))
       rows = Statements::EffectiveSelection.apply(scope).includes(:webpage, source: :property).sort_by do |row|
         [row.source.property_id, row.source.language.blank? || row.source.language == @site.default_language ? 0 : 1, row.source.language.to_s, row.id]
       end
       raise Unavailable, 'Too many selected fields for this bounded visual comparison; use Property focus' if rows.size > MAX_FIELDS
+      if statement_id || dependency
+        row = rows.find { |item| item.id == statement_id }
+        raise Unavailable, 'Additional input is outside the effective Event fields' unless row && dependency.is_a?(Integer) && dependency >= 0
+        language = row.source.language.presence || @site.default_language
+        raise Unavailable, 'Inspect the authoritative language representation for this field' unless page.language == language && row.webpage.language == language
+        @additional_input = DocumentChain.new(row).entries.find { |entry| entry[:index] == dependency }
+        raise Unavailable, 'INCONCLUSIVE: no authenticated local additional input; no fetch was attempted' unless additional_input && additional_input[:document]
+        @document = additional_input[:document]
+        rows = [row]
+      end
+      parsed = Nokogiri::HTML.parse(document.content, nil, nil, Nokogiri::XML::ParseOptions::NONET | Nokogiri::XML::ParseOptions::RECOVER)
+      raise Unavailable, 'Document is too large for bounded visual matching; use text inspection' if parsed.xpath('//*').size > MAX_NODES
       mappings = Hash.new { |hash, key| hash[key] = [] }
       metadata = []
       @fields = rows.map { |row| map_field(row, parsed, mappings, metadata) }
@@ -62,7 +74,7 @@ module EventReviews
 
     def map_field(row, parsed, mappings, metadata)
       colors = self.class.colors(row.source.property_id)
-      field = colors.merge(statement: row, match_count: 0, outlined: 0, metadata: 0, warnings: [], inputs: [], correspondences: [], diagnostics: [], recognitions: [], retained_values: [])
+      field = colors.merge(statement: row, match_count: 0, outlined: 0, metadata: 0, warnings: [], inputs: [], correspondences: [], diagnostics: [], recognitions: [], retained_values: [], document_chain: DocumentChain.new(row).snapshot)
       language = row.source.language.to_s.downcase
       target = language.presence || @site.default_language.to_s.downcase
       unless page.language.to_s.downcase == target
@@ -74,7 +86,9 @@ module EventReviews
         return field
       end
       steps = Dsl::LibraryExpander.call(row.source.algorithm_value.to_s).fetch(:steps)
-      if steps.any? { |step| %w[url urls url_xpath uri %%RL-URL%%].include?(step.partition('=').first) }
+      field[:retained_values] = VisualCorrespondence.new(row, parsed, page_url: page.url).retained
+      changes_context = steps.any? { |step| DOCUMENT_CONTEXT_STEPS.include?(step.partition('=').first) }
+      if changes_context && !additional_input
         field[:warnings] << 'Source changes document context; a direct overlay is not established. Use Trace.'
         return field
       end
@@ -88,7 +102,7 @@ module EventReviews
           next
         end
         next unless %w[xpath xpath_sanitize css].include?(type)
-        if transformed
+        if transformed && !additional_input
           field[:warnings] << 'A selector after a transformation is not projected without its actual execution context.'
           next
         end
@@ -107,10 +121,14 @@ module EventReviews
           candidates << { node: node, element: element, value: value, hidden: VisualCorrespondence.hidden?(element), attribute: node.is_a?(Nokogiri::XML::Attr) }
         end
       end
-      result = VisualCorrespondence.new(row, parsed, page_url: page.url).call(candidates, steps)
+      result = VisualCorrespondence.new(row, parsed, page_url: additional_input ? additional_input[:url] : page.url).call(candidates, additional_input ? [] : steps)
       field[:diagnostics] = result[:diagnostics]
       field[:recognitions] = result[:recognitions]
       field[:retained_values] = result[:retained]
+      if additional_input
+        field[:warnings] << 'Recorded additional input: saved-value correspondence only. Selector stage and Ruby transformations are not established; these are corroborating highlights, not direct extraction proof.'
+        result[:matches].each { |item| item.merge!(kind: 'corroborating_dependency', confidence: 'saved_value_match_step_context_unverified') }
+      end
       result[:matches].each do |item|
         element = item[:element]
         hidden = VisualCorrespondence.hidden?(element)

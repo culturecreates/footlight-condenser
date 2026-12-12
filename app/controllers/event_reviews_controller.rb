@@ -42,11 +42,20 @@ class EventReviewsController < ApplicationController
       page = pages.find_by(language: @website.default_language)
       raise EventReviews::VisualCapture::Unavailable, 'No default-language representation; shared-field visual evidence is unavailable.' unless page
     end
-    @visual = EventReviews::VisualCapture.new(page)
+    context = {}
+    if params[:input_statement_id].present? || params[:dependency].present?
+      context = { statement_id: Integer(params[:input_statement_id].to_s, 10), dependency: Integer(params[:dependency].to_s, 10) }
+    end
+    @visual = EventReviews::VisualCapture.new(page, **context)
     @tokens = @visual.fields.to_h do |field|
       evidence = EventReviews::Evidence.new(field[:statement], website: @website)
       shown = evidence.documents.find { |document| document[:webpage_id] == page.id }
-      raise EventReviews::Assess::Conflict, 'Capture changed while preparing comparison. Reopen it before assessing.' unless shown && shown[:fingerprint] == @visual.document.fingerprint
+      raise EventReviews::Assess::Conflict, 'Capture changed while preparing comparison. Reopen it before assessing.' unless shown && shown[:fingerprint] == @visual.primary_fingerprint
+      if @visual.additional_input
+        input = evidence.document_chain.entries.find { |entry| entry[:index] == @visual.additional_input[:index] }
+        raise EventReviews::Assess::Conflict, 'Additional capture changed; reopen before assessing.' unless input && input[:document] &&
+          input.except(:document) == @visual.additional_input.except(:document)
+      end
       @capture_signals ||= shown[:signals]
       [field[:statement].id, EventReviews::Assess.token(evidence)]
     end
