@@ -8,7 +8,7 @@ Base: integrated candidate `28698cb8deb9100bd0eeb7e113188e2cf62fd04c` (draft PR 
 
 Implement a multi-Event review workspace with property-focused comparisons, captured publisher evidence, explicit uncertainty and a recorded human assessment of extraction fidelity and intentional enrichment. Preserve existing RDF identities, Statements, selection/review and publication semantics. No live publisher discovery, deployment or operational database writes.
 
-## Recovery checkpoints
+## Initial recovery checkpoints (historical)
 
 - Recovered current remote references; PR #74 remains the newest integrated candidate.
 - Read `AGENTS.md`, relevant Source test/no-fetch and effective-selection code.
@@ -31,7 +31,7 @@ Observed focused verification: `bash script/run_local_tests.sh --db footlight_co
 
 Early failures were diagnosed and corrected: fixture support loading order; unsupported Sass `min()` units; fixture's pre-existing `updated` status; test asset preparation; disposable schema recreation. The original schema's unrelated extensions/constraints/order were preserved, with only the additive assessment table/FKs/version retained.
 
-## Remaining work
+## Remaining work at the first checkpoint (historical)
 
 Validate actual browser interactions and presentation, extend independent query/selection/adversarial coverage where necessary, run the final regression suite and publish a draft PR with the operating/assessment process. Source/configuration fingerprints and exact results must be retained at every later checkpoint.
 
@@ -52,3 +52,20 @@ Pushed visual source `bf8c459fe10e03c3ee01152c15e71b3b963bc2a3` completed the fu
 Final edge hardening exposes hidden inputs and attribute values as non-visible evidence, verifies default-language reversal without identity changes, makes synthetic capture URLs unique per seed and maps rejected CSRF exceptions normally in the isolated browser server. Focused verification including inventory: **36 tests /1,185 assertions, zero failures/errors/skips**, 4.339661s. The complete browser workflow and full regression must now qualify this final implementation.
 
 Draft PR: https://github.com/culturecreates/footlight-condenser/pull/75, based on draft PR #74. No merge/deployment.
+
+
+## Completed source-pinned qualification
+
+Validated and pushed implementation: `e2b558bf09ac6cdd0ff76e1c765995d11bd965c9`, tree `797aa51c411bf68b5d2939e933997db4df63442e`. This supersedes the pending validation notes above. PR #75 remains draft on the PR #74 integrated base; main/staging were not modified.
+
+- Full guarded Rails: **3,864 tests /25,228 assertions, 0 failures/errors, 1 existing extraction-drift sentinel skip**, 297.952016s, seed 6006, exit 0.
+- Full JavaScript: **69 passed**, 0 failures/skips, 292.936849ms, exit 0.
+- Chromium 158, native web security enabled: **PASS** on a clean committed tree. Verified default-FR/shared overlays, optional EN-only overlays, computed matching field colors, opaque inert iframe, malformed JSON inspection, inspected-only selection, rejected missing CSRF, actual POST/redirect, outlier finishing filter and narrow layout.
+- Independent browser fixture comparison: **PASS**, all Statement/Webpage/Source/cache attribute fingerprints unchanged; exactly one separately recorded publisher-defect assessment.
+- Full-source results, implementation blob fingerprints, commands/runtime, artifact digests and explicit limitations are in `acceptance.json`; browser reports are committed separately. Human assessment: `acceptance.md`. Both UI previews were saved for the user; synthetic evidence only.
+
+The browser caught and retained a real narrow-layout assertion: the assessment fieldset's intrinsic minimum width caused approximately 16,048px expansion. Explicit bounded sizing corrected it; the final page measures 525px at a 540px viewport. Failure diagnostics and each completed browser check are now saved incrementally. No weakened assertion was used.
+
+Only documentation/evidence changes follow the validated implementation. The final checkpoint must verify `git diff e2b558bf -- app test script config db Gemfile.lock package.json` remains empty. Remote checkpoint publication uses guarded expected-head updates and verifies the complete Git tree matches local content; no shared branch history is rewritten. The original dirty assessment worktree remains untouched.
+
+Recovery: fetch/check out the pushed feature branch, inspect this last checkpoint and the machine record before rerunning anything. Existing app/test/script/config bytes matching the validated tree have complete local regression and synthetic browser evidence. Changed behavior/configuration needs fresh qualification. The next independent work is a disposable real-data operator review and the separate named-user/content-manager authorization boundary. Frozen published-RDF parity and existing PdA export problems are not newly qualified or repaired here. No live publisher fetch, deployment, merge, publication or production/staging write occurred.

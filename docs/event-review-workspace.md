@@ -34,10 +34,35 @@ Flags are not defects: EventSeries may legitimately contain many Dates and optio
 Use the guarded runner on a disposable matching test database:
 
 ```sh
-bash script/run_local_tests.sh --db footlight_condenser_event_review_test --pgport 5433 -- test/services/event_reviews test/controllers/event_reviews_controller_test.rb
+bash script/run_local_tests.sh --db footlight_condenser_event_review_test --pgport 5433 -- test/services/event_reviews test/queries/event_reviews test/controllers/event_reviews_controller_test.rb test/integration/harmonized_ui_inventory_test.rb
 node --test test/javascript/event_reviews_test.mjs test/javascript/table_density_test.mjs
 ```
 
 `script/event_review/seed_browser_fixture.rb` refuses any database other than the explicitly disposable `footlight_condenser_event_review_ui_test`, separate from the regression database. It creates synthetic bilingual publisher evidence. `script/event_review/browser_acceptance.mjs` drives a real installed Chromium against loopback Puma and blocks every external request. It verifies identity grouping, inspection-gated selection, inert malformed-JSON evidence, actual POST/redirect, outlier filtering, density and narrow layout. Set `EVENT_REVIEW_FIXTURE` to the seed JSON, `EVENT_REVIEW_ORIGIN` to the loopback server, and `BROWSER_EXECUTABLE` or `QA_CHROMIUM_MODULE` to an existing browser. Optional report/screenshot paths are `EVENT_REVIEW_BROWSER_REPORT` and `EVENT_REVIEW_SCREENSHOT`.
 
 Production content-manager deployment remains contingent on named-user authorization. This feature does not complete live capture certification, rendered-page comparison, image galleries, provider validation, automated Source repair or historical published-RDF parity.
+
+
+For repeatable browser acceptance, prepare a new disposable test cluster/database with matching schema and assets first. Never point these scripts at a restored operational database. The fixture/server guards require the exact `_ui_test` database name. Set `RAILS_ENV=test`, `FOOTLIGHT_CONDENSER_DB_TEST=footlight_condenser_event_review_ui_test` and local PostgreSQL connection variables, then:
+
+```sh
+# Assumes a newly created empty disposable database, with schema already loaded.
+bin/rails runner script/event_review/seed_browser_fixture.rb > /tmp/review-fixture.json
+bundle exec ruby script/event_review/fixture_server.rb
+```
+
+In another terminal with the same environment (or the same execution namespace), run:
+
+```sh
+EVENT_REVIEW_FIXTURE=/tmp/review-fixture.json \
+  EVENT_REVIEW_BROWSER_REPORT=/tmp/review-browser.json \
+  EVENT_REVIEW_SCREENSHOT=/tmp/review-browser.png \
+  BROWSER_EXECUTABLE=/path/to/installed/chromium \
+  node script/event_review/browser_acceptance.mjs
+EVENT_REVIEW_FIXTURE=/tmp/review-fixture.json \
+  bin/rails runner script/event_review/verify_browser_fixture.rb
+```
+
+Stop the fixture server afterward. Commit the implementation before qualification: the fixture records source/tree IDs and working-tree cleanliness, the verifier rejects source changes during the run, and the browser report saves completed checks incrementally, including failure diagnostics. Browser web security stays enabled; a serverless bundle's disabling flag is removed. External browser/server requests are blocked. The optional browser-module setting is an alternative to `BROWSER_EXECUTABLE`, not a dependency installed by the harness.
+
+See [the source-pinned acceptance record](qa/event-review/acceptance.md) for observed results and the preserved limitations. These synthetic results do not certify frozen published RDF parity or a real publisher's capture completeness.
