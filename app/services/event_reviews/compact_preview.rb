@@ -5,7 +5,7 @@ module EventReviews
   # saved document, selector matches, relative content order or capture status.
   class CompactPreview
     CHROME = 'nav,[role="navigation"],header,footer,.site-header,.site-footer,.main-menu,.footer-menu'.freeze
-    MEDIA = '[data-review-unavailable-media],video,audio,canvas,.video,.video-embed,.video-wrapper,.video-container,.video-player,.embed-responsive,.embed-container,.iframe-container,.wp-block-embed,.media-placeholder,.video-placeholder'.freeze
+    MEDIA = '[data-review-unavailable-media],video,audio,canvas,[class*="video"],.embed-responsive,.embed-container,.iframe-container,.wp-block-embed,.media-placeholder'.freeze
     attr_reader :html, :adjustments
 
     def initialize(original)
@@ -28,11 +28,13 @@ module EventReviews
       parsed.css(MEDIA).each do |node|
         next if protected?(node) || compact_ancestor?(node)
         # An unavailable player may still contain meaningful fallback content.
-        # Keep that content expanded; only genuinely empty media is collapsed.
+        # Short caption/consent notices remain visible in the native summary;
+        # longer publisher content remains expanded. Never drop that text.
         fallback = text(node)
-        next unless fallback.blank? || fallback.match?(/\A(?:play|play video|watch video|lire la vidéo|vidéo|lecture)[\s.!…]*\z/i)
-        next unless node.css('img[src],table,input,svg text,svg title,svg desc').empty?
-        collapse(node, 'Unavailable media')
+        notice = fallback.present? && fallback.size <= 300 && node.at_css('button[disabled],video,audio,[data-review-unavailable-media]')
+        next unless notice || fallback.blank? || fallback.match?(/\A(?:play|play video|watch video|lire la vidéo|vidéo|lecture)[\s.!…]*\z/i)
+        next unless node.css('img[src],table,input,svg text').empty?
+        collapse(node, 'Unavailable media', caption: (fallback if notice))
       end
       parsed.css('div,section,figure').reverse_each do |node|
         next if protected?(node) || compact_ancestor?(node) || text(node).present?
@@ -62,11 +64,11 @@ module EventReviews
       node.ancestors.any? { |parent| parent['data-review-collapsed'] }
     end
 
-    def collapse(node, label)
+    def collapse(node, label, caption: nil)
       details = Nokogiri::XML::Node.new('details', node.document)
       details['data-review-collapsed'] = label
       summary = Nokogiri::XML::Node.new('summary', node.document)
-      summary.content = "#{label} · expand original section"
+      summary.content = "#{label}#{" · #{caption}" if caption} · expand original section"
       details.add_child(summary)
       node.replace(details)
       node['class'] = "#{node['class']} review-original-section"

@@ -25,4 +25,14 @@ class EventReviews::CompactPreviewTest < ActiveSupport::TestCase
     assert_equal ['Title', '', 'Price'], compact.css('[data-review-match]').map(&:text)
     assert_includes compact.text, 'contact venue'
   end
+
+  test 'unavailable video caption and consent notice remain immediately readable while its original section is retained' do
+    html = '<html><head></head><body><div class="publisher__video"><p>Photo © Publisher. Performers: Company.</p><button disabled>Accepter les cookies Youtube</button></div><div class="other__video"><p>' + ('Long publisher content. ' * 30) + '</p><button disabled>Play</button></div></body></html>'
+    compact = Nokogiri::HTML(EventReviews::CompactPreview.new(html).html)
+    summary = compact.at_css('details[data-review-collapsed] > summary')
+    assert_includes summary.text, 'Photo © Publisher. Performers: Company.'
+    assert_includes summary.text, 'Accepter les cookies Youtube'
+    assert compact.at_css('details .publisher__video')
+    assert_nil compact.at_css('details .other__video')
+  end
 end

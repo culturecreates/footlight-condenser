@@ -33,9 +33,9 @@
         <% equivalents.map { |field| @primary.state(field, group) }.compact.uniq.reject { |kind, _label| kind == 'manual' }.each do |kind, label| %><span class="event-review-content-state is-<%= kind %>"><%= label %></span><% end %>
       </div>
     <% end %>
-    <% if group[:values].size > (group[:key] == 'offer' ? 3 : 2) %><p><%= group[:values].size %> distinct saved fields / values · inspect all</p><% end %>
+    <% if group[:key] != 'offer' && group[:values].size > 2 %><p><%= group[:values].size %> distinct saved fields / values · inspect all</p><% end %>
     <details class="event-review-full-content" data-review-value-details>
-      <summary><%= { 'description' => 'Full text', 'photo' => 'Inspect image', 'dates' => 'All dates', 'performer' => 'All names', 'offer' => 'Offer details' }.fetch(group[:key], 'Inspect') %></summary>
+      <summary><%= { 'description' => 'Full text', 'photo' => 'Inspect image', 'dates' => 'All dates', 'performer' => 'All names', 'offer' => 'Offer details' }.fetch(group[:key], 'Inspect') %><% if group[:key] == 'offer' && group[:values].size > 3 %> · <%= group[:values].size %> saved fields / values<% end %></summary>
       <% group[:values].each do |equivalents| %><% row = equivalents.first[:statement] %>
         <h3><%= row.source.property.label %> · <%= equivalents.map { |field| field[:statement].source.language.presence || field[:statement].webpage.language }.uniq.join(' / ').upcase %></h3>
         <% if group[:key] == 'description' %><div class="event-review-description-full"><%= @primary.values(row).map { |value| CGI.unescapeHTML(strip_tags(value)) }.join("\n\n") %></div>
