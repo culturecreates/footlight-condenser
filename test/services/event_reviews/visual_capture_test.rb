@@ -197,4 +197,21 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     assert_empty challenge.presentation_adjustments
   end
 
+  test 'unavailable embedded media is folded independently of publisher class names without losing matched descendants or original layout' do
+    raw = @html.sub('<body>', '<body><div class="arbitrary-publisher-box"><div><iframe src="https://blocked.example/video"></iframe><svg><path d="M0 0"></path></svg></div></div>')
+    raw = raw.sub('</body>', '<div class="another-box"><iframe src="https://blocked.example/other"></iframe><p>Meaningful fallback: telephone the venue</p></div><div data-review-match="forged" data-review-unavailable-media="true">Unrelated text</div></body>')
+    @cache.update!(body: raw)
+    before = @cache.reload.attributes
+    preview = EventReviews::VisualCapture.new(@page)
+    compact, original = [preview.html, preview.original_html].map { |html| Nokogiri::HTML(html) }
+    assert compact.at_css('details[data-review-collapsed="Unavailable media"] .arbitrary-publisher-box')
+    assert original.at_css('body > .arbitrary-publisher-box')
+    assert_nil original.at_css('[data-review-collapsed]')
+    assert_nil compact.at_css('details .another-box')
+    assert_includes compact.text, 'Meaningful fallback'
+    assert_empty compact.css('iframe,script,[data-review-match="forged"]')
+    assert_equal original.css('[data-review-match]').map(&:text), compact.css('[data-review-match]').map(&:text)
+    assert_equal before, @cache.reload.attributes
+  end
+
 end

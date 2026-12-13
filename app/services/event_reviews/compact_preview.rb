@@ -5,7 +5,7 @@ module EventReviews
   # saved document, selector matches, relative content order or capture status.
   class CompactPreview
     CHROME = 'nav,[role="navigation"],header,footer,.site-header,.site-footer,.main-menu,.footer-menu'.freeze
-    MEDIA = 'video,audio,canvas,.video,.video-embed,.video-wrapper,.video-container,.video-player,.embed-responsive,.embed-container,.iframe-container,.wp-block-embed,.media-placeholder,.video-placeholder'.freeze
+    MEDIA = '[data-review-unavailable-media],video,audio,canvas,.video,.video-embed,.video-wrapper,.video-container,.video-player,.embed-responsive,.embed-container,.iframe-container,.wp-block-embed,.media-placeholder,.video-placeholder'.freeze
     attr_reader :html, :adjustments
 
     def initialize(original)
@@ -29,7 +29,9 @@ module EventReviews
         next if protected?(node) || compact_ancestor?(node)
         # An unavailable player may still contain meaningful fallback content.
         # Keep that content expanded; only genuinely empty media is collapsed.
-        next unless text(node).blank? && node.css('img[src],svg,table,input').empty?
+        fallback = text(node)
+        next unless fallback.blank? || fallback.match?(/\A(?:play|play video|watch video|lire la vidéo|vidéo|lecture)[\s.!…]*\z/i)
+        next unless node.css('img[src],table,input,svg text,svg title,svg desc').empty?
         collapse(node, 'Unavailable media')
       end
       parsed.css('div,section,figure').reverse_each do |node|
@@ -41,7 +43,7 @@ module EventReviews
       end
       # This stylesheet is part of the trusted projection, not publisher CSS.
       style = Nokogiri::XML::Node.new('style', parsed)
-      style.content = '[data-review-collapsed]{position:static!important;float:none!important;clear:both!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;padding:2px 6px!important;margin:4px 0!important;transform:none!important;overflow:visible!important;background:#f7f7f7!important;color:#333!important;font:14px/1.4 sans-serif!important;border:1px dashed #999!important} [data-review-collapsed]>summary{position:static!important;display:list-item!important;cursor:pointer!important;color:#333!important;font:14px/1.4 sans-serif!important} [data-review-collapsed][open]>.review-original-section{display:block!important}'
+      style.content = '[data-review-collapsed]{display:block!important;position:static!important;float:none!important;clear:both!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;padding:2px 6px!important;margin:4px 0!important;transform:none!important;overflow:visible!important;background:#f7f7f7!important;color:#333!important;font:14px/1.4 sans-serif!important;border:1px dashed #999!important} [data-review-collapsed]>summary{position:static!important;display:list-item!important;cursor:pointer!important;color:#333!important;font:14px/1.4 sans-serif!important} [data-review-collapsed][open]>.review-original-section{display:block!important}'
       parsed.at_css('head').add_child(style)
       @html = parsed.to_html
     end

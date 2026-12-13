@@ -96,7 +96,7 @@ module EventReviews
       nil
     end
 
-    def dates(row, grouped: false)
+    def dates(row, grouped: false, details_only: false)
       raw = JSON.parse(row.cache.to_s) rescue nil
       return 'Structured Dates · performance count unknown; inspect full value' if raw.is_a?(Hash)
       entries = values(row)
@@ -133,7 +133,14 @@ module EventReviews
       parts << "#{unknown.size} unparsed / timezone unverified" if unknown.any?
       duplicates = entries.size - entries.uniq.size
       parts << "#{duplicates} duplicate #{duplicates == 1 ? 'entry' : 'entries'}" if duplicates.positive?
-      parts.join(' · ')
+      (details_only && grouped && stamps.size > 1 ? parts.drop(2) : parts).join(' · ')
+    end
+
+    def date_heading(row)
+      count = schedules(row).sum { |group| group[:performances] }
+      return unless count > 1
+      entries = values(row).size
+      "#{entries == count ? "#{count} performances" : "#{entries} entries / #{count} timed"} · #{schedules(row).size} daily schedules"
     end
 
     def thumbnail(row)

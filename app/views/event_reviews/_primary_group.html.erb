@@ -1,6 +1,6 @@
 <% fields = group[:fields]; colors = group[:colors] %>
 <section class="event-review-primary-group event-review-primary-<%= group[:key] %>" data-primary-group="<%= group[:key] %>" style="border-color:<%= colors[:color] %>;background-color:<%= colors[:background] %>">
-  <h2><span><%= group[:label] %><%= ' URL' if group[:key] == 'offer' %><% if group[:key] == 'offer' && @primary.offer_type(group).present? %> · <%= @primary.offer_type(group) %><% end %></span><% if fields.any? { |field| field[:statement].manual? } %><span class="event-review-manual-marker">Manual / protected</span><% end %></h2>
+  <h2><span><%= group[:label] %><%= ' URL' if group[:key] == 'offer' %><% if group[:key] == 'offer' && @primary.offer_type(group).present? %> · <%= @primary.offer_type(group) %><% end %><% if group[:key] == 'dates' && group[:values].one? %><% if (heading = @primary.date_heading(fields.first[:statement])) %> · <%= heading %><% end %><% end %></span><% if fields.any? { |field| field[:statement].manual? } %><span class="event-review-manual-marker">Manual / protected</span><% end %></h2>
   <% if fields.empty? %>
     <p class="event-review-content-state <%= 'is-missing' if group[:required] %>"><%= @visual.additional_input ? 'See Event capture' : group[:required] ? 'Missing required value' : group[:configured] ? 'No saved Statement' : 'Not configured' %></p>
   <% else %>
@@ -14,15 +14,18 @@
           <% else %><div class="event-review-photo-unavailable">Image evidence unavailable</div><% end %>
           <% if values.any? %><span><%= values.size %> saved <%= 'image'.pluralize(values.size) %></span><% end %>
         <% elsif group[:key] == 'dates' && values.any? %>
-          <p class="event-review-primary-preview"><%= @primary.dates(row, grouped: true) %></p>
+          <% date_summary = @primary.dates(row, grouped: true, details_only: group[:values].one? && @primary.date_heading(row).present?) %>
+          <% if date_summary.present? %><p class="event-review-primary-preview"><%= date_summary %></p><% end %>
           <% schedules = @primary.schedules(row) %>
           <% if schedules.any? && schedules.sum { |item| item[:performances] } > 1 %><div class="event-review-schedules" aria-label="Grouped daily schedules"><% schedules.first(12).each do |schedule| %><p class="event-review-schedule"><%= schedule[:range] %> · <%= schedule[:times] %> · <%= schedule[:performances] %> performances</p><% end %><% if schedules.size > 2 %><span class="event-review-schedule-overflow"><%= schedules.size %> schedules · exceptions retained in All dates</span><% end %></div><% end %>
         <% elsif ['location', 'performer'].include?(group[:key]) && values.any? %>
-          <% @primary.entities(row).each do |entity| %>
+          <% entities = @primary.entities(row) %>
+          <% entities.first(6).each do |entity| %><div class="event-review-entity-item">
             <p class="event-review-primary-preview event-review-entity-name"><%= entity[:name] %></p>
             <% if entity[:suspicious] %><span class="event-review-content-state is-suspicious">Possible name / biography mixture · saved value unchanged</span><% end %>
             <% if entity[:publisher_input] %><details class="event-review-entity-metadata"><summary>Publisher input<%= ' / additional text' if entity[:publisher_metadata] %></summary><p><%= entity[:publisher_metadata].presence || entity[:publisher_input] %></p></details><% end %>
-          <% end %>
+          </div><% end %>
+          <% if entities.size > 2 %><span class="event-review-value-count"><%= entities.size %> saved entity labels · inspect full list</span><% end %>
         <% elsif values.any? %>
           <p class="event-review-primary-preview"><% if ['title', 'description'].include?(group[:key]) %><span class="event-review-language"><%= equivalents.map { |field| field[:statement].source.language.presence || field[:statement].webpage.language }.uniq.join(' / ').upcase %></span><% end %><%= group[:key] == 'offer' && row.source.property.label.include?('URL') ? values.map { |value| event_review_compact_url(value) }.join(' · ') : event_review_primary_text(@primary.text(row), row.source.property.label) %></p>
           <% if values.size > 1 %><span class="event-review-value-count"><%= values.size %> values</span><% end %>

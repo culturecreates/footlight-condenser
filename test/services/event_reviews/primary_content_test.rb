@@ -130,6 +130,9 @@ class EventReviews::PrimaryContentTest < ActiveSupport::TestCase
     assert groups.any? { |group| group[:times] == '00:07:03 -05:00' }
     assert_includes content.dates(@statement, grouped: true), '3 daily schedules'
     assert_includes content.dates(@statement, grouped: true), '1 unparsed / timezone unverified'
+    assert_equal '7 entries / 5 timed · 3 daily schedules', content.date_heading(@statement)
+    refute_includes content.dates(@statement, grouped: true, details_only: true), '3 daily schedules'
+    assert_includes content.dates(@statement, grouped: true, details_only: true), '00:07:03'
     assert_equal dates, JSON.parse(@statement.reload.cache)
   end
 

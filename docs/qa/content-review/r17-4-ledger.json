@@ -2,15 +2,15 @@
   "goal": "R17.4 simultaneous visual verification",
   "branch": "feat/event-review-evidence-20261212",
   "base": "d44e7cd99aa9fd2af82c9f7d8f01cf4494e11ffd",
-  "state": "Initial implementation and measurement harness checkpoint; actual browser qualification pending",
+  "state": "Recovered from pushed becd0fe6; real browser exposed remaining clipped offer preview; corrected heading/media projection awaiting repeat browser",
   "focused": {
-    "rails_tests": 35,
-    "assertions": 295,
+    "rails_tests": 36,
+    "assertions": 310,
     "failures": 0,
     "errors": 0,
     "skips": 0,
-    "seconds": 4.642645,
-    "javascript_passed": 6
+    "seconds": 4.891509,
+    "scope": "Media/heading version before bounded label cosmetic update; full final run still required"
   },
   "completed": [
     "Recovered immutable reduced snapshot and R17.3 evidence without modifying either",
@@ -26,5 +26,6 @@
     "Final guarded regression and original-data preservation",
     "Persist raw evidence and publish scoped assessment; keep draft"
   ],
-  "safety": "Presentation only; no extraction/value/publication changes, live publisher/provider reads, operational writes or merge."
+  "safety": "Presentation only; no extraction/value/publication changes, live publisher/provider reads, operational writes or merge.",
+  "recovery": "All committed source recovered. Previous pre-restart raw local records lost; observed failures separately described, not fabricated as raw evidence. Current results start from immutable R17.3 snapshot again."
 }

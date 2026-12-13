@@ -166,6 +166,9 @@ module EventReviews
     end
 
     def sanitize!(parsed)
+      unavailable_media = parsed.css('iframe,frame,object,embed,video,audio').flat_map do |node|
+        [node, *node.ancestors.first(3)].select { |parent| %w[div section figure video audio].include?(parent.name) }
+      end
       parsed.css('script,iframe,frame,object,embed,base,link,meta').remove
       parsed.traverse do |node|
         next unless node.element?
@@ -179,6 +182,9 @@ module EventReviews
         node['disabled'] = 'disabled' if %w[input button select textarea].include?(node.name)
         node['contenteditable'] = 'false' if node['contenteditable']
       end
+      # Set only after removing publisher-provided data-review-* attributes.
+      # The compact projection still checks for meaningful/matched content.
+      unavailable_media.each { |node| node['data-review-unavailable-media'] = 'true' if node.parent }
     end
   end
 end
