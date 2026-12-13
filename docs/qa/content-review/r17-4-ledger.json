@@ -2,7 +2,7 @@
   "goal": "R17.4 simultaneous visual verification",
   "branch": "feat/event-review-evidence-20261212",
   "base": "d44e7cd99aa9fd2af82c9f7d8f01cf4494e11ffd",
-  "state": "Recovered from pushed becd0fe6; real browser exposed remaining clipped offer preview; corrected heading/media projection awaiting repeat browser",
+  "state": "Recovered responsive-image reserve and warning-separation patches; controller test pending; final source qualification still required",
   "focused": {
     "rails_tests": 36,
     "assertions": 310,
@@ -20,12 +20,36 @@
     "Source-pinned measurement harness for visible evidence and screenshot inspection"
   ],
   "remaining": [
-    "Run ordinary real-page browser comparison and inspect images",
-    "Correct layout/security/usability defects found by actual acceptance",
-    "Add controlled missing-media and hidden-content cases as necessary",
-    "Final guarded regression and original-data preservation",
-    "Persist raw evidence and publish scoped assessment; keep draft"
+    "Validate recovered focused tests, including interrupted controller case",
+    "Final-source ordinary and controlled browser capture; actual screenshot inspection",
+    "Guarded full Rails/JS and original/work data comparison",
+    "Save final raw evidence before report; push report and keep draft"
   ],
   "safety": "Presentation only; no extraction/value/publication changes, live publisher/provider reads, operational writes or merge.",
-  "recovery": "All committed source recovered. Previous pre-restart raw local records lost; observed failures separately described, not fabricated as raw evidence. Current results start from immutable R17.3 snapshot again."
+  "recovery": "All committed source recovered. Previous pre-restart raw local records lost; observed failures separately described, not fabricated as raw evidence. Current results start from immutable R17.3 snapshot again.",
+  "latest_pushed_before_recovery": "c065166b0a6c8ad4289a96e202c701f30f658deb",
+  "recovery_evidence": {
+    "library_file_id": "libfile_11e4deea7314819182c784099337daeb",
+    "version": 0,
+    "source": "79685338f1846b8799e9c3bcdec1f8d84b62c522",
+    "sha256": "b4ed80c51aef7d5a704c6ab4f082e980e1d0e716c043ffb00a0431547d8c26a1",
+    "qualification": "Browser checkpoint only; not qualification of later image/scroll/reserve changes"
+  },
+  "previous_observed_full": {
+    "source": "79685338f1846b8799e9c3bcdec1f8d84b62c522",
+    "tests": 3929,
+    "assertions": 25691,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1,
+    "javascript": 73,
+    "qualification": "Completed observed in chat; raw full logs lost after environment restart; cannot qualify changed code"
+  },
+  "previous_observed_browser": {
+    "source": "c065166b0a6c8ad4289a96e202c701f30f658deb",
+    "real_views": 12,
+    "controlled_views": 4,
+    "status": "PASS",
+    "qualification": "Observed completed; post-v0 raw records lost, so repeat final-source capture required"
+  }
 }

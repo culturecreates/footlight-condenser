@@ -221,7 +221,7 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     photo = Property.create!(rdfs_class: @event_class, label: 'Photo', uri: 'http://schema.org/image')
     source = @site.sources.create!(property: photo, selected: true, language: '', algorithm_value: 'xpath=//img/@src')
     @page.statements.create!(source: source, cache: '["https://publisher.example/photo.jpg"]', selected_individual: true, status: 'ok')
-    @cache.update!(body: @html.sub('</body>', '<img id="poster" src="https://publisher.example/photo.jpg" alt="Publisher poster" width="1920" height="1080" style="height:1080px!important"><img id="tiny" src="https://publisher.example/tiny.gif" width="1" height="1"></body>'))
+    @cache.update!(body: @html.sub('</body>', '<span id="ratio" style="padding-top:100%;height:0;overflow:hidden"><img id="poster" src="https://publisher.example/photo.jpg" alt="Publisher poster" width="1920" height="1080" style="height:1080px!important;position:absolute"></span><img id="tiny" src="https://publisher.example/tiny.gif" width="1" height="1"></body>'))
     before = @cache.reload.attributes
     preview = EventReviews::VisualCapture.new(@page)
     original, compact = [preview.original_html, preview.html].map { |html| Nokogiri::HTML(html) }
@@ -230,6 +230,9 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     assert_includes compact.at_css('#poster')['style'], 'max-height:96px!important'
     refute_includes original.at_css('#poster')['style'], 'max-height:96px!important'
     assert_includes compact.at_css('#poster')['style'], 'outline:3px'
+    assert_includes compact.at_css('#ratio')['style'], 'padding:0!important'
+    assert_includes compact.at_css('#poster')['style'], 'position:relative!important'
+    refute_includes original.at_css('#ratio')['style'], 'padding:0!important'
     assert_equal '1', compact.at_css('#tiny')['height']
     refute_match /(?:^|;)\s*height:auto/, compact.at_css('#tiny')['style']
     assert_equal before, @cache.reload.attributes

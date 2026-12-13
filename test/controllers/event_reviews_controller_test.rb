@@ -72,6 +72,18 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test 'intentional preview adjustments stay distinct from actual retained HTTP failures' do
+    @cache.update!(body: '<html><head></head><body><h1>Event 1</h1><div class="spacer" style="height:900px"></div></body></html>')
+    get visual_website_event_reviews_path(@site, webpage_id: @page.id)
+    assert_response :success
+    refute_includes css_select('.event-review-capture-info > summary').first.text, 'capture warning'
+    assert_select '.event-review-capture-info details > summary', text: 'Preview adjustments · layout only'
+    @cache.update!(http_response_code: 404)
+    get visual_website_event_reviews_path(@site, webpage_id: @page.id)
+    assert_response :success
+    assert_select '.event-review-capture-info > summary', text: /Retained HTML.*HTTP 404/
+  end
+
   test 'authenticated additional input is navigable in the same sandbox and a changed dependency invalidates assessment' do
     @statement.source.update!(algorithm_value: 'renderjs_url=$array.first;xpath=//p')
     input = review_capture(Struct.new(:url).new('https://tickets.example/review'), body: '<p>2027-05-01T20:00:00-04:00</p>')

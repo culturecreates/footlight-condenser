@@ -18,6 +18,17 @@ module EventReviews
         node['style'] = "#{node['style']};max-height:96px!important;min-height:0!important;max-width:100%!important;min-width:0!important"
         @adjustments << 'Unavailable image bounds compacted; original layout and evidence retained.'
       end
+      parsed.css('span,div,figure,picture').each do |node|
+        images = node.css('img')
+        next if images.empty? || images.any? { |image| !image['data-review-unavailable-image'] }
+        next if node['data-review-match'] || node.css('[data-review-match]').any? { |match| match.name != 'img' }
+        next if text(node).present? || node.at_css('svg,table,input,video,audio')
+        next unless node['style'].to_s.match?(/padding-(?:top|bottom)\s*:\s*[\d.]+%|aspect-ratio\s*:/i)
+        # Reflow empty responsive reserves without hiding matched image inputs.
+        node['style'] = "#{node['style']};padding:0!important;height:auto!important;min-height:0!important;aspect-ratio:auto!important;overflow:visible!important"
+        images.each { |image| image['style'] = "#{image['style']};position:relative!important;inset:auto!important;height:auto!important" }
+        @adjustments << 'Empty responsive image reserve compacted; original layout and image correspondences retained.'
+      end
       parsed.css('.loader,.preloader,.loading-veil,.loading-overlay,#loader,#preloader').each do |node|
         next if protected?(node)
         next unless text(node).blank? || text(node).match?(/\A(?:loading|chargement|please wait|veuillez patienter)[\s.!…]*\z/i)
