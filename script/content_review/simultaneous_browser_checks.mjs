@@ -56,7 +56,7 @@ export async function simultaneousBrowserChecks(fixture,{origin,call,evaluate,wa
     await call('Page.navigate',{url});
     await wait(`document.querySelector('[data-review-visual-layout]')?.dataset.captureReady==='true'&&document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound==='true'`);
     await evaluate(`document.fonts.ready.then(()=>scrollTo(0,0))`);
-    const extracted=await evaluate(`(()=>{const count=${visibleWords.toString()},pane=document.querySelector('.event-review-field-stack');return {scroll:scrollY,pane_scroll:pane.scrollTop,zoom:visualViewport.scale,pane_height:pane.clientHeight,groups:[...document.querySelectorAll('[data-primary-group]')].map(n=>({key:n.dataset.primaryGroup,top:n.getBoundingClientRect().top,bottom:n.getBoundingClientRect().bottom,label_bottom:n.querySelector('h2').getBoundingClientRect().bottom,visible_words:count(n),description_words:n.dataset.primaryGroup==='description'?count(n):null})),font:Math.min(...[...document.querySelectorAll('[data-primary-group] p,[data-primary-group] h2,[data-primary-group] span')].filter(n=>n.checkVisibility({checkVisibilityCSS:true})).map(n=>parseFloat(getComputedStyle(n).fontSize))),enabled:document.querySelectorAll('[data-review-target]:not([disabled])').length};})()`);
+    const extracted=await evaluate(`(()=>{const count=${visibleWords.toString()},pane=document.querySelector('.event-review-field-stack');return {scroll:scrollY,pane_scroll:pane.scrollTop,zoom:visualViewport.scale,pane_height:pane.clientHeight,groups:[...document.querySelectorAll('[data-primary-group]')].map(n=>({key:n.dataset.primaryGroup,top:n.getBoundingClientRect().top,bottom:n.getBoundingClientRect().bottom,label_bottom:n.querySelector('h2').getBoundingClientRect().bottom,visible_words:count(n),visible_value_words:[...n.querySelectorAll('.event-review-primary-preview,.event-review-schedule')].reduce((sum,v)=>sum+count(v),0),description_words:n.dataset.primaryGroup==='description'?count(n):null})),photo:[...document.querySelectorAll('[data-review-photo]')].map(n=>({decoded:n.complete&&n.naturalWidth>0,height:n.getBoundingClientRect().height,visible:n.checkVisibility({checkVisibilityCSS:true})})),font:Math.min(...[...document.querySelectorAll('[data-primary-group] p,[data-primary-group] h2,[data-primary-group] span')].filter(n=>n.checkVisibility({checkVisibilityCSS:true})).map(n=>parseFloat(getComputedStyle(n).fontSize))),enabled:document.querySelectorAll('[data-review-target]:not([disabled])').length};})()`);
     const compact=await publisher(), name=`${sample.name}-${width}x${height}`;
     await screenshot(`${name}-compact`,width,height);
     report.simultaneous.push({sample:sample.name,width,height,extracted,compact,screenshot:`${name}-compact.png`,manual_screenshot_review:'PENDING'});
@@ -66,6 +66,12 @@ export async function simultaneousBrowserChecks(fixture,{origin,call,evaluate,wa
     assert(extracted.groups.every(g=>g.bottom<=height-14),'Principal preview was clipped below the viewport');
     assert(compact.viewport[1]>=600,'Publisher viewport collapsed instead of using available space');
     assert(extracted.font>=16&&extracted.enabled===0,'Readable font or inspection gate regressed');
+    if(sample.name==='complex-bilingual-thumbnail') {
+      assert(extracted.photo.some(p=>p.decoded&&p.visible),'Saved thumbnail did not decode');
+      if(width===3840)assert(extracted.photo.some(p=>p.height>65),'Large viewport did not expand the available thumbnail');
+      assert(await evaluate(`document.querySelector('[data-primary-group="title"] .event-review-language').textContent.includes('FR / EN')`),'Identical bilingual Title split');
+      assert(await evaluate(`document.querySelector('[data-primary-group="dates"]').innerText.includes('00:07:03')`),'Exceptional start time concealed');
+    }
     assert(await evaluate(`document.querySelector('[data-review-visual-capture]').contentDocument===null`),'Publisher sandbox lost opaque origin');
     await evaluate(`document.querySelector('[data-review-layout-toggle]').click()`);
     await wait(`document.querySelector('[data-review-visual-layout]').dataset.captureReady==='true'&&document.querySelector('[data-review-visual-layout]').dataset.previewMode==='original'`);
@@ -78,6 +84,10 @@ export async function simultaneousBrowserChecks(fixture,{origin,call,evaluate,wa
     assert(await evaluate(`scrollY===0&&document.querySelector('.event-review-field-stack').scrollTop===0`),'Publisher scroll moved extracted content');
     await evaluate(`document.querySelector('[data-review-layout-toggle]').click()`);
     await wait(`document.querySelector('[data-review-visual-layout]').dataset.captureReady==='true'&&document.querySelector('[data-review-visual-layout]').dataset.previewMode==='compact'`);
+    const scrollProof=await inCapture(`(()=>{scrollTo(0,document.scrollingElement.scrollHeight);return {scroll:scrollY,document_height:document.scrollingElement.scrollHeight,viewport_height:innerHeight}})()`);
+    report.simultaneous.at(-1).publisher_scroll=scrollProof;
+    if(scrollProof.document_height>scrollProof.viewport_height+16)assert(scrollProof.scroll>0,'Compact publisher pane cannot independently scroll');
+    assert(await evaluate(`scrollY===0&&document.querySelector('.event-review-field-stack').scrollTop===0`),'Compact publisher scroll moved extracted content');
     // Exercise actual pointer resizing and a persisted reload, not just CSS.
     const divider=await evaluate(`(()=>{const r=document.querySelector('[data-review-divider]').getBoundingClientRect(),l=document.querySelector('[data-review-visual-layout]').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+50,to:l.x+l.width*.48}})()`);
     await call('Input.dispatchMouseEvent',{type:'mousePressed',x:divider.x,y:divider.y,button:'left',clickCount:1});

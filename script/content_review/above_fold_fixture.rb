@@ -41,4 +41,5 @@ pages.last.statements.joins(source: :property).find_by!(properties:{label:'Price
 report={source:ENV.fetch('REVIEW_SOURCE'),source_tree:ENV.fetch('REVIEW_TREE'),working_tree_clean:true,fixture:'controlled_complex_and_missing_primary_content',screenshot_directory:ENV.fetch('REVIEW_SCREENSHOTS'),
  above_fold_cases:pages.each_with_index.map{|page,index|{name:index.zero? ? 'complex-bilingual-thumbnail' : 'missing-dates-failed-retained-price',website_id:site.id,webpage_id:page.id}},
  before:EventReviewFixtureFingerprints.call(site),asset_id:asset.id,asset_fingerprint:Digest::SHA256.hexdigest(JSON.generate(asset.attributes.as_json))}
+report[:simultaneous_cases] = report[:above_fold_cases] if ENV['REVIEW_SIMULTANEOUS'] == '1'
 puts JSON.generate(report)

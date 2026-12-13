@@ -21,9 +21,9 @@
         <% elsif ['location', 'performer'].include?(group[:key]) && values.any? %>
           <% entities = @primary.entities(row) %>
           <% entities.first(6).each do |entity| %><div class="event-review-entity-item">
-            <p class="event-review-primary-preview event-review-entity-name"><%= entity[:name] %></p>
+            <p class="event-review-primary-preview event-review-entity-name"><%= entity[:name] %><% if entity[:publisher_input] %><span class="event-review-entity-input-note"> · publisher text differs</span><% end %></p>
             <% if entity[:suspicious] %><span class="event-review-content-state is-suspicious">Possible name / biography mixture · saved value unchanged</span><% end %>
-            <% if entity[:publisher_input] %><details class="event-review-entity-metadata"><summary>Publisher input<%= ' / additional text' if entity[:publisher_metadata] %></summary><p><%= entity[:publisher_metadata].presence || entity[:publisher_input] %></p></details><% end %>
+            <% if entity[:publisher_input] %><details class="event-review-entity-metadata" open><summary>Publisher input<%= ' / additional text' if entity[:publisher_metadata] %></summary><p><%= entity[:publisher_metadata].presence || entity[:publisher_input] %></p></details><% end %>
           </div><% end %>
           <% if entities.size > 2 %><span class="event-review-value-count"><%= entities.size %> saved entity labels · inspect full list</span><% end %>
         <% elsif values.any? %>

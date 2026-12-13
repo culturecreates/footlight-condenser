@@ -129,3 +129,6 @@
 
 .event-review-entity-item:nth-child(n+3) { display: none; }
 .event-review-visual-layout[data-tall="true"] .event-review-entity-item { display: block; }
+.event-review-entity-metadata { display: none; }
+.event-review-visual-layout[data-tall="true"] .event-review-entity-metadata { display: block; }
+.event-review-entity-input-note { color: #444; font-weight: normal; }

@@ -35,4 +35,13 @@ class EventReviews::CompactPreviewTest < ActiveSupport::TestCase
     assert compact.at_css('details .publisher__video')
     assert_nil compact.at_css('details .other__video')
   end
+
+  test 'unmatched Event headings and structured Dates survive chrome detection even when no Source matched them' do
+    html = '<html><head></head><body><header><h1>Uncaptured Event title</h1><nav>Menu</nav></header><footer><time>2027-01-02</time></footer><nav><span itemprop="location">Uncaptured venue</span></nav></body></html>'
+    compact = Nokogiri::HTML(EventReviews::CompactPreview.new(html).html)
+    assert compact.at_css('body > header > h1')
+    assert compact.at_css('body > footer > time')
+    assert compact.at_css('body > nav > [itemprop="location"]')
+    refute compact.at_css('[data-review-collapsed] h1')
+  end
 end

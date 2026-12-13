@@ -46,7 +46,7 @@ export function initializeVisualReview(workspace) {
     // optional description lines. Details remain independently scrollable.
     const primary = layout.querySelector('.event-review-primary-content');
     const pane = layout.querySelector('.event-review-field-stack');
-    if (desktop && !primary.querySelector('details[open]')) {
+    if (desktop && !primary.querySelector('[data-review-value-details][open]')) {
       let lines = budget.lines;
       while (lines > 1 && primary.getBoundingClientRect().bottom > pane.getBoundingClientRect().bottom - 2) {
         layout.style.setProperty('--review-description-lines', --lines);
