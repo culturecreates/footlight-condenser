@@ -2,54 +2,136 @@
   "goal": "R17.4 simultaneous visual verification",
   "branch": "feat/event-review-evidence-20261212",
   "base": "d44e7cd99aa9fd2af82c9f7d8f01cf4494e11ffd",
-  "state": "Recovered responsive-image reserve and warning-separation patches; controller test pending; final source qualification still required",
-  "focused": {
-    "rails_tests": 36,
-    "assertions": 310,
-    "failures": 0,
-    "errors": 0,
-    "skips": 0,
-    "seconds": 4.891509,
-    "scope": "Media/heading version before bounded label cosmetic update; full final run still required"
+  "state": "R17.4 scoped presentation and preservation PASS; finalized report, evidence and recovery checkpoint",
+  "validated_source": "923201fc03c65cbe3ab0765e311c570496e58e77",
+  "validated_tree": "14dc9c29b141f2fe342e54914cf39cf0eba7fd79",
+  "fingerprints": {
+    "app": "3cbd6bc2636064597bf4f3398833de446c526abe",
+    "test": "516a1f9373a6c570d893c7670d7ccc1c25a50050",
+    "config": "7482317251a8086c9a0c90da62cd81bba7ecef50",
+    "db": "530750b3b5244c197737f2eeeae7955e7a5affb3",
+    "lib": "63b69b2e765ef7888ba20b7f0cd1e8c581296b77",
+    "Gemfile.lock": "e4146bfc9d5e9b22f1adecf08f5f48222e61840b",
+    "script/content_review": "92d2d0f9f4a9272412b2d770b71dfc470c2c7bc1",
+    "script/event_review": "69881a04dc78238c53e4531e76d2edc1fc6486c5"
   },
-  "completed": [
-    "Recovered immutable reduced snapshot and R17.3 evidence without modifying either",
-    "Reversible sanitized original/compact projections with protected correspondences",
-    "Daily schedules with offset and multiplicity protection; explicit entity contamination hints",
-    "Adaptive independent panes, persisted pointer/keyboard divider",
-    "Source-pinned measurement harness for visible evidence and screenshot inspection"
-  ],
-  "remaining": [
-    "Validate recovered focused tests, including interrupted controller case",
-    "Final-source ordinary and controlled browser capture; actual screenshot inspection",
-    "Guarded full Rails/JS and original/work data comparison",
-    "Save final raw evidence before report; push report and keep draft"
-  ],
-  "safety": "Presentation only; no extraction/value/publication changes, live publisher/provider reads, operational writes or merge.",
-  "recovery": "All committed source recovered. Previous pre-restart raw local records lost; observed failures separately described, not fabricated as raw evidence. Current results start from immutable R17.3 snapshot again.",
-  "latest_pushed_before_recovery": "c065166b0a6c8ad4289a96e202c701f30f658deb",
-  "recovery_evidence": {
+  "validation": {
+    "rails": {
+      "tests": 3931,
+      "assertions": 25720,
+      "failures": 0,
+      "errors": 0,
+      "skips": 1,
+      "seed": 6313,
+      "test_seconds": 307.003711,
+      "process_seconds": 314.5720841299999,
+      "exit_status": 0
+    },
+    "javascript": {
+      "tests": 73,
+      "failures": 0,
+      "skips": 0,
+      "exit_status": 0
+    },
+    "browser_real_views": 12,
+    "browser_controlled_views": 4,
+    "actual_screenshot_views": 16,
+    "preservation": {
+      "original_tables": 50,
+      "all_original_rows_and_columns_preserved": true,
+      "only_extra_rows": {
+        "schema_migrations": 3
+      },
+      "invalid_constraints": 0,
+      "scheduled_or_monitorable_sites": 0,
+      "controlled_assessment_writes": 0,
+      "immutable_baseline_sha256": "001fd9082543d61211e06bd9d245d38d3603d97be7e6e0efab5280e8428b49ed",
+      "intentional_pda_omissions_preserved": 569,
+      "authorized_metadata_exception": "ar_internal_metadata.schema_sha1 reflects authorized additive migrations and is excluded from content fingerprints; no content record exempt"
+    }
+  },
+  "evidence": {
     "library_file_id": "libfile_11e4deea7314819182c784099337daeb",
-    "version": 0,
-    "source": "79685338f1846b8799e9c3bcdec1f8d84b62c522",
-    "sha256": "b4ed80c51aef7d5a704c6ab4f082e980e1d0e716c043ffb00a0431547d8c26a1",
-    "qualification": "Browser checkpoint only; not qualification of later image/scroll/reserve changes"
+    "version": 2,
+    "bytes": 12702861,
+    "sha256": "32636b7a2c8b7eaab2fe6cdef8dc25294044d1255f947b127a00df3178dc2bea",
+    "name": "content-review-r17-4-evidence.zip"
   },
-  "previous_observed_full": {
-    "source": "79685338f1846b8799e9c3bcdec1f8d84b62c522",
-    "tests": 3929,
-    "assertions": 25691,
-    "failures": 0,
-    "errors": 0,
-    "skips": 1,
-    "javascript": 73,
-    "qualification": "Completed observed in chat; raw full logs lost after environment restart; cannot qualify changed code"
-  },
-  "previous_observed_browser": {
-    "source": "c065166b0a6c8ad4289a96e202c701f30f658deb",
-    "real_views": 12,
-    "controlled_views": 4,
-    "status": "PASS",
-    "qualification": "Observed completed; post-v0 raw records lost, so repeat final-source capture required"
+  "report": "docs/qa/content-review/r17-4-acceptance.json",
+  "completed": [
+    "Pushed implementation and test-only correspondence correction before final experiments",
+    "Final-source16 browser cases, actual image inspection and measured limits",
+    "Guarded full Rails/JS and source-bound50-table preservation",
+    "Saved final private evidence version2; versions0/1 retained independently",
+    "Finalized operating instructions and report checkpoint; keep PR75 draft"
+  ],
+  "remaining_r17_4": [],
+  "broader_pilot_obligations": [
+    "Named-user/Website-membership content-manager authorization remains blocked; administrative pilot only.",
+    "Independent human accuracy/efficiency study not performed.",
+    "Compact mode is a conservative inert projection, not live/rendered capture certification; unknown gallery/navigation reserves may remain.",
+    "Real saved Photo URLs have no raster bytes in this snapshot; thumbnail expansion validated with controlled cached raster only.",
+    "Gasp\u00e9/Cultur3R historical second/third-page evidence and selector-stage receipts remain inconclusive; no chain invented.",
+    "Prior frozen published-RDF parity FAIL and4 original PdA EventSeries export failures unchanged; no new RDF replay claimed.",
+    "PdA16 saved performances versus publisher23 over wider range and Gasp\u00e93-day description versus1 saved performance are pre-existing observations.",
+    "Gauthier secondary-language Dates remain advisory; authoritative default-language extraction unchanged.",
+    "Tested DPR1/page scale1, not Windows OS display scaling."
+  ],
+  "recovery": "Resume from current PR75 remote head; report delivery changes documentation only. Compare protected fingerprints with the validated source before reusing results. No completed campaign needs repeating absent a relevant implementation/configuration change. Never relabel earlier results. Restore immutable evidence only into new disposable databases if the runtime is lost.",
+  "safety": "Presentation only. No new fetch/storage pipeline, DSL execution, saved-value correction, publication eligibility changes, live publisher/provider acquisition, production/staging/queue writes, merge or deployment.",
+  "historical_recovery_record": {
+    "goal": "R17.4 simultaneous visual verification",
+    "branch": "feat/event-review-evidence-20261212",
+    "base": "d44e7cd99aa9fd2af82c9f7d8f01cf4494e11ffd",
+    "state": "Recovered responsive-image reserve and warning-separation patches; controller test pending; final source qualification still required",
+    "focused": {
+      "rails_tests": 36,
+      "assertions": 310,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "seconds": 4.891509,
+      "scope": "Media/heading version before bounded label cosmetic update; full final run still required"
+    },
+    "completed": [
+      "Recovered immutable reduced snapshot and R17.3 evidence without modifying either",
+      "Reversible sanitized original/compact projections with protected correspondences",
+      "Daily schedules with offset and multiplicity protection; explicit entity contamination hints",
+      "Adaptive independent panes, persisted pointer/keyboard divider",
+      "Source-pinned measurement harness for visible evidence and screenshot inspection"
+    ],
+    "remaining": [
+      "Validate recovered focused tests, including interrupted controller case",
+      "Final-source ordinary and controlled browser capture; actual screenshot inspection",
+      "Guarded full Rails/JS and original/work data comparison",
+      "Save final raw evidence before report; push report and keep draft"
+    ],
+    "safety": "Presentation only; no extraction/value/publication changes, live publisher/provider reads, operational writes or merge.",
+    "recovery": "All committed source recovered. Previous pre-restart raw local records lost; observed failures separately described, not fabricated as raw evidence. Current results start from immutable R17.3 snapshot again.",
+    "latest_pushed_before_recovery": "c065166b0a6c8ad4289a96e202c701f30f658deb",
+    "recovery_evidence": {
+      "library_file_id": "libfile_11e4deea7314819182c784099337daeb",
+      "version": 0,
+      "source": "79685338f1846b8799e9c3bcdec1f8d84b62c522",
+      "sha256": "b4ed80c51aef7d5a704c6ab4f082e980e1d0e716c043ffb00a0431547d8c26a1",
+      "qualification": "Browser checkpoint only; not qualification of later image/scroll/reserve changes"
+    },
+    "previous_observed_full": {
+      "source": "79685338f1846b8799e9c3bcdec1f8d84b62c522",
+      "tests": 3929,
+      "assertions": 25691,
+      "failures": 0,
+      "errors": 0,
+      "skips": 1,
+      "javascript": 73,
+      "qualification": "Completed observed in chat; raw full logs lost after environment restart; cannot qualify changed code"
+    },
+    "previous_observed_browser": {
+      "source": "c065166b0a6c8ad4289a96e202c701f30f658deb",
+      "real_views": 12,
+      "controlled_views": 4,
+      "status": "PASS",
+      "qualification": "Observed completed; post-v0 raw records lost, so repeat final-source capture required"
+    }
   }
 }

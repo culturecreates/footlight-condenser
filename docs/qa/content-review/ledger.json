@@ -181,7 +181,7 @@
     "cause": "Fixture manually markedproblem and incorrectly expected successful same-value refresh to clear a sticky operator review state. Core protection remains unchanged. Corrected harness uses actual failed extraction/failed_attempts Health population.",
     "scope": "New review-loop-20261212-attempt1 QA Website only; original data unchanged; retain as negative review-protection evidence."
   },
-  "current_checkpoint_note": "Final full Rails/JS and browser acceptance complete at this clean source. The report checkpoint changes documentation only; compare implementation fingerprints before reusing results.",
+  "current_checkpoint_note": "Latest R17.4 qualification is in latest_checkpoint; earlier top-level source pins remain historical. Delivery changes documentation only; compare protected implementation fingerprints before reusing results.",
   "latest_remote_before_this_checkpoint": "090840ceaf2dabeb6c0b71425baf96679b48611b",
   "validated_source": "090840ceaf2dabeb6c0b71425baf96679b48611b",
   "validated_tree": "3f2e9474fe3ab44ee4100cb47c22abd745d97c13",
@@ -194,6 +194,23 @@
     "javascript": 70
   },
   "latest_checkpoint": {
+    "validated_source": "923201fc03c65cbe3ab0765e311c570496e58e77",
+    "validated_tree": "14dc9c29b141f2fe342e54914cf39cf0eba7fd79",
+    "report": "docs/qa/content-review/r17-4-acceptance.json",
+    "scope": "R17.4 reversible compact preview, adaptive independent panes and simultaneous evidence; prior source qualifications remain unchanged.",
+    "rails_tests": 3931,
+    "assertions": 25720,
+    "javascript": 73,
+    "browser_views": 16,
+    "evidence": {
+      "library_file_id": "libfile_11e4deea7314819182c784099337daeb",
+      "version": 2,
+      "bytes": 12702861,
+      "sha256": "32636b7a2c8b7eaab2fe6cdef8dc25294044d1255f947b127a00df3178dc2bea",
+      "name": "content-review-r17-4-evidence.zip"
+    }
+  },
+  "principal_presentation_checkpoint": {
     "validated_source": "7687d0cd3ee62c4be7b303fbec288d2770405cba",
     "report": "docs/qa/content-review/r17-3-acceptance.json",
     "scope": "R17.3 compact principal groups, screenshot inspection at1080p/4K, evidence version preservation; prior checkpoints remain at original pins.",
