@@ -59,6 +59,10 @@ module EventReviews
       policy['http-equiv'] = 'Content-Security-Policy'
       policy['content'] = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
       head.prepend_child(policy)
+      # An iframe with no overflow (or one at its boundary) must not pass a
+      # wheel gesture to the outer assessment form and move principal values.
+      # This changes interaction only, in both inert layout projections.
+      parsed.css('html,body').each { |node| node['style'] = "#{node['style']};overscroll-behavior:contain!important" }
       @metadata = metadata.group_by { |item| item[:statement_id] }
       @original_html = parsed.to_html
       compact = CompactPreview.new(original_html)

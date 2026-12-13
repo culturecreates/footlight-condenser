@@ -32,7 +32,7 @@
         <% end %>
       </div>
       <div class="event-review-pane-divider" data-review-divider role="separator" aria-label="Resize extracted content and publisher panes" aria-orientation="vertical" aria-controls="event-review-publisher" tabindex="0" aria-valuemin="28" aria-valuemax="65" aria-valuenow="42"></div>
-      <div class="event-review-capture-column" id="event-review-publisher"><div class="event-review-preview-controls"><h2><%= @visual.additional_input ? 'Recorded additional input' : 'Captured page' %> — <%= @visual.page.language %></h2><button type="button" data-review-layout-toggle aria-pressed="true">Compact preview</button><button type="button" data-review-reset-panes>Reset panes</button></div>
+      <div class="event-review-capture-column" id="event-review-publisher"><div class="event-review-preview-controls"><h2><%= @visual.additional_input ? 'Recorded additional input' : 'Captured page' %> — <%= @visual.page.language %></h2><button type="button" data-review-layout-toggle aria-label="Compact publisher preview" aria-pressed="true">Compact preview</button><button type="button" data-review-reset-panes>Reset panes</button></div>
         <% if @visual.additional_input %><p class="event-review-boundary">Corroborating document, not an established selector-stage replay. <%= @visual.additional_input[:url] %> · <%= @visual.additional_input[:reason] %></p><% end %>
         <% if @visual.metadata.any? %>
           <details class="event-review-metadata" data-review-metadata aria-label="Publisher metadata and non-visible matches">

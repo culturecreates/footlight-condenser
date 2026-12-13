@@ -71,6 +71,9 @@ class EventReviews::VisualCaptureTest < ActiveSupport::TestCase
     assert_empty parsed.css('script,iframe,link,base,[onclick],[onerror],[onfocus],[href],[srcset]')
     assert_empty parsed.css('img[src]')
     assert_equal "default-src 'none'", parsed.at_css('meta[http-equiv="Content-Security-Policy"]')['content'].split(';').first
+    [preview.html, preview.original_html].each do |projection|
+      assert Nokogiri::HTML(projection).css('html,body').all? { |node| node['style'].include?('overscroll-behavior:contain!important') }
+    end
     assert_equal ['https://publisher.example/photo.jpg'], preview.metadata.values.flatten.map { |item| item[:value] }
     photo = preview.fields.find { |field| field[:statement].source_id == source.id }
     assert_equal 1, photo[:metadata]

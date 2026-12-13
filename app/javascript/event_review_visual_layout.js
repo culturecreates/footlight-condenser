@@ -41,6 +41,8 @@ export function initializeVisualReview(workspace) {
     layout.style.setProperty('--review-photo-height', `${budget.photo}px`);
     layout.dataset.tall = String(budget.tall);
     divider.setAttribute('aria-valuenow', String(Math.round(share)));
+    divider.setAttribute('aria-valuemin', String(Math.round(reviewPaneShare(0,Math.max(1101,bounds.width)))));
+    divider.setAttribute('aria-valuemax', String(Math.round(reviewPaneShare(100,Math.max(1101,bounds.width)))));
     divider.setAttribute('aria-valuetext', `${Math.round(share)} percent extracted content`);
     // Reserve the ten complete principal previews before spending space on
     // optional description lines. Details remain independently scrollable.
