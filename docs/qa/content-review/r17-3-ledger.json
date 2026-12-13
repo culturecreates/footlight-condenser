@@ -1,0 +1,39 @@
+{
+  "goal": "R17.3 publishable content above the fold",
+  "branch": "feat/event-review-evidence-20261212",
+  "implementation": "8afad2b501925448d6b8bc38bdf8a16a164b26e0",
+  "state": "Implementation pushed; completed final checks observed before environment loss; rebuilding durable final evidence",
+  "last_observed": {
+    "rails_tests": 3921,
+    "assertions": 25629,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1,
+    "javascript_passed": 71,
+    "rails_seconds": 281.267605,
+    "rails_process_seconds": 289.046996285,
+    "source_unchanged": true,
+    "real_screenshot_views": 12,
+    "controlled_screenshot_views": 4,
+    "controlled_preservation": true,
+    "original_tables_preserved": 50
+  },
+  "evidence_qualification": "Counts/exit/source were observed in tool outputs. Final raw logs/screenshots in /tmp were lost before final archive write; do not relabel checkpoint-v0 preliminary evidence as final.",
+  "saved_checkpoint": {
+    "library_file_id": "libfile_1d5b6c7365a08191aef3cd9d23d12264",
+    "version": 0,
+    "sha256": "6f992f0e326249e18400228791630b22b8ee8311b8c6fcc8e31794f610b69f76"
+  },
+  "remaining": [
+    "Recover pinned branch and immutable reduced dump, reuse installed runtime",
+    "Recreate final screenshots and inspect 4K controlled cases; retain fresh hashes",
+    "Repeat only final regression for durable raw records; original run still recorded separately",
+    "Save final private evidence before final documentation/PR update",
+    "Commit report with exact source/configuration/results; keep draft"
+  ],
+  "safety": [
+    "No changes to main/staging/operational databases",
+    "No live publisher/provider reads, refreshes, publication or deployment",
+    "Existing RDF identities, reviewed Statements, immutable baselines and prior evidence preserved"
+  ]
+}
