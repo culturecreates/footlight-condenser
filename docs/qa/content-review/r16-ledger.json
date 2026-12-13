@@ -1,0 +1,56 @@
+{
+  "goal": "R16 signal relevance and real-world ergonomics",
+  "base": "584080bb003c3df108291f93b0baa230494d0b5d",
+  "state": "Implementation, real saved evidence, browser, full regression and preservation verified; independent human/authorization limits remain",
+  "safety": "New disposable original/work DBs; immutable dump verified. Prior acceptance evidence retained unchanged.",
+  "next": [
+    "Keep PR75 draft; independent human semantic/efficiency acceptance",
+    "Obtain authentic saved ticket-page receipts for real multi-document acceptance without live acquisition",
+    "Named-user/Website authorization before content-manager release"
+  ],
+  "baseline": {
+    "identities": 8,
+    "selected_values": 320,
+    "combined_attention": 474,
+    "statistical_reasons": 154,
+    "uniform_empty_cohorts": 19
+  },
+  "validation": {
+    "focused_tests": 62,
+    "assertions": 405,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 9.017188
+  },
+  "observed": {
+    "danse": {
+      "identities": 8,
+      "operational_events": 0,
+      "changed_status_events": 8,
+      "anomalous_events": 1,
+      "source_observations": 19,
+      "old_combined_score_removed": true
+    },
+    "pda": {
+      "identities": 406,
+      "operational_events": 204,
+      "changed_status_events": 406,
+      "anomalous_events": 24,
+      "source_observations": 4
+    },
+    "browser": {
+      "source": "dfce5b87bbd6d97e3db033315d5e55717533967c",
+      "checks": 4,
+      "status": "PASS",
+      "no_remote_requests_allowed": true
+    }
+  },
+  "final_report": "docs/qa/content-review/r16-r17-acceptance.json",
+  "validated_source": "5615e7bba5cd2735535e92a67baa59f313851892",
+  "recovery_evidence": {
+    "library_file_id": "libfile_f521adb2116081919efeb2780748bfb0",
+    "version": 1,
+    "scope": "Final source-pinned raw reports, logs, failure history and helpers; checkpoint-v0 retained"
+  }
+}

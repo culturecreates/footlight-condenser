@@ -1,0 +1,552 @@
+{
+  "status": "INCONCLUSIVE",
+  "readiness": "Administrative saved-evidence pilot only; not restricted-user or published-parity qualification",
+  "validated_source": "090840ceaf2dabeb6c0b71425baf96679b48611b",
+  "validated_tree": "3f2e9474fe3ab44ee4100cb47c22abd745d97c13",
+  "base_pr": 74,
+  "base_sha": "28698cb8deb9100bd0eeb7e113188e2cf62fd04c",
+  "implementation_fingerprints": {
+    "app": "d031d1f8de0ad5fedb530e04c0c2a8f53921401a",
+    "test": "2a7988781be0b9a923e34a0cda48d45fc9d2e20c",
+    "config": "7482317251a8086c9a0c90da62cd81bba7ecef50",
+    "lib": "63b69b2e765ef7888ba20b7f0cd1e8c581296b77",
+    "db": "530750b3b5244c197737f2eeeae7955e7a5affb3",
+    "Gemfile.lock": "e4146bfc9d5e9b22f1adecf08f5f48222e61840b"
+  },
+  "goals": {
+    "R1": {
+      "status": "PASS",
+      "scope": "Pinned reduced dump, all 8 Danse identities, stratified 40 PdA and 12 Cogeco identities; 569 omissions preserved. Not the December 11 staging observation."
+    },
+    "R2": {
+      "status": "PASS",
+      "scope": "Canonical multi-Event/Property review, typed values, finding/history filters, bounded paging and safe position restoration; real and synthetic browser checks."
+    },
+    "R3": {
+      "status": "PASS",
+      "scope": "Authentic local status/time/provider/fingerprint, retained failure and missing-body distinctions; capture warnings are signals, not certification."
+    },
+    "R4": {
+      "status": "PASS",
+      "scope": "49 real renderings and 11 explicit missing-evidence holds; simultaneous matching colors, default/secondary scope, trusted metadata panel and inert sandbox. Approximate layout only; saved CSS still hides some DOM matches."
+    },
+    "R5": {
+      "status": "INCONCLUSIVE",
+      "scope": "Verdict/rationale safety, supported-improvement references and protected manual values tested. Independent real-world semantic adjudication remains pending; no accuracy claim."
+    },
+    "R6": {
+      "status": "PASS",
+      "scope": "Controlled malformed JSON, obsolete selectors, optional absence, physical/virtual/hybrid and wrong-input boundaries exercised. Real optional-value defects explained; not a certification of every publisher page."
+    },
+    "R7": {
+      "status": "INCONCLUSIVE",
+      "scope": "Cohort/statistical behavior and nine independently specified synthetic examples measured. Four useful prompts, two misses, two unnecessary prompts, one correct ordinary case. Scalar-price support does not qualify arbitrary structured offer/range semantics."
+    },
+    "R8": {
+      "status": "PASS",
+      "scope": "Established/default/shared ownership and optional translated evidence retained; existing lifecycle regression included in full suite. Gauthier secondary Date discrepancy is advisory only, with no current publication impact or mandatory work."
+    },
+    "R9": {
+      "status": "PASS",
+      "scope": "Inspected-only bounded atomic versioned decisions, mixed stale batches and exact retries tested; actual next-value navigation and diagnosis POST passed. Changed observations conservatively reopen evidence; no automatic reapproval."
+    },
+    "R10": {
+      "status": "PASS",
+      "scope": "All 15 complete canonical Health memberships equal review membership before pagination, including empty populations and overlapping Statement/Event scope."
+    },
+    "R11": {
+      "status": "PASS",
+      "scope": "Existing debugger/Raw/Blocks and same-document correction path reused. Controlled QA loop preserved manual/unrelated values and identities, cleared the technical failed-attempt finding, and produced one concurrent-retry receipt."
+    },
+    "R12": {
+      "status": "INCONCLUSIVE",
+      "scope": "All recovered QA findings accounted for; optional-value mechanisms qualified locally. Exact staging diagnostic #35, 14 failed attempts and blocked cycle unavailable. Gauthier is resolved as non-authoritative advisory evidence, not an outstanding defect."
+    },
+    "R13": {
+      "status": "NOT TESTED",
+      "scope": "Counterbalanced independent human timing/accuracy protocol delivered; automated browser timings do not qualify human efficiency."
+    },
+    "R14": {
+      "status": "BLOCKED",
+      "scope": "Named users and Website-membership authorization unavailable. Shared administrative pilot only; self-declared reviewer labels are not authenticated attribution."
+    },
+    "R15": {
+      "status": "INCONCLUSIVE",
+      "scope": "Final full regression and retained-data/RDF preservation pass. Frozen published parity remains a pre-existing FAIL for PdA/Cogeco; four original PdA EventSeries export failures remain unaccepted."
+    }
+  },
+  "rails": {
+    "tests": 3880,
+    "assertions": 25348,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1,
+    "seconds": 268.514094,
+    "process_seconds": 276.255189685,
+    "seed": 32551,
+    "exit_status": 0
+  },
+  "javascript": {
+    "tests": 70,
+    "passed": 70,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "exit_status": 0,
+    "milliseconds": 264.669114
+  },
+  "focused": {
+    "tests": 153,
+    "assertions": 1142,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 17.336007
+  },
+  "runtime": {
+    "ruby": "ruby 3.4.12 (2026-10-23 revision 366f5fdc00) +PRISM [x86_64-linux]",
+    "node": "v26.14.0",
+    "postgres": "postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)"
+  },
+  "browser": {
+    "source": "090840ceaf2dabeb6c0b71425baf96679b48611b",
+    "real": {
+      "rendered": 49,
+      "inconclusive": 11,
+      "check_groups": 10,
+      "visible_outlined_elements": 1702,
+      "hidden_by_saved_layout": 398,
+      "web_security_enabled": true,
+      "status": "PASS"
+    },
+    "synthetic": {
+      "logical_events": 14,
+      "language_pages": 28,
+      "check_groups": 9,
+      "status": "PASS",
+      "assessment_receipts": 1,
+      "protected_hashes": "unchanged"
+    }
+  },
+  "populations": [
+    {
+      "seedurl": "dansedanse-ca",
+      "website_id": 5,
+      "pages": 16,
+      "identities": 8,
+      "current": 7,
+      "bilingual_identities": 8,
+      "cache_records": 16,
+      "available_captures": 16
+    },
+    {
+      "seedurl": "placedesarts-com",
+      "website_id": 114,
+      "pages": 406,
+      "identities": 406,
+      "current": 187,
+      "bilingual_identities": 0,
+      "cache_records": 202,
+      "available_captures": 202
+    },
+    {
+      "seedurl": "amphitheatrecogeco-com",
+      "website_id": 140,
+      "pages": 97,
+      "identities": 97,
+      "current": 33,
+      "bilingual_identities": 0,
+      "cache_records": 97,
+      "available_captures": 40
+    }
+  ],
+  "saved_acceptance_source": "7d7fedcaa7230e75fd62a588e2cd5778e9f00bda",
+  "saved_acceptance_code_compatibility": "app/test/config/lib/db/Gemfile.lock object IDs equal final regression source; only QA harness files changed between revisions",
+  "health_handoffs": {
+    "dansedanse-ca": {
+      "current_requirements": {
+        "members": 0,
+        "events": 0,
+        "review_events": 0,
+        "equal": true
+      },
+      "failed_attempts": {
+        "members": 0,
+        "events": 0,
+        "review_events": 0,
+        "equal": true
+      },
+      "missing_status": {
+        "members": 1,
+        "events": 1,
+        "review_events": 1,
+        "equal": true
+      },
+      "problem_status": {
+        "members": 0,
+        "events": 0,
+        "review_events": 0,
+        "equal": true
+      },
+      "saved_dates_without_confirmed_temporal_status": {
+        "members": 1,
+        "events": 1,
+        "review_events": 1,
+        "equal": true
+      }
+    },
+    "placedesarts-com": {
+      "current_requirements": {
+        "members": 36,
+        "events": 36,
+        "review_events": 36,
+        "equal": true
+      },
+      "failed_attempts": {
+        "members": 0,
+        "events": 0,
+        "review_events": 0,
+        "equal": true
+      },
+      "missing_status": {
+        "members": 504,
+        "events": 255,
+        "review_events": 255,
+        "equal": true
+      },
+      "problem_status": {
+        "members": 0,
+        "events": 0,
+        "review_events": 0,
+        "equal": true
+      },
+      "saved_dates_without_confirmed_temporal_status": {
+        "members": 75,
+        "events": 75,
+        "review_events": 75,
+        "equal": true
+      }
+    },
+    "amphitheatrecogeco-com": {
+      "current_requirements": {
+        "members": 0,
+        "events": 0,
+        "review_events": 0,
+        "equal": true
+      },
+      "failed_attempts": {
+        "members": 6,
+        "events": 3,
+        "review_events": 3,
+        "equal": true
+      },
+      "missing_status": {
+        "members": 0,
+        "events": 0,
+        "review_events": 0,
+        "equal": true
+      },
+      "problem_status": {
+        "members": 0,
+        "events": 0,
+        "review_events": 0,
+        "equal": true
+      },
+      "saved_dates_without_confirmed_temporal_status": {
+        "members": 64,
+        "events": 64,
+        "review_events": 64,
+        "equal": true
+      }
+    }
+  },
+  "rdf": {
+    "dansedanse-ca": {
+      "selected": 8,
+      "roots": 8,
+      "failures": [],
+      "graph_sha256": "328d15cc19f1b071cf8db6fac57092587e6a972459f0d0aa6b50338c5f0c499d"
+    },
+    "placedesarts-com": {
+      "selected": 202,
+      "roots": 198,
+      "failures": [
+        {
+          "identity": "footlight:placedesarts-com_bach-entre-ombre-et-lumiere",
+          "reason": "snapshot_export_failed",
+          "class": "JsonldGenerator::EventSeriesConversionError",
+          "series_counts": {
+            "starts": 2,
+            "ends": 0,
+            "locations": 3
+          }
+        },
+        {
+          "identity": "footlight:placedesarts-com_louis-jose-houde-jusqua-fin-labeaute",
+          "reason": "snapshot_export_failed",
+          "class": "JsonldGenerator::EventSeriesConversionError",
+          "series_counts": {
+            "starts": 13,
+            "ends": 0,
+            "locations": 2
+          }
+        },
+        {
+          "identity": "footlight:placedesarts-com_morin-leroux-arts-vivants",
+          "reason": "snapshot_export_failed",
+          "class": "JsonldGenerator::EventSeriesConversionError",
+          "series_counts": {
+            "starts": 5,
+            "ends": 0,
+            "locations": 2
+          }
+        },
+        {
+          "identity": "footlight:placedesarts-com_semaine-relache",
+          "reason": "snapshot_export_failed",
+          "class": "JsonldGenerator::EventSeriesConversionError",
+          "series_counts": {
+            "starts": 5,
+            "ends": 0,
+            "locations": 2
+          }
+        }
+      ],
+      "graph_sha256": "7fc60d1a100a4c2b3926aa15ec8156140e0da18c33d817dcf0ef3e308c0686ec",
+      "retained_snapshot_comparison": "PASS",
+      "missing_triples": 0,
+      "extra_triples": 0,
+      "preexisting_failures_unchanged": true,
+      "frozen_published": {
+        "status": "FAIL",
+        "roots": 218,
+        "missing_triples": 1109,
+        "extra_triples": 313,
+        "qualification": "Existing discrepancy, not newly accepted parity"
+      }
+    },
+    "amphitheatrecogeco-com": {
+      "selected": 97,
+      "roots": 97,
+      "failures": [],
+      "graph_sha256": "3d9fb5047bcb55dd0a53b5446f73e86529ec71954f1a79b6d0ecc164b91db45f",
+      "retained_snapshot_comparison": "PASS",
+      "missing_triples": 0,
+      "extra_triples": 0,
+      "preexisting_failures_unchanged": true,
+      "frozen_published": {
+        "status": "FAIL",
+        "roots": 98,
+        "missing_triples": 113,
+        "extra_triples": 37,
+        "qualification": "Existing discrepancy, not newly accepted parity"
+      }
+    }
+  },
+  "preservation": {
+    "original_tables": 50,
+    "status": "PASS",
+    "invalid_constraints": 0,
+    "intentional_metadata": "ar_internal_metadata schema_sha1 reflects the authorized additive migrations; no content exception",
+    "new_rows_by_original_table": {
+      "schema_migrations": 3,
+      "sources": 122,
+      "statements": 242,
+      "webpages": 12,
+      "websites": 3
+    },
+    "omission_guard": {
+      "source": "090840ceaf2dabeb6c0b71425baf96679b48611b",
+      "protected_omissions": 569,
+      "recreated_omissions": 0,
+      "qa_sites": [
+        {
+          "id": "583",
+          "seedurl": "review-loop-20261212-attempt1",
+          "test_copy_of_website_id": "5"
+        },
+        {
+          "id": "584",
+          "seedurl": "review-loop-20261212-attempt2",
+          "test_copy_of_website_id": "5"
+        },
+        {
+          "id": "585",
+          "seedurl": "review-loop-20261212-attempt3",
+          "test_copy_of_website_id": "5"
+        }
+      ],
+      "qa_assessment_counts": [
+        {
+          "website_id": "583",
+          "count": "1"
+        },
+        {
+          "website_id": "584",
+          "count": "1"
+        },
+        {
+          "website_id": "585",
+          "count": "2"
+        }
+      ],
+      "invalid_constraints": 0,
+      "scheduling_enabled": 0,
+      "status": "PASS"
+    }
+  },
+  "anomaly_evaluation": {
+    "source": "be15882dbfa42ec4f6c69304f0acff3599785f8a",
+    "fixture_sha256": "e9291e4d4ae062651dc99e4f4ed87bb6ffb40d5023e39ed25acd417eaa9474d5",
+    "counts": {
+      "scenarios": 9,
+      "true_prompts": 4,
+      "missed_investigations": 2,
+      "unnecessary_prompts": 2,
+      "correct_ordinary": 1
+    },
+    "scope": "Measures finishing prompts only; does not claim semantic defect classification or human review accuracy. Identical metric shapes deliberately have different independent truth labels."
+  },
+  "advisory_classification": {
+    "source": "090840ceaf2dabeb6c0b71425baf96679b48611b",
+    "casebook_sha256": "0554e27a1f4f1b1aa5d8c9a8a58a4977fb5f1161efffd2905530c87780bcef1d",
+    "identity": "http://kg.footlight.io/resource/dansedanse-ca_gauthier-dance-fireworks",
+    "property": "Dates",
+    "source_id": 95,
+    "authoritative_language": "fr",
+    "authoritative_webpage": 232961,
+    "authoritative_statement": 3959075,
+    "secondary_webpage": 232969,
+    "secondary_selected_statement": null,
+    "classification": "non_authoritative_bilingual_discrepancy",
+    "publication_impact": "none_current",
+    "mandatory_review": false,
+    "authority": "User confirmed correct default-language value on December 12, 2026. Language-neutral fidelity uses that authoritative representation.",
+    "diagnostic": "7/8 optional FR/EN Date executions identical; this secondary first performance differs. No persistence, re-pairing or readiness veto. Preserve as advisory for a possible future default-language change."
+  },
+  "closed_loop": {
+    "source": "a1eed9cf19bd0def46cc749ae19d580e82d9ac2e",
+    "qualification": "Controlled obsolete selector on QA copy of real retained Danse input; no defect seeded into original data",
+    "original_website": 5,
+    "qa_website": 585,
+    "status": "PASS_CONTROLLED_QA_LOOP",
+    "target_statement": 3964821,
+    "source_id": 10486,
+    "fingerprint": "b37c77ee1f21343319706d8d4cf85d41bb402c61d964a5c185e7713254945da7",
+    "diagnosis": "Seeded failed extraction; real original Source was not defective and operator review flags are not cleared",
+    "before_failed_attempt": true,
+    "after_failed_attempt": false,
+    "same_document_wrong": "completed_empty",
+    "same_document_corrected": "completed",
+    "representative": "completed",
+    "normal_refresh_saved": true,
+    "stale_original_assessment": true,
+    "manual_and_unrelated_preserved": true,
+    "concurrent_retry_receipts": 1,
+    "identity_preservation": true,
+    "network_attempts": 0,
+    "authorized_changes": "New QA Website/Sources/Webpages/Statements and two assessment receipts; one explicit QA Source correction and targeted Statement refresh. Original rows unchanged."
+  },
+  "optional_recovery": {
+    "source": "ba972fc9cf5cd6620d4c364813be3effb176f590",
+    "baseline_source": "a1eed9cf19bd0def46cc749ae19d580e82d9ac2e",
+    "website": 585,
+    "cases": [
+      {
+        "original_source": 818,
+        "qa_source": 10526,
+        "statement": 3964901,
+        "fingerprint": "b37c77ee1f21343319706d8d4cf85d41bb402c61d964a5c185e7713254945da7",
+        "raw": [],
+        "saved": true,
+        "status_preserved": "updated",
+        "review_value_ownership_preserved": true,
+        "empty_observation_recorded": true,
+        "patch": "Case-insensitive comparison of existing optional Property labels",
+        "original_algorithm_digest": "c7bd38afbcaba206a731491737f6bdc6fe1848132136055c57d2ac0fe3ec2a0c",
+        "current_algorithm_digest": "c7bd38afbcaba206a731491737f6bdc6fe1848132136055c57d2ac0fe3ec2a0c"
+      },
+      {
+        "original_source": 1133,
+        "qa_source": 10527,
+        "statement": 3964902,
+        "fingerprint": "b37c77ee1f21343319706d8d4cf85d41bb402c61d964a5c185e7713254945da7",
+        "raw": [],
+        "saved": true,
+        "status_preserved": "missing",
+        "review_value_ownership_preserved": true,
+        "empty_observation_recorded": true,
+        "patch": "Explicit QA Source normalization of empty string to empty array; no generic blank-string admission",
+        "original_algorithm_digest": "1604eadf144871131d2bed11b72a24a93e24327ec45ceabc3fd51a489e8553fb",
+        "current_algorithm_digest": "e97d047fc63bb8bdc87316e7558e85c7ee0a01d22ff871b5af425ec0e5b1c18b"
+      }
+    ],
+    "controlled_virtual_examples": [
+      {
+        "kind": "physical",
+        "input": "Controlled fragment, not a real publisher document",
+        "before": "",
+        "after": [],
+        "fingerprint": "2bd8f84aecb8638838c395dc81ca3e5e46d37655b521a8b01a3d8f9d367fa45b"
+      },
+      {
+        "kind": "virtual",
+        "input": "Controlled fragment, not a real publisher document",
+        "before": "https://www.dansedanse.ca/fr/spectacles/marie-chouinard-henri-michaux-solos-duos",
+        "after": "https://www.dansedanse.ca/fr/spectacles/marie-chouinard-henri-michaux-solos-duos",
+        "fingerprint": "f98bbafe792991a96d5575048b03c8f7edbbe66e0863b9349b11eb0e25ea0585"
+      },
+      {
+        "kind": "hybrid",
+        "input": "Controlled fragment, not a real publisher document",
+        "before": "https://www.dansedanse.ca/fr/spectacles/marie-chouinard-henri-michaux-solos-duos",
+        "after": "https://www.dansedanse.ca/fr/spectacles/marie-chouinard-henri-michaux-solos-duos",
+        "fingerprint": "f344914756c4743c1a8b4854e95411b42d5b6295b1155d4c3c9c370ac712474d"
+      }
+    ],
+    "status": "PASS_QA_OPTIONAL_RECOVERY",
+    "qualification": "Physical saved capture on QA copy plus declared synthetic positive/hybrid examples; original Sources and Statements untouched. No assertion that every staging failure had these causes."
+  },
+  "evidence_reference": {
+    "library_file_id": "libfile_4be4a10e840081919a3be7347af1d42c",
+    "file_name": "content-review-real-evidence.zip",
+    "version": 1,
+    "sha256": "e455a5d060ed7214ee142d692ff33843f1dfe98a914687be2550c2d5ed64bd64"
+  },
+  "limitations": [
+    "No independent human efficiency/accuracy study",
+    "No restricted content-manager authentication/authorization",
+    "Exact December 11 staging diagnostic/cycle evidence unavailable",
+    "No current live publisher/capture completeness certification",
+    "Saved-layout CSS can hide structurally mapped nodes; trusted metadata and input excerpts are separate",
+    "Arbitrary structured price ranges and currency-normalized cohort comparisons unqualified",
+    "PdA retained fixture has no saved English representations; no inference that publisher counterparts are absent",
+    "Four existing PdA EventSeries failures and frozen published discrepancies unresolved; no mission-induced RDF drift observed"
+  ],
+  "input_fingerprints": {
+    "/tmp/review-evidence/Footlight Console Improvements/pda-reduced-qa-2026-12-11.dump": {
+      "bytes": 115495504,
+      "sha256": "001fd9082543d61211e06bd9d245d38d3603d97be7e6e0efab5280e8428b49ed"
+    },
+    "/tmp/content-review-reduced-manifest.json": {
+      "bytes": 3656496,
+      "sha256": "73eead59d4dc7a01104e599d26d15b8def733ccef13be89c376c06cd4ba8112a"
+    },
+    "/workspace/scratch/bdfe72e18079/runtime/native-mission-rdf-baseline/placedesarts-com-private.json": {
+      "bytes": 1199201,
+      "sha256": "88e2999388a1a77fb244ad96c97aa34dcd48038fbaee97b6d772f9dfa9760929"
+    },
+    "/workspace/scratch/bdfe72e18079/runtime/native-mission-rdf-baseline/amphitheatrecogeco-com-private.json": {
+      "bytes": 470815,
+      "sha256": "343e4f5d0635351151e64b03fe2306f59955cccad97db83b9f06a22e86887fa9"
+    },
+    "/workspace/scratch/bdfe72e18079/upload/placedesarts-com.json": {
+      "bytes": 1012267,
+      "sha256": "ddf59b0c16f36cf2eedaee689a3ae3027eb67070ea3f82f5cc7ce357773332e4"
+    },
+    "/workspace/scratch/bdfe72e18079/upload/amphitheatrecogeco-com.json": {
+      "bytes": 455928,
+      "sha256": "72addc63da0ee860f7c27eeef299089e4f54828a02c61d62bfa692d4f9dcb3ea"
+    }
+  }
+}

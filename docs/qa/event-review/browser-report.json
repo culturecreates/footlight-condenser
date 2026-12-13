@@ -1,0 +1,33 @@
+{
+  "source": "e2b558bf09ac6cdd0ff76e1c765995d11bd965c9",
+  "source_tree": "797aa51c411bf68b5d2939e933997db4df63442e",
+  "working_tree_clean": true,
+  "fixture": "synthetic_bilingual_publisher_evidence",
+  "started_at": "2026-12-12T03:24:42.218Z",
+  "web_security_enabled": true,
+  "checks": [
+    "14 logical Events from 28 bilingual pages; selection disabled until comparison; shared density",
+    "Browser POST without CSRF token rejected before assessment",
+    "Inspector provenance and inert capture; explicit inspected-only field selection",
+    "Actual CSRF-protected assessment POST and redirect; publisher defect remains separate from Statement review",
+    "Outlier finishing filter with sample explanation and count spike",
+    "Simultaneous vivid field borders, bilingual value cards, default-language ownership and opaque sandbox; metadata is distinct",
+    "Secondary-language capture highlights only that language\u2019s Title/Description; shared fields remain default-owned",
+    "Narrow-width horizontal scrolling stays inside the comparison grid"
+  ],
+  "blocked_external": 5,
+  "browser": {
+    "protocolVersion": "1.3",
+    "product": "HeadlessChrome/158.0.8127.0",
+    "revision": "@df5c5abe6527926adf7ebf8540a8e6a0f9df7945",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+    "jsVersion": "15.8.62"
+  },
+  "narrow_layout": {
+    "viewport": 540,
+    "width": 525,
+    "overflow": []
+  },
+  "status": "PASS",
+  "finished_at": "2026-12-12T03:24:44.330Z"
+}

@@ -77,9 +77,30 @@ module Health
       end
     end
 
+    # Use the same canonical membership as the technical drilldown, before
+    # pagination. The review consumer must not reconstruct these predicates.
+    def review_membership
+      raise ArgumentError, 'This population has no acquired Event review scope' if URL_KINDS.include?(@kind) || @filters[:population_type] == 'resource_list'
+      result = call
+      statement_ids = if result[:unit] == 'Statements'
+        @all_members.map { |row| row.is_a?(Hash) ? row.fetch(:statement_id) : row.fetch(8) }
+      else
+        []
+      end
+      if result[:unit] == 'Statements'
+        page_ids = Statement.where(id: statement_ids, webpage_id: @evidence.pages.map(&:id)).distinct.pluck(:webpage_id)
+        identities = @evidence.groups.select { |_, pages| pages.any? { |page| page_ids.include?(page.id) } }.keys
+      else
+        identities = @all_members
+      end
+      result.slice(:label, :unit, :total, :as_of, :complete_scope, :filters).merge(
+        identities: identities, statement_ids: statement_ids, event_count: identities.size)
+    end
+
     private
 
     def paginate(members, unit:, inspected:, scope:, complete:, **extra)
+      @all_members = members
       total = members.size
       last_page = [(total + PAGE_SIZE - 1) / PAGE_SIZE, 1].max
       page = [@filters.fetch(:population_page, "1").to_i, last_page].min

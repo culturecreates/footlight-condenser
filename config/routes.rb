@@ -11,6 +11,12 @@ Rails.application.routes.draw do
   get "websites/wring", to: "wringer_compatibility#show", as: :wring_websites
 
   get "health", to: "health_dashboard#index", as: :health_dashboard
+  scope 'websites/:website_id', as: :website do
+    resources :event_reviews, only: [:index, :create] do
+      get :evidence, on: :collection
+      get :visual, on: :collection
+    end
+  end
   resources :health_portfolio_reports, only: %i[index create show update] do
     get "items/:item_id/evidence", action: :evidence, on: :member, as: :evidence
   end

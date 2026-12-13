@@ -1,0 +1,20 @@
+{
+  "source": "e2b558bf09ac6cdd0ff76e1c765995d11bd965c9",
+  "source_tree": "797aa51c411bf68b5d2939e933997db4df63442e",
+  "working_tree_clean": true,
+  "status": "PASS",
+  "before": {
+    "statements": "87c0afbce00eae68dd64272ab7025afa99f1b680bf0cb7c38f84fda79057a29e",
+    "webpages": "54fa6cf2727b8fc817bef62978561cafeb2f3658059e62a92b6936c41102fc00",
+    "sources": "d51b02687178f8415aa0fcc2d3750a0c4cdf25ed0bf221790692e2b85f14bab1",
+    "caches": "a65d5e811c6dd502a2b34903b8f69be09b7bffb64639a66a948bd46a33e9ef26"
+  },
+  "after": {
+    "statements": "87c0afbce00eae68dd64272ab7025afa99f1b680bf0cb7c38f84fda79057a29e",
+    "webpages": "54fa6cf2727b8fc817bef62978561cafeb2f3658059e62a92b6936c41102fc00",
+    "sources": "d51b02687178f8415aa0fcc2d3750a0c4cdf25ed0bf221790692e2b85f14bab1",
+    "caches": "a65d5e811c6dd502a2b34903b8f69be09b7bffb64639a66a948bd46a33e9ef26"
+  },
+  "assessment_receipts": 1,
+  "scope": "synthetic browser fixture; original Statement/Webpage/Source/cache rows unchanged"
+}

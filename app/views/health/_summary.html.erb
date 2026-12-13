@@ -37,6 +37,7 @@
             <% unless detail_view && !compact_detail && issue[:path] == assessment.dig(:next_diagnostic, :path) %>
               <%= link_to "Inspect", issue[:path] %>
             <% end %>
+            <% if (review_path = health_content_review_path(website, webpage, issue[:path])) %><%= link_to 'Review Events', review_path %><% end %>
           </li>
         <% end %>
       </ol>

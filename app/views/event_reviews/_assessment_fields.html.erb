@@ -1,0 +1,16 @@
+<fieldset class="event-review-assessment-fields">
+  <legend>Assess the selected field values</legend>
+  <p>One explanation applies to every selected value. Split the batch when causes or supporting evidence differ. Positive assessments require checking the capture and recording the reference; an improvement needs evidence beyond a common name or a high match score.</p>
+  <label>Finding <%= form.select :verdict, EventReviewAssessment::VERDICTS.map { |key, value| [value, key] }, selected: 'inconclusive' %></label>
+  <label>Capture fidelity <%= form.select :capture_assessment, EventReviewAssessment::CAPTURES.map { |key, value| [value, key] } %></label>
+  <details><summary>Diagnosis and transformation rationale (optional; multiple causes can coexist)</summary>
+    <% EventReviewAssessment::DIAGNOSES.each do |cause| %><label><%= check_box_tag 'diagnoses[]', cause, false %> <%= cause.humanize %></label><% end %>
+    <label>Transformation effect <%= form.select :transformation_effect, [['Not assessed', '']] + EventReviewAssessment::TRANSFORM_EFFECTS.map { |effect| [effect.humanize, effect] } %></label>
+    <p>Publisher content, capture, extraction/transformation and the effective saved/manual value are separate layers. Literal equality does not establish correctness.</p>
+  </details>
+  <label>Reviewer label <%= form.text_field :reviewer, required: true, minlength: 2, maxlength: 100 %></label>
+  <small>Self-declared label under shared administrative authentication; not a verified individual account.</small>
+  <label>Evidence reference <%= form.text_field :reference, maxlength: 2000, placeholder: 'Which publisher section, independent venue address or dated reference was checked?' %></label>
+  <label>Explanation <%= form.text_area :note, required: true, minlength: 12, maxlength: 4000, rows: 3, placeholder: 'What is faithful, missing, wrong or deliberately improved? What remains uncertain?' %></label>
+  <%= form.submit 'Save selected field assessments', data: { review_submit: true }, disabled: true %>
+</fieldset>

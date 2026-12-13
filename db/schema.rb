@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_11_030000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_12_010000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -425,6 +425,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_030000) do
     t.index ["website_id"], name: "one_active_stored_event_lifecycle_run", unique: true, where: "(((kind)::text = 'stored_pages'::text) AND ((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'waiting'::character varying, 'enqueue_failed'::character varying])::text[])))"
     t.check_constraint "mode::text = ANY (ARRAY['dry_run'::character varying, 'apply'::character varying]::text[])", name: "event_lifecycle_run_mode"
     t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'running'::character varying, 'waiting'::character varying, 'completed'::character varying, 'failed'::character varying, 'stale'::character varying, 'enqueue_failed'::character varying, 'batch_limit'::character varying, 'no_progress'::character varying]::text[])", name: "event_lifecycle_run_status"
+  end
+
+  create_table "event_review_assessments", force: :cascade do |t|
+    t.bigint "website_id"
+    t.bigint "statement_id"
+    t.uuid "request_key", null: false
+    t.string "input_digest", null: false
+    t.string "verdict", null: false
+    t.string "reviewer", null: false
+    t.text "note", null: false
+    t.text "reference"
+    t.string "capture_assessment", null: false
+    t.string "evidence_version", null: false
+    t.jsonb "evidence", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["request_key", "statement_id"], name: "index_event_reviews_on_request_and_statement", unique: true
+    t.index ["statement_id"], name: "index_event_review_assessments_on_statement_id"
+    t.index ["website_id"], name: "index_event_review_assessments_on_website_id"
   end
 
   create_table "health_baselines", force: :cascade do |t|
@@ -854,6 +873,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_11_030000) do
   add_foreign_key "event_lifecycle_decisions", "event_lifecycle_runs", on_delete: :cascade
   add_foreign_key "event_lifecycle_decisions", "webpages", on_delete: :nullify
   add_foreign_key "event_lifecycle_runs", "websites", on_delete: :cascade
+  add_foreign_key "event_review_assessments", "statements", on_delete: :nullify
+  add_foreign_key "event_review_assessments", "websites", on_delete: :nullify
   add_foreign_key "health_baselines", "websites", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "webpages", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "websites", on_delete: :cascade

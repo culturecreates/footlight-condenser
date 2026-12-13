@@ -1,0 +1,56 @@
+<% content_for :compact_operator_context, true %>
+<section class="event-review-workspace event-review-visual-page" data-event-review-workspace>
+  <header class="event-review-visual-heading">
+    <h1>Review extracted content <small><%= @website.name %></small></h1>
+    <p><%= link_to 'Back to multi-Event review', website_event_reviews_path(@website, **@filters) %> · Default language: <strong><%= @website.default_language %></strong> · Shown capture: <strong><%= @visual.page.language %></strong></p>
+    <nav aria-label="Captured Event languages"><% @visual.pages.each do |page| %><%= link_to "Inspect #{page.language} capture#{' (default)' if page.language == @website.default_language}", visual_website_event_reviews_path(@website, **@filters, webpage_id: page.id, language_page: '1'), 'aria-current': page.id == @visual.page.id ? 'page' : nil %> <% end %></nav>
+    <details class="event-review-capture-info"><summary><%= @visual.document.http_response_code.to_i.between?(200,299) ? 'Capture evidence' : 'Retained HTML · latest attempt' %> · HTTP <%= @visual.document.http_response_code || 'unknown' %><%= ' · capture warning' if Array(@capture_signals).any? || !@visual.document.successful_refresh %></summary>
+      <p>Inert saved HTML; no fetch or DSL execution. Colors locate retained-value correspondences, not correctness. Shared fields use the default language; secondary-language evidence is optional. Full content and diagnostics are available per field.</p>
+      <p>Saved HTML structure, not a live or pixel-identical page. Scripts, navigation and remote assets are disabled. SHA-256 <%= @visual.document.fingerprint %> · cache success <%= @visual.document.successful_refresh || 'unknown' %>.</p>
+      <% Array(@capture_signals).uniq.each do |signal| %><p class="event-review-boundary"><%= signal %></p><% end %>
+      <% if @visual.presentation_adjustments.any? %><details><summary>Preview adjustments · layout only</summary><% @visual.presentation_adjustments.tally.each do |adjustment, count| %><p><%= adjustment %><%= " (#{count} elements)" if count > 1 %></p><% end %></details><% end %>
+      <% unless @visual.document.http_response_code.to_i.between?(200, 299) && @visual.document.successful_refresh %><p class="event-review-boundary">Retained or unverified capture. Colored borders do not turn a failed HTTP attempt into successful current evidence.</p><% end %>
+    </details>
+  </header>
+  <%= form_with url: website_event_reviews_path(@website), method: :post, local: true, html: { 'data-turbo': false } do |f| %>
+    <%= f.hidden_field :request_key, value: @request_key %>
+    <% @filters.each do |key, value| %><%= hidden_field_tag key, value %><% end %>
+    <div class="event-review-batch"><button type="button" data-review-select-inspected>Select inspected values</button><button type="button" data-review-clear>Clear selection</button><strong data-review-selected-count aria-live="polite">0 field values selected</strong></div>
+    <div class="event-review-visual-layout" data-review-visual-layout>
+      <div class="event-review-field-stack" aria-label="Selected extracted values">
+        <div class="event-review-primary-content" aria-label="Principal publishable content">
+          <% @primary.groups.each do |group| %><%= render 'primary_group', group: group %><% end %>
+        </div>
+        <% if @primary.secondary.any? %>
+          <details class="event-review-secondary"><summary>Secondary Properties and advisory evidence · <%= @primary.secondary.size %> saved fields</summary>
+            <% @primary.secondary.each do |field| %>
+              <details data-review-value-details><summary><%= field[:statement].source.property.label %> · full value and evidence</summary>
+                <pre class="event-review-text"><%= event_review_value(field[:statement].cache) %></pre>
+                <%= render 'visual_field_details', field: field %>
+              </details>
+            <% end %>
+          </details>
+        <% end %>
+      </div>
+      <div class="event-review-pane-divider" data-review-divider role="separator" aria-label="Resize extracted content and publisher panes" aria-orientation="vertical" aria-controls="event-review-publisher" tabindex="0" aria-valuemin="28" aria-valuemax="65" aria-valuenow="42"></div>
+      <div class="event-review-capture-column" id="event-review-publisher"><div class="event-review-preview-controls"><h2><%= @visual.additional_input ? 'Recorded additional input' : 'Captured page' %> — <%= @visual.page.language %></h2><button type="button" data-review-layout-toggle aria-label="Compact publisher preview" aria-pressed="true">Compact preview</button><button type="button" data-review-reset-panes>Reset panes</button></div>
+        <% if @visual.additional_input %><p class="event-review-boundary">Corroborating document, not an established selector-stage replay. <%= @visual.additional_input[:url] %> · <%= @visual.additional_input[:reason] %></p><% end %>
+        <% if @visual.metadata.any? %>
+          <details class="event-review-metadata" data-review-metadata aria-label="Publisher metadata and non-visible matches">
+            <summary>Metadata</summary><p>Source inputs, not visible page content. Kept outside the publisher document so its styles cannot hide these diagnostics.</p>
+            <% @visual.metadata.each do |id, matches| %><% first = matches.first %>
+              <details id="event-review-metadata-<%= id %>" class="event-review-metadata-field" style="background-color:<%= first[:background] %>;border-color:<%= first[:color] %>">
+                <summary><%= first[:label] %> — <%= matches.size %> metadata / hidden matches</summary>
+                <a href="#event-review-field-<%= id %>">Corresponding extracted value</a>
+                <% matches.each do |match| %><pre class="event-review-text"><%= match[:value] %></pre><% end %>
+              </details>
+            <% end %>
+          </details>
+        <% end %>
+        <iframe title="Inert saved publisher capture with all mapped fields outlined" sandbox="" referrerpolicy="no-referrer" srcdoc="<%= @visual.html %>" data-review-visual-capture></iframe>
+        <template data-review-original-layout><%= @visual.original_html %></template>
+      </div>
+    </div>
+    <%= render 'assessment_fields', form: f %>
+  <% end %>
+</section>

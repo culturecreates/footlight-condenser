@@ -1,0 +1,142 @@
+{
+  "validated_source": "e2b558bf09ac6cdd0ff76e1c765995d11bd965c9",
+  "validated_tree": "797aa51c411bf68b5d2939e933997db4df63442e",
+  "clean_at_browser_start": true,
+  "pull_request": "https://github.com/culturecreates/footlight-condenser/pull/75",
+  "base": "28698cb8deb9100bd0eeb7e113188e2cf62fd04c",
+  "scope": "synthetic bilingual review; local disposable databases; no live publisher or operational service requests",
+  "environment": {
+    "ruby": "3.4.12",
+    "postgresql": "17.12",
+    "node": "24.24.0",
+    "browser": "HeadlessChrome/158.0.8127.0",
+    "rails_lockfile": "8.0.2",
+    "rails_environment": "test",
+    "postgres_host": "127.0.0.1",
+    "postgres_port": 5548,
+    "rails_database": "footlight_condenser_event_review_test",
+    "browser_database": "footlight_condenser_event_review_ui_test",
+    "separate_disposable_clusters": true,
+    "browser_web_security_enabled": true,
+    "csrf_enabled_in_browser_fixture": true,
+    "external_browser_and_server_http_blocked": true,
+    "node_26_declared_but_untested": true
+  },
+  "full_rails": {
+    "command": "bash script/run_local_tests.sh --db footlight_condenser_event_review_test --pgport 5548 --pghost 127.0.0.1 --",
+    "status": "PASS",
+    "exit_status": 0,
+    "tests": 3864,
+    "assertions": 25228,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1,
+    "seconds": 297.952016,
+    "seed": 6006,
+    "skip": "Existing DSL contract extraction-drift sentinel"
+  },
+  "javascript": {
+    "command": "node --test test/javascript/*.mjs",
+    "status": "PASS",
+    "exit_status": 0,
+    "tests": 69,
+    "failures": 0,
+    "skips": 0,
+    "milliseconds": 292.936849
+  },
+  "focused_previous": {
+    "source": "ad073c9e2b4889820c4ecdf5859c9eb987a09122",
+    "command": "bash script/run_local_tests.sh --db footlight_condenser_event_review_test --pgport 5548 --pghost 127.0.0.1 -- test/services/event_reviews test/queries/event_reviews test/controllers/event_reviews_controller_test.rb test/integration/harmonized_ui_inventory_test.rb",
+    "status": "PASS",
+    "tests": 36,
+    "assertions": 1185,
+    "seconds": 4.339661,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "qualification": "Earlier focused evidence; final source independently passed the complete suite"
+  },
+  "browser": {
+    "status": "PASS",
+    "exit_status": 0,
+    "report": "browser-report.json",
+    "preservation_report": "browser-preservation.json",
+    "fixture": "synthetic_bilingual_publisher_evidence",
+    "clean_source_pinned": true,
+    "preservation": "all Statement/Webpage/Source/cache attribute hashes unchanged; one new source_defect assessment"
+  },
+  "assets": {
+    "javascript": "node node_modules/esbuild/bin/esbuild app/javascript/*.* --bundle --sourcemap --format=esm --outdir=app/assets/builds --public-path=/assets",
+    "rails": "RAILS_ENV=test SKIP_JS_BUILD=1 SECRET_KEY_BASE_DUMMY=1 bin/rails assets:precompile",
+    "status": "PASS",
+    "javascript_build": "Actual installed esbuild executed before precompilation; yarn absent"
+  },
+  "implementation_git_blob_fingerprints": {
+    "Gemfile.lock": "e4146bfc9d5e9b22f1adecf08f5f48222e61840b",
+    "app/assets/stylesheets/event_reviews.css": "6f4775b06c39ebb2cc167a4edcad4a07783515c2",
+    "app/controllers/event_reviews_controller.rb": "aeaffcc51cc9b0c34c48d3e8fe24cb7e8dee4a9f",
+    "app/helpers/event_reviews_helper.rb": "610b8d6b7eedb947b8b59ebf5e19e431c21e44fa",
+    "app/javascript/application.js": "75701038bfc22b9db6e55ef0416eb2a3c94bf81c",
+    "app/javascript/event_reviews.js": "8e0594eb6401403811845dfabdb08573670c06fb",
+    "app/models/event_review_assessment.rb": "838e32cc7c5168d3422c4f3bd393c863648abc4c",
+    "app/queries/event_reviews/index_query.rb": "83b55af52c2d04655788e42c2adc22ff3cb93eea",
+    "app/services/event_reviews/assess.rb": "07516c75a7ff80f5031df5b6738bb60298ef003c",
+    "app/services/event_reviews/evidence.rb": "f0f3077c68ee5c6fff2c45e8d60b0502a91f5329",
+    "app/services/event_reviews/patterns.rb": "463a8c1f70fd7b3ff00ad1c31efa6ab04c9587d5",
+    "app/services/event_reviews/visual_capture.rb": "a4d50622de59f0e599f51d0202bba3b4c1f8d507",
+    "app/views/event_reviews/_assessment_fields.html.erb": "01b61d5c50d3ffb1eae4168799c45ab9fc92bbb3",
+    "app/views/event_reviews/_evidence.html.erb": "fc89cce6a6f78db6965632d933338a851d3abffc",
+    "app/views/event_reviews/evidence.html.erb": "6b717254ad2016824355e08f72faf661f36ee5ea",
+    "app/views/event_reviews/index.html.erb": "d424c5dc60fd7f5fa71f759de318a0565315fdf0",
+    "app/views/event_reviews/visual.html.erb": "50087e513fdaa50f98b9bb7965c4942de608ba62",
+    "config/initializers/filter_parameter_logging.rb": "8806c81edcf3fa5519768733f9f7f7822cb0a151",
+    "config/routes.rb": "bf99a9f7e769a2debe54c609227c7b14b1fcba11",
+    "db/migrate/20261212010000_create_event_review_assessments.rb": "72192787b86e2db0e9f5f80991cf0f3392e08b61",
+    "db/schema.rb": "04fef24d45f4b59e0d38d2426b6066a107b189d8",
+    "package.json": "5fe8d0e3929358443c8b514ada4c871a70a25114",
+    "script/event_review/browser_acceptance.mjs": "3ed3b59be0239335fd07966df75b4b29e22a0484",
+    "script/event_review/fixture_fingerprints.rb": "eb8bd061d10d09b3775ee3916dc8cd83cca4257d",
+    "script/event_review/fixture_server.rb": "9ffec3b350337b8bd00c3009bc114d14efa81723",
+    "script/event_review/seed_browser_fixture.rb": "9ca9488021756b5c5574b67dc07ccbab81627fe3",
+    "script/event_review/verify_browser_fixture.rb": "ef5ebf11acdd5b74d6e689a605aaf9e94c714406",
+    "script/run_local_tests.sh": "f49ac5d084dbe2cd9dc1bf9bd0f73a543dba704a",
+    "test/controllers/event_reviews_controller_test.rb": "8e392323a41179823cb95eb6f1be7d03066e5b88",
+    "test/javascript/event_reviews_test.mjs": "6cea23a98a7ccefacf4db113b6ae294ee4e96dc1",
+    "test/queries/event_reviews/index_query_test.rb": "67867b5d615226cd3a6d811537f55bab84c42e00",
+    "test/services/event_reviews/assess_test.rb": "38065f232e1113ac8168d6609f962c4012c4a059",
+    "test/services/event_reviews/evidence_test.rb": "25681a5cc4b788c319c409843da52e3afcef6600",
+    "test/services/event_reviews/patterns_test.rb": "b96f4483a50db441532b14b5d4aa07c11b912e4f",
+    "test/services/event_reviews/visual_capture_test.rb": "4ff78cb56b4a08551ec1f58c5cc2ac4ebd3cb294",
+    "test/support/event_review_fixtures.rb": "cc0df669fc24392d3a0d2c1dc0f80eef16b17b1c"
+  },
+  "artifact_digests": {
+    "full_rails_log": {
+      "sha256": "f18d39dadcb378b7d0cdb755478ddea2448fb9d808c57d00485285f88445fe88",
+      "bytes": 5191
+    },
+    "javascript_log": {
+      "sha256": "5573fb9778c4df496a284660a209c49f00218d4b9aac28d9bc3412d54747db60",
+      "bytes": 13599
+    },
+    "browser_log": {
+      "sha256": "e4ecd68c0bde053409fe54ff5fa29ebd45084018395ea06a800208f0cb6aae82",
+      "bytes": 1496
+    },
+    "visual_screenshot": {
+      "sha256": "8fe9207bef0415f54dcf82c3d43990bdb843a9ea1417733b7671d24d703afefc",
+      "bytes": 165977
+    },
+    "grid_screenshot": {
+      "sha256": "e62762463ea37a9645715b306469a970fddc633b748771c1af3312db8d30ed73",
+      "bytes": 190019
+    }
+  },
+  "remaining": {
+    "real_pda_cogeco_capture_review": "INCONCLUSIVE: not executed in this mission",
+    "frozen_published_rdf_parity": "Not rerun; existing discrepancies remain separate",
+    "content_manager_authorization": "BLOCKED for rollout until named users, roles and Website memberships exist",
+    "pixel_identical_live_capture": "Outside current local inert HTML preview",
+    "semantic_truth": "Requires operator evidence assessment; outlier patterns are finishing prompts"
+  },
+  "recovery": "Checkout validated source; restore installed runtime/local disposable cluster; verify schema with guarded runner; use documented browser fixture steps. Compare code/configuration fingerprints before reusing evidence."
+}

@@ -1,0 +1,204 @@
+{
+  "status": "INCONCLUSIVE",
+  "scope": "R16/R17 administrative saved-evidence pilot; implementation QA passed. Independent human accuracy/efficiency and restricted content-manager authorization remain unqualified.",
+  "validated_source": "5615e7bba5cd2735535e92a67baa59f313851892",
+  "validated_tree": "8d257b9f36eeaaf85d4cae45fe0ae17dba16b630",
+  "protected_fingerprints": {
+    "app": "8b14cf5976e9a5eac063098aca3d6a536cbf634d",
+    "test": "27798a6e02f756d3b1dd56cbab21080ec45c81d9",
+    "config": "7482317251a8086c9a0c90da62cd81bba7ecef50",
+    "db": "530750b3b5244c197737f2eeeae7955e7a5affb3",
+    "lib": "63b69b2e765ef7888ba20b7f0cd1e8c581296b77",
+    "Gemfile.lock": "e4146bfc9d5e9b22f1adecf08f5f48222e61840b",
+    "script/event_review/browser_acceptance.mjs": "fb38ff914afb6cb354c2399f12f5fa40a53894e9",
+    "script/content_review/r17_probe.rb": "02e85fc3b30329e4cbf8bdea8591ae4896fc3dab",
+    "script/content_review/multipage_fixture.rb": "4578b11f720a9d7e82734624523a1be35239e055",
+    "script/content_review/multipage_browser_checks.mjs": "2a786e9231291a74ae4aa1ae8ea5d6d620a69f50"
+  },
+  "tests": {
+    "focused": {
+      "tests": 65,
+      "assertions": 442,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "seconds": 6.940288,
+      "scope": "Pre-push equivalent tree; then full suite at pinned remote source"
+    },
+    "rails": {
+      "tests": 3912,
+      "assertions": 25577,
+      "failures": 0,
+      "errors": 0,
+      "skips": 1,
+      "seconds": 291.377367,
+      "process_seconds": 299.54007436699976,
+      "seed": 42020,
+      "skip": "Existing DSL extraction-drift sentinel",
+      "exit": 0
+    },
+    "javascript": {
+      "passed": 70,
+      "failures": 0,
+      "skips": 0,
+      "milliseconds": 236.116465,
+      "exit": 0
+    }
+  },
+  "runtime": {
+    "ruby": "3.4.12",
+    "rails": "8.0.2",
+    "postgresql": "17.12",
+    "node": "26.14.0",
+    "chromium": "158.0.8127.0",
+    "regression_database": "footlight_condenser_content_review_test",
+    "real_original": "footlight_condenser_review_original (read-only)",
+    "real_work": "footlight_condenser_review_work",
+    "browser_database": "footlight_condenser_event_review_ui_test"
+  },
+  "r16": {
+    "status": "PASS",
+    "separate_signal_populations": {
+      "dansedanse-ca": {
+        "identities": 8,
+        "operational_events": 0,
+        "changed_events": 8,
+        "anomalous_events": 1,
+        "human_finding_events": 0,
+        "source_observations": 19
+      },
+      "placedesarts-com": {
+        "identities": 406,
+        "operational_events": 204,
+        "changed_events": 406,
+        "anomalous_events": 20,
+        "human_finding_events": 0,
+        "source_observations": 6
+      },
+      "culture3r-com": {
+        "identities": 212,
+        "operational_events": 7,
+        "changed_events": 200,
+        "anomalous_events": 46,
+        "human_finding_events": 0,
+        "source_observations": 2
+      }
+    },
+    "baseline_difference": "Recovered immutable Danse baseline has 474 combined signals, not the 432 observed on the operator PC; populations are not asserted identical.",
+    "nested_empty_wrappers": "[[]] has zero statistical values; nonempty entity tuples retain entry cardinality. Statement content/status and publication rules are not changed."
+  },
+  "r17": {
+    "status": "PASS",
+    "totals": {
+      "cases": 40,
+      "retained_values": 61,
+      "mapped_values": 46,
+      "unmapped_values": 15,
+      "raw_candidates": 401,
+      "outlines": 26,
+      "correspondences": 46
+    },
+    "audited_value_node_associations": 56,
+    "remaining_known_false_associations": 0,
+    "precision_qualification": "Agent audit, not blind independent human qualification. Final raw inputs, values and correspondence results exactly match audited inventory; continuity comparison is saved. Four earlier incorrect Date memberships and one unnecessary related-event Venue outline were corrected; initial failed audit retained.",
+    "unmapped": {
+      "older_PdA_dates": 12,
+      "PdA_description_difference": 1,
+      "Cogeco_enriched_locations": 2
+    },
+    "actual_browser": {
+      "status": "PASS",
+      "sites": 3,
+      "metadata_height_px": 29.96875,
+      "meaningful_visible_unoccluded_matches": true,
+      "opaque_sandbox": true
+    },
+    "actual_multipage_main_capture_safety": {
+      "status": "PASS",
+      "cases": 6,
+      "network_attempts": 0
+    },
+    "controlled_three_document_browser": {
+      "status": "PASS",
+      "groups": 4,
+      "price_correspondences_per_additional_document": 1,
+      "unrelated_price_highlighted": false,
+      "invented_removed_category_correspondence": false,
+      "protected_rows_unchanged": true
+    }
+  },
+  "multipage_limits": {
+    "real_gaspe_price_statements": 63,
+    "real_culture3r_type_statements": 212,
+    "recorded_dependency_provenance": 0,
+    "real_ticket_chain_acceptance": "INCONCLUSIVE",
+    "resolution": "Saved-value receipts only, authenticated local URL identity/fingerprint/Website cache namespace; no URL expression execution, link following or network lookup.",
+    "confidence": "Corroborating saved-value matches only: receipts do not establish per-selector execution stages. Historical provider ids or nonmatching normalized URL identities may be unresolvable; fail closed.",
+    "stale_protection": "Dependency availability/body/status/time/provenance enter evidence version; a changed input rejects old assessment tokens."
+  },
+  "culture3r_operator_evidence": {
+    "status": "FAIL",
+    "basis": "Operator reports category removed from ticket page; not independently live-fetched. Source-contract failure, not a fabricated transport failure or mandatory Event-by-Event review.",
+    "reported_active_matches": 166,
+    "first_page_rows": 100,
+    "first_page_nested_empty": 92,
+    "first_page_fallback_wrappers": 8,
+    "unseen_page": "Not extrapolated",
+    "immutable_QA_all_population": {
+      "selected": 212,
+      "measured_with_capture": 208,
+      "nested_empty": 183,
+      "nonempty": 25,
+      "unavailable": 4
+    },
+    "qualification": "Optional absence is not intrinsically an Event defect. Nonempty fallback labels and updated status do not certify useful categories. Source definition/statuses/reviewed values were preserved."
+  },
+  "finishing_benchmark": {
+    "source": "33a8bd81ca4d0adde2276cc6afd9c07b130f9052",
+    "cases": 9,
+    "event_prompt_counts": {
+      "scenarios": 9,
+      "true_prompts": 3,
+      "missed_investigations": 3,
+      "unnecessary_prompts": 2,
+      "correct_ordinary": 1
+    },
+    "separate_repeated_title_source_observation": 1,
+    "malformed_target_exclusion": 1,
+    "qualification": "Three target investigations do not produce Event statistical prompts: repeated titles appear once at Source level, malformed values have an explicit exclusion cause, and plausible wrong unique titles escape this screening. Legitimate EventSeries and short descriptions still produce two unnecessary statistical prompts. No combined attention score or semantic-truth claim."
+  },
+  "preservation": {
+    "status": "PASS",
+    "original_tables": 50,
+    "extra_rows": {
+      "schema_migrations": 3
+    },
+    "invalid_constraints": 0,
+    "enabled_schedules": 0,
+    "original_statement_webpage_source_cache_mutation": false,
+    "omitted_569_recreated": 0,
+    "qualification": "No omission-trigger claim: no new Webpage was created in the real work copy. Prior dump/frozen RDF unchanged; prior RDF comparisons not rerun because export code and original rows were unchanged."
+  },
+  "remaining": {
+    "human_precision_efficiency": "INCONCLUSIVE",
+    "content_manager_authorization": "BLOCKED: administrative pilot only; named users and Website membership not supplied",
+    "real_multi_document_receipts": "INCONCLUSIVE: no original saved dependency chains in this snapshot",
+    "historical_published_RDF": "Pre-existing FAIL for PdA/Cogeco; four original PdA EventSeries failures remain separate from this mission"
+  },
+  "commands": [
+    "bash script/run_local_tests.sh --db footlight_condenser_content_review_test --pgport 5548 --pghost 127.0.0.1 -- test/services/event_reviews test/controllers/event_reviews_controller_test.rb",
+    "bash script/run_local_tests.sh --db footlight_condenser_content_review_test --pgport 5548 --pghost 127.0.0.1 --",
+    "node --test test/javascript/*test.mjs",
+    "Offline/read-only Rails runner script/content_review/r17_probe.rb",
+    "Offline/read-only Rails runner script/content_review/r16_probe.rb with REVIEW_SITE for Danse/PdA/Cultur3R",
+    "Rails runner script/content_review/multipage_fixture.rb only in guarded disposable UI database; script/event_review/browser_acceptance.mjs against loopback fixture_server.rb",
+    "Offline Rails runner script/content_review/anomaly_evaluation.rb with immutable anomaly-fixtures.json; observation-aware report source pinned separately"
+  ],
+  "evidence_archive": {
+    "library_file_id": "libfile_f521adb2116081919efeb2780748bfb0",
+    "version": 1,
+    "sha256": "03c241e7763c17d7e59f85d7143e69abd8cf0b6f28ec3e76a729a9070e48ea88",
+    "checkpoint_v0_preserved": true,
+    "prior_original_archive_unchanged": true
+  }
+}

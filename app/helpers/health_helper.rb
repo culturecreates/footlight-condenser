@@ -1,4 +1,16 @@
 module HealthHelper
+  def health_content_review_path(website, webpage, path)
+    uri = URI.parse(path.to_s)
+    return if uri.host || uri.scheme || uri.path != health_path_for(website, webpage)
+    query = Rack::Utils.parse_nested_query(uri.query)
+    filters = query.slice(*(Health::AffectedPopulation::FILTER_KEYS - [:population_page]).map(&:to_s)).symbolize_keys
+    return unless Health::AffectedPopulation.valid_filters?(filters, webpage: webpage)
+    return if Health::AffectedPopulation::URL_KINDS.include?(filters[:population]) || filters[:population_type] == 'resource_list'
+    website_event_reviews_path(website, **filters, health_webpage_id: webpage&.id)
+  rescue URI::InvalidURIError, ArgumentError
+    nil
+  end
+
   def health_sort_header(label, type: "text", descending: nil, initial: false)
     descending = type.in?(%w[number date]) if descending.nil?
     direction = descending ? "desc" : "asc"
