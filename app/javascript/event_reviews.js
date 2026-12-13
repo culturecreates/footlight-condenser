@@ -1,4 +1,5 @@
 // Server-rendered, same-origin evidence; no publisher requests or hidden refresh.
+import { initializeVisualReview } from './event_review_visual_layout.js';
 export function selectedReviewCount(root) {
   return [...root.querySelectorAll('[data-review-target]')].filter(input => input.checked && !input.disabled).length;
 }
@@ -29,6 +30,7 @@ export function initializeEventReviews(root = globalThis.document) {
     while (node && node !== workspace) { if (node.tagName === 'DETAILS') node.open = true; node = node.parentElement; }
   }));
   markUnreadableReviewImages(workspace);
+  initializeVisualReview(workspace);
   workspace.querySelectorAll('[data-review-value-details]').forEach(details => details.addEventListener('toggle', () => {
     if (!details.open) return;
     details.querySelectorAll('[data-review-target]').forEach(target => { target.disabled = false; });

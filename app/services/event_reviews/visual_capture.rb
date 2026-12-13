@@ -9,7 +9,7 @@ module EventReviews
     MAX_NODES = 15_000
     MAX_MATCHES = 120
     DOCUMENT_CONTEXT_STEPS = %w[url urls renderjs_url post_url json_url api accumulate url_xpath uri %%RL-URL%% get_sorted_calendars].freeze
-    attr_reader :page, :pages, :fields, :html, :document, :metadata, :presentation_adjustments, :additional_input, :primary_fingerprint
+    attr_reader :page, :pages, :fields, :html, :original_html, :document, :metadata, :presentation_adjustments, :additional_input, :primary_fingerprint
 
     def initialize(page, statement_id: nil, dependency: nil)
       @page = page
@@ -41,12 +41,12 @@ module EventReviews
       metadata = []
       @fields = rows.map { |row| map_field(row, parsed, mappings, metadata) }
       @presentation_adjustments = []
-      hide_loading_covers!(parsed, mappings)
       sanitize!(parsed)
       mappings.each do |node, inputs|
         next unless node.parent
         colors = inputs.map { |input| input[:color] }.uniq
         node['title'] = inputs.map { |input| input[:label] }.uniq.join(' | ')
+        node['data-review-match'] = inputs.map { |input| input[:statement_id] }.uniq.join(' ')
         rings = colors.each_with_index.map { |color, index| "0 0 0 #{3 + index * 3}px #{color}" }.join(',')
         node['style'] = "#{node['style']};outline:3px solid #{colors.first}!important;outline-offset:2px!important;box-shadow:#{rings}!important"
       end
@@ -60,7 +60,10 @@ module EventReviews
       policy['content'] = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
       head.prepend_child(policy)
       @metadata = metadata.group_by { |item| item[:statement_id] }
-      @html = parsed.to_html
+      @original_html = parsed.to_html
+      compact = CompactPreview.new(original_html)
+      @html = compact.html
+      @presentation_adjustments = compact.adjustments
     rescue Distillator::CachedDocumentResolver::Unavailable, Nokogiri::XML::SyntaxError => error
       raise Unavailable, "Visual capture unavailable (#{error.class.name}); use text inspection"
     end
@@ -139,7 +142,7 @@ module EventReviews
           field[:metadata] += 1
         end
         unless hidden
-          mappings[element] << { color: colors[:color], label: label }
+          mappings[element] << { color: colors[:color], label: label, statement_id: row.id }
           field[:outlined] += 1
           field[:inputs] << element.text.to_s.squish.truncate(500) if field[:inputs].size < 5
         end
@@ -162,25 +165,12 @@ module EventReviews
       field
     end
 
-    def hide_loading_covers!(parsed, mappings)
-      # Script-disabled previews otherwise retain hydration loading veils forever.
-      # This changes only the inert projection, never captured evidence. Do not
-      # hide a challenge, meaningful publisher content, or any matched field.
-      parsed.css('.loader,.preloader,.loading-veil,.loading-overlay,#loader,#preloader').each do |node|
-        text = node.xpath('.//text()[not(ancestor::script) and not(ancestor::style)]').map(&:text).join(' ').squish
-        next unless text.blank? || text.match?(/\A(?:loading|chargement|please wait|veuillez patienter)[\s.!…]*\z/i)
-        next if mappings.keys.any? { |input| input == node || input.ancestors.include?(node) }
-        presentation_adjustments << 'A saved loading cover was hidden in this script-disabled preview. Underlying captured content is shown; the original document and capture confidence are unchanged.'
-        node.remove
-      end
-    end
-
     def sanitize!(parsed)
       parsed.css('script,iframe,frame,object,embed,base,link,meta').remove
       parsed.traverse do |node|
         next unless node.element?
         node.attribute_nodes.each do |attribute|
-          node.remove_attribute(attribute.name) if attribute.name.downcase.start_with?('on') || %w[href xlink:href action formaction srcdoc srcset ping target download background].include?(attribute.name.downcase)
+          node.remove_attribute(attribute.name) if attribute.name.downcase.start_with?('on', 'data-review-') || %w[href xlink:href action formaction srcdoc srcset ping target download background].include?(attribute.name.downcase)
         end
         if node['src'] && !(node.name == 'img' && node['src'].match?(%r{\Adata:image/(?:png|jpeg|gif|webp);base64,}i))
           node.remove_attribute('src')

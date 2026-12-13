@@ -54,6 +54,9 @@ class EventReviewsControllerTest < ActionDispatch::IntegrationTest
     get visual_website_event_reviews_path(@site, webpage_id: en.id)
     assert_response :success
     assert_select 'iframe[data-review-visual-capture][sandbox=""]', count: 1
+    assert_select 'template[data-review-original-layout]', count: 1
+    assert_select '[data-review-divider][role="separator"][tabindex="0"]', count: 1
+    assert_select 'button[data-review-layout-toggle][type="button"]', count: 1
     assert_select 'article[data-visual-field]', minimum: 3
     assert_match 'Shown capture: <strong>fr</strong>', response.body
     # Clamped previews are not full inspections: new layout strengthens admission.

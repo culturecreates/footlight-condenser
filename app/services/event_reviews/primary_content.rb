@@ -93,7 +93,7 @@ module EventReviews
       nil
     end
 
-    def dates(row)
+    def dates(row, grouped: false)
       raw = JSON.parse(row.cache.to_s) rescue nil
       return 'Structured Dates · performance count unknown; inspect full value' if raw.is_a?(Hash)
       entries = values(row)
@@ -112,9 +112,11 @@ module EventReviews
       end
       days = (stamps.map(&:to_date) + date_only).sort
       parts = [stamps.size == entries.size ? "#{entries.size} #{entries.size == 1 ? 'performance' : 'performances'}" : "#{entries.size} saved Date entries (#{stamps.size} timed)"]
-      parts << (days.first == days.last ? days.first.iso8601 : "#{days.first.iso8601} – #{days.last.iso8601}") if days.any?
+      parts << (days.first == days.last ? days.first.iso8601 : "#{days.first.iso8601} – #{days.last.iso8601}") if days.any? && !(grouped && stamps.size > 1)
       clocks = stamps.map { |stamp| stamp.strftime(stamp.sec.zero? ? '%H:%M' : '%H:%M:%S') }.uniq.sort
-      if clocks.size <= 5
+      if grouped && stamps.size > 1
+        parts << "#{schedules(row).size} daily schedules"
+      elsif clocks.size <= 5
         parts << clocks.join(', ') if clocks.any?
       else
         parts << "#{clocks.size} distinct times, #{clocks.first}–#{clocks.last}; inspect all"
@@ -133,6 +135,63 @@ module EventReviews
 
     def thumbnail(row)
       (@evidence[row.id]&.photo_evidence || PhotoEvidence.new(row)).thumbnail
+    end
+
+    # Local dates and offsets are preserved. A DST change or duplicate
+    # performance is a different daily schedule, never silently coalesced.
+    def schedules(row)
+      by_day = values(row).filter_map do |value|
+        next unless value.match?(/\A\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})\z/)
+        Time.iso8601(value)
+      rescue ArgumentError
+        nil
+      end.group_by(&:to_date)
+      by_day.group_by do |_day, stamps|
+        stamps.map { |stamp| stamp.strftime(stamp.sec.zero? ? '%H:%M %:z' : '%H:%M:%S %:z') }.sort
+      end.map do |clocks, days|
+        dates = days.map(&:first).sort
+        same_month = dates.map { |date| [date.year, date.month] }.uniq.one?
+        runs = dates.slice_when { |left, right| right != left + 1 }.map do |run|
+          same_month ? (run.one? ? run.first.day.to_s : "#{run.first.day}–#{run.last.day}") : (run.one? ? run.first.iso8601 : "#{run.first.iso8601}–#{run.last.iso8601}")
+        end
+        range = same_month ? "#{Date::ABBR_MONTHNAMES[dates.first.month]} #{runs.join(', ')}, #{dates.first.year}" : runs.join(', ')
+        { days: dates.size, performances: clocks.size * dates.size, dates: runs.join(', '),
+          range: range, times: clocks.tally.map { |clock, count| count > 1 ? "#{clock} ×#{count}" : clock }.join(', ') }
+      end.sort_by { |group| [-group[:days], group[:dates]] }
+    end
+
+    def entities(row)
+      raw = JSON.parse(row.cache.to_s) rescue nil
+      entries = raw.is_a?(Array) && raw.first.is_a?(String) && raw.second.is_a?(String) ? [raw] : raw
+      return values(row).map { |name| entity(name) } unless entries.is_a?(Array) && entries.all? { |item| item.is_a?(Array) }
+      entries.flat_map do |entry|
+        names = entry.drop(2).filter_map { |pair| pair.first if pair.is_a?(Array) && pair.size == 2 && pair.first.is_a?(String) }.uniq
+        next [] if entry.empty?
+        names = [entry.first.to_s] if names.empty?
+        names.map do |name|
+          publisher = entry.first.to_s
+          item = entity(name)
+          item[:publisher_input] = publisher unless publisher.blank? || publisher == name
+          # Only an exact saved-name prefix is separated, not a guessed name
+          # derived from a biography. All original strings remain in evidence.
+          if publisher.start_with?(name) && publisher.size > name.size + 40
+            item[:publisher_metadata] = publisher.delete_prefix(name).strip
+          end
+          item
+        end
+      end
+    end
+
+    def offer_type(group)
+      group[:fields].select { |field| field[:statement].source.property.label == 'AggregateOffer type' }
+        .flat_map { |field| values(field[:statement]) }.uniq.select { |value| %w[Paid Free Donation].include?(value) }.join(' / ')
+    end
+
+    private
+
+    def entity(name)
+      plain = CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(name.to_s))
+      { name: plain, suspicious: plain.size > 160 || plain.split.size > 25 || plain.match?(/[.!?]\s+\p{Lu}.*[.!?]/) }
     end
   end
 end

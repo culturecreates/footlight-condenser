@@ -1,0 +1,30 @@
+{
+  "goal": "R17.4 simultaneous visual verification",
+  "branch": "feat/event-review-evidence-20261212",
+  "base": "d44e7cd99aa9fd2af82c9f7d8f01cf4494e11ffd",
+  "state": "Initial implementation and measurement harness checkpoint; actual browser qualification pending",
+  "focused": {
+    "rails_tests": 35,
+    "assertions": 295,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 4.642645,
+    "javascript_passed": 6
+  },
+  "completed": [
+    "Recovered immutable reduced snapshot and R17.3 evidence without modifying either",
+    "Reversible sanitized original/compact projections with protected correspondences",
+    "Daily schedules with offset and multiplicity protection; explicit entity contamination hints",
+    "Adaptive independent panes, persisted pointer/keyboard divider",
+    "Source-pinned measurement harness for visible evidence and screenshot inspection"
+  ],
+  "remaining": [
+    "Run ordinary real-page browser comparison and inspect images",
+    "Correct layout/security/usability defects found by actual acceptance",
+    "Add controlled missing-media and hidden-content cases as necessary",
+    "Final guarded regression and original-data preservation",
+    "Persist raw evidence and publish scoped assessment; keep draft"
+  ],
+  "safety": "Presentation only; no extraction/value/publication changes, live publisher/provider reads, operational writes or merge."
+}

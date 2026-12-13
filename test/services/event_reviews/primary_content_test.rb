@@ -117,4 +117,33 @@ class EventReviews::PrimaryContentTest < ActiveSupport::TestCase
     asset.update!(body: 'data:image/png;base64,iVBORw0KGgo=', http_response_code: 404)
     assert_nil content.thumbnail(row)
   end
+
+  test 'daily schedule grouping preserves gaps duplicates DST offsets unknown values and original order in saved evidence' do
+    dates = ['2027-11-04T20:00:00-04:00', '2027-11-06T20:00:00-04:00', '2027-11-07T20:00:00-05:00', '2027-11-07T20:00:00-05:00', '2027-11-08T00:07:03-05:00', '2027-11-09', 'not a timestamp']
+    @statement.update_columns(cache: dates.to_json)
+    groups = content.schedules(@statement)
+    assert_equal 3, groups.size
+    assert_equal 5, groups.sum { |group| group[:performances] }
+    assert_equal 'Nov 4, 6, 2027', groups.first[:range]
+    assert_equal 2, groups.first[:days]
+    assert groups.any? { |group| group[:times] == '20:00 -05:00 ×2' && group[:performances] == 2 }
+    assert groups.any? { |group| group[:times] == '00:07:03 -05:00' }
+    assert_includes content.dates(@statement, grouped: true), '3 daily schedules'
+    assert_includes content.dates(@statement, grouped: true), '1 unparsed / timezone unverified'
+    assert_equal dates, JSON.parse(@statement.reload.cache)
+  end
+
+  test 'saved entity labels and publisher biographies stay separate without inventing or correcting names' do
+    row = @page.statements.find_by!(source: @sources.fetch(@location_property))
+    raw = ['Company A Founded in 1972, this is additional publisher biographical text with its own wording.', 'Person', ['Company A', 'https://example.org/A']].to_json
+    row.update_columns(cache: raw)
+    entity = content.entities(row).sole
+    assert_equal 'Company A', entity[:name]
+    assert_includes entity[:publisher_metadata], 'Founded in 1972'
+    refute entity[:suspicious]
+    row.update_columns(cache: ['A name mixed with a biography. ' * 15].to_json)
+    assert content.entities(row).sole[:suspicious]
+    assert_equal 'A name mixed with a biography. ' * 15, content.entities(row).sole[:name]
+    assert_equal ['A name mixed with a biography. ' * 15], JSON.parse(row.reload.cache)
+  end
 end

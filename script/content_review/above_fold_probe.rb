@@ -16,4 +16,8 @@ ActiveRecord::Base.transaction(isolation: :repeatable_read) do
   end
 end
 raise 'Unexpected network request' if BilingualAcceptance::NetworkGuard.attempts.any?
+if ENV['REVIEW_SIMULTANEOUS'] == '1'
+  report[:fixture] = 'real_simultaneous_visual_verification'
+  report[:simultaneous_cases] = report.delete(:above_fold_cases)
+end
 puts JSON.generate(report)
