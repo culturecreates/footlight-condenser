@@ -3,7 +3,8 @@
 import {writeFile} from 'node:fs/promises';
 
 function visibleWords(root) {
-  const words = new Set(), region = root.getBoundingClientRect();
+  let words = 0;
+  const region = root.getBoundingClientRect();
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let node;
   while ((node = walk.nextNode())) {
@@ -21,10 +22,10 @@ function visibleWords(root) {
       }
       if (clipped) continue;
       const hit = document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);
-      if (hit && (parent.contains(hit) || hit.contains(parent))) words.add(`${text}:${match.index}`);
+      if (hit && (parent.contains(hit) || hit.contains(parent))) words++;
     }
   }
-  return words.size;
+  return words;
 }
 
 export async function simultaneousBrowserChecks(fixture,{origin,call,evaluate,wait,assert,record,report}) {
@@ -62,6 +63,8 @@ export async function simultaneousBrowserChecks(fixture,{origin,call,evaluate,wa
     await record(`${name}: compact screenshot and simultaneous-evidence metrics saved`);
     assert(extracted.zoom===1&&extracted.scroll===0&&extracted.pane_scroll===0,'Initial view scaled or scrolled');
     assert(extracted.groups.length===10&&extracted.groups.every(g=>g.top>=0&&g.label_bottom<height),'Principal Property identification regressed');
+    assert(extracted.groups.every(g=>g.bottom<=height-14),'Principal preview was clipped below the viewport');
+    assert(compact.viewport[1]>=600,'Publisher viewport collapsed instead of using available space');
     assert(extracted.font>=16&&extracted.enabled===0,'Readable font or inspection gate regressed');
     assert(await evaluate(`document.querySelector('[data-review-visual-capture]').contentDocument===null`),'Publisher sandbox lost opaque origin');
     await evaluate(`document.querySelector('[data-review-layout-toggle]').click()`);

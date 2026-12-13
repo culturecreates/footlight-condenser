@@ -16,7 +16,7 @@
         <% elsif group[:key] == 'dates' && values.any? %>
           <p class="event-review-primary-preview"><%= @primary.dates(row, grouped: true) %></p>
           <% schedules = @primary.schedules(row) %>
-          <% if schedules.any? && schedules.sum { |item| item[:performances] } > 1 %><div class="event-review-schedules" aria-label="Grouped daily schedules"><% schedules.first(12).each do |schedule| %><p class="event-review-schedule"><%= schedule[:range] %> · <%= schedule[:times] %> · <%= schedule[:performances] %> performances</p><% end %><% if schedules.size > 1 %><span class="event-review-schedule-overflow"><%= schedules.size %> schedules · exceptions retained in All dates</span><% end %></div><% end %>
+          <% if schedules.any? && schedules.sum { |item| item[:performances] } > 1 %><div class="event-review-schedules" aria-label="Grouped daily schedules"><% schedules.first(12).each do |schedule| %><p class="event-review-schedule"><%= schedule[:range] %> · <%= schedule[:times] %> · <%= schedule[:performances] %> performances</p><% end %><% if schedules.size > 2 %><span class="event-review-schedule-overflow"><%= schedules.size %> schedules · exceptions retained in All dates</span><% end %></div><% end %>
         <% elsif ['location', 'performer'].include?(group[:key]) && values.any? %>
           <% @primary.entities(row).each do |entity| %>
             <p class="event-review-primary-preview event-review-entity-name"><%= entity[:name] %></p>

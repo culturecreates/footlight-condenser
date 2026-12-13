@@ -126,3 +126,5 @@
  .event-review-visual-page .event-review-capture-column iframe { flex: none; height: 70vh; min-height: 400px; }
 }
 .event-review-content-state.is-suspicious { background: #fff8df; color: #694b00; border: 1px solid #aa7f22; padding: 0 .2rem; }
+.event-review-visual-page .event-review-visual-layout { align-items: stretch; }
+.event-review-schedules .event-review-schedule:nth-child(2) { display: block; }

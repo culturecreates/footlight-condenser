@@ -42,6 +42,16 @@ export function initializeVisualReview(workspace) {
     layout.dataset.tall = String(budget.tall);
     divider.setAttribute('aria-valuenow', String(Math.round(share)));
     divider.setAttribute('aria-valuetext', `${Math.round(share)} percent extracted content`);
+    // Reserve the ten complete principal previews before spending space on
+    // optional description lines. Details remain independently scrollable.
+    const primary = layout.querySelector('.event-review-primary-content');
+    const pane = layout.querySelector('.event-review-field-stack');
+    if (desktop && !primary.querySelector('details[open]')) {
+      let lines = budget.lines;
+      while (lines > 1 && primary.getBoundingClientRect().bottom > pane.getBoundingClientRect().bottom - 2) {
+        layout.style.setProperty('--review-description-lines', --lines);
+      }
+    }
   };
   divider.addEventListener('pointerdown', event => { dragging = true; divider.setPointerCapture(event.pointerId); layout.classList.add('is-resizing'); event.preventDefault(); });
   divider.addEventListener('pointermove', event => {
@@ -59,5 +69,6 @@ export function initializeVisualReview(workspace) {
   toggle.addEventListener('click', () => { compactMode = !compactMode; mode(); save(); });
   globalThis.addEventListener('resize', resize);
   if (globalThis.ResizeObserver) new ResizeObserver(resize).observe(layout);
+  globalThis.document?.fonts?.ready.then(resize);
   resize();mode();
 }

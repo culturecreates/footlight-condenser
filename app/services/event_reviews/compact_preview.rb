@@ -5,7 +5,7 @@ module EventReviews
   # saved document, selector matches, relative content order or capture status.
   class CompactPreview
     CHROME = 'nav,[role="navigation"],header,footer,.site-header,.site-footer,.main-menu,.footer-menu'.freeze
-    MEDIA = 'video,audio,canvas,.video-wrapper,.video-container,.video-player,.embed-responsive,.media-placeholder,.video-placeholder'.freeze
+    MEDIA = 'video,audio,canvas,.video,.video-embed,.video-wrapper,.video-container,.video-player,.embed-responsive,.embed-container,.iframe-container,.wp-block-embed,.media-placeholder,.video-placeholder'.freeze
     attr_reader :html, :adjustments
 
     def initialize(original)

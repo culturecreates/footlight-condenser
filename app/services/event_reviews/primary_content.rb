@@ -61,6 +61,9 @@ module EventReviews
     end
 
     def preview_values(group)
+      if group[:key] == 'offer' && offer_type(group).present?
+        return group[:values].reject { |items| items.first[:statement].source.property.label == 'AggregateOffer type' }
+      end
       return group[:values] unless group[:key] == 'location' && group[:values].any? { |items| values(items.first[:statement]).any? }
       group[:values].reject do |items|
         items.all? { |field| values(field[:statement]).empty? && state(field, group) == ['absence', 'Expected alternative absence'] }
