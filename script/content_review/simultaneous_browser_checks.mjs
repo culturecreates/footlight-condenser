@@ -50,7 +50,7 @@ export async function simultaneousBrowserChecks(fixture,{origin,call,evaluate,wa
   for(const sample of fixture.simultaneous_cases) for(const [width,height] of [[1920,1080],[3840,2160]]) {
     await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
     await call('Emulation.setPageScaleFactor',{pageScaleFactor:1});
-    await evaluate(`(()=>{sessionStorage.clear();localStorage.removeItem('event-review-visual-layout:v1')})()`);
+    await evaluate(`(()=>{try{sessionStorage.clear();localStorage.removeItem('event-review-visual-layout:v1')}catch{/* Initial about:blank has no storage origin. */}})()`);
     const url=origin+`/websites/${sample.website_id}/event_reviews/visual?webpage_id=${sample.webpage_id}`;
     await call('Page.navigate',{url});
     await wait(`document.querySelector('[data-review-visual-layout]')?.dataset.captureReady==='true'&&document.querySelector('[data-event-review-workspace]')?.dataset.reviewBound==='true'`);
