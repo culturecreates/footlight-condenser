@@ -30,7 +30,7 @@ module EventReviews
         'representations' => @pages.map { |page| page.attributes.slice('id', 'url', 'rdf_uri', 'language', 'resource_list_identity_pending').as_json },
         'selected_family' => @family.map { |row| row.attributes.slice('id', 'source_id', 'webpage_id', 'cache', 'manual', 'status', 'updated_at').as_json },
         'documents' => documents.map { |document| document.except(:text, :jsonld, :preview_truncated).deep_stringify_keys },
-        'photo_evidence' => photo_evidence&.snapshot,
+        **(photo_evidence ? { 'photo_evidence' => photo_evidence.snapshot } : {}),
         'additional_inputs' => document_chain.snapshot.deep_stringify_keys,
         'linked_entities' => linked_entities, 'entity_context_error' => entity_context_error, 'ownership' => ownership }
       @version = Digest::SHA256.hexdigest(JSON.generate(snapshot))

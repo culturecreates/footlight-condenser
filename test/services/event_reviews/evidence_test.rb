@@ -18,6 +18,17 @@ class EventReviews::EvidenceTest < ActiveSupport::TestCase
     assert_equal before, Statement.order(:id).pluck(:id, :cache, :status, :manual, :selected_individual, :updated_at)
   end
 
+  test 'unchanged non-Photo assessments stay current when optional image evidence is introduced' do
+    prior_snapshot = EventReviews::Evidence.new(@statement).snapshot.except('photo_evidence')
+    prior_version = Digest::SHA256.hexdigest(JSON.generate(prior_snapshot))
+    receipt = review_assess.sole
+    # The persisted contract before Photo evidence had no optional nil key.
+    receipt.update_columns(evidence_version: prior_version, evidence: prior_snapshot)
+    current = EventReviews::IndexQuery.new(website: @site, cohort: 'all', review_state: 'current_assessment').call
+    assert_includes current.rows.flat_map { |row| row[:pages].map(&:id) }, @page.id
+    assert_equal prior_version, EventReviews::Evidence.new(@statement).version
+  end
+
   test 'retained HTTP failure and cache absence remain distinct from empty extraction' do
     @cache.update!(http_response_code: 404, body: 'failed attempt', html: '<p>Last good historical page</p>')
     retained = EventReviews::Evidence.new(@statement)
