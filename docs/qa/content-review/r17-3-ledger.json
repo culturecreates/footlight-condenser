@@ -1,9 +1,66 @@
 {
   "goal": "R17.3 publishable content above the fold",
   "branch": "feat/event-review-evidence-20261212",
-  "implementation": "8afad2b501925448d6b8bc38bdf8a16a164b26e0",
-  "state": "Implementation pushed; completed final checks observed before environment loss; rebuilding durable final evidence",
-  "last_observed": {
+  "implementation": "7687d0cd3ee62c4be7b303fbec288d2770405cba",
+  "state": "Final scoped R17.3 screenshot, full-regression and preservation acceptance complete; draft pilot limitations retained",
+  "remaining": [
+    "Independent human accuracy/efficiency pilot",
+    "Named-user and Website-member authorization before content-manager rollout",
+    "Keep existing missing ticket-chain and published-RDF blockers separate"
+  ],
+  "safety": [
+    "No changes to main/staging/operational databases",
+    "No live publisher/provider reads, refreshes, publication or deployment",
+    "Existing RDF identities, reviewed Statements, immutable baselines and prior evidence preserved"
+  ],
+  "validated_tree": "b551d34a5e9f204f6bcf33039886b8f1231ebf82",
+  "fingerprints": {
+    "app": "49eabfc51e8bdee5c20065b0df2d1debf7d51e07",
+    "test": "8e82cdbc1eaf322fb79e889a0e8fd9b042a8b1fc",
+    "config": "7482317251a8086c9a0c90da62cd81bba7ecef50",
+    "db": "530750b3b5244c197737f2eeeae7955e7a5affb3",
+    "lib": "63b69b2e765ef7888ba20b7f0cd1e8c581296b77",
+    "Gemfile.lock": "e4146bfc9d5e9b22f1adecf08f5f48222e61840b",
+    "script/content_review": "583164979353284264804367b5df7a25956e5fb2",
+    "script/event_review": "f3ed272c00fdce7289408ebee473a62eecad4654"
+  },
+  "final_validation": {
+    "rails": {
+      "tests": 3922,
+      "assertions": 25632,
+      "failures": 0,
+      "errors": 0,
+      "skips": 1,
+      "seed": 5492,
+      "seconds": 300.335124,
+      "process_seconds": 308.454792377,
+      "exit_status": 0
+    },
+    "javascript": {
+      "tests": 71,
+      "pass": 71,
+      "fail": 0,
+      "skipped": 0,
+      "exit_status": 0,
+      "process_seconds": 0.4891271380000717
+    },
+    "screenshot_views": 16,
+    "manual_agent_inspection": "PASS",
+    "tables_preserved": 50
+  },
+  "durable_evidence": {
+    "file": "/workspace/scratch/bdfe72e18079/content-review-r17-3-evidence.zip",
+    "bytes": 11543232,
+    "sha256": "0002086607fab5f5ededd2c35d1ba06fc2e25faba8e6524ec053e2c1b0bec8ab",
+    "source": "7687d0cd3ee62c4be7b303fbec288d2770405cba",
+    "manifest_files": 58,
+    "library_file_id": "libfile_1d5b6c7365a08191aef3cd9d23d12264",
+    "file_id": "file_00000000148081f5968244a1ba0d0659",
+    "version": 1
+  },
+  "assessment_version_recovery_fix": "Non-Photo optional image snapshot key omitted so unchanged receipts remain current; changed actual Photo bytes/provenance still stale tokens.",
+  "previous_observed_run": {
+    "source": "8afad2b501925448d6b8bc38bdf8a16a164b26e0",
     "rails_tests": 3921,
     "assertions": 25629,
     "failures": 0,
@@ -18,22 +75,10 @@
     "controlled_preservation": true,
     "original_tables_preserved": 50
   },
-  "evidence_qualification": "Counts/exit/source were observed in tool outputs. Final raw logs/screenshots in /tmp were lost before final archive write; do not relabel checkpoint-v0 preliminary evidence as final.",
-  "saved_checkpoint": {
+  "previous_evidence_qualification": "Counts/exit/source were observed in tool outputs. Final raw logs/screenshots in /tmp were lost before final archive write; do not relabel checkpoint-v0 preliminary evidence as final.",
+  "predecessor_checkpoint": {
     "library_file_id": "libfile_1d5b6c7365a08191aef3cd9d23d12264",
     "version": 0,
     "sha256": "6f992f0e326249e18400228791630b22b8ee8311b8c6fcc8e31794f610b69f76"
-  },
-  "remaining": [
-    "Recover pinned branch and immutable reduced dump, reuse installed runtime",
-    "Recreate final screenshots and inspect 4K controlled cases; retain fresh hashes",
-    "Repeat only final regression for durable raw records; original run still recorded separately",
-    "Save final private evidence before final documentation/PR update",
-    "Commit report with exact source/configuration/results; keep draft"
-  ],
-  "safety": [
-    "No changes to main/staging/operational databases",
-    "No live publisher/provider reads, refreshes, publication or deployment",
-    "Existing RDF identities, reviewed Statements, immutable baselines and prior evidence preserved"
-  ]
+  }
 }

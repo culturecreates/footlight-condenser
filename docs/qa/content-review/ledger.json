@@ -192,5 +192,14 @@
     "rails_tests": 3912,
     "assertions": 25577,
     "javascript": 70
+  },
+  "latest_checkpoint": {
+    "validated_source": "7687d0cd3ee62c4be7b303fbec288d2770405cba",
+    "report": "docs/qa/content-review/r17-3-acceptance.json",
+    "scope": "R17.3 compact principal groups, screenshot inspection at1080p/4K, evidence version preservation; prior checkpoints remain at original pins.",
+    "rails_tests": 3922,
+    "assertions": 25632,
+    "javascript": 71,
+    "evidence": "libfile_1d5b6c7365a08191aef3cd9d23d12264"
   }
 }
