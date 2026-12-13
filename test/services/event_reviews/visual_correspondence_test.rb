@@ -59,7 +59,12 @@ class EventReviews::VisualCorrespondenceTest < ActiveSupport::TestCase
     mapped = result.fields.find { |f| f[:statement].id == row.id }
     assert_equal 1, mapped[:metadata]
     assert_equal 1, mapped[:outlined]
-    assert_nil Nokogiri::HTML(result.html).at_css('#wrong')['style']
+    # Compact layout may bound every unavailable image, but must never assign
+    # a correspondence to an unrelated URL. The original projection stays intact.
+    unrelated = Nokogiri::HTML(result.html).at_css('#wrong')
+    assert_nil unrelated['data-review-match']
+    refute_match(/outline\s*:/, unrelated['style'].to_s)
+    assert_nil Nokogiri::HTML(result.original_html).at_css('#wrong')['style']
     location, result = field('Location', '["Verified Hall","Place",["Canonical Hall","urn:hall"]]', 'xpath=//script[@type="application/ld+json"];ruby=JSON.parse($array.first)',
       '<html><head><script type="application/ld+json">{"name":"Verified Hall"}</script></head><body><main><h1>Verified Hall</h1><address id="venue">Verified Hall</address><section class="list-events__infos"><div class="location">Verified Hall</div></section></main></body></html>')
     mapped = result.fields.find { |f| f[:statement].id == location.id }
