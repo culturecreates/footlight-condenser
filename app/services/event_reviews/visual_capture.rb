@@ -179,6 +179,7 @@ module EventReviews
           node.remove_attribute('src')
           node['alt'] ||= 'Remote image disabled in saved capture'
         end
+        node['data-review-unavailable-image'] = 'true' if node.name == 'img' && node['src'].blank?
         node['disabled'] = 'disabled' if %w[input button select textarea].include?(node.name)
         node['contenteditable'] = 'false' if node['contenteditable']
       end

@@ -88,6 +88,17 @@ export async function simultaneousBrowserChecks(fixture,{origin,call,evaluate,wa
     report.simultaneous.at(-1).publisher_scroll=scrollProof;
     if(scrollProof.document_height>scrollProof.viewport_height+16)assert(scrollProof.scroll>0,'Compact publisher pane cannot independently scroll');
     assert(await evaluate(`scrollY===0&&document.querySelector('.event-review-field-stack').scrollTop===0`),'Compact publisher scroll moved extracted content');
+    const scrollOwners=()=>inCapture(`(()=>{const nodes=[document.scrollingElement,...document.querySelectorAll('body *')];return nodes.filter(n=>n.clientHeight>80&&n.scrollHeight>n.clientHeight+16).map(n=>({tag:n.tagName,id:n.id,class:n.className,top:n.scrollTop,height:n.clientHeight,content_height:n.scrollHeight,overflow:getComputedStyle(n).overflowY}));})()`);
+    await inCapture(`(()=>{scrollTo(0,0);for(const n of document.querySelectorAll('body *'))if(n.scrollTop)n.scrollTop=0;})()`);
+    const wheelPoint=await evaluate(`(()=>{const r=document.querySelector('[data-review-visual-capture]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+Math.min(r.height/2,400)}})()`);
+    const ownersBefore=await scrollOwners();
+    await call('Input.dispatchMouseEvent',{type:'mouseMoved',...wheelPoint});
+    await call('Input.dispatchMouseEvent',{type:'mouseWheel',...wheelPoint,deltaX:0,deltaY:600});
+    await new Promise(resolve=>setTimeout(resolve,250));
+    const ownersAfter=await scrollOwners();
+    report.simultaneous.at(-1).wheel_scroll={before:ownersBefore,after:ownersAfter,progressed:ownersAfter.some(n=>n.top>0)};
+    assert(await evaluate(`scrollY===0&&document.querySelector('.event-review-field-stack').scrollTop===0`),'Wheel scroll escaped the publisher pane');
+    if(ownersBefore.some(n=>['auto','scroll','overlay'].includes(n.overflow)))assert(ownersAfter.some(n=>n.top>0),'Native publisher wheel scroll failed');
     // Exercise actual pointer resizing and a persisted reload, not just CSS.
     const divider=await evaluate(`(()=>{const r=document.querySelector('[data-review-divider]').getBoundingClientRect(),l=document.querySelector('[data-review-visual-layout]').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+50,to:l.x+l.width*.48}})()`);
     await call('Input.dispatchMouseEvent',{type:'mousePressed',x:divider.x,y:divider.y,button:'left',clickCount:1});

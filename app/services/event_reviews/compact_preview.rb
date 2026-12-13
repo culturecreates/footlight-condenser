@@ -11,6 +11,13 @@ module EventReviews
     def initialize(original)
       parsed = Nokogiri::HTML.parse(original, nil, nil, Nokogiri::XML::ParseOptions::NONET | Nokogiri::XML::ParseOptions::RECOVER)
       @adjustments = []
+      parsed.css('img[data-review-unavailable-image]').each do |node|
+        # Keep the same node, alt text and simultaneous outline, including when
+        # it is matched. Only its unavailable image box is bounded. Do not
+        # enlarge tiny/tracking images by replacing their width/height.
+        node['style'] = "#{node['style']};max-height:96px!important;min-height:0!important;max-width:100%!important;min-width:0!important"
+        @adjustments << 'Unavailable image bounds compacted; original layout and evidence retained.'
+      end
       parsed.css('.loader,.preloader,.loading-veil,.loading-overlay,#loader,#preloader').each do |node|
         next if protected?(node)
         next unless text(node).blank? || text(node).match?(/\A(?:loading|chargement|please wait|veuillez patienter)[\s.!…]*\z/i)
