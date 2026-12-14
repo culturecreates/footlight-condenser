@@ -1,8 +1,33 @@
-<section class="guided-review"><h2>Review queue</h2><form method="get"><label>Population <select name="queue"><option value="unreviewed">Unreviewed</option><option value="new">New</option><option value="changed">Changed</option><option value="current">Current</option><option value="selected">Selected</option></select></label><label> Selected Event IDs <input name="ids" placeholder="Comma-separated IDs"></label><button>Load queue</button></form><%= stylesheet_link_tag "guided_review" %>
+<% content_for :compact_operator_context, true %>
+<%= stylesheet_link_tag "guided_review" %>
 <%= javascript_include_tag "guided_bridge", type: "module" %>
 <%= javascript_include_tag "guided_review", type: "module" %>
-<h1>Live Guided Review</h1><p class="muted">Saved values compared with the live publisher page. No assessment is saved.</p>
-<input type="hidden" id="file"><p>Approve only intended publisher origins through the Guided Review extension. Arrange the two windows independently.</p>
-<p id="event"></p><div id="steps"></div><h2 id="property"></h2><img id="image" alt="Saved image URL preview" hidden referrerpolicy="no-referrer"><div id="value"></div><details id="imageUrl" hidden><summary>Saved image URL</summary><p id="imageUrlText" style="overflow-wrap:anywhere"></p></details><p id="state" role="status">Load footlight-live-review.json to begin.</p><progress id="progress" max="1" value="0"></progress>
-<p><button id="open" disabled>Open live publisher</button><button id="play" disabled>Play</button><button id="retry" disabled>Retry evidence</button></p><p><button id="prev" disabled>← Property</button><button id="next" disabled>Property →</button><button id="backEvent" disabled>Previous Event</button><button id="nextEvent" disabled>Next Event (no save)</button></p>
-<details><summary>Selector / live diagnostics</summary><pre id="diagnostics"></pre></details><p class="muted">Space: pause/play · arrows: step · Enter: next Event after final step. Accept or reject cookies manually in the publisher window, then Retry evidence.</p></section>
+<section class="guided-review" data-publisher-side="right" data-turbo="false">
+  <aside class="guided-controls">
+    <h1>Guided Review</h1>
+    <form method="get">
+      <label>Population <select name="queue"><% GuidedReviews::Queue::MODES.each do |mode| %><option value="<%= mode %>" <%= 'selected' if mode == params.fetch(:queue, 'unreviewed') %>><%= mode.capitalize %></option><% end %></select></label>
+      <label>Selected Webpage IDs <input name="ids" value="<%= params[:ids] %>" placeholder="Comma-separated IDs"></label>
+      <button type="submit">Load queue</button>
+    </form>
+    <p id="event"></p><p id="reviewCount" class="muted"></p>
+    <div id="steps" aria-label="Review Properties"></div>
+    <p id="stepCount" class="muted"></p><progress id="progress" max="1" value="0"></progress>
+    <div class="guided-actions"><button id="open" disabled>Open live publisher</button><button id="play" disabled>Play</button><button id="retry" disabled>Retry evidence</button></div>
+    <div class="guided-actions"><button id="prev" disabled>← Property</button><button id="next" disabled>Property →</button></div>
+    <div class="guided-actions"><button id="manual" disabled>Checked manually →</button><button id="flag" disabled>Flag property →</button></div>
+    <button id="nextEvent" disabled data-outcome="pending">Review and Next →</button><button id="backEvent" disabled>Previous Event</button>
+    <p id="state" role="status" aria-live="polite">Loading saved review queue…</p>
+    <details><summary>Layout / diagnostics</summary>
+      <label>Publisher <select id="publisherSide"><option value="right">On right</option><option value="left">On left</option></select></label>
+      <label>Alignment <select id="alignment"><option value="fixed">Fixed</option><option value="adaptive">Adaptive (approximate)</option></select></label>
+      <pre id="diagnostics"></pre>
+    </details>
+    <p class="muted">Space: pause/play · arrows: navigate · Enter: confirm completed unflagged review. Approve publisher origins through the extension. No assessments are saved.</p>
+  </aside>
+  <main id="evidencePane" class="guided-evidence" aria-label="Extracted values">
+    <div id="evidenceBlock"><h2 id="property"></h2><img id="image" alt="Saved image URL preview" hidden referrerpolicy="no-referrer"><div id="value"></div>
+      <details id="imageUrl" hidden><summary>Saved image URL</summary><p id="imageUrlText"></p></details>
+    </div>
+  </main>
+</section>

@@ -13,11 +13,11 @@ async function highlight(spec){
  const toUrl=v=>{try{return new URL(v,location.href).href;}catch{return '';}};
  const visible=e=>{if(!e||!e.isConnected||!e.getClientRects().length)return false;for(let n=e;n&&n.nodeType===1;n=n.parentElement){const c=getComputedStyle(n);if(c.display==='none'||c.visibility==='hidden'||Number(c.opacity)===0)return false;}return true;};
  const metadata=[],raw=[],direct=new Set(),corroborating=new Set(),counts=[],restores=[],imageCandidates=new Set(),notes=[...(spec.notes||[])];
- let partialDates=false,locationFiltered=false;
+ let partialDates=false,locationFiltered=false,anchor=null;
  const selectors=spec.selectors||[];
  function decorate(el,style){if(!el||!visible(el))return;const previous=['outline','outline-offset'].map(k=>[k,el.style.getPropertyValue(k),el.style.getPropertyPriority(k)]);el.style.setProperty('outline',`4px ${style} #16a34a`,'important');el.style.setProperty('outline-offset',spec.label==='Image'?'-5px':'3px','important');restores.push(()=>{for(const [k,v,p] of previous){if(v)el.style.setProperty(k,v,p);else el.style.removeProperty(k);}});}
  let overlay=null;globalThis.__footlightLiveReviewCleanup=()=>{for(const restore of restores.reverse())restore();overlay?.remove();};
- function report(stop){return {stop:stop||null,url:location.href,counts,visible:direct.size,corroborating:corroborating.size,metadata:metadata.length,partialDates,locationFiltered,raw:raw.slice(0,12),notes, guidance:direct.size?'Source input':corroborating.size?'Approximate visual guidance':'None'};}
+ function report(stop){return {stop:stop||null,url:location.href,counts,visible:direct.size,corroborating:corroborating.size,metadata:metadata.length,partialDates,locationFiltered,anchor,raw:raw.slice(0,12),notes, guidance:direct.size?'Source input':corroborating.size?'Approximate visual guidance':'None'};}
  if(spec.stop)notes.push(spec.stop); // legacy export limitations are advisory
  const candidates=()=>Array.from(document.querySelectorAll('body *')).slice(0,12000).filter(e=>!e.closest('script,style,noscript,template,svg,head')&&!['BODY','HTML'].includes(e.tagName));
  const useful=e=>e&&e!==document.body&&e!==document.documentElement&&!e.closest('head,script,style,meta,link,title,source,template,noscript');
@@ -34,6 +34,8 @@ async function highlight(spec){
    const headingEls=spec.label==='Title'?[...document.querySelectorAll('h1,h2,[role="heading"]')]:[];
    const matches=els=>els.filter(e=>useful(e)&&vals.some(v=>eq(v,text(e))||eq(v,e.textContent)));
    let found=matches(headingEls);
+   // Decorative heading markers are corroboration, never a direct selector match.
+   if(!found.length&&spec.label==='Title'){const unmark=v=>norm(v).replace(/^[•●▪◦·‣▸]\s*/, '');found=headingEls.filter(e=>useful(e)&&vals.some(v=>eq(v,unmark(text(e)))||eq(v,unmark(e.textContent))));}
    if(!found.length)found=smallest(matches(candidates().filter(e=>e.textContent.length<=Math.max(...vals.map(v=>v.length))*2+80)));
    if(!found.length&&spec.label==='Description'){
      const long=vals.filter(v=>v.length>=80);
@@ -78,7 +80,7 @@ async function highlight(spec){
  if(first){first.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await delay(600);}
  overlay=document.createElement('div');const shadow=overlay.attachShadow({mode:'closed'});const tag=document.createElement('div');tag.textContent=`${spec.label} · ${counts.reduce((a,b)=>a+b,0)} selector matches${locationFiltered?' · retained Location input emphasized':''}${metadata.length?' · METADATA: '+spec.label:''}${partialDates?' · dates approximate':''}${corroborating.size?' · dashed: guidance':''}`;tag.style.cssText='font:14px system-ui;background:white;color:#173c22;border:2px solid #16a34a;padding:6px 10px;border-radius:4px;';shadow.append(tag);overlay.style.cssText='position:fixed!important;top:5px!important;right:5px!important;z-index:2147483647!important;pointer-events:none!important;';document.documentElement.append(overlay);
  if(!first)return report('No useful visible guidance — continue manually with Property → or Next Event');
- const rect=first.getBoundingClientRect();if(rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)return report('Highlighted input not in viewport; inspect page and Retry');
+ const rect=first.getBoundingClientRect();anchor={top:rect.top,height:rect.height,viewportHeight:innerHeight,screenY:window.screenY,chromeHeight:Math.max(0,window.outerHeight-window.innerHeight)};if(rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)return report('Highlighted input not in viewport; inspect page and Retry');
  // A single centre hit incorrectly fails when the image has a sibling
  // gradient or video-control overlay. Sample the visible area; distinguish
  // modal obstruction from an ordinary image/publisher overlay.

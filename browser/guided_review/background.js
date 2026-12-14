@@ -18,7 +18,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
     const w=await chrome.windows.create({url:u.href,type:'popup',width:1100,height:900,focused:false});s.tabId=w.tabs[0].id;s.windowId=w.id;return {id:w.id};}
    case 'query': if(a.windowId!==s.windowId)throw Error('Wrong publisher window');return [{id:s.tabId}];
    case 'get': own();{const t=await chrome.tabs.get(s.tabId);return {id:t.id,url:t.url,status:t.status};}
-   case 'update': own();url(a.url);return chrome.tabs.update(s.tabId,{url:a.url});
+   case 'update': own();{const u=url(a.url);if(!await chrome.permissions.contains({origins:[u.origin+'/*']}))throw Error('Publisher permission required');await chrome.tabs.update(s.tabId,{url:u.href});return true;}
    case 'highlight': own();{const t=await chrome.tabs.get(s.tabId);if(!a.spec.clear){url(a.spec.url);if(new URL(t.url).origin!==new URL(a.spec.url).origin)throw Error('Unexpected publisher origin');}
     return chrome.scripting.executeScript({target:{tabId:s.tabId},func:highlight,args:[a.spec]});}
    default:throw Error('Unsupported operation');

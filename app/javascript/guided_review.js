@@ -1,31 +1,170 @@
+import {createReviewProgress} from './guided_review_progress.mjs';
 'use strict';
 const $=id=>document.getElementById(id);
-const chrome = window.footlightGuidedBridge;
-
-let events=[],ei=0,si=0,tabId=null,windowId=null,loaded=-1,busy=false,playing=false,ready=false,timer=null,remaining=0,diag=null;
+const chrome=window.footlightGuidedBridge;
+let events=[],ei=0,si=0,tabId=null,loaded=null,busy=false,playing=false,auto=true,ready=false,manualAllowed=false,timer=null,remaining=0,diag=null,epoch=0,progress=null,finished=false,polling=false;
+const decisions=new Map();
 const ev=()=>events[ei], st=()=>ev().steps[si];
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const target=()=>st().document_url||ev().url;
 function validUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password&&!u.port;}catch{return false;}}
 function samePage(a,b){try{const x=new URL(a),y=new URL(b);return validUrl(a)&&validUrl(b)&&x.origin===y.origin&&x.pathname.replace(/\/$/,'')===y.pathname.replace(/\/$/,'')&&x.search===y.search&&x.hash===y.hash;}catch{return false;}}
 function say(v){$('state').textContent=v;}
-function halt(){playing=false;clearInterval(timer);timer=null;buttons();}
-function buttons(){const e=events.length>0;$('file').disabled=busy||playing;$('open').disabled=!e||busy;$('play').disabled=!e||busy||(!ready&&!playing);$('play').textContent=playing?'Pause':'Play';$('retry').disabled=!e||busy||tabId===null;$('prev').disabled=!e||busy||si===0;$('next').disabled=!e||busy||si===ev().steps.length-1;$('backEvent').disabled=!e||busy||ei===0;$('nextEvent').disabled=!e||busy||ei===events.length-1;for(const b of $('steps').children)b.disabled=busy;}
-function render(){const e=ev(),s=st();ready=false;remaining=s.seconds*1000;diag=null;$('event').textContent=`Event ${ei+1}/${events.length} · ${e.site} · #${e.id} · ${e.language}`;$('steps').replaceChildren();e.steps.forEach((x,i)=>{const b=document.createElement('button');b.textContent=x.label;b.className=i===si?'active':'';b.onclick=()=>jump(ei,i);$('steps').append(b);});$('property').textContent=`${s.label} · ${s.seconds} s`;$('value').textContent=s.values.join('\n\n')||'(No saved value)';$('value').hidden=false;$('imageUrl').hidden=true;$('imageUrlText').textContent='';const image=$('image');image.hidden=true;image.removeAttribute('src');if(s.label==='Image'&&validUrl(s.values[0])){image.hidden=false;image.src=s.values[0];$('value').hidden=true;$('imageUrl').hidden=false;$('imageUrlText').textContent=s.values[0];}image.onerror=()=>{image.hidden=true;$('value').hidden=false;$('imageUrl').hidden=true;if(st()===s){halt();ready=false;say('Saved image URL did not load; inspect manually.');}};$('progress').value=0;$('diagnostics').textContent=JSON.stringify({source:s.source,selectors:s.selectors,notes:s.notes,stop:s.stop},null,2);buttons();}
-// Runs in the publisher tab's isolated world. Never executes publisher-supplied JS or DSL Ruby.
-
+function stopTimer(){playing=false;clearInterval(timer);timer=null;}
+function halt(){stopTimer();buttons();}
+function outcome(){return !finished&&!busy&&!playing&&progress?.outcome();}
+function buttons(){
+ const e=events.length>0&&!finished,o=outcome();
+ $('open').disabled=!e||busy||playing;
+ $('play').disabled=!e||busy||(!ready&&!playing)||!!o;
+ $('play').textContent=playing?'Pause':'Play';
+ $('retry').disabled=!e||busy||playing||tabId===null;
+ $('prev').disabled=!e||busy||si===0;
+ $('next').disabled=!e||busy||si===ev().steps.length-1;
+ $('backEvent').disabled=!e||busy||ei===0;
+ $('manual').disabled=!e||busy||playing||ready||!manualAllowed||st().missing_value||!st().values.length||!!o;
+ $('flag').disabled=!e||busy||playing||!!o;
+ $('nextEvent').disabled=!o;
+ $('nextEvent').textContent=(o==='flagged'?'Flag':'Review')+' and '+(ei===events.length-1?'Finish':'Next')+' →';
+ $('nextEvent').dataset.outcome=o||'pending';
+ $('reviewCount').textContent=decisions.size+' / '+events.length+' confirmed in this session';
+ $('stepCount').textContent=progress?progress.size+' / '+ev().steps.length+' properties checked or flagged':'';
+ for(const [i,b] of [...$('steps').children].entries()){b.disabled=busy||finished;b.dataset.mark=progress?.get(i)||'';}
+}
+function align(){
+ const pane=$('evidencePane'), block=$('evidenceBlock');
+ block.style.marginTop='0px';
+ if($('alignment').value!=='adaptive'||!diag?.anchor)return;
+ const a=diag.anchor;
+ // Screen coordinates and browser chrome estimates can differ across DPI/monitors.
+ // Keep this advisory alignment bounded; never hide or crop the extracted value.
+ const approximate=a.screenY+a.chromeHeight+a.top-(window.screenY+window.outerHeight-window.innerHeight)-pane.getBoundingClientRect().top;
+ const limit=Math.max(0,pane.clientHeight-block.offsetHeight-8);
+ block.style.marginTop=Math.max(0,Math.min(limit,Number.isFinite(approximate)?approximate:0))+'px';
+}
+function render(){
+ const e=ev(),s=st();ready=false;manualAllowed=false;remaining=s.seconds*1000;diag=null;align();
+ $('event').textContent='Event '+(ei+1)+'/'+events.length+' · '+e.site+' · #'+e.id+' · '+e.language;
+ $('steps').replaceChildren();e.steps.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label+(x.language&&x.language!==e.language?' · '+x.language:'');b.className=i===si?'active':'';b.onclick=()=>{b.blur();jump(ei,i);};$('steps').append(b);});
+ $('property').textContent=s.label+' · '+s.seconds+' s';
+ $('value').textContent=s.values.join('\n\n')||'(No saved value)';$('value').hidden=false;
+ $('imageUrl').hidden=true;$('imageUrlText').textContent='';
+ const image=$('image');image.onerror=null;image.hidden=true;image.removeAttribute('src');
+ if(s.label==='Image'&&validUrl(s.values[0])){image.hidden=false;image.src=s.values[0];$('value').hidden=true;$('imageUrl').hidden=false;$('imageUrlText').textContent=s.values[0];}
+ image.onerror=()=>{if(st()!==s)return;image.hidden=true;$('value').hidden=false;$('imageUrl').hidden=true;if(ready){halt();ready=false;progress.clear(si);say('Paused: saved image URL did not load; inspect manually.');buttons();}align();};
+ image.onload=align;
+ $('progress').value=0;$('diagnostics').textContent=JSON.stringify({source:s.source,selectors:s.selectors,notes:s.notes,stop:s.stop},null,2);buttons();
+}
 async function clearMarks(){if(tabId!==null)try{await chrome.scripting.executeScript({target:{tabId},func:null,args:[{clear:true}]});}catch{}}
-async function waitPage(e){for(let n=0;n<60;n++){const tab=await chrome.tabs.get(tabId);if(tab.status==='complete'&&samePage(tab.url,e.url))return;await delay(250);}throw Error('Page not ready or redirected. Check publisher window and Retry.');}
-async function inspect({navigate=false}={}){if(busy||tabId===null)return;busy=true;ready=false;clearInterval(timer);buttons();say('Waiting for live publisher evidence…');try{const e={...ev(),url:st().document_url||ev().url},s=st();if(navigate||loaded!==e.url){await clearMarks();await chrome.tabs.update(tabId,{url:e.url});await waitPage(e);loaded=e.url;}else await waitPage(e);const result=await chrome.scripting.executeScript({target:{tabId},func:null,args:[{...s,url:e.url,language:e.language}]});diag=result[0]?.result;if(!diag)throw Error('No browser result');$('diagnostics').textContent=JSON.stringify({source:s.source,selectors:s.selectors,...diag},null,2);if(diag.stop)throw Error(diag.stop);if(s.label==='Image'){const img=$('image');if(img.hidden||!img.complete||!img.naturalWidth)throw Error('Saved image preview not loaded; Retry');}ready=true;say((playing?'Reviewing — ':'Ready — ')+diag.guidance+(diag.partialDates?' · dates/times incomplete':'')+'; verify visually');}catch(e){halt();say('Paused: '+e.message);}finally{busy=false;buttons();if(ready&&playing)countdown();}}
-function countdown(){clearInterval(timer);const start=performance.now(),budget=remaining,total=st().seconds*1000;timer=setInterval(()=>{remaining=Math.max(0,budget-(performance.now()-start));$('progress').value=1-remaining/total;if(!remaining){clearInterval(timer);if(si<ev().steps.length-1){si++;render();inspect();}else{halt();say('End of Event — advance explicitly. No assessment saved.');}}},50);}
-function toggle(){if(busy)return;if(playing){halt();say('Paused');return;}if(!ready)return;if(remaining<=0)remaining=st().seconds*1000;playing=true;buttons();say('Reviewing live evidence…');countdown();}
-async function jump(e,s){if(busy)return;halt();ei=e;si=s;render();if(tabId!==null)await inspect();}
-async function loadQueue(){try{const response=await fetch(location.pathname+'.json'+location.search,{credentials:'same-origin',redirect:'error',headers:{Accept:'application/json'}});if(!response.ok)throw Error('Queue unavailable: '+response.status);events=await response.json();if(!events.length){say('No Events in this queue.');return;}ei=si=0;render();say('Open publisher. If permission is needed, approve it through the extension, then retry.');}catch(e){say(e.message);}}
-loadQueue();
-$('open').onclick=async()=>{if(busy||!events.length)return;try{halt();const origins=[...new Set(events.flatMap(e=>e.steps.map(s=>s.document_url||e.url)).map(url=>new URL(url).origin+'/*'))];if(!await chrome.permissions.request({origins}))throw Error('Publisher access declined');if(tabId!==null){try{await chrome.tabs.get(tabId);}catch{tabId=null;}}if(tabId===null){const w=await chrome.windows.create({url:st().document_url||ev().url,type:'popup',width:1100,height:900,focused:false});windowId=w.id;const [tab]=await chrome.tabs.query({windowId});tabId=tab.id;loaded=e.url;}playing=true;await inspect();}catch(e){halt();say('Paused: '+e.message);}};
-$('play').onclick=toggle;$('retry').onclick=()=>{halt();inspect();};$('prev').onclick=()=>jump(ei,si-1);$('next').onclick=()=>jump(ei,si+1);$('backEvent').onclick=()=>jump(ei-1,0);$('nextEvent').onclick=()=>jump(ei+1,0);
-chrome.tabs.onRemoved.addListener(id=>{if(id===tabId){tabId=null;loaded=-1;ready=false;halt();say('Publisher window closed — reopen to continue.');}});
-chrome.tabs.onUpdated.addListener((id,change)=>{if(id===tabId&&!busy&&(change.status==='loading'||change.url)){ready=false;halt();say('Publisher navigated or reloaded. Retry evidence.');}});
-window.addEventListener('keydown',e=>{if(!events.length||busy||e.ctrlKey||e.altKey||e.metaKey||['INPUT','BUTTON','TEXTAREA'].includes(e.target?.tagName))return;if(e.code==='Space'){e.preventDefault();toggle();}else if(e.key==='ArrowLeft'&&si>0){e.preventDefault();jump(ei,si-1);}else if(e.key==='ArrowRight'&&si<ev().steps.length-1){e.preventDefault();jump(ei,si+1);}else if(e.key==='Enter'&&si===ev().steps.length-1&&ei<events.length-1){e.preventDefault();jump(ei+1,0);}});
-buttons();
-
-window.addEventListener('guided-publisher-navigation',()=>{if(!busy){ready=false;halt();say('Publisher navigated or became unavailable. Retry evidence.');}});
+async function waitPage(url){for(let n=0;n<60;n++){const tab=await chrome.tabs.get(tabId);if(tab.status==='complete'&&samePage(tab.url,url))return;await delay(250);}throw Error('Page not ready or redirected. Check publisher window and Retry.');}
+async function inspect({navigate=false}={}){
+ if(busy||tabId===null||finished)return;
+ const s=st(),url=target();busy=true;epoch++;stopTimer();ready=false;manualAllowed=false;progress.clear(si);buttons();say('Waiting for live publisher evidence…');
+ try{
+   if(navigate||loaded!==url){await clearMarks();await chrome.tabs.update(tabId,{url});await waitPage(url);loaded=url;}else await waitPage(url);
+   manualAllowed=true;
+   const result=await chrome.scripting.executeScript({target:{tabId},func:null,args:[{...s,url,language:s.language||ev().language}]});
+   diag=result[0]?.result;if(!diag)throw Error('No browser result');
+   $('diagnostics').textContent=JSON.stringify({source:s.source,selectors:s.selectors,...diag},null,2);align();
+   if(diag.stop)throw Error(diag.stop);
+   if(s.missing_value||!s.values.length)throw Error('No saved value; inspect or flag manually');
+   if(diag.partialDates)throw Error('Date/time guidance incomplete; compare every performance manually');
+   if(s.label==='Image'){const img=$('image');if(!img.hidden&&!img.complete)await Promise.race([img.decode().catch(()=>{}),delay(2000)]);if(img.hidden||!img.complete||!img.naturalWidth)throw Error('Saved image preview not loaded; Retry');}
+   ready=true;say('Ready — '+diag.guidance+'; verify visually');
+ }catch(e){stopTimer();say('Paused: '+e.message);}
+ finally{busy=false;buttons();if(ready&&auto)countdown();}
+}
+function completed(kind){
+ stopTimer();progress.mark(si,kind);ready=false;manualAllowed=false;
+ const next=progress.next(si);
+ if(next!==null){si=next;render();if(tabId!==null)inspect();else say('Open live publisher to continue.');return;}
+ $('progress').value=1;
+ say(progress.outcome()==='flagged'?'Sequence complete with flagged evidence — confirm Flag and Next.':'Sequence complete — confirm Review and Next. No assessment is saved.');
+ buttons();
+}
+function countdown(){
+ if(!ready||busy||finished)return;
+ stopTimer();playing=true;auto=true;
+ const start=performance.now(),budget=remaining>0?remaining:st().seconds*1000,total=st().seconds*1000;
+ say('Reviewing — '+(diag?.guidance||'live evidence'));buttons();
+ timer=setInterval(()=>{remaining=Math.max(0,budget-(performance.now()-start));$('progress').value=1-remaining/total;if(!remaining)completed('timed');},50);
+}
+function toggle(){if(busy||finished)return;if(playing){auto=false;halt();say('Paused by reviewer');return;}if(ready)countdown();}
+function startEvent(i){
+ epoch++;stopTimer();ei=i;si=0;auto=true;progress=createReviewProgress(ev().steps.length);render();
+ if(tabId!==null)inspect();else say('Open publisher. If permission is needed, approve it through the extension, then retry.');
+}
+function jump(e,s){
+ if(busy||finished)return;
+ if(e!==ei){startEvent(e);return;}
+ epoch++;stopTimer();si=s;progress.clear(si);render();if(tabId!==null)inspect();
+}
+function confirm(){
+ const o=outcome();if(!o)return;
+ decisions.set(ev().identity||ev().id,o);$('nextEvent').blur();
+ if(ei+1<events.length){startEvent(ei+1);return;}
+ finished=true;ready=false;manualAllowed=false;stopTimer();clearMarks();
+ const reviewed=[...decisions.values()].filter(v=>v==='reviewed').length;
+ say('Queue complete — '+reviewed+' reviewed, '+(decisions.size-reviewed)+' flagged. Session only; no assessment saved.');buttons();
+}
+async function loadQueue(){
+ try{
+   const response=await fetch(location.pathname+'.json'+location.search,{credentials:'same-origin',redirect:'error',headers:{Accept:'application/json'}});
+   if(!response.ok)throw Error('Queue unavailable: '+response.status);
+   const queue=await response.json();
+   if(!Array.isArray(queue)||queue.some(e=>!Array.isArray(e.steps)||!e.steps.length))throw Error('Invalid review queue');
+   events=queue;if(!events.length){say('No Events in this queue.');buttons();return;}
+   startEvent(0);
+ }catch(e){say(e.message);buttons();}
+}
+$('open').onclick=async()=>{
+ if(busy||playing||finished||!events.length)return;
+ $('open').blur();busy=true;epoch++;stopTimer();auto=true;ready=false;manualAllowed=false;buttons();say('Opening live publisher…');
+ try{
+   const origins=[...new Set(events.flatMap(e=>e.steps.map(s=>s.document_url||e.url)).map(url=>new URL(url).origin+'/*'))];
+   if(!await chrome.permissions.request({origins}))throw Error('Publisher access declined');
+   const w=await chrome.windows.create({url:target(),type:'popup',width:1100,height:900,focused:false});
+   const [tab]=await chrome.tabs.query({windowId:w.id});if(!tab)throw Error('No publisher tab');
+   tabId=tab.id;loaded=target();
+ }catch(e){tabId=null;loaded=null;say('Paused: '+e.message);}
+ finally{busy=false;buttons();}
+ if(tabId!==null)await inspect();
+};
+$('play').onclick=()=>{$('play').blur();toggle();};
+$('retry').onclick=()=>{$('retry').blur();auto=true;inspect();};
+$('prev').onclick=()=>{$('prev').blur();jump(ei,si-1);};
+$('next').onclick=()=>{$('next').blur();jump(ei,si+1);};
+$('backEvent').onclick=()=>{$('backEvent').blur();jump(ei-1,0);};
+$('manual').onclick=()=>{if(!$('manual').disabled){$('manual').blur();auto=true;completed('manual');}};
+$('flag').onclick=()=>{if(!$('flag').disabled){$('flag').blur();auto=true;completed('flagged');}};
+$('nextEvent').onclick=confirm;
+window.addEventListener('keydown',e=>{
+ if(!events.length||busy||finished||e.ctrlKey||e.altKey||e.metaKey||e.target?.isContentEditable||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
+ if(e.key==='Enter'&&outcome()){if(outcome()==='reviewed'){e.preventDefault();if(!e.repeat)confirm();}return;}
+ if(e.target?.tagName==='BUTTON')return;
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle();}
+ else if(e.key==='ArrowLeft'&&si>0){e.preventDefault();jump(ei,si-1);}
+ else if(e.key==='ArrowRight'&&si<ev().steps.length-1){e.preventDefault();jump(ei,si+1);}
+});
+const poll=setInterval(async()=>{
+ if(polling||busy||finished||tabId===null||!events.length||(!ready&&!manualAllowed&&!progress?.outcome()))return;
+ polling=true;const ticket=epoch,id=tabId,url=target();
+ try{
+   const tab=await chrome.tabs.get(id);
+   if(ticket!==epoch||busy||id!==tabId||finished)return;
+   if(tab.status!=='complete'||!samePage(tab.url,url))throw Error('Publisher navigated or reloaded. Retry evidence.');
+ }catch(e){
+   if(ticket!==epoch||busy||id!==tabId||finished)return;
+   epoch++;stopTimer();ready=false;manualAllowed=false;progress.clear(si);say('Paused: '+e.message);buttons();
+ }finally{polling=false;}
+},500);
+function cleanup(){clearInterval(poll);stopTimer();}
+window.addEventListener('pagehide',cleanup,{once:true});
+document.addEventListener('turbo:before-cache',cleanup,{once:true});
+const root=document.querySelector('.guided-review');
+for(const [id,key,fallback] of [['alignment','guided-review-alignment','fixed'],['publisherSide','guided-review-side','right']]){
+ const select=$(id);try{const saved=localStorage.getItem(key);select.value=[...select.options].some(o=>o.value===saved)?saved:fallback;}catch{select.value=fallback;}
+ select.onchange=()=>{try{localStorage.setItem(key,select.value);}catch{}root.dataset.publisherSide=$('publisherSide').value;align();};
+}
+root.dataset.publisherSide=$('publisherSide').value;window.addEventListener('resize',align);
+buttons();loadQueue();

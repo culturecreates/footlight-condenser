@@ -29,3 +29,14 @@ test('one publisher window is reused and navigated to the explicitly requested E
  assert.equal((await send('https://publisher.example/second')).result.id,5);
  assert.equal(created,1);assert.equal(updates[0][1],'https://publisher.example/second');
 });
+
+test('content bridge unwraps success and forwards worker errors',async()=>{
+ let handler;const posted=[];const win={addEventListener:(name,fn)=>handler=fn,postMessage:(message,origin)=>posted.push({message,origin})};
+ const origin='http://localhost:3000';let response={result:{id:5}};
+ const context={window:win,location:{origin},chrome:{runtime:{sendMessage:async()=>response}}};
+ vm.runInNewContext(readFileSync(new URL('../../browser/guided_review/bridge.js',import.meta.url),'utf8'),context);
+ const event={source:win,origin,data:{channel:'footlight-guided-request',id:1,op:'create',args:{}}};
+ await handler(event);assert.equal(posted[0].message.result.id,5);
+ response={error:'Authorize listed origins'};await handler(event);assert.equal(posted[1].message.error,'Authorize listed origins');
+ await handler({...event,origin:'https://publisher.example'});assert.equal(posted.length,2);
+});
