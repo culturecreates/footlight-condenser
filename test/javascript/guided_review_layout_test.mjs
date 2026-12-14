@@ -14,13 +14,20 @@ test('alignment uses actual value position and never crops from excessive offset
  assert.equal(alignmentOffset(900,210,300),300);
  assert.equal(alignmentOffset(NaN,210,300),0);
 });
-test('a covered duplicate does not suppress another usable highlight',()=>{
+test('visual guidance prefers usable highlights; pointer hit uncertainty alone is not a blocker',()=>{
  const source=readFileSync(new URL('../../browser/guided_review/highlight.js',import.meta.url),'utf8');
  const start=source.indexOf(' function selectEvidence('),end=source.indexOf('\n const evidence=',start);
  assert.ok(start>=0&&end>start);
  const select=vm.runInNewContext(source.slice(start,end)+'\nselectEvidence');
- const covered={inView:true,hit:false,modal:false},usable={inView:true,hit:true,modal:false};
- assert.equal(select([covered,usable]),usable);
- assert.equal(select([{inView:true,hit:true,modal:true},covered]),null);
- assert.equal(select([{inView:false,hit:true,modal:false}]),null);
+ const uncertain={inView:true,hit:false,modal:false},usable={inView:true,hit:true,modal:false};
+ const dialog={inView:true,hit:true,modal:true},offscreen={inView:false,hit:false,modal:false};
+ assert.equal(select([uncertain,usable]).chosen,usable);
+ assert.equal(select([uncertain,usable]).advisory,false);
+ assert.equal(select([uncertain]).stop,null);
+ assert.equal(select([uncertain]).advisory,true);
+ assert.equal(select([uncertain,{...uncertain}]).stop,null);
+ assert.equal(select([uncertain,{...uncertain}]).advisory,true);
+ assert.match(select([dialog,uncertain]).stop,/dialog/);
+ assert.match(select([offscreen]).stop,/viewport/);
+ assert.equal(select([dialog,usable]).stop,null);
 });

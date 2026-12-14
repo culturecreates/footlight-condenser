@@ -105,18 +105,23 @@ async function highlight(spec){
    const modal=samples.some(top=>top.closest('[role="dialog"],[aria-modal="true"],dialog[open],#axeptio_overlay'));
    return {el,rect,inView:true,hit,modal};
  }
- function selectEvidence(evidence){return evidence.find(e=>e.inView&&e.hit&&!e.modal)||null;}
+ function selectEvidence(evidence){
+ const inView=evidence.filter(e=>e.inView);
+ const usable=inView.find(e=>e.hit&&!e.modal);
+ if(usable)return {chosen:usable,stop:null,advisory:false};
+ if(!inView.length)return {chosen:evidence[0],stop:'Highlighted input not in viewport; inspect page and Retry',advisory:false};
+ if(inView.some(e=>e.modal))return {chosen:inView[0],stop:'Publisher evidence may be covered by a dialog; dismiss it and Retry',advisory:false};
+ return {chosen:inView[0],stop:null,advisory:true};
+}
  const evidence=guidance.map(visibilityEvidence);
- const usable=selectEvidence(evidence);
- const chosen=usable||evidence.find(e=>e.inView&&!e.modal)||evidence[0];
+ const {chosen,stop,advisory}=selectEvidence(evidence);
  const rect=chosen.rect;
  anchor={top:Math.max(0,rect.top),height:rect.height,viewportHeight:innerHeight,screenY:window.screenY,chromeHeight:Math.max(0,window.outerHeight-window.innerHeight)};
- if(!usable){
-   if(evidence.some(e=>e.modal))return report('Publisher evidence may be covered by a dialog; dismiss it and Retry');
-   if(!evidence.some(e=>e.inView))return report('Highlighted input not in viewport; inspect page and Retry');
-   if(spec.label!=='Image')return report('Publisher element may be covered; inspect manually');
-   raw.push('Image hit-test inconclusive (possible publisher overlay); verify image visually.');
- }
+ if(stop)return report(stop);
+ // Hit testing measures pointer targeting, not optical visibility. A publisher's
+ // pointer-events or presentation layers can hide a hit without hiding content.
+ // Do not treat an inconclusive hit as an obstruction or as proof of fidelity.
+ if(advisory)notes.push('Pointer hit test inconclusive; verify the highlighted publisher content visually.');
  if(spec.label==='Image'&&(!corroborating.size||![...corroborating].some(img=>img.complete&&img.naturalWidth>0)))notes.push('Image correspondence not established; inspect manually');
  if(spec.required&&(spec.missing_value||!spec.values.length))return report('No saved value — inspect discrepancy manually');
  if(partialDates)notes.push('Date guidance is approximate; verify every performance manually');
