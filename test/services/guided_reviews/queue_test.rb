@@ -16,7 +16,7 @@ class GuidedReviews::QueueTest < ActiveSupport::TestCase
     row = @statement
     source = row.source
     snapshot = {'identity'=>row.webpage.rdf_uri,'default_language'=>@site.default_language,
-      'statement'=>{'cache'=>row.cache},'source'=>{'language'=>source.language,'property_id'=>source.property_id,
+      'statement'=>{'cache'=>row.cache},'source'=>{'id'=>source.id,'language'=>source.language,'property_id'=>source.property_id,
         'algorithm_digest'=>Digest::SHA256.hexdigest(source.algorithm_value.to_s),
         'expanded_digest'=>Digest::SHA256.hexdigest(JSON.generate(Dsl::LibraryExpander.call(source.algorithm_value.to_s).fetch(:steps)))}}
     review = Struct.new(:verdict,:evidence).new('faithful',snapshot)
@@ -38,6 +38,14 @@ class GuidedReviews::QueueTest < ActiveSupport::TestCase
     # changing that transaction mode after fixture writes.
     ActiveRecord::Base.connection.expects(:execute).with('SET TRANSACTION READ ONLY')
     assert_equal [{id:@page.id}], queue.call
+  end
+  test 'explicit selection resolves owned identities without a Website population limit' do
+    queue=GuidedReviews::Queue.new(@site,mode:'selected',ids:[@page.id])
+    evidence=mock; evidence.expects(:groups).returns({'selected'=>[@page]})
+    Health::Evidence.expects(:new).with(website:@site,webpage:@page).returns(evidence)
+    queue.expects(:event).with([@page]).returns({id:@page.id})
+    ActiveRecord::Base.connection.expects(:execute).with('SET TRANSACTION READ ONLY')
+    assert_equal [{id:@page.id}],queue.call
   end
   test 'publisher URLs reject credentials and nonstandard ports' do
     queue=GuidedReviews::Queue.new(@site)

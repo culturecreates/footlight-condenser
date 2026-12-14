@@ -10,14 +10,16 @@ module GuidedReviews
     def call
       ActiveRecord::Base.transaction do
         ActiveRecord::Base.connection.execute('SET TRANSACTION READ ONLY')
-        evidence = Health::Evidence.new(website: @site)
-        groups = @mode == 'current' ? evidence.current_resolved : @mode == 'selected' ? evidence.groups : evidence.groups.except(*evidence.historical.keys)
         if @mode == 'selected'
           raise ArgumentError, 'Select1–10 Website Event IDs' unless @ids.size.between?(1,10)
-          selected = @site.webpages.event_pages.where(id: @ids)
-          raise ArgumentError, 'Event outside Website' unless selected.count == @ids.uniq.size
-          identities = selected.pluck(:rdf_uri).flat_map { |uri| Webpages::PublisherUrl.identity_variants(uri) }
-          groups = groups.select { |identity, pages| identities.include?(identity) || pages.any? { |page| @ids.include?(page.id) } }
+          selected = @site.webpages.event_pages.where(id: @ids).to_a
+          raise ArgumentError, 'Event outside Website' unless selected.size == @ids.uniq.size
+          # Resolve explicit identities individually so the Website Health
+          # assessment limit cannot silently omit selected Events.
+          groups = selected.reduce({}) { |all, page| all.merge(Health::Evidence.new(website: @site, webpage: page).groups) }
+        else
+          evidence = Health::Evidence.new(website: @site)
+          groups = @mode == 'current' ? evidence.current_resolved : evidence.groups.except(*evidence.historical.keys)
         end
         result = groups.values.sort_by { |pages| pages.map(&:id).min }.filter_map { |pages| event(pages) }
         result.drop(@offset).first(10)
@@ -77,7 +79,7 @@ module GuidedReviews
       source = evidence['source'].to_h
       evidence.dig('statement','cache') == row.cache && evidence['identity'] == row.webpage.rdf_uri &&
         evidence['default_language'] == @site.default_language && source['algorithm_digest'] == Digest::SHA256.hexdigest(row.source.algorithm_value.to_s) &&
-        source['language'] == row.source.language && source['property_id'] == row.source.property_id &&
+        source['id'] == row.source_id && source['language'] == row.source.language && source['property_id'] == row.source.property_id &&
         source['expanded_digest'] == Digest::SHA256.hexdigest(JSON.generate(Dsl::LibraryExpander.call(row.source.algorithm_value.to_s).fetch(:steps)))
     end
 

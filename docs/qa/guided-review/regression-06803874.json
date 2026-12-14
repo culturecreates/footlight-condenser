@@ -1,0 +1,12 @@
+{
+  "source": "068038748cbccdee4667f26782e8e437e6d25b14",
+  "tree": "77af18ddb2251b9120fb4d8577c879212e95dd75",
+  "command": "bash script/run_local_tests.sh --db footlight_condenser_guided_review_test --pghost 127.0.0.1 --pgport 5548 --",
+  "tests": 3937,
+  "assertions": 25743,
+  "failures": 0,
+  "errors": 0,
+  "skips": 1,
+  "seconds": 313.115779,
+  "qualification": "Completed before the subsequent asset manifest fix, authentication/render tests and explicit-selection improvement; not qualification of later code."
+}
