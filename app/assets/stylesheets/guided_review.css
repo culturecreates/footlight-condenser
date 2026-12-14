@@ -8,7 +8,7 @@
 .guided-review button{font:inherit;color:var(--operator-ink);background:var(--operator-surface-raised);border:1px solid var(--operator-line);border-radius:5px;padding:6px 8px;margin:2px 0;cursor:pointer;white-space:normal;text-align:left}
 .guided-review button:disabled{opacity:.45;cursor:default}.guided-review button:focus-visible{outline:2px solid var(--operator-focus);outline-offset:2px}
 .guided-review #steps{display:grid;gap:2px}.guided-review #steps button.active{border:2px solid var(--operator-focus);background:var(--operator-selection);font-weight:700}
-.guided-review #steps button[data-mark=timed]::after,.guided-review #steps button[data-mark=manual]::after{content:" ✓";color:var(--operator-success);float:right}
+.guided-review #steps button[data-mark=timed]::after,.guided-review #steps button[data-mark=manual]::after,.guided-review #steps button[data-mark=trusted]::after,.guided-review #steps button[data-mark=absence]::after{content:" ✓";color:var(--operator-success);float:right}
 .guided-review #steps button[data-mark=flagged]::after{content:" ⚑";color:var(--operator-review);float:right}
 .guided-actions{display:flex;flex-wrap:wrap;gap:4px}.guided-actions button{flex:1 1 auto}
 .guided-review #nextEvent{display:block;width:100%;text-align:center;font-weight:700;padding:10px 5px;margin-top:8px}

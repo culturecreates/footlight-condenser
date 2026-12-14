@@ -1,4 +1,4 @@
-import {createReviewProgress} from './guided_review_progress.mjs';
+import {createReviewProgress,manualReviewChoice} from './guided_review_progress.mjs';
 import {publisherState,waitForPublisher} from './guided_review_navigation.mjs';
 import {reviewSeconds,alignmentOffset,changePace,retainedSteps,displayDate} from './guided_review_layout.mjs';
 'use strict';
@@ -9,7 +9,7 @@ const decisions=new Map();
 const ev=()=>events[ei], st=()=>ev().steps[si];
 let pace=2;
 const duration=s=>reviewSeconds(s.seconds,ev().base_seconds||3,pace);
-const updateDuration=()=>{$('property').textContent=st().label+' · '+duration(st())+' s';};
+const updateDuration=()=>{$('property').textContent=st().label+(st().manual?' · Manual / protected':'')+' · '+duration(st())+' s';};
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const target=()=>st().document_url||ev().url;
 function validUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password&&!u.port;}catch{return false;}}
@@ -28,7 +28,9 @@ function buttons(){
  $('prev').disabled=!e||busy||si===0;
  $('next').disabled=!e||busy||si===ev().steps.length-1;
  $('backEvent').disabled=!e||busy||ei===0;
- $('manual').disabled=!e||busy||playing||ready||!manualAllowed||st().missing_value||!st().values.length||!!o;
+ const choice=e?manualReviewChoice(st(),diag):null;
+ $('manual').textContent=choice?.label||'Checked manually →';
+ $('manual').disabled=!e||busy||playing||ready||!manualAllowed||!choice||!!o;
  $('flag').disabled=!e||busy||playing||!!o;
  $('flagEvent').disabled=!e||busy;
  $('skipEvent').disabled=!e||busy;
@@ -54,7 +56,7 @@ function renderRetained(){
    for(const {step,index,mark} of items){
      const button=document.createElement('button');button.type='button';button.className='retained-step';button.dataset.mark=mark;
      const heading=document.createElement('span');heading.className='retained-label';
-     heading.textContent=step.label+(step.language&&step.language!==event.language?' · '+step.language:'')+' · '+({timed:'Presented',manual:'Checked manually',flagged:'Flagged'}[mark]);
+     heading.textContent=step.label+(step.language&&step.language!==event.language?' · '+step.language:'')+' · '+({timed:step.manual?'Presented · manual / protected':'Presented',manual:'Checked manually',trusted:'Manual value trusted',absence:'Expected absence confirmed',flagged:'Flagged'}[mark]);
      button.append(heading);
      const value=document.createElement('span');value.className='retained-value';value.textContent=displayValues(step,event);
      if(step.label==='Dates')value.title=step.values.join('\n');
@@ -83,7 +85,7 @@ function align(){
 function render(){
  const e=ev(),s=st();ready=false;manualAllowed=false;remaining=duration(s)*1000;diag=null;align();
  $('event').textContent='Event '+(ei+1)+'/'+events.length+' · '+e.site+' · #'+e.id+' · '+e.language;
- $('steps').replaceChildren();e.steps.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label+(x.language&&x.language!==e.language?' · '+x.language:'');b.className=i===si?'active':'';b.onclick=()=>{b.blur();jump(ei,i);};$('steps').append(b);});
+ $('steps').replaceChildren();e.steps.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label+(x.manual?' · Manual':'')+(x.language&&x.language!==e.language?' · '+x.language:'');b.className=i===si?'active':'';b.onclick=()=>{b.blur();jump(ei,i);};$('steps').append(b);});
  updateDuration();
  $('value').textContent=displayValues(s,e);$('value').title=s.label==='Dates'?s.values.join('\n'):'';$('value').hidden=false;
  $('dateRaw').hidden=s.label!=='Dates'||!s.values.length;$('dateRawText').textContent=s.label==='Dates'?s.values.join('\n'):'';
@@ -115,10 +117,12 @@ async function inspect({navigate=false,strict=false}={}){
      if(!diag.stop?.startsWith('No useful visible guidance')||attempt===2)break;
      say('Waiting for visible publisher content…');await delay(400);
    }
-   manualAllowed=true;
+   manualAllowed=!!manualReviewChoice(s,diag);
    $('diagnostics').textContent=JSON.stringify({source:s.source,selectors:s.selectors,...diag},null,2);align();
+   if(diag.stop&&!manualAllowed)throw Error(diag.stop);
+   if(s.missing_value||!s.values.length)throw Error('No saved value — confirm absence only if the publisher also omits it; otherwise flag.');
+   if(diag.stop&&s.manual)throw Error('Manual / protected value — trust if publisher provides no contradictory information; otherwise flag.');
    if(diag.stop)throw Error(diag.stop);
-   if(s.missing_value||!s.values.length)throw Error('No saved value; inspect or flag manually');
    if(diag.partialDates)throw Error('Date/time guidance incomplete; compare every performance manually');
    if(s.label==='Image'){const img=$('image');if(!img.hidden&&!img.complete)await Promise.race([img.decode().catch(()=>{}),delay(2000)]);if(img.hidden||!img.complete||!img.naturalWidth)throw Error('Saved image preview not loaded; Retry');}
    ready=true;say('Ready — '+diag.guidance+'; verify visually');
@@ -189,7 +193,7 @@ $('retry').onclick=()=>{$('retry').blur();auto=true;inspect();};
 $('prev').onclick=()=>{$('prev').blur();jump(ei,si-1);};
 $('next').onclick=()=>{$('next').blur();jump(ei,si+1);};
 $('backEvent').onclick=()=>{$('backEvent').blur();jump(ei-1,0);};
-$('manual').onclick=()=>{if(!$('manual').disabled){$('manual').blur();auto=true;completed('manual');}};
+$('manual').onclick=()=>{if(!$('manual').disabled){$('manual').blur();auto=true;completed(manualReviewChoice(st(),diag).kind);}};
 $('flag').onclick=()=>{if(!$('flag').disabled){$('flag').blur();auto=true;completed('flagged');}};
 $('nextEvent').onclick=confirm;
 $('flagEvent').onclick=()=>{$('flagEvent').blur();advance('flagged');};

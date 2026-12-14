@@ -12,6 +12,15 @@ class GuidedReviews::QueueTest < ActiveSupport::TestCase
     assert_equal %w[Title Image Description Location Dates], event[:steps].map { |s| s[:label] }.uniq
     assert_equal before, Statement.order(:id).map(&:attributes)
   end
+  test 'manual Statement provenance is exposed without modifying saved values' do
+    @statement.update_columns(manual: true)
+    queue = GuidedReviews::Queue.new(@site, mode: 'selected')
+    event = queue.send(:event, [@page])
+    step = event[:steps].find { |s| s[:statement_id] == @statement.id }
+    assert step, 'Expected selected Statement in review payload'
+    assert_equal true, step[:manual]
+    assert @statement.reload.manual?
+  end
   test 'same reviewed content survives refresh timestamp changes while source changes invalidate review' do
     row = @statement
     source = row.source

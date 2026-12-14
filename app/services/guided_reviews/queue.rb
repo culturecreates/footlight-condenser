@@ -68,7 +68,7 @@ module GuidedReviews
               selectors << {kind: kind, expression: expression, approximate: transformed || selectors.any?}
             end
           end
-          {label: key == 'photo' ? 'Image' : label, source: row.source_id, statement_id: row.id, values: values,
+          {label: key == 'photo' ? 'Image' : label, source: row.source_id, statement_id: row.id, manual: row.manual?, values: values,
             document_url: row.webpage.url, language: row.webpage.language, selectors: selectors.uniq.map { |selector| selector.merge(group: Digest::SHA256.hexdigest([row.webpage.url, row.webpage.language, selector[:kind], selector[:expression]].to_json).first(12)) },
             missing_value: values.empty?, required: required.fetch(row.webpage_id, {}).key?(row.source.property.label),
             seconds: review_seconds(key, values.size),
