@@ -27,3 +27,21 @@
 @media(max-width:520px){.guided-review,.guided-review[data-publisher-side=left]{grid-template-columns:1fr}.guided-review[data-publisher-side=left] .guided-controls,.guided-review[data-publisher-side=left] .guided-evidence{grid-column:1;grid-row:auto}.guided-controls{position:static;max-height:none}.guided-evidence{min-height:35vh}}
 
 .guided-speed{display:flex;align-items:center;gap:6px;justify-content:space-between}.guided-speed button{min-width:28px;text-align:center;padding:3px 7px}.guided-speed output{min-width:3em;text-align:center;font-variant-numeric:tabular-nums}
+
+/* Retain presented values; active evidence stays prominent. */
+.guided-evidence{flex-direction:column;justify-content:flex-start;align-items:flex-end;gap:12px}
+.guided-review[data-publisher-side=left] .guided-evidence{align-items:flex-start}
+.guided-evidence #evidenceBlock{align-self:auto}
+.guided-evidence #retainedEvidence{width:100%;max-width:850px;min-width:0}
+.guided-review #retainedHeading{font-size:15px;color:var(--operator-muted);margin-bottom:5px}
+.guided-review #retainedSteps{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.guided-review .retained-step{display:block;width:100%;box-sizing:border-box;min-width:0;margin:0;padding:6px 9px;border-inline-end:3px solid var(--operator-success);opacity:1}
+.guided-review .retained-step[data-mark=flagged]{border-inline-end-color:var(--operator-review)}
+.guided-review[data-publisher-side=left] .retained-step{border-inline-start:3px solid var(--operator-success);border-inline-end:1px solid var(--operator-line)}
+.guided-review[data-publisher-side=left] .retained-step[data-mark=flagged]{border-inline-start-color:var(--operator-review)}
+.guided-review .retained-step:disabled{opacity:1;cursor:default}
+.guided-review .retained-label{display:block;font-size:12px;font-weight:600;color:var(--operator-success);margin-bottom:3px}
+.guided-review .retained-step[data-mark=flagged] .retained-label{color:var(--operator-review)}
+.guided-review .retained-value{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.35}
+.guided-review .retained-image{display:block;max-width:100%;max-height:108px;object-fit:contain}
+.guided-review #dateRawText{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
