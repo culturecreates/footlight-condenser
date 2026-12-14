@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+function harness(){
+ let handler;
+ const context={URL,Map,Set,Error,importScripts(){},highlight(){},fetch:async()=>({json:async()=>['http://localhost:3000']}),chrome:{runtime:{getURL:p=>'chrome-extension://fixed/'+p,onMessage:{addListener:f=>handler=f}},permissions:{contains:async()=>false}}};
+ vm.runInNewContext(readFileSync(new URL('../../browser/guided_review/background.js',import.meta.url),'utf8'),context);
+ return (message,sender={tab:{id:1},url:'http://localhost:3000/websites/1/guided_review'})=>new Promise(resolve=>handler(message,sender,resolve));
+}
+test('bridge rejects publisher and unconfigured application senders',async()=>{
+ const send=harness();for(const origin of ['https://publisher.example','http://localhost:3001'])assert.match((await send({op:'pending'},{tab:{id:1},url:origin})).error,/Untrusted/);
+});
+test('publisher permission request is explicit and never silently granted',async()=>{
+ const reply=await harness()({op:'permissions',args:{origins:['https://publisher.example/*']}});assert.match(reply.error,/authorize/);
+});
+test('credentials and application URLs cannot become publisher origins',async()=>{
+ for(const origin of ['https://user:secret@publisher.example/*','http://localhost:3000/*'])assert.ok((await harness()({op:'permissions',args:{origins:[origin]}})).error);
+});
+test('arbitrary scripts and foreign tab access are rejected',async()=>{
+ const send=harness();assert.match((await send({op:'executeScript'})).error,/Unsupported/);assert.match((await send({op:'highlight',args:{tabId:99,spec:{}}})).error,/does not belong/);
+});

@@ -1,0 +1,88 @@
+module GuidedReviews
+  # Reads saved Statements only; never instantiates VisualCapture or runs DSL.
+  class Queue
+    MODES = %w[new changed unreviewed current selected].freeze
+    def initialize(website, mode: 'unreviewed', ids: [], offset: 0)
+      raise ArgumentError, 'Unknown queue' unless MODES.include?(mode)
+      @site, @mode, @ids, @offset = website, mode, ids, Integer(offset).clamp(0, 10_000)
+    end
+
+    def call
+      ActiveRecord::Base.transaction do
+        ActiveRecord::Base.connection.execute('SET TRANSACTION READ ONLY')
+        groups = Health::Evidence.new(website: @site).current_resolved
+        if @mode == 'selected'
+          raise ArgumentError, 'Select1–10 Website Event IDs' unless @ids.size.between?(1,10)
+          selected = @site.webpages.event_pages.where(id: @ids)
+          raise ArgumentError, 'Event outside Website' unless selected.count == @ids.uniq.size
+          identities = selected.pluck(:rdf_uri).flat_map { |uri| Webpages::PublisherUrl.identity_variants(uri) }
+          groups = groups.select { |identity, pages| identities.include?(identity) || pages.any? { |page| @ids.include?(page.id) } }
+        end
+        result = groups.values.sort_by { |pages| pages.map(&:id).min }.filter_map { |pages| event(pages) }
+        result.drop(@offset).first(10)
+      end
+    end
+
+    private
+
+    def event(pages)
+      page = pages.find { |p| p.language == @site.default_language && !p.resource_list_identity_pending? }
+      return unless page && safe_url?(page.url)
+      rows = Statements::EffectiveSelection.apply(Statement.where(webpage_id: pages.map(&:id), selected_individual: true,
+        source_id: @site.sources.select(:id))).includes(:webpage, source: :property).to_a
+      rows.select! { |row| (row.source.language.presence || @site.default_language) == row.webpage.language }
+      reviews = EventReviewAssessment.where(website: @site, statement_id: rows.map(&:id)).order(:id).to_a.group_by(&:statement_id).transform_values(&:last)
+      changed = rows.any? { |row| reviews[row.id] && reviews[row.id].evidence.dig('statement','cache') != row.cache }
+      unreviewed = rows.any? { |row| !same_review?(row, reviews[row.id]) }
+      return if @mode == 'changed' && !changed
+      return if @mode == 'unreviewed' && !unreviewed
+      return if @mode == 'new' && (reviews.any? || rows.none? { |row| row.status == 'initial' })
+      primary = EventReviews::PrimaryContent.allocate
+      required = Events::ResourcePublishability.required_fields_by_page(pages)
+      steps = EventReviews::PrimaryContent::GROUPS.first(5).flat_map do |key, label, labels|
+        fields = rows.select { |row| labels.include?(row.source.property.label) }.sort_by { |row| [row.webpage.language == @site.default_language ? 0 : 1, row.id] }
+        next [{label: label == 'Photo' ? 'Image' : label, values: [], selectors: [], seconds: key == 'description' ? 4 : 2, missing_value: true, required: required.values.any? { |requirements| (requirements.keys & labels).any? }}] if fields.empty?
+        fields.map do |row|
+          next unless safe_url?(row.webpage.url)
+          values = primary.values(row).map { |v| CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(v)) }
+          expanded = Dsl::LibraryExpander.call(row.source.algorithm_value.to_s).fetch(:steps)
+          transformed = false; changed_document = false; selectors = []
+          expanded.each do |step|
+            kind, _, expression = step.partition('=')
+            if EventReviews::VisualCapture::DOCUMENT_CONTEXT_STEPS.include?(kind)
+              changed_document = true
+            elsif %w[ruby json].include?(kind)
+              transformed = true
+            elsif %w[xpath xpath_sanitize css].include?(kind) && !changed_document
+              selectors << {kind: kind, expression: expression, approximate: transformed || selectors.any?}
+            end
+          end
+          {label: key == 'photo' ? 'Image' : label, source: row.source_id, statement_id: row.id, values: values,
+            document_url: row.webpage.url, language: row.webpage.language, selectors: selectors.uniq.map { |selector| selector.merge(group: Digest::SHA256.hexdigest([row.webpage.url, row.webpage.language, selector[:kind], selector[:expression]].to_json).first(12)) },
+            missing_value: values.empty?, required: required.fetch(row.webpage_id, {}).key?(row.source.property.label),
+            seconds: key == 'description' ? 4 : key == 'dates' ? 2 * [values.size,1].max : 2,
+            notes: changed_document ? ['Later document context is unverified; use Trace.'] : []}
+        end.compact
+      end
+      steps = steps.flat_map { |step| step[:label] == 'Image' && step[:values].many? ? step[:values].map { |value| step.merge(values: [value]) } : [step] }
+      {id: page.id, identity: page.rdf_uri, url: page.url, site: @site.name, language: page.language, steps: steps}
+    end
+
+    def same_review?(row, review)
+      return false unless review && (EventReviewAssessment::POSITIVE + ['expected_absence']).include?(review.verdict)
+      evidence = review.evidence
+      source = evidence['source'].to_h
+      evidence.dig('statement','cache') == row.cache && evidence['identity'] == row.webpage.rdf_uri &&
+        evidence['default_language'] == @site.default_language && source['algorithm_digest'] == Digest::SHA256.hexdigest(row.source.algorithm_value.to_s) &&
+        source['language'] == row.source.language && source['property_id'] == row.source.property_id &&
+        source['expanded_digest'] == Digest::SHA256.hexdigest(JSON.generate(Dsl::LibraryExpander.call(row.source.algorithm_value.to_s).fetch(:steps)))
+    end
+
+    def safe_url?(value)
+      uri = URI.parse(value)
+      %w[http https].include?(uri.scheme) && uri.host.present? && uri.userinfo.nil? && uri.port == uri.default_port
+    rescue URI::InvalidURIError
+      false
+    end
+  end
+end

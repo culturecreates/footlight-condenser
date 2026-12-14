@@ -1,0 +1,17 @@
+waiting for server to start.... done
+server started
+Condenser tests: branch=feat/native-guided-event-review db=footlight_condenser_guided_review_test PostgreSQL=127.0.0.1:5548 schema=20261212010000
+DEPRECATION WARNING: `to_time` will always preserve the full timezone rather than offset of the receiver in Rails 8.1. To opt in to the new behavior, set `config.active_support.to_time_preserves_timezone = :zone`. (called from <top (required)> at /workspace/scratch/bdfe72e18079/condenser-guided-review/config/environment.rb:5)
+DEPRECATION WARNING: `to_time` will always preserve the full timezone rather than offset of the receiver in Rails 8.1. To opt in to the new behavior, set `config.active_support.to_time_preserves_timezone = :zone`. (called from <top (required)> at /workspace/scratch/bdfe72e18079/condenser-guided-review/config/environment.rb:5)
+
+Run options: --seed 31657
+
+# Running:
+
+.....
+
+Finished in 0.855543s, 5.8442 runs/s, 22.2081 assertions/s.
+5 runs, 19 assertions, 0 failures, 0 errors, 0 skips
+Coverage report generated for Unit Tests to /workspace/scratch/bdfe72e18079/condenser-guided-review/coverage.
+Line Coverage: 32.9% (1667 / 5067)
+Branch Coverage: 6.38% (180 / 2822)

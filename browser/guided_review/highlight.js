@@ -1,0 +1,100 @@
+async function highlight(spec){
+ const old=globalThis.__footlightLiveReviewCleanup;if(typeof old==='function')old();
+ if(spec.clear)return {cleared:true};
+ const u=new URL(location.href), expected=new URL(spec.url);
+
+ if(!['https:','http:'].includes(expected.protocol)||expected.username||expected.password||expected.port||u.username||u.password||u.origin!==expected.origin||u.pathname.replace(/\/$/,'')!==expected.pathname.replace(/\/$/,'')||u.search!==expected.search||u.hash!==expected.hash)return {stop:'Publisher navigated to a different page',url:location.href};
+ if(!document.body||/^(?:404\b|access denied|service unavailable|page not found)/i.test(document.title.trim()))return {stop:'Publisher content appears unavailable; inspect manually',url:location.href};
+ const norm=v=>(v||'').normalize('NFKC').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().toLowerCase();
+ const tight=v=>norm(v).replace(/\s/g,'');
+ const eq=(a,b)=>norm(a)===norm(b)||tight(a)===tight(b);
+ const text=e=>e.innerText||e.textContent||'';
+ const delay=ms=>new Promise(r=>setTimeout(r,ms));
+ const toUrl=v=>{try{return new URL(v,location.href).href;}catch{return '';}};
+ const visible=e=>{if(!e||!e.isConnected||!e.getClientRects().length)return false;for(let n=e;n&&n.nodeType===1;n=n.parentElement){const c=getComputedStyle(n);if(c.display==='none'||c.visibility==='hidden'||Number(c.opacity)===0)return false;}return true;};
+ const metadata=[],raw=[],direct=new Set(),corroborating=new Set(),counts=[],restores=[],imageCandidates=new Set(),notes=[...(spec.notes||[])];
+ let partialDates=false,locationFiltered=false;
+ const selectors=spec.selectors||[];
+ function decorate(el,style){if(!el||!visible(el))return;const previous=['outline','outline-offset'].map(k=>[k,el.style.getPropertyValue(k),el.style.getPropertyPriority(k)]);el.style.setProperty('outline',`4px ${style} #16a34a`,'important');el.style.setProperty('outline-offset',spec.label==='Image'?'-5px':'3px','important');restores.push(()=>{for(const [k,v,p] of previous){if(v)el.style.setProperty(k,v,p);else el.style.removeProperty(k);}});}
+ let overlay=null;globalThis.__footlightLiveReviewCleanup=()=>{for(const restore of restores.reverse())restore();overlay?.remove();};
+ function report(stop){return {stop:stop||null,url:location.href,counts,visible:direct.size,corroborating:corroborating.size,metadata:metadata.length,partialDates,locationFiltered,raw:raw.slice(0,12),notes, guidance:direct.size?'Source input':corroborating.size?'Approximate visual guidance':'None'};}
+ if(spec.stop)notes.push(spec.stop); // legacy export limitations are advisory
+ const candidates=()=>Array.from(document.querySelectorAll('body *')).slice(0,12000).filter(e=>!e.closest('script,style,noscript,template,svg,head')&&!['BODY','HTML'].includes(e.tagName));
+ const useful=e=>e&&e!==document.body&&e!==document.documentElement&&!e.closest('head,script,style,meta,link,title,source,template,noscript');
+ const smallest=els=>els.filter(e=>!els.some(o=>o!==e&&e.contains(o))).slice(0,20);
+ const hasGuidance=()=>direct.size+corroborating.size>0;
+ for(const {kind,expression,approximate} of selectors){let nodes=[];try{if(kind==='css')nodes=Array.from(document.querySelectorAll(expression));else{const result=document.evaluate(expression,document,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null);if(result.snapshotLength>120){notes.push('Selector exceeds 120-node limit');continue;}for(let i=0;i<result.snapshotLength;i++)nodes.push(result.snapshotItem(i));}}catch(e){notes.push('Selector error: '+e.message);continue;}counts.push(nodes.length);if(!nodes.length){notes.push('Selector returned zero nodes: '+expression);continue;}if(nodes.length>120){notes.push('Selector exceeds 120-node limit');continue;}
+ for(const node of nodes){const el=node.nodeType===1?node:node.nodeType===2?node.ownerElement:node.parentElement;if(!el)continue;const val=(node.nodeType===2?node.value:node.textContent)||'';raw.push(val.slice(0,600));const hidden=!!el.closest('head,script,style,meta,link,title,source')||!visible(el);if(hidden||node.nodeType===2)metadata.push(val.slice(0,600));if(!hidden&&useful(el))(approximate?corroborating:direct).add(el);else if(useful(el)&&getComputedStyle(el).display==='contents'&&useful(el.parentElement)&&visible(el.parentElement))corroborating.add(el.parentElement);
+ if(spec.label==='Image'){const picture=el.closest('picture'),img=el.tagName==='IMG'?el:picture?.querySelector('img');if(img){const target=toUrl(spec.values[0]);const candidates=[img.currentSrc,img.src,img.getAttribute('data-src'),val].filter(Boolean).map(toUrl);if(candidates.includes(target))imageCandidates.add(img);}}
+ }
+ }
+ // Text matching is visual corroboration only. Prefer the smallest useful visible block.
+ if(['Title','Description','Location'].includes(spec.label)&&spec.values.some(v=>v.trim())){
+   const vals=spec.values.map(norm).filter(Boolean);
+   const headingEls=spec.label==='Title'?[...document.querySelectorAll('h1,h2,[role="heading"]')]:[];
+   const matches=els=>els.filter(e=>useful(e)&&vals.some(v=>eq(v,text(e))||eq(v,e.textContent)));
+   let found=matches(headingEls);
+   if(!found.length)found=smallest(matches(candidates().filter(e=>e.textContent.length<=Math.max(...vals.map(v=>v.length))*2+80)));
+   if(!found.length&&spec.label==='Description'){
+     const long=vals.filter(v=>v.length>=80);
+     found=smallest(candidates().filter(e=>{const t=norm(e.textContent);return long.some(v=>t.length<=v.length*2+200&&t.includes(v));}));
+   }
+   if(!found.length&&spec.label==='Location')found=smallest(candidates().filter(e=>vals.some(v=>v.length>=5&&norm(e.textContent).length<=v.length+100&&norm(e.textContent).includes(v))));
+   if(found.length){const h=found.find(visible)||found[0];if(!hasGuidance()){h.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await delay(500);}for(const el of found)if(visible(el))corroborating.add(el);}
+ }
+ if(spec.label==='Image'){
+   const target=toUrl(spec.values[0]);
+   for(const img of document.images)if([img.currentSrc,img.src,img.getAttribute('data-src')].filter(Boolean).map(toUrl).includes(target))imageCandidates.add(img);
+   const img=[...imageCandidates].find(visible)||[...imageCandidates][0];
+   if(img){img.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await delay(700);if(visible(img))corroborating.add(img);}
+ }
+ // All raw XPath hits remain in diagnostics. Prefer exact saved Location input
+ // for the active outline, without claiming to have executed Ruby filtering.
+ if(spec.label==='Location'&&direct.size>1){const matches=[...direct].filter(e=>spec.values.some(v=>v&&eq(v,text(e))));if(matches.length){locationFiltered=matches.length<direct.size;direct.clear();for(const e of matches)direct.add(e);}}
+ // Match displayed wall-clock dates, not converted browser-local timestamps.
+ // Date-only and range evidence are deliberately approximate; no semantic verification.
+ if(spec.label==='Dates'&&spec.values.length){
+   const dates=spec.values.map(v=>/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v)).filter(Boolean);
+   const plain=v=>norm(v).normalize('NFD').replace(/\p{M}/gu,'').replace(/\./g,'');
+   const esc=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+   const pool=candidates().filter(e=>e.textContent.length<=400&&visible(e));
+   const full=[],dayOnly=[];
+   for(const m of dates.slice(0,60)){
+     const [,y,mo,d,h,mi]=m,day=Number(d),hour=Number(h),monthDate=new Date(Date.UTC(2000,Number(mo)-1,1));
+     const months=[...new Set(['fr','en'].flatMap(l=>['long','short'].map(month=>plain(new Intl.DateTimeFormat(l,{month,timeZone:'UTC'}).format(monthDate)))))].map(esc).sort((a,b)=>b.length-a.length).join('|');
+     const date=new RegExp(`(?:^|[^\\d])(?:0?${day}\\s+(?:${months})(?:\\s+${y}|(?!\\s+\\d{4}\\b))|(?:${months})\\s+0?${day}(?:,?\\s+${y}|(?!,?\\s+\\d{4}\\b))|${y}-${mo}-${d})(?![\\p{L}\\d])`,'iu');
+     const time=new RegExp(`(?:^|[^\\d])(?:0?${hour}\\s*(?::|h)\\s*${mi}|${hour%12||12}${mi==='00'?'(?::00)?':':'+mi}\\s*${hour<12?'am':'pm'})(?!\\d)`,'i');
+     const days=pool.filter(e=>date.test(plain(text(e))));
+     const both=smallest(days.filter(e=>time.test(plain(text(e)))));
+     if(both.length)full.push(...both);else dayOnly.push(...smallest(days));
+   }
+   for(const el of [...full,...dayOnly].slice(0,30))corroborating.add(el);
+   partialDates=dayOnly.length>0||(!full.length&&dates.length>0);
+   if(dayOnly.length)notes.push('Date-only visual guidance; individual times not established');
+   if(full.length)notes.push('Visible date/time correspondence; not proof of complete schedule or timezone');
+ }
+ for(const e of direct)decorate(e,'solid');for(const e of corroborating)if(!direct.has(e))decorate(e,'dashed');
+ const first=[...corroborating,...direct][0];
+ if(first){first.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await delay(600);}
+ overlay=document.createElement('div');const shadow=overlay.attachShadow({mode:'closed'});const tag=document.createElement('div');tag.textContent=`${spec.label} · ${counts.reduce((a,b)=>a+b,0)} selector matches${locationFiltered?' · retained Location input emphasized':''}${metadata.length?' · METADATA: '+spec.label:''}${partialDates?' · dates approximate':''}${corroborating.size?' · dashed: guidance':''}`;tag.style.cssText='font:14px system-ui;background:white;color:#173c22;border:2px solid #16a34a;padding:6px 10px;border-radius:4px;';shadow.append(tag);overlay.style.cssText='position:fixed!important;top:5px!important;right:5px!important;z-index:2147483647!important;pointer-events:none!important;';document.documentElement.append(overlay);
+ if(!first)return report('No useful visible guidance — continue manually with Property → or Next Event');
+ const rect=first.getBoundingClientRect();if(rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)return report('Highlighted input not in viewport; inspect page and Retry');
+ // A single centre hit incorrectly fails when the image has a sibling
+ // gradient or video-control overlay. Sample the visible area; distinguish
+ // modal obstruction from an ordinary image/publisher overlay.
+ const l=Math.max(0,rect.left),r=Math.min(innerWidth-1,rect.right),t=Math.max(0,rect.top),b=Math.min(innerHeight-1,rect.bottom);
+ const samples=[.2,.5,.8].flatMap(f=>[.2,.5,.8].map(g=>document.elementFromPoint(l+(r-l)*f,t+(b-t)*g))).filter(Boolean);
+ const hit=samples.some(top=>first.contains(top)||top.contains(first));
+ const modal=samples.some(top=>top.closest('[role="dialog"],[aria-modal="true"],dialog[open],#axeptio_overlay'));
+ if(modal)return report('Publisher evidence may be covered by a dialog; dismiss it and Retry');
+ if(!hit){
+   // A visible loaded image can have pointer-events:none; hit testing alone
+   // does not establish that it is visually covered. Keep it a diagnostic.
+   if(spec.label!=='Image')return report('Publisher element may be covered; inspect manually');
+   raw.push('Image hit-test inconclusive (possible publisher overlay); verify image visually.');
+ }
+ if(spec.label==='Image'&&(!corroborating.size||![...corroborating].some(img=>img.complete&&img.naturalWidth>0)))notes.push('Image correspondence not established; inspect manually');
+ if(spec.required&&(spec.missing_value||!spec.values.length))return report('No saved value — inspect discrepancy manually');
+ if(partialDates)notes.push('Date guidance is approximate; verify every performance manually');
+ return report(null);
+}
