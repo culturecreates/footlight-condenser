@@ -57,12 +57,56 @@ async function highlight(spec){
    if(partial)notes.push('Literal text containment — compare the complete publisher text, including prefixes and suffixes.');
    if(found.length){const h=found[0];if(!hasGuidance()){h.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await delay(500);}for(const el of found)if(visible(el))corroborating.add(el);}
  }
- if(spec.label==='Image'){
-   const target=toUrl(spec.values[0]);
-   for(const img of document.images)if([img.currentSrc,img.src,img.getAttribute('data-src')].filter(Boolean).map(toUrl).includes(target))imageCandidates.add(img);
-   const img=[...imageCandidates].find(visible)||[...imageCandidates][0];
-   if(img){img.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await delay(700);if(visible(img))corroborating.add(img);}
+ function srcsetUrls(value){
+ // Standard srcset URL tokens with optional width/density descriptors.
+ // Preserve embedded commas in URLs; strip only a trailing candidate separator.
+ const urls=[];
+ for(const match of (value||'').matchAll(/(?:^|,\s*|\s+)([^\s,][^\s]*?)(?:\s+(?:\d+w|(?:\d+(?:\.\d+)?|\.\d+)x)(?=\s*(?:,|$))|(?=,|$))/g)){
+   const candidate=match[1].replace(/,+$/,'');if(candidate)urls.push(candidate);
  }
+ return urls;
+}
+ function imageMatch(target,urls,parse){
+ const t=parse(target);if(!t)return 0;
+ let rank=0;
+ for(const value of urls){
+  const u=parse(value);if(!u)continue;
+  if(u.href===t.href)return 2;
+  // Path correspondence is approximate, never a cross-host identity assertion.
+  // Do not discard queries, filename suffixes or directories to create a match.
+  if(u.pathname===t.pathname&&u.search===t.search&&u.pathname.split('/').filter(Boolean).length>=2&&/\.[a-z0-9]{2,5}$/i.test(u.pathname))rank=1;
+ }
+ return rank;
+}
+ function chooseImage(candidates){return candidates.filter(x=>x.rank>0&&x.area>0).sort((a,b)=>b.rank-a.rank||b.area-a.area)[0]||null;}
+ if(spec.label==='Image'){
+   const parse=value=>{try{const url=new URL(value,location.href);return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password?url:null;}catch{return null;}};
+   const matches=[];
+   for(const img of Array.from(document.images).slice(0,12000)){
+     if(!visible(img))continue;
+     const urls=[img.currentSrc,img.src,img.getAttribute('data-src'),...srcsetUrls(img.getAttribute('srcset'))].filter(Boolean);
+     // For art-directed pictures, consider only a source that supplied the
+     // actual current URL, not alternate media crops that are not displayed.
+     for(const source of img.closest('picture')?.querySelectorAll('source[srcset]')||[]){
+       const variants=srcsetUrls(source.getAttribute('srcset'));
+       if(variants.some(v=>toUrl(v)===img.currentSrc))urls.push(...variants);
+     }
+     const rank=Math.max(imageMatch(spec.values[0],urls,parse),imageCandidates.has(img)?2:0);
+     const r=img.getBoundingClientRect();
+     if(rank)matches.push({img,rank,area:r.width*r.height});
+   }
+   const chosen=chooseImage(matches);
+   if(chosen){
+     const {img,rank}=chosen;
+     img.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await delay(700);
+     if(visible(img)){
+       corroborating.add(img);
+       if(rank===1)notes.push('Image asset path matches across URLs (including responsive candidates); visually compare the poster. Not proof of byte identity.');
+       else notes.push('Image URL matches a displayed image or its responsive source set; visually compare the poster.');
+     }
+   }
+ }
+
  // All raw XPath hits remain in diagnostics. Prefer exact saved Location input
  // for the active outline, without claiming to have executed Ruby filtering.
  if(spec.label==='Location'&&direct.size>1){const matches=[...direct].filter(e=>spec.values.some(v=>v&&eq(v,text(e))));if(matches.length){locationFiltered=matches.length<direct.size;direct.clear();for(const e of matches)direct.add(e);}}
