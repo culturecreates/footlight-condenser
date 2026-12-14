@@ -160,7 +160,7 @@ $('flagEvent').onclick=()=>{$('flagEvent').blur();advance('flagged');};
 $('skipEvent').onclick=()=>{$('skipEvent').blur();advance('skipped');};
 window.addEventListener('keydown',e=>{
  if(!events.length||busy||finished||e.ctrlKey||e.altKey||e.metaKey||e.target?.isContentEditable||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
- if(e.key==='Enter'&&outcome()){if(outcome()==='reviewed'){e.preventDefault();if(!e.repeat)confirm();}return;}
+ if(e.key==='Enter'&&outcome()){e.preventDefault();if(!e.repeat)confirm();return;}
  if(e.target?.tagName==='BUTTON')return;
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle();}
  else if(e.key==='ArrowLeft'&&si>0){e.preventDefault();jump(ei,si-1);}
