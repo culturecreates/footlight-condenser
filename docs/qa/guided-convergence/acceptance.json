@@ -1,0 +1,158 @@
+{
+  "phase": "Guided Review convergence",
+  "validated_source": "666ce4a58a982fedb9f0e07c11ca50b4969e3576",
+  "validated_tree": "36c1a381eab8a1dfb5fd38b620aa2eafb53c6338",
+  "status": "PASS_ENGINEERING; ready for subsequent refreshed-data automated acceptance",
+  "rails": {
+    "tests": 3953,
+    "assertions": 25824,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1
+  },
+  "rails_seconds": 347.956555,
+  "rails_seed": 42199,
+  "command": "bash script/run_local_tests.sh --db footlight_condenser_guided_review_test --pghost 127.0.0.1 --pgport 5548 --",
+  "javascript": {
+    "tests": 103,
+    "failures": 0,
+    "skips": 0,
+    "command": "node --test test/javascript/*test.mjs"
+  },
+  "focused": {
+    "tests": 32,
+    "assertions": 171,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "browser": {
+    "source": "666ce4a58a982fedb9f0e07c11ca50b4969e3576",
+    "scope": "Controlled native UI with simulated extension transport; no client audit or live publisher calls",
+    "checks": [
+      {
+        "case": "ordinary",
+        "status": "PASS",
+        "labels": [
+          "Title",
+          "Title \u00b7 en",
+          "Image",
+          "Description",
+          "Description \u00b7 en",
+          "Location",
+          "Dates",
+          "Type",
+          "Status",
+          "Attendance",
+          "Performer",
+          "AggregateOffer"
+        ]
+      },
+      {
+        "case": "complex-bilingual-thumbnail",
+        "status": "PASS",
+        "labels": [
+          "Title",
+          "Title \u00b7 en",
+          "Image",
+          "Description",
+          "Description \u00b7 en",
+          "Location",
+          "Dates",
+          "Type",
+          "Status",
+          "Attendance",
+          "Performer \u00b7 Manual",
+          "AggregateOffer"
+        ]
+      },
+      {
+        "case": "missing-dates-failed-retained-price",
+        "status": "PASS",
+        "labels": [
+          "Title",
+          "Title \u00b7 en",
+          "Image",
+          "Description",
+          "Description \u00b7 en",
+          "Location",
+          "Dates",
+          "Type",
+          "Status",
+          "Attendance",
+          "Performer \u00b7 Manual",
+          "AggregateOffer"
+        ]
+      },
+      {
+        "case": "multiple-documents",
+        "status": "PASS",
+        "labels": [
+          "Title",
+          "Image",
+          "Description",
+          "Location",
+          "Dates",
+          "Type",
+          "Status",
+          "Attendance",
+          "Performer",
+          "AggregateOffer"
+        ]
+      }
+    ],
+    "browser": {
+      "protocolVersion": "1.3",
+      "product": "HeadlessChrome/158.0.8127.0",
+      "revision": "@df5c5abe6527926adf7ebf8540a8e6a0f9df7945",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.0 Safari/537.36",
+      "jsVersion": "15.8.62"
+    },
+    "quick_groups": 5,
+    "status": "PASS"
+  },
+  "preservation": {
+    "source": "666ce4a58a982fedb9f0e07c11ca50b4969e3576",
+    "preserved": true,
+    "tables": [
+      "websites",
+      "webpages",
+      "sources",
+      "statements",
+      "distillator_fetch_caches",
+      "event_review_assessments"
+    ],
+    "assessments": 0
+  },
+  "fingerprints": {
+    "app": "29504a7b6667fe2b586f1f5a906f90d20cb7561b",
+    "test": "f9be93f878bf9ef7caf3961a95162bbd24f8bbda",
+    "config": "6ecc71bcdb86b1587c6c8ec51cf04f2dfa6e5f12",
+    "db": "530750b3b5244c197737f2eeeae7955e7a5affb3",
+    "lib": "63b69b2e765ef7888ba20b7f0cd1e8c581296b77",
+    "browser": "2932aef8b84317903ef00c2a51d04d67d9b770cd",
+    "Gemfile.lock": "e4146bfc9d5e9b22f1adecf08f5f48222e61840b"
+  },
+  "compiled_assets": {
+    "app/assets/builds/guided_review.js": "71c5afdfb4141578f843b6bc7fbd2ab6b3b1b4924fb248e3ac0776f480aa341f",
+    "app/assets/builds/guided_bridge.js": "3955606808a711cc96aac2cd0e18d4e45b34b307bebda9bc9414f8b21528ba64"
+  },
+  "limits": [
+    "Controlled browser uses simulated extension transport and fulfilled fixture images; not live client or permission-prompt qualification.",
+    "No refreshed-client audit or human efficiency/precision measurement performed in this phase.",
+    "Unknown selector stages, unavailable authenticated inputs, small numeric-only correspondence and dynamic publisher layout can require manual inspection.",
+    "Saved structured Dates without an identifiable performance count remain explicitly unverified; exact saved values retained.",
+    "Legacy cached offline comparison, Trace and statistical screening retain unique capabilities; none deleted.",
+    "Assessment model, persistent flags, auto-review, scheduling, publication, operational policy and refresh orchestration unchanged."
+  ],
+  "first_browser_attempt": "Stale compiled bundle failed the private-provenance assertion. Rebuilt assets from qualifying source and reran strict assertions including26-performance check; failed report retained.",
+  "environment": {
+    "ruby": "3.4.12",
+    "rails": "8.0.2",
+    "node": "26.14.0",
+    "postgresql": "17.12",
+    "browser": "HeadlessChrome/158.0.8127.0",
+    "database": "footlight_condenser_guided_review_test",
+    "ui_database": "footlight_condenser_event_review_ui_test"
+  }
+}

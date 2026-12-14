@@ -1,1 +1,28 @@
-{"phase":"Guided Review convergence","base":"5cc6963a21d6255ff7583b8af53bada90649c646","branch":"feat/native-guided-event-review","state":"Focused implementation milestone; full and controlled browser qualification pending","observed":{"focused_rails":32,"assertions":171,"failures":0,"errors":0,"skips":0,"javascript":103},"remaining":["Final-source full guarded Rails and JavaScript","Controlled ordinary/bilingual/multiple-performance/manual/multiple-document UI checks","Final report and source fingerprint verification"],"constraints":"No new persistence, auto-review, cross-client audit, refresh, scheduling, operational policy or publication changes."}
+{
+  "phase": "Guided Review convergence",
+  "branch": "feat/native-guided-event-review",
+  "validated_source": "666ce4a58a982fedb9f0e07c11ca50b4969e3576",
+  "status": "Engineering acceptance complete; implementation pushed; final evidence checkpoint ready",
+  "completed": [
+    "Quick five / full ten / extended applicable Properties",
+    "Shared Dates/entities/offers and retained per-field evidence",
+    "Authenticated additional-input inspection with no inherited selectors or private diagnostic forwarding",
+    "Guided entry links from retained comparison/statistical workspace",
+    "Focused, full Rails, JS and controlled UI checks; six-table fingerprints unchanged"
+  ],
+  "validation": {
+    "tests": 3953,
+    "assertions": 25824,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1
+  },
+  "javascript": 103,
+  "browser_cases": 4,
+  "report": "docs/qa/guided-convergence/acceptance.json",
+  "remaining": [
+    "Subsequent refreshed-client automated acceptance, intentionally not implemented here",
+    "Persistent flags and auto-review require separate explicitly authorized integration"
+  ],
+  "recovery": "Reuse current PR76 head. Compare protected source fingerprints before reusing evidence. Full tests ran at validated_source; delivery changes documentation and controlled fixture tooling only. No production/staging connections. Do not repeat completed campaigns absent a relevant code/configuration change."
+}
