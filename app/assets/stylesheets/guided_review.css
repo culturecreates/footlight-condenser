@@ -45,3 +45,4 @@
 .guided-review .retained-value{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.35}
 .guided-review .retained-image{display:block;max-width:100%;max-height:108px;object-fit:contain}
 .guided-review #dateRawText{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.guided-review #guidedContextText { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; max-height: 30vh; overflow:auto; }

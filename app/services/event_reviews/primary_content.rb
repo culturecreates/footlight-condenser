@@ -13,8 +13,11 @@ module EventReviews
     ].freeze
     attr_reader :groups, :secondary
 
+    def self.value_presenter = new(nil)
+
     def initialize(visual, evidence: {}, assessments: {})
       @visual, @evidence, @assessments = visual, evidence, assessments
+      return unless visual
       @requirements = Events::ResourcePublishability.required_fields_by_page(visual.pages)
       configured = visual.page.website.sources.where(selected: true).includes(:property).to_a
       @groups = GROUPS.map do |key, label, labels|

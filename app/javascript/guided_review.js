@@ -1,3 +1,4 @@
+import {stepText,inputSpec} from './guided_review_presentation.mjs';
 import {createReviewProgress,manualReviewChoice} from './guided_review_progress.mjs';
 import {publisherState,waitForPublisher} from './guided_review_navigation.mjs';
 import {reviewSeconds,alignmentOffset,changePace,retainedSteps,displayDate} from './guided_review_layout.mjs';
@@ -7,11 +8,12 @@ const chrome=window.footlightGuidedBridge;
 let events=[],ei=0,si=0,tabId=null,loaded=null,busy=false,playing=false,auto=true,ready=false,manualAllowed=false,timer=null,remaining=0,diag=null,epoch=0,progress=null,finished=false,polling=false;
 const decisions=new Map();
 const ev=()=>events[ei], st=()=>ev().steps[si];
+let activeInput=null;
 let pace=2;
 const duration=s=>reviewSeconds(s.seconds,ev().base_seconds||3,pace);
 const updateDuration=()=>{$('property').textContent=st().label+(st().manual?' · Manual / protected':'')+' · '+duration(st())+' s';};
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-const target=()=>st().document_url||ev().url;
+const target=()=>activeInput?.url||st().document_url||ev().url;
 function validUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password&&!u.port;}catch{return false;}}
 function samePage(a,b){try{const x=new URL(a),y=new URL(b);return validUrl(a)&&validUrl(b)&&x.origin===y.origin&&x.pathname.replace(/\/$/,'')===y.pathname.replace(/\/$/,'')&&x.search===y.search&&x.hash===y.hash;}catch{return false;}}
 function say(v){$('state').textContent=v;}
@@ -42,7 +44,7 @@ function buttons(){
  for(const [i,b] of [...$('steps').children].entries()){b.disabled=busy||finished;b.dataset.mark=progress?.get(i)||'';}
  renderRetained();
 }
-const displayValues=(step,event)=>step.values.map(v=>step.label==='Dates'?displayDate(v,step.language||event.language):v).join('\n\n')||'(No saved value)';
+const displayValues=stepText;
 let retainedEvent=null,retainedKey='';
 function renderRetained(){
  const panel=$('retainedEvidence'),list=$('retainedSteps'),block=$('evidenceBlock');
@@ -83,7 +85,7 @@ function align(){
  block.style.marginTop=alignmentOffset(publisherTop,valueTop,limit)+'px';
 }
 function render(){
- const e=ev(),s=st();ready=false;manualAllowed=false;remaining=duration(s)*1000;diag=null;align();
+ const e=ev(),s=st();activeInput=null;renderContext(s);ready=false;manualAllowed=false;remaining=duration(s)*1000;diag=null;align();
  $('event').textContent='Event '+(ei+1)+'/'+events.length+' · '+e.site+' · #'+e.id+' · '+e.language;
  $('steps').replaceChildren();e.steps.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label+(x.manual?' · Manual':'')+(x.language&&x.language!==e.language?' · '+x.language:'');b.className=i===si?'active':'';b.onclick=()=>{b.blur();jump(ei,i);};$('steps').append(b);});
  updateDuration();
@@ -95,6 +97,26 @@ function render(){
  image.onerror=()=>{if(st()!==s)return;image.hidden=true;$('value').hidden=false;$('imageUrl').hidden=true;if(ready){halt();ready=false;progress.clear(si);say('Paused: saved image URL did not load; inspect manually.');buttons();}align();};
  image.onload=align;
  $('progress').value=0;$('diagnostics').textContent=JSON.stringify({source:s.source,selectors:s.selectors,notes:s.notes,stop:s.stop},null,2);buttons();
+}
+function renderContext(s){
+ const panel=$('guidedContext'),text=$('guidedContextText'),documents=$('guidedDocuments');
+ if(!panel||!text||!documents)return;
+ panel.hidden=false;text.textContent=JSON.stringify({presentation:s.presentation,evidence:s.evidence,notes:s.notes},null,2);
+ documents.replaceChildren();
+ const original=document.createElement('button');original.type='button';original.textContent='Inspect Event page';original.onclick=()=>selectInput(null);documents.append(original);
+ for(const input of s.additional_inputs||[]){
+   const p=document.createElement('p');p.textContent=(input.url||'Unavailable recorded input')+' · '+input.state+' · '+input.reason;documents.append(p);
+   if(input.state==='recorded_capture'&&validUrl(input.url)){
+     const b=document.createElement('button');b.type='button';b.textContent='Inspect recorded publisher input';b.onclick=()=>selectInput(input);documents.append(b);
+   }
+ }
+}
+async function selectInput(input){
+ if(busy||finished)return;
+ stopTimer();ready=false;manualAllowed=false;progress.clear(si);activeInput=input;epoch++;busy=true;buttons();
+ try{if(!await chrome.permissions.request({origins:[new URL(target()).origin+'/*']}))throw Error('Publisher permission declined');await connectPublisher(target());}
+ catch(e){say('Paused: '+e.message);busy=false;buttons();return;}
+ busy=false;await inspect();
 }
 async function clearMarks(){if(tabId!==null)try{await chrome.scripting.executeScript({target:{tabId},func:null,args:[{clear:true}]});}catch{}}
 async function connectPublisher(url){
@@ -111,7 +133,7 @@ async function inspect({navigate=false,strict=false}={}){
    // Metadata can be available before an animated or hydrated visible element.
    // Retry only missing visual guidance; never retry a redirect or bypass a blocker.
    for(let attempt=0;attempt<3;attempt++){
-     const result=await chrome.scripting.executeScript({target:{tabId},func:null,args:[{...s,url,language:s.language||ev().language}]});
+     const result=await chrome.scripting.executeScript({target:{tabId},func:null,args:[inputSpec(s,activeInput,url,s.language||ev().language)]});
      diag=result[0]?.result;if(!diag)throw Error('No browser result');
      await waitPage(url,{attempts:12,stableSamples:2,strict:true});
      if(!diag.stop?.startsWith('No useful visible guidance')||attempt===2)break;

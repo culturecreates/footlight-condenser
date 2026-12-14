@@ -94,7 +94,7 @@
                 <% end %>
                 <% if titles.empty? %><strong>Event #<%= row[:pages].first.id %></strong><% end %>
                 <p><%= row[:cohort] %><%= ' · Identity pending' if row[:pending] %></p>
-                <p><%= link_to 'All fields: visual comparison', visual_website_event_reviews_path(@website, **@filters, webpage_id: row[:pages].first.id) %></p>
+                <p><%= link_to 'Guided review', website_guided_review_path(@website, queue: 'selected', ids: row[:pages].first.id, review: 'full') %> · <%= link_to 'All fields: visual comparison', visual_website_event_reviews_path(@website, **@filters, webpage_id: row[:pages].first.id) %></p>
                 <details><summary>Identity, Webpages and technical evidence</summary>
                   <small><%= row[:identity] %></small><br>
                   <%= link_to 'Statements', statements_path(seedurl: @website.seedurl, rdf_uri: row[:pages].first.rdf_uri) %>

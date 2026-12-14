@@ -49,7 +49,8 @@ async function highlight(spec){
   }
   return {elements:[],partial:false};
  }
- if(['Title','Description','Location'].includes(spec.label)&&spec.values.some(v=>v.trim())){
+ // Apply text guidance.
+ if(['Title','Description','Location','Type','Status','Attendance','Performer','AggregateOffer'].includes(spec.label)&&spec.values.some(v=>v.trim())){
    const headings=spec.label==='Title'?Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')).slice(0,12000).filter(e=>useful(e)&&visible(e)):[];
    const pool=candidates().filter(e=>useful(e)&&visible(e));
    const renderedText=e=>typeof e.innerText==='string'?e.innerText:(e.textContent||'');

@@ -7,9 +7,11 @@
     <h1>Guided Review</h1>
     <form method="get">
       <label>Population <select name="queue"><% GuidedReviews::Queue::MODES.each do |mode| %><option value="<%= mode %>" <%= 'selected' if mode == params.fetch(:queue, GuidedReviews::Queue::DEFAULT_MODE) %>><%= mode.capitalize %></option><% end %></select></label>
+      <label>Content <select name="review"><% {'quick'=>'Quick · five groups','full'=>'Full · ten groups','extended'=>'Ten groups + other publication Properties'}.each do |value, label| %><option value="<%= value %>" <%= 'selected' if value == params.fetch(:review, 'quick') %>><%= label %></option><% end %></select></label>
       <label>Selected Webpage IDs <input name="ids" value="<%= params[:ids] %>" placeholder="Comma-separated IDs"></label>
       <button type="submit">Load queue</button>
     </form>
+    <p><%= link_to 'Cross-Event comparison and statistical screening', website_event_reviews_path(@website) %></p>
     <p id="event"></p><p id="reviewCount" class="muted"></p>
     <div id="steps" aria-label="Review Properties"></div>
     <p id="stepCount" class="muted"></p><progress id="progress" max="1" value="0"></progress>
@@ -29,6 +31,7 @@
   <main id="evidencePane" class="guided-evidence" aria-label="Extracted values">
     <div id="evidenceBlock"><h2 id="property"></h2><img id="image" alt="Saved image URL preview" hidden referrerpolicy="no-referrer"><div id="value"></div>
       <details id="imageUrl" hidden><summary>Saved image URL</summary><p id="imageUrlText"></p></details>
+      <details id="guidedContext" hidden><summary>Saved evidence, entities and recorded inputs</summary><div id="guidedContextText"></div><div id="guidedDocuments"></div></details>
       <details id="dateRaw" hidden><summary>Exact saved ISO dates</summary><pre id="dateRawText"></pre></details>
     </div>
     <section id="retainedEvidence" aria-label="Previously presented Properties" hidden>

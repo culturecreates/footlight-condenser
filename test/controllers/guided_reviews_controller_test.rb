@@ -6,7 +6,7 @@ class GuidedReviewsControllerTest < ActionDispatch::IntegrationTest
   test 'Website scoped JSON uses the native read only queue and private response' do
     queue=mock
     queue.expects(:call).returns([])
-    GuidedReviews::Queue.expects(:new).with(@site,mode:'future',ids:[],offset:0).returns(queue)
+    GuidedReviews::Queue.expects(:new).with(@site,mode:'future',ids:[],offset:0,review:'quick').returns(queue)
     get website_guided_review_path(@site,format: :json)
     assert_response :success
     assert_equal '[]',response.body
@@ -16,7 +16,7 @@ class GuidedReviewsControllerTest < ActionDispatch::IntegrationTest
   test 'explicit unreviewed population remains available' do
     queue=mock
     queue.expects(:call).returns([])
-    GuidedReviews::Queue.expects(:new).with(@site,mode:'unreviewed',ids:[],offset:0).returns(queue)
+    GuidedReviews::Queue.expects(:new).with(@site,mode:'unreviewed',ids:[],offset:0,review:'quick').returns(queue)
     get website_guided_review_path(@site,format: :json,queue:'unreviewed')
     assert_response :success
     assert_equal '[]',response.body

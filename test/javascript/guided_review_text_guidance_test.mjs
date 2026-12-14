@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../../browser/guided_review/highlight.js',import.meta.url),'utf8');
 const start=source.indexOf(' function findTextGuidance(');
-const end=source.indexOf("\n if(['Title','Description','Location']",start);
+const end=source.indexOf('\n // Apply text guidance.',start);
 assert.ok(start>=0&&end>start);
 const find=vm.runInNewContext('('+source.slice(start,end).trim()+')');
 const norm=v=>(v||'').normalize('NFKC').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().toLowerCase();
