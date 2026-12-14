@@ -13,3 +13,9 @@ test('manual completion is explicit; flags remain distinct; reinspection invalid
  p.clear(1);assert.equal(p.outcome(),null);p.mark(1,'manual');assert.equal(p.outcome(),'reviewed');
  assert.equal(createReviewProgress(0).outcome(),null);
 });
+
+test('publisher monitoring cannot erase an explicit flag',()=>{
+ const p=createReviewProgress(2);p.mark(0,'timed');p.mark(1,'flagged');
+ p.invalidateEvidence(1);assert.equal(p.outcome(),'flagged');assert.equal(p.get(1),'flagged');
+ p.invalidateEvidence(0);assert.equal(p.outcome(),null);assert.equal(p.get(1),'flagged');
+});

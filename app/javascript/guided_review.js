@@ -24,10 +24,12 @@ function buttons(){
  $('backEvent').disabled=!e||busy||ei===0;
  $('manual').disabled=!e||busy||playing||ready||!manualAllowed||st().missing_value||!st().values.length||!!o;
  $('flag').disabled=!e||busy||playing||!!o;
+ $('flagEvent').disabled=!e||busy;
+ $('skipEvent').disabled=!e||busy;
  $('nextEvent').disabled=!o;
  $('nextEvent').textContent=(o==='flagged'?'Flag':'Review')+' and '+(ei===events.length-1?'Finish':'Next')+' →';
  $('nextEvent').dataset.outcome=o||'pending';
- $('reviewCount').textContent=decisions.size+' / '+events.length+' confirmed in this session';
+ $('reviewCount').textContent=[...decisions.values()].filter(v=>v!=='skipped').length+' / '+events.length+' confirmed · '+[...decisions.values()].filter(v=>v==='skipped').length+' skipped';
  $('stepCount').textContent=progress?progress.size+' / '+ev().steps.length+' properties checked or flagged':'';
  for(const [i,b] of [...$('steps').children].entries()){b.disabled=busy||finished;b.dataset.mark=progress?.get(i)||'';}
 }
@@ -75,7 +77,7 @@ async function inspect({navigate=false}={}){
  finally{busy=false;buttons();if(ready&&auto)countdown();}
 }
 function completed(kind){
- stopTimer();progress.mark(si,kind);ready=false;manualAllowed=false;
+ epoch++;stopTimer();progress.mark(si,kind);ready=false;manualAllowed=false;
  const next=progress.next(si);
  if(next!==null){si=next;render();if(tabId!==null)inspect();else say('Open live publisher to continue.');return;}
  $('progress').value=1;
@@ -99,13 +101,18 @@ function jump(e,s){
  if(e!==ei){startEvent(e);return;}
  epoch++;stopTimer();si=s;progress.clear(si);render();if(tabId!==null)inspect();
 }
+function advance(decision){
+ if(busy||finished||!events.length)return;
+ epoch++;stopTimer();ready=false;manualAllowed=false;
+ decisions.set(ev().identity||ev().id,decision);
+ if(ei+1<events.length){startEvent(ei+1);return;}
+ finished=true;clearMarks();
+ const count=kind=>[...decisions.values()].filter(v=>v===kind).length;
+ say('Queue complete — '+count('reviewed')+' reviewed, '+count('flagged')+' flagged, '+count('skipped')+' skipped. Session only; no assessment saved.');buttons();
+}
 function confirm(){
  const o=outcome();if(!o)return;
- decisions.set(ev().identity||ev().id,o);$('nextEvent').blur();
- if(ei+1<events.length){startEvent(ei+1);return;}
- finished=true;ready=false;manualAllowed=false;stopTimer();clearMarks();
- const reviewed=[...decisions.values()].filter(v=>v==='reviewed').length;
- say('Queue complete — '+reviewed+' reviewed, '+(decisions.size-reviewed)+' flagged. Session only; no assessment saved.');buttons();
+ $('nextEvent').blur();advance(o);
 }
 async function loadQueue(){
  try{
@@ -138,6 +145,8 @@ $('backEvent').onclick=()=>{$('backEvent').blur();jump(ei-1,0);};
 $('manual').onclick=()=>{if(!$('manual').disabled){$('manual').blur();auto=true;completed('manual');}};
 $('flag').onclick=()=>{if(!$('flag').disabled){$('flag').blur();auto=true;completed('flagged');}};
 $('nextEvent').onclick=confirm;
+$('flagEvent').onclick=()=>{$('flagEvent').blur();advance('flagged');};
+$('skipEvent').onclick=()=>{$('skipEvent').blur();advance('skipped');};
 window.addEventListener('keydown',e=>{
  if(!events.length||busy||finished||e.ctrlKey||e.altKey||e.metaKey||e.target?.isContentEditable||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
  if(e.key==='Enter'&&outcome()){if(outcome()==='reviewed'){e.preventDefault();if(!e.repeat)confirm();}return;}
@@ -147,7 +156,7 @@ window.addEventListener('keydown',e=>{
  else if(e.key==='ArrowRight'&&si<ev().steps.length-1){e.preventDefault();jump(ei,si+1);}
 });
 const poll=setInterval(async()=>{
- if(polling||busy||finished||tabId===null||!events.length||(!ready&&!manualAllowed&&!progress?.outcome()))return;
+ if(polling||busy||finished||tabId===null||!events.length||(!ready&&!manualAllowed&&progress?.outcome()!=='reviewed'))return;
  polling=true;const ticket=epoch,id=tabId,url=target();
  try{
    const tab=await chrome.tabs.get(id);
@@ -155,7 +164,7 @@ const poll=setInterval(async()=>{
    if(tab.status!=='complete'||!samePage(tab.url,url))throw Error('Publisher navigated or reloaded. Retry evidence.');
  }catch(e){
    if(ticket!==epoch||busy||id!==tabId||finished)return;
-   epoch++;stopTimer();ready=false;manualAllowed=false;progress.clear(si);say('Paused: '+e.message);buttons();
+   epoch++;stopTimer();ready=false;manualAllowed=false;progress.invalidateEvidence(si);say('Paused: '+e.message);buttons();
  }finally{polling=false;}
 },500);
 function cleanup(){clearInterval(poll);stopTimer();}
