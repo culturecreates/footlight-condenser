@@ -58,12 +58,17 @@ function render(){
  $('progress').value=0;$('diagnostics').textContent=JSON.stringify({source:s.source,selectors:s.selectors,notes:s.notes,stop:s.stop},null,2);buttons();
 }
 async function clearMarks(){if(tabId!==null)try{await chrome.scripting.executeScript({target:{tabId},func:null,args:[{clear:true}]});}catch{}}
+async function connectPublisher(url){
+ const w=await chrome.windows.create({url,type:'popup',width:1100,height:900,focused:false});
+ const [tab]=await chrome.tabs.query({windowId:w.id});if(!tab)throw Error('No publisher tab');
+ tabId=tab.id;loaded=url;
+}
 async function waitPage(url){for(let n=0;n<60;n++){const tab=await chrome.tabs.get(tabId);if(tab.status==='complete'&&samePage(tab.url,url))return;await delay(250);}throw Error('Page not ready or redirected. Check publisher window and Retry.');}
 async function inspect({navigate=false}={}){
  if(busy||tabId===null||finished)return;
  const s=st(),url=target();busy=true;epoch++;stopTimer();ready=false;manualAllowed=false;progress.clear(si);buttons();say('Waiting for live publisher evidence…');
  try{
-   if(navigate||loaded!==url){await clearMarks();await chrome.tabs.update(tabId,{url});await waitPage(url);loaded=url;}else await waitPage(url);
+   if(navigate||loaded!==url){await clearMarks();await connectPublisher(url);await waitPage(url);}else await waitPage(url);
    manualAllowed=true;
    const result=await chrome.scripting.executeScript({target:{tabId},func:null,args:[{...s,url,language:s.language||ev().language}]});
    diag=result[0]?.result;if(!diag)throw Error('No browser result');
@@ -94,7 +99,7 @@ function countdown(){
 function toggle(){if(busy||finished)return;if(playing){auto=false;halt();say('Paused by reviewer');return;}if(ready)countdown();}
 function startEvent(i){
  epoch++;stopTimer();ei=i;si=0;auto=true;progress=createReviewProgress(ev().steps.length);render();
- if(tabId!==null)inspect();else say('Open publisher. If permission is needed, approve it through the extension, then retry.');
+ if(tabId!==null)inspect({navigate:true});else say('Open publisher. If permission is needed, approve it through the extension, then retry.');
 }
 function jump(e,s){
  if(busy||finished)return;
@@ -130,15 +135,13 @@ $('open').onclick=async()=>{
  try{
    const origins=[...new Set(events.flatMap(e=>e.steps.map(s=>s.document_url||e.url)).map(url=>new URL(url).origin+'/*'))];
    if(!await chrome.permissions.request({origins}))throw Error('Publisher access declined');
-   const w=await chrome.windows.create({url:target(),type:'popup',width:1100,height:900,focused:false});
-   const [tab]=await chrome.tabs.query({windowId:w.id});if(!tab)throw Error('No publisher tab');
-   tabId=tab.id;loaded=target();
+   await connectPublisher(target());
  }catch(e){tabId=null;loaded=null;say('Paused: '+e.message);}
  finally{busy=false;buttons();}
  if(tabId!==null)await inspect();
 };
 $('play').onclick=()=>{$('play').blur();toggle();};
-$('retry').onclick=()=>{$('retry').blur();auto=true;inspect();};
+$('retry').onclick=()=>{$('retry').blur();auto=true;inspect({navigate:true});};
 $('prev').onclick=()=>{$('prev').blur();jump(ei,si-1);};
 $('next').onclick=()=>{$('next').blur();jump(ei,si+1);};
 $('backEvent').onclick=()=>{$('backEvent').blur();jump(ei-1,0);};
