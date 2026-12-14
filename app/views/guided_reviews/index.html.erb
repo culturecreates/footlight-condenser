@@ -6,7 +6,7 @@
   <aside class="guided-controls">
     <h1>Guided Review</h1>
     <form method="get">
-      <label>Population <select name="queue"><% GuidedReviews::Queue::MODES.each do |mode| %><option value="<%= mode %>" <%= 'selected' if mode == params.fetch(:queue, 'unreviewed') %>><%= mode.capitalize %></option><% end %></select></label>
+      <label>Population <select name="queue"><% GuidedReviews::Queue::MODES.each do |mode| %><option value="<%= mode %>" <%= 'selected' if mode == params.fetch(:queue, GuidedReviews::Queue::DEFAULT_MODE) %>><%= mode.capitalize %></option><% end %></select></label>
       <label>Selected Webpage IDs <input name="ids" value="<%= params[:ids] %>" placeholder="Comma-separated IDs"></label>
       <button type="submit">Load queue</button>
     </form>

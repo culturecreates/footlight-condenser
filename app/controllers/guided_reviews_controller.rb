@@ -8,7 +8,7 @@ class GuidedReviewsController < ApplicationController
       format.html
       format.json do
         ids = params.fetch(:ids, '').split(',').map { |id| Integer(id, 10) }
-        render json: GuidedReviews::Queue.new(@website, mode: params.fetch(:queue, 'unreviewed'), ids: ids, offset: params.fetch(:offset, 0)).call
+        render json: GuidedReviews::Queue.new(@website, mode: params.fetch(:queue, GuidedReviews::Queue::DEFAULT_MODE), ids: ids, offset: params.fetch(:offset, 0)).call
       end
     end
   rescue ArgumentError

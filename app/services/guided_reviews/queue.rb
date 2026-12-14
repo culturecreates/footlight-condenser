@@ -1,9 +1,10 @@
 module GuidedReviews
   # Reads saved Statements only; never instantiates VisualCapture or runs DSL.
   class Queue
-    MODES = %w[new changed unreviewed current selected].freeze
+    MODES = %w[future new changed unreviewed current selected].freeze
+    DEFAULT_MODE = 'future'.freeze
     BASE_REVIEW_SECONDS = 3
-    def initialize(website, mode: 'unreviewed', ids: [], offset: 0)
+    def initialize(website, mode: DEFAULT_MODE, ids: [], offset: 0)
       raise ArgumentError, 'Unknown queue' unless MODES.include?(mode)
       @site, @mode, @ids, @offset = website, mode, ids, Integer(offset).clamp(0, 10_000)
     end
@@ -20,7 +21,11 @@ module GuidedReviews
           groups = selected.reduce({}) { |all, page| all.merge(Health::Evidence.new(website: @site, webpage: page).groups) }
         else
           evidence = Health::Evidence.new(website: @site)
-          groups = @mode == 'current' ? evidence.current_resolved : evidence.groups.except(*evidence.historical.keys)
+          groups = case @mode
+                   when 'future' then evidence.future_resolved
+                   when 'current' then evidence.current_resolved
+                   else evidence.groups.except(*evidence.historical.keys)
+                   end
         end
         result = groups.values.sort_by { |pages| pages.map(&:id).min }.filter_map { |pages| event(pages) }
         result.drop(@offset).first(10)

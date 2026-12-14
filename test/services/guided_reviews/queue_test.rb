@@ -28,7 +28,7 @@ class GuidedReviews::QueueTest < ActiveSupport::TestCase
     refute queue.send(:same_review?,row.reload,review)
   end
   test 'unreviewed population includes unresolved Dates while current remains explicit' do
-    queue = GuidedReviews::Queue.new(@site)
+    queue = GuidedReviews::Queue.new(@site, mode: 'unreviewed')
     evidence = mock
     evidence.stubs(:groups).returns({'missing-date'=>[@page]})
     evidence.stubs(:historical).returns({})
@@ -38,6 +38,34 @@ class GuidedReviews::QueueTest < ActiveSupport::TestCase
     # changing that transaction mode after fixture writes.
     ActiveRecord::Base.connection.expects(:execute).with('SET TRANSACTION READ ONLY')
     assert_equal [{id:@page.id}], queue.call
+  end
+  test 'default queue selects strictly future identities before applying the ten Event limit' do
+    queue = GuidedReviews::Queue.new(@site)
+    evidence = mock
+    pages = (1..12).map { |id| Struct.new(:id).new(id) }
+    groups = pages.reverse.to_h { |page| ["future:#{page.id}", [page]] }
+    evidence.expects(:future_resolved).returns(groups)
+    Health::Evidence.expects(:new).with(website:@site).returns(evidence)
+    pages.each { |page| queue.expects(:event).with([page]).returns({id:page.id}) }
+    ActiveRecord::Base.connection.expects(:execute).with('SET TRANSACTION READ ONLY')
+    assert_equal (1..10).to_a, queue.call.map { |event| event[:id] }
+  end
+  test 'future population excludes past and unresolved performances even when listed' do
+    evidence = Health::Evidence.allocate
+    as_of = Time.iso8601('2026-12-14T12:00:00-05:00')
+    evidence.instance_variable_set(:@as_of, as_of)
+    future, past, missing, pending, mixed, today = (1..6).map { |id| Struct.new(:id).new(id) }
+    groups = {'future'=>[future], 'past'=>[past], 'missing'=>[missing], 'pending'=>[pending], 'mixed'=>[mixed], 'today'=>[today]}
+    evidence.instance_variable_set(:@current, groups)
+    evidence.instance_variable_set(:@pending, {'pending'=>[pending]})
+    evidence.instance_variable_set(:@date_candidates, {
+      1=>[{date_values:['2027-03-18T20:00:00-04:00']}],
+      2=>[{date_values:['2026-11-14T20:00:00-05:00']}],
+      4=>[{date_values:['2027-03-18']}],
+      5=>[{date_values:['2026-11-14','2027-03-18']}],
+      6=>[{date_values:['2026-12-14T10:00:00-05:00']}]
+    })
+    assert_equal %w[future mixed], evidence.future_resolved.keys
   end
   test 'explicit selection resolves owned identities without a Website population limit' do
     queue=GuidedReviews::Queue.new(@site,mode:'selected',ids:[@page.id])
