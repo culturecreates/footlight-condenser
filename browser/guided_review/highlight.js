@@ -28,21 +28,34 @@ async function highlight(spec){
  if(spec.label==='Image'){const picture=el.closest('picture'),img=el.tagName==='IMG'?el:picture?.querySelector('img');if(img){const target=toUrl(spec.values[0]);const candidates=[img.currentSrc,img.src,img.getAttribute('data-src'),val].filter(Boolean).map(toUrl);if(candidates.includes(target))imageCandidates.add(img);}}
  }
  }
- // Text matching is visual corroboration only. Prefer the smallest useful visible block.
+
+ // Text matching is visual corroboration only. Keep complete visible elements,
+ // never hide prefixes/suffixes or promote a contains match to a direct selector.
+ function findTextGuidance(label,values,headings,pool,normalize,equal,renderedText,smallest){
+  const vals=values.map(normalize).filter(Boolean);
+  if(!vals.length)return {elements:[],partial:false};
+  const max=Math.max(...vals.map(v=>v.length));
+  const exact=els=>smallest(els.filter(e=>{const t=renderedText(e);return vals.some(v=>equal(v,t));}));
+  const contained=els=>smallest(els.filter(e=>{
+    const t=normalize(renderedText(e));
+    return vals.some(v=>v.length>=(label==='Description'?80:5)&&
+      t.length<=(label==='Description'?v.length*2+200:label==='Location'?v.length+100:v.length*2+80)&&t.includes(v));
+  }));
+  // Prefer meaningful headings to an exact match in an unrelated menu or nested span.
+  const tiers=label==='Title'?[[headings,false],[headings,true],[pool,false],[pool,true]]:[[pool,false],[pool,true]];
+  for(const [els,partial] of tiers){
+    const elements=partial?contained(els):exact(els.filter(e=>renderedText(e).length<=max*2+80));
+    if(elements.length)return {elements,partial};
+  }
+  return {elements:[],partial:false};
+ }
  if(['Title','Description','Location'].includes(spec.label)&&spec.values.some(v=>v.trim())){
-   const vals=spec.values.map(norm).filter(Boolean);
-   const headingEls=spec.label==='Title'?[...document.querySelectorAll('h1,h2,[role="heading"]')]:[];
-   const matches=els=>els.filter(e=>useful(e)&&vals.some(v=>eq(v,text(e))||eq(v,e.textContent)));
-   let found=matches(headingEls);
-   // Decorative heading markers are corroboration, never a direct selector match.
-   if(!found.length&&spec.label==='Title'){const unmark=v=>norm(v).replace(/^[•●▪◦·‣▸]\s*/, '');found=headingEls.filter(e=>useful(e)&&vals.some(v=>eq(v,unmark(text(e)))||eq(v,unmark(e.textContent))));}
-   if(!found.length)found=smallest(matches(candidates().filter(e=>e.textContent.length<=Math.max(...vals.map(v=>v.length))*2+80)));
-   if(!found.length&&spec.label==='Description'){
-     const long=vals.filter(v=>v.length>=80);
-     found=smallest(candidates().filter(e=>{const t=norm(e.textContent);return long.some(v=>t.length<=v.length*2+200&&t.includes(v));}));
-   }
-   if(!found.length&&spec.label==='Location')found=smallest(candidates().filter(e=>vals.some(v=>v.length>=5&&norm(e.textContent).length<=v.length+100&&norm(e.textContent).includes(v))));
-   if(found.length){const h=found.find(visible)||found[0];if(!hasGuidance()){h.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await delay(500);}for(const el of found)if(visible(el))corroborating.add(el);}
+   const headings=spec.label==='Title'?Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')).slice(0,12000).filter(e=>useful(e)&&visible(e)):[];
+   const pool=candidates().filter(e=>useful(e)&&visible(e));
+   const renderedText=e=>typeof e.innerText==='string'?e.innerText:(e.textContent||'');
+   const {elements:found,partial}=findTextGuidance(spec.label,spec.values,headings,pool,norm,eq,renderedText,smallest);
+   if(partial)notes.push('Literal text containment — compare the complete publisher text, including prefixes and suffixes.');
+   if(found.length){const h=found[0];if(!hasGuidance()){h.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await delay(500);}for(const el of found)if(visible(el))corroborating.add(el);}
  }
  if(spec.label==='Image'){
    const target=toUrl(spec.values[0]);
