@@ -1,0 +1,154 @@
+✔ Kolada persists across navigation and reflects changes when returning through browser history (2.395337ms)
+✔ existing Light and Dark preferences still work and unknown saved values fall back to Light (1.356108ms)
+✔ the appearance selector works on the current page when browser storage is unavailable (0.538808ms)
+(node:12) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/dsl_preview.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ untouched slots round trip including empty segments, whitespace, multiline Ruby and library tokens (1.455896ms)
+✔ insert, duplicate, move and remove preserve the existing raw instruction text (0.943227ms)
+✔ semicolons pasted into one block split using the actual interpreter contract (0.17573ms)
+✔ library outputs share their owning block, preserving actual DOM nodes and restoring their order (1.462856ms)
+(node:13) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/dsl_preview.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ initial and on-demand coloring preserves every character (3.667071ms)
+✔ typing uses basic colors; crossing instruction boundary tokenizes the previous instruction only (0.784952ms)
+✔ editing invalidates only the changed instruction, paste and manual tokenization work (0.206796ms)
+✔ tokenization failure preserves the original instruction (0.159516ms)
+✔ source slots match literal segments including blanks and multiline Ruby (0.206676ms)
+✔ alignment spaces outputs towards visible instruction ends without moving earlier results backwards (0.143723ms)
+(node:14) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/event_review_visual_layout.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ resized preferences are bounded for both panes and invalid preferences fall back safely (1.35778ms)
+✔ larger vertical space exposes more content without shrinking the minimum readable presentation (0.894875ms)
+(node:20) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/event_reviews.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ next comparison stays inside the rendered population and never wraps or invents a target (1.090895ms)
+✔ selection counts only explicitly enabled inspected values (0.171554ms)
+✔ unrelated pages never initialize a review workspace (0.423968ms)
+✔ unreadable saved thumbnails become explicit evidence holds without remote fallback (0.207367ms)
+✔ bridge rejects publisher and unconfigured application senders (2.906454ms)
+✔ publisher permission request is explicit and never silently granted (1.829259ms)
+✔ credentials and application URLs cannot become publisher origins (1.872714ms)
+✔ arbitrary scripts and foreign tab access are rejected (0.926622ms)
+✔ one publisher window is reused and navigated to the explicitly requested Event (1.158986ms)
+(node:22) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/health_table_sort.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ numeric counts, zero and unknown sort correctly in both directions (12.632978ms)
+✔ compound display uses numeric keys and sort survives polling replacement (0.881365ms)
+(node:28) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/pairing_section_state.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ density reload restores each manually expanded or collapsed comparison (1.513231ms)
+✔ date ordering uses the same observation section key as website ordering (0.156852ms)
+✔ different websites do not share open state (0.218183ms)
+✔ unavailable sessionStorage leaves native default disclosure working (0.136823ms)
+✔ a denied sessionStorage getter does not interrupt page initialization (0.234938ms)
+(node:75) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/resource_list_polling.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ polling is part of the application bundle (0.973932ms)
+✔ report URLs retain query parameters without a literal replacement token (0.203631ms)
+✔ completion performs two GETs and replaces only the report (1.094321ms)
+✔ finished reports do not poll and removed panels release listeners (0.172326ms)
+✔ authentication loss stops polling without requesting or altering the report (0.146667ms)
+✔ a late response after stopping cannot replace the page (0.149111ms)
+✔ temporary failures back off without launching another test (0.355146ms)
+(node:76) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/source_class_filter.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ switching to Event removes incompatible properties and clears a stale selection (1.930449ms)
+✔ compatible selection is retained and a class without properties offers Any (0.219155ms)
+✔ class changes filter immediately without submitting the form and bind once (0.377639ms)
+(node:77) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/source_comparison.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ two to five distinct webpages, one Source (1.72855ms)
+✔ one draft, separate pins, independent failures and missing steps (0.672025ms)
+✔ block columns use webpage identity and original source slot, including library expansions (0.417598ms)
+✔ cached and fresh results survive independent runs, including acquisition failures and stale drafts (0.624394ms)
+✔ partial pin availability, and expired snapshot does not invalidate other evidence (0.338031ms)
+(node:82) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/source_dirty_state.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ source fields only; diagnostic controls and mode switches do not create unsaved changes (2.517568ms)
+✔ only uncancelled same-tab Source save suppresses unload; it does not claim saved (0.292183ms)
+✔ validation failure remains unsaved and a new untouched Source is not called saved (0.181919ms)
+(node:94) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/dsl_preview.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ inline runs submit only current DSL and sample, keep snapshots per sample, never replace editor (3.749613ms)
+(node:100) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/table_density.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ gear toggles density and restores it on replacement without rebinding (1.147639ms)
+✔ existing pairing and journal density controls are not duplicated (0.124574ms)
+(node:112) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/transition_checks.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ queued -> running -> completed opens only this run's report and stops polling (5.189725ms)
+✔ failed exposes retry without navigating to an older comparison (0.813164ms)
+✔ expired exposes retry without navigating to an older comparison (0.443327ms)
+✔ discovery failure exposes the affected resources link without submitting another check (0.554281ms)
+✔ reloading the same status URL resumes observing the same run without submitting a job (0.815778ms)
+✔ a temporary connection failure retries with backoff and recovers (0.955205ms)
+✔ a response for another run cannot redirect or replace the visible result (0.354826ms)
+✔ authentication loss stops polling and leaves the refresh link available to sign in (0.554771ms)
+✔ leaving the page prevents a late response from navigating (0.466701ms)
+✔ a completed page opens its pinned report without polling; a failed page keeps retry visible (0.292233ms)
+✔ fixed page count is editable and required only when the fixed sampling mode is selected (0.237452ms)
+✔ restoring a status page with browser Back resumes by reloading its existing GET URL (0.880364ms)
+(node:117) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/transition_exclusions.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ select all toggles the candidates and reflects individual selections (0.878931ms)
+(node:138) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/transition_workflows.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ completed polling updates results once and stops without launching jobs (2.30266ms)
+✔ network failures retain prior evidence and retry with backoff (0.338712ms)
+✔ authentication failures stop and group status filters remain local (0.867965ms)
+✔ stopping a page ignores a late status response (0.29739ms)
+(node:145) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/website_index.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Details opens and closes only its own row and updates accessible state (1.144855ms)
+✔ reinitialization does not attach duplicate toggles and missing targets stay unavailable (0.134269ms)
+✔ a restored dashboard rebinds its cloned evidence disclosure with the action labels (0.142601ms)
+✔ sorting can reopen its category while an unrelated hash cannot open other content (0.275147ms)
+✔ preferred controls submit the owning form once and initialization is idempotent (0.227117ms)
+✔ filter dropdowns submit only their GET form once per change and rebind safely (0.170423ms)
+✔ master selection covers every matching event checkbox including closed categories and preserves partial selection (0.491598ms)
+(node:151) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-review/app/javascript/wringer_reachability.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-review/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ navigation displays the result of the Condenser probe (0.791843ms)
+✔ navigation distinguishes a failed status request from an unreachable Wringer (0.139426ms)
+ℹ tests 78
+ℹ suites 0
+ℹ pass 78
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 405.775845

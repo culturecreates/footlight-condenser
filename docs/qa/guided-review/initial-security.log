@@ -1,0 +1,12 @@
+✔ bridge rejects publisher and unconfigured application senders (3.292163ms)
+✔ publisher permission request is explicit and never silently granted (1.311782ms)
+✔ credentials and application URLs cannot become publisher origins (1.523916ms)
+✔ arbitrary scripts and foreign tab access are rejected (1.250461ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 115.082386

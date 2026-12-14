@@ -75,7 +75,8 @@
       <%= header_navigation_link "Webpages", contextual_webpages_path, section: "webpages" %>
       <%= header_navigation_link "Sources", contextual_sources_path, section: "sources" %>
       <%= header_navigation_link "Statements", contextual_statements_path, section: "statements" %>
-      <%= link_to 'Event review', website_event_reviews_path(website) %>
+      <%= link_to 'Compare Events', website_event_reviews_path(website) %>
+      <%= link_to 'Review Events', website_guided_review_path(website), data: { turbo: false } %>
       <%= link_to contextual_console_url do %>
         Console <span aria-hidden="true">↗</span>
       <% end %>

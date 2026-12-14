@@ -1,0 +1,179 @@
+✔ Kolada persists across navigation and reflects changes when returning through browser history (5.275933ms)
+✔ existing Light and Dark preferences still work and unknown saved values fall back to Light (4.337724ms)
+✔ the appearance selector works on the current page when browser storage is unavailable (1.540982ms)
+(node:12) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/dsl_preview.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ untouched slots round trip including empty segments, whitespace, multiline Ruby and library tokens (1.449587ms)
+✔ insert, duplicate, move and remove preserve the existing raw instruction text (1.002685ms)
+✔ semicolons pasted into one block split using the actual interpreter contract (0.187928ms)
+✔ library outputs share their owning block, preserving actual DOM nodes and restoring their order (1.630224ms)
+(node:13) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/dsl_preview.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ initial and on-demand coloring preserves every character (5.098029ms)
+✔ typing uses basic colors; crossing instruction boundary tokenizes the previous instruction only (0.75588ms)
+✔ editing invalidates only the changed instruction, paste and manual tokenization work (0.36415ms)
+✔ tokenization failure preserves the original instruction (0.326133ms)
+✔ source slots match literal segments including blanks and multiline Ruby (0.221718ms)
+✔ alignment spaces outputs towards visible instruction ends without moving earlier results backwards (0.318131ms)
+(node:14) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/event_review_visual_layout.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ resized preferences are bounded for both panes and invalid preferences fall back safely (1.034252ms)
+✔ larger vertical space exposes more content without shrinking the minimum readable presentation (1.034632ms)
+(node:15) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/event_reviews.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ next comparison stays inside the rendered population and never wraps or invents a target (0.988503ms)
+✔ selection counts only explicitly enabled inspected values (0.320234ms)
+✔ unrelated pages never initialize a review workspace (0.350589ms)
+✔ unreadable saved thumbnails become explicit evidence holds without remote fallback (0.259203ms)
+✔ Culture 3R original in srcset corroborates the displayed resized poster across hosts (1.945461ms)
+✔ unrelated files, uncorroborated resize suffixes and changed queries do not match (0.27065ms)
+✔ Enter confirms either highlighted completion action (5.47663ms)
+✔ Enter does not confirm unfinished, repeated or busy sequences or editable controls (8.693563ms)
+✔ half-second pace changes scale each Property and stay within bounds (0.920573ms)
+✔ alignment uses actual value position and never crops from excessive offset (0.159907ms)
+✔ visual guidance prefers usable highlights; pointer hit uncertainty alone is not a blocker (2.490868ms)
+✔ retained evidence is cumulative, excludes active duplicates, and includes final flags (0.905771ms)
+✔ human-readable dates retain local wall-clock time, timezone, and exact nonstandard values (23.526339ms)
+✔ a brief load resets the stability window before evidence starts (1.189281ms)
+✔ previous document can settle during explicit navigation (0.18208ms)
+✔ confirmed departure stops ongoing review; unresolved loads are bounded (0.679095ms)
+✔ schedule presentation preserves grouped counts while exact values stay unchanged (1.209171ms)
+✔ entity names are separate from biographies and offer qualifiers remain human-readable (0.204353ms)
+✔ additional documents cannot inherit selectors from an unestablished execution stage (0.602212ms)
+✔ publisher guidance receives only presentation inputs, never diagnostic provenance or review records (0.237482ms)
+✔ only complete sequences are confirmable; skipped Properties remain pending (1.520712ms)
+✔ manual completion is explicit; flags remain distinct; reinspection invalidates confirmation (0.363118ms)
+✔ publisher monitoring cannot erase an explicit flag (0.268258ms)
+✔ manual provenance and expected absence require explicit decisions, never bypass unavailable pages (0.235829ms)
+✔ bridge rejects publisher and unconfigured application senders (6.078942ms)
+✔ publisher permission request is explicit and survives worker restart (4.934697ms)
+✔ credentials and application URLs cannot become publisher origins (3.27513ms)
+✔ arbitrary scripts and foreign tab access are rejected (2.155241ms)
+✔ publisher window survives worker restart and navigates to next Event (3.780468ms)
+✔ content bridge unwraps success and forwards worker errors (2.28203ms)
+✔ exact headings precede literal containment; complete publisher heading is retained (1.717013ms)
+✔ contains is literal and normalized, not a regular expression (0.306383ms)
+✔ bounded matching rejects empty, very short and oversized unrelated text (0.218683ms)
+✔ the same fallback serves Location and Description (0.193487ms)
+(node:95) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/health_table_sort.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ numeric counts, zero and unknown sort correctly in both directions (9.6097ms)
+✔ compound display uses numeric keys and sort survives polling replacement (0.7899ms)
+(node:113) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/pairing_section_state.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ density reload restores each manually expanded or collapsed comparison (1.657494ms)
+✔ date ordering uses the same observation section key as website ordering (0.179335ms)
+✔ different websites do not share open state (0.211283ms)
+✔ unavailable sessionStorage leaves native default disclosure working (0.361175ms)
+✔ a denied sessionStorage getter does not interrupt page initialization (0.184193ms)
+(node:125) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/resource_list_polling.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ polling is part of the application bundle (1.125727ms)
+✔ report URLs retain query parameters without a literal replacement token (0.232054ms)
+✔ completion performs two GETs and replaces only the report (1.292584ms)
+✔ finished reports do not poll and removed panels release listeners (0.159536ms)
+✔ authentication loss stops polling without requesting or altering the report (0.229409ms)
+✔ a late response after stopping cannot replace the page (0.171334ms)
+✔ temporary failures back off without launching another test (0.332562ms)
+(node:138) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/source_class_filter.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ switching to Event removes incompatible properties and clears a stale selection (1.885081ms)
+✔ compatible selection is retained and a class without properties offers Any (0.271572ms)
+✔ class changes filter immediately without submitting the form and bind once (0.347855ms)
+(node:145) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/source_comparison.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ two to five distinct webpages, one Source (1.928315ms)
+✔ one draft, separate pins, independent failures and missing steps (0.704333ms)
+✔ block columns use webpage identity and original source slot, including library expansions (0.257771ms)
+✔ cached and fresh results survive independent runs, including acquisition failures and stale drafts (0.4997ms)
+✔ partial pin availability, and expired snapshot does not invalidate other evidence (0.294596ms)
+(node:146) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/source_dirty_state.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ source fields only; diagnostic controls and mode switches do not create unsaved changes (1.917149ms)
+✔ only uncancelled same-tab Source save suppresses unload; it does not claim saved (0.605176ms)
+✔ validation failure remains unsaved and a new untouched Source is not called saved (0.16166ms)
+(node:154) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/dsl_preview.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ inline runs submit only current DSL and sample, keep snapshots per sample, never replace editor (2.656304ms)
+(node:159) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/table_density.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ gear toggles density and restores it on replacement without rebinding (1.041383ms)
+✔ existing pairing and journal density controls are not duplicated (0.109372ms)
+(node:165) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/transition_checks.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ queued -> running -> completed opens only this run's report and stops polling (6.513706ms)
+✔ failed exposes retry without navigating to an older comparison (0.658305ms)
+✔ expired exposes retry without navigating to an older comparison (0.72925ms)
+✔ discovery failure exposes the affected resources link without submitting another check (1.242289ms)
+✔ reloading the same status URL resumes observing the same run without submitting a job (1.205866ms)
+✔ a temporary connection failure retries with backoff and recovers (1.011808ms)
+✔ a response for another run cannot redirect or replace the visible result (0.501312ms)
+✔ authentication loss stops polling and leaves the refresh link available to sign in (0.601722ms)
+✔ leaving the page prevents a late response from navigating (0.572518ms)
+✔ a completed page opens its pinned report without polling; a failed page keeps retry visible (0.309969ms)
+✔ fixed page count is editable and required only when the fixed sampling mode is selected (0.26999ms)
+✔ restoring a status page with browser Back resumes by reloading its existing GET URL (1.04636ms)
+(node:179) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/transition_exclusions.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ select all toggles the candidates and reflects individual selections (2.616745ms)
+(node:181) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/transition_workflows.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ completed polling updates results once and stops without launching jobs (2.060602ms)
+✔ network failures retain prior evidence and retry with backoff (0.238052ms)
+✔ authentication failures stop and group status filters remain local (0.605597ms)
+✔ stopping a page ignores a late status response (0.210912ms)
+(node:201) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/website_index.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Details opens and closes only its own row and updates accessible state (1.03325ms)
+✔ reinitialization does not attach duplicate toggles and missing targets stay unavailable (0.116913ms)
+✔ a restored dashboard rebinds its cloned evidence disclosure with the action labels (0.22328ms)
+✔ sorting can reopen its category while an unrelated hash cannot open other content (0.252063ms)
+✔ preferred controls submit the owning form once and initialization is idempotent (0.203191ms)
+✔ filter dropdowns submit only their GET form once per change and rebind safely (0.143894ms)
+✔ master selection covers every matching event checkbox including closed categories and preserves partial selection (0.36457ms)
+(node:208) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/bdfe72e18079/condenser-guided-convergence/app/javascript/wringer_reachability.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/bdfe72e18079/condenser-guided-convergence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ navigation displays the result of the Condenser probe (0.930688ms)
+✔ navigation distinguishes a failed status request from an unreachable Wringer (0.151124ms)
+ℹ tests 103
+ℹ suites 0
+ℹ pass 103
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 507.691987

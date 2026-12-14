@@ -67,6 +67,12 @@ module Health
       @current_resolved ||= current.reject { |key, _members| pending.key?(key) }
     end
 
+    # Strictly future saved performances, not merely present in a ResourceList.
+    # Reuse the same temporal evidence and pending-identity exclusion as Health.
+    def future_resolved
+      @future_resolved ||= current_resolved.select { |_key, members| future?(members) }
+    end
+
     def current_requirements
       @current_requirements ||= current_resolved.transform_values { |members| issues_for(members) }
     end

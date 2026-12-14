@@ -1,0 +1,2 @@
+let origins=[];chrome.runtime.sendMessage({op:'pending'}).then(r=>{origins=r.result||[];document.getElementById('origins').textContent=origins.join('\n');});
+document.getElementById('approve').onclick=async()=>{const ok=origins.length&&await chrome.permissions.request({origins});document.getElementById('origins').textContent=ok?'Authorized. Return to Condenser and Open live publisher.':'No permission granted.';};

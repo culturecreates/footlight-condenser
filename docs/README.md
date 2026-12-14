@@ -70,3 +70,5 @@ Load these only when running or debugging a matching replay, data-parity or fixt
 4. Preserve existing contract checks and report which tests actually ran.
 
 Use [../README.md](../README.md) for repository setup and test commands.
+
+For the principal human review workflow, see [Guided Review convergence](guided-review-convergence.md) and its [Phase1 acceptance](qa/guided-convergence/acceptance.md). The earlier Event comparison, statistical screening, cached visual evidence and Trace remain available.

@@ -1,0 +1,17 @@
+{
+  "started_at": "2026-12-14T00:46:54.303415+00:00",
+  "local_source": "edfa9382534e1be14e7082a7e641db710a936eb1",
+  "source_tree": "84b3b904acabe44f2559ad537ede363b88efb959",
+  "published_equivalent_source": "cb463b6b3ac05951860639addb6048d51acc2664",
+  "command": "bash /tmp/r18-full.sh; guarded script/run_local_tests.sh --db footlight_condenser_guided_review_test --pghost 127.0.0.1 --pgport 5548 --",
+  "state": "FAILED_INFRASTRUCTURE; retained separately",
+  "outcome": {
+    "tests": 3936,
+    "assertions": 25737,
+    "failures": 0,
+    "errors": 1,
+    "skips": 1,
+    "cause": "ENOSPC in an existing OptionsController cache test; no pass claimed",
+    "seconds": 306.597846
+  }
+}
