@@ -14,7 +14,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
     const origins=[...new Set(a.origins.map(v=>url(v.replace(/\*$/,'')).origin+'/*'))];s.pending=origins;
     if(!await chrome.permissions.contains({origins}))throw Error('Click the extension icon to authorize the listed publisher origins, then Open live publisher again');return true;}
    case 'create':{const u=url(a.url);if(!await chrome.permissions.contains({origins:[u.origin+'/*']}))throw Error('Publisher permission required');
-    if(s.tabId!==null){try{await chrome.tabs.get(s.tabId);return {id:s.windowId};}catch{s.tabId=null;}}
+    if(s.tabId!==null){try{await chrome.tabs.get(s.tabId);await chrome.tabs.update(s.tabId,{url:u.href});return {id:s.windowId};}catch{s.tabId=null;}}
     const w=await chrome.windows.create({url:u.href,type:'popup',width:1100,height:900,focused:false});s.tabId=w.tabs[0].id;s.windowId=w.id;return {id:w.id};}
    case 'query': if(a.windowId!==s.windowId)throw Error('Wrong publisher window');return [{id:s.tabId}];
    case 'get': own();{const t=await chrome.tabs.get(s.tabId);return {id:t.id,url:t.url,status:t.status};}

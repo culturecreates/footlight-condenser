@@ -27,6 +27,18 @@ class GuidedReviews::QueueTest < ActiveSupport::TestCase
     row.update_columns(cache:'["2030-01-01"]')
     refute queue.send(:same_review?,row.reload,review)
   end
+  test 'unreviewed population includes unresolved Dates while current remains explicit' do
+    queue = GuidedReviews::Queue.new(@site)
+    evidence = mock
+    evidence.stubs(:groups).returns({'missing-date'=>[@page]})
+    evidence.stubs(:historical).returns({})
+    Health::Evidence.expects(:new).with(website:@site).returns(evidence)
+    queue.expects(:event).with([@page]).returns({id:@page.id})
+    # Rails tests already have a transaction; verify population selection without
+    # changing that transaction mode after fixture writes.
+    ActiveRecord::Base.connection.expects(:execute).with('SET TRANSACTION READ ONLY')
+    assert_equal [{id:@page.id}], queue.call
+  end
   test 'publisher URLs reject credentials and nonstandard ports' do
     queue=GuidedReviews::Queue.new(@site)
     assert queue.send(:safe_url?,'https://publisher.example/event')

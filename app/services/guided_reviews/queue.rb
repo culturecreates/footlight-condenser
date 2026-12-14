@@ -10,7 +10,8 @@ module GuidedReviews
     def call
       ActiveRecord::Base.transaction do
         ActiveRecord::Base.connection.execute('SET TRANSACTION READ ONLY')
-        groups = Health::Evidence.new(website: @site).current_resolved
+        evidence = Health::Evidence.new(website: @site)
+        groups = @mode == 'current' ? evidence.current_resolved : @mode == 'selected' ? evidence.groups : evidence.groups.except(*evidence.historical.keys)
         if @mode == 'selected'
           raise ArgumentError, 'Select1–10 Website Event IDs' unless @ids.size.between?(1,10)
           selected = @site.webpages.event_pages.where(id: @ids)
@@ -40,7 +41,9 @@ module GuidedReviews
       primary = EventReviews::PrimaryContent.allocate
       required = Events::ResourcePublishability.required_fields_by_page(pages)
       steps = EventReviews::PrimaryContent::GROUPS.first(5).flat_map do |key, label, labels|
-        fields = rows.select { |row| labels.include?(row.source.property.label) }.sort_by { |row| [row.webpage.language == @site.default_language ? 0 : 1, row.id] }
+        fields = rows.select { |row| labels.include?(row.source.property.label) }
+        fields = fields.reject { |row| primary.values(row).empty? } if key == 'location' && fields.any? { |row| primary.values(row).any? }
+        fields = fields.sort_by { |row| [row.webpage.language == @site.default_language ? 0 : 1, row.id] }
         next [{label: label == 'Photo' ? 'Image' : label, values: [], selectors: [], seconds: key == 'description' ? 4 : 2, missing_value: true, required: required.values.any? { |requirements| (requirements.keys & labels).any? }}] if fields.empty?
         fields.map do |row|
           next unless safe_url?(row.webpage.url)

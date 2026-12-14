@@ -20,3 +20,12 @@ test('credentials and application URLs cannot become publisher origins',async()=
 test('arbitrary scripts and foreign tab access are rejected',async()=>{
  const send=harness();assert.match((await send({op:'executeScript'})).error,/Unsupported/);assert.match((await send({op:'highlight',args:{tabId:99,spec:{}}})).error,/does not belong/);
 });
+test('one publisher window is reused and navigated to the explicitly requested Event',async()=>{
+ let handler,created=0,updates=[];
+ const context={URL,Map,Set,Error,importScripts(){},highlight(){},fetch:async()=>({json:async()=>['http://localhost:3000']}),chrome:{runtime:{getURL:p=>'chrome-extension://fixed/'+p,onMessage:{addListener:f=>handler=f}},permissions:{contains:async()=>true},windows:{create:async()=>{created++;return {id:5,tabs:[{id:10}]};}},tabs:{get:async()=>({id:10}),update:async(id,args)=>updates.push([id,args.url])}}};
+ vm.runInNewContext(readFileSync(new URL('../../browser/guided_review/background.js',import.meta.url),'utf8'),context);
+ const send=url=>new Promise(resolve=>handler({op:'create',args:{url}},{tab:{id:1},url:'http://localhost:3000/websites/1/guided_review'},resolve));
+ assert.equal((await send('https://publisher.example/first')).result.id,5);
+ assert.equal((await send('https://publisher.example/second')).result.id,5);
+ assert.equal(created,1);assert.equal(updates[0][1],'https://publisher.example/second');
+});
