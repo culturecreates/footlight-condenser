@@ -13,6 +13,7 @@
     <p id="event"></p><p id="reviewCount" class="muted"></p>
     <div id="steps" aria-label="Review Properties"></div>
     <p id="stepCount" class="muted"></p><progress id="progress" max="1" value="0"></progress>
+    <div class="guided-speed" aria-label="Base review duration"><span>Review time</span><button type="button" id="speedDown" aria-label="Decrease review time by half a second">−</button><output id="speedValue" aria-live="polite">2 s</output><button type="button" id="speedUp" aria-label="Increase review time by half a second">+</button></div>
     <div class="guided-actions"><button id="open" disabled>Open live publisher</button><button id="play" disabled>Play</button><button id="retry" disabled>Retry evidence</button></div>
     <div class="guided-actions"><button id="prev" disabled>← Property</button><button id="next" disabled>Property →</button></div>
     <div class="guided-actions"><button id="manual" disabled>Checked manually →</button><button id="flag" disabled>Flag property →</button></div>
@@ -20,7 +21,7 @@
     <p id="state" role="status" aria-live="polite">Loading saved review queue…</p>
     <details><summary>Layout / diagnostics</summary>
       <label>Publisher <select id="publisherSide"><option value="right">On right</option><option value="left">On left</option></select></label>
-      <label>Alignment <select id="alignment"><option value="fixed">Fixed</option><option value="adaptive">Adaptive (approximate)</option></select></label>
+      <label>Alignment <select id="alignment"><option value="adaptive" selected>Adaptive (approximate)</option><option value="fixed">Fixed</option></select></label>
       <pre id="diagnostics"></pre>
     </details>
     <p class="muted">Space: pause/play · arrows: navigate · Enter: confirm highlighted Review and Next or Flag and Next. Approve publisher origins through the extension. No assessments are saved.</p>

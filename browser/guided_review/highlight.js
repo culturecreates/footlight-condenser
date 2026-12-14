@@ -89,22 +89,31 @@ async function highlight(spec){
    if(full.length)notes.push('Visible date/time correspondence; not proof of complete schedule or timezone');
  }
  for(const e of direct)decorate(e,'solid');for(const e of corroborating)if(!direct.has(e))decorate(e,'dashed');
- const first=[...corroborating,...direct][0];
+ const guidance=[...new Set([...corroborating,...direct])];
+ const first=guidance[0];
  if(first){first.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});await delay(600);}
  overlay=document.createElement('div');const shadow=overlay.attachShadow({mode:'closed'});const tag=document.createElement('div');tag.textContent=`${spec.label} · ${counts.reduce((a,b)=>a+b,0)} selector matches${locationFiltered?' · retained Location input emphasized':''}${metadata.length?' · METADATA: '+spec.label:''}${partialDates?' · dates approximate':''}${corroborating.size?' · dashed: guidance':''}`;tag.style.cssText='font:14px system-ui;background:white;color:#173c22;border:2px solid #16a34a;padding:6px 10px;border-radius:4px;';shadow.append(tag);overlay.style.cssText='position:fixed!important;top:5px!important;right:5px!important;z-index:2147483647!important;pointer-events:none!important;';document.documentElement.append(overlay);
  if(!first)return report('No useful visible guidance — continue manually with Property → or Next Event');
- const rect=first.getBoundingClientRect();anchor={top:rect.top,height:rect.height,viewportHeight:innerHeight,screenY:window.screenY,chromeHeight:Math.max(0,window.outerHeight-window.innerHeight)};if(rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)return report('Highlighted input not in viewport; inspect page and Retry');
- // A single centre hit incorrectly fails when the image has a sibling
- // gradient or video-control overlay. Sample the visible area; distinguish
- // modal obstruction from an ordinary image/publisher overlay.
- const l=Math.max(0,rect.left),r=Math.min(innerWidth-1,rect.right),t=Math.max(0,rect.top),b=Math.min(innerHeight-1,rect.bottom);
- const samples=[.2,.5,.8].flatMap(f=>[.2,.5,.8].map(g=>document.elementFromPoint(l+(r-l)*f,t+(b-t)*g))).filter(Boolean);
- const hit=samples.some(top=>first.contains(top)||top.contains(first));
- const modal=samples.some(top=>top.closest('[role="dialog"],[aria-modal="true"],dialog[open],#axeptio_overlay'));
- if(modal)return report('Publisher evidence may be covered by a dialog; dismiss it and Retry');
- if(!hit){
-   // A visible loaded image can have pointer-events:none; hit testing alone
-   // does not establish that it is visually covered. Keep it a diagnostic.
+ // Inspect every highlighted occurrence in the viewport. A covered duplicate
+ // must not invalidate a separate usable occurrence of the same evidence.
+ function visibilityEvidence(el){
+   const rect=el.getBoundingClientRect();
+   if(!visible(el)||rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)return {el,rect,inView:false,hit:false,modal:false};
+   const l=Math.max(0,rect.left),r=Math.min(innerWidth-1,rect.right),t=Math.max(0,rect.top),b=Math.min(innerHeight-1,rect.bottom);
+   const samples=[.2,.5,.8].flatMap(f=>[.2,.5,.8].map(g=>document.elementFromPoint(l+(r-l)*f,t+(b-t)*g))).filter(Boolean);
+   const hit=samples.some(top=>el.contains(top)||top.contains(el));
+   const modal=samples.some(top=>top.closest('[role="dialog"],[aria-modal="true"],dialog[open],#axeptio_overlay'));
+   return {el,rect,inView:true,hit,modal};
+ }
+ function selectEvidence(evidence){return evidence.find(e=>e.inView&&e.hit&&!e.modal)||null;}
+ const evidence=guidance.map(visibilityEvidence);
+ const usable=selectEvidence(evidence);
+ const chosen=usable||evidence.find(e=>e.inView&&!e.modal)||evidence[0];
+ const rect=chosen.rect;
+ anchor={top:Math.max(0,rect.top),height:rect.height,viewportHeight:innerHeight,screenY:window.screenY,chromeHeight:Math.max(0,window.outerHeight-window.innerHeight)};
+ if(!usable){
+   if(evidence.some(e=>e.modal))return report('Publisher evidence may be covered by a dialog; dismiss it and Retry');
+   if(!evidence.some(e=>e.inView))return report('Highlighted input not in viewport; inspect page and Retry');
    if(spec.label!=='Image')return report('Publisher element may be covered; inspect manually');
    raw.push('Image hit-test inconclusive (possible publisher overlay); verify image visually.');
  }

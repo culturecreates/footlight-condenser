@@ -71,7 +71,7 @@ module GuidedReviews
         end.compact
       end
       steps = steps.flat_map { |step| step[:label] == 'Image' && step[:values].many? ? step[:values].map { |value| step.merge(values: [value]) } : [step] }
-      {id: page.id, identity: page.rdf_uri, url: page.url, site: @site.name, language: page.language, steps: steps}
+      {id: page.id, identity: page.rdf_uri, url: page.url, site: @site.name, language: page.language, base_seconds: BASE_REVIEW_SECONDS, steps: steps}
     end
 
     def review_seconds(key, value_count = 0)

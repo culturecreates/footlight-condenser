@@ -1,11 +1,15 @@
 import {createReviewProgress} from './guided_review_progress.mjs';
 import {publisherState,waitForPublisher} from './guided_review_navigation.mjs';
+import {reviewSeconds,alignmentOffset,changePace} from './guided_review_layout.mjs';
 'use strict';
 const $=id=>document.getElementById(id);
 const chrome=window.footlightGuidedBridge;
 let events=[],ei=0,si=0,tabId=null,loaded=null,busy=false,playing=false,auto=true,ready=false,manualAllowed=false,timer=null,remaining=0,diag=null,epoch=0,progress=null,finished=false,polling=false;
 const decisions=new Map();
 const ev=()=>events[ei], st=()=>ev().steps[si];
+let pace=2;
+const duration=s=>reviewSeconds(s.seconds,ev().base_seconds||3,pace);
+const updateDuration=()=>{$('property').textContent=st().label+' · '+duration(st())+' s';};
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const target=()=>st().document_url||ev().url;
 function validUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password&&!u.port;}catch{return false;}}
@@ -17,6 +21,7 @@ function outcome(){return !finished&&!busy&&!playing&&progress?.outcome();}
 function buttons(){
  const e=events.length>0&&!finished,o=outcome();
  $('open').disabled=!e||busy||playing;
+ $('speedDown').disabled=busy||pace<=1;$('speedUp').disabled=busy||pace>=6;$('speedValue').textContent=pace+' s';
  $('play').disabled=!e||busy||(!ready&&!playing)||!!o;
  $('play').textContent=playing?'Pause':'Play';
  $('retry').disabled=!e||busy||playing||tabId===null;
@@ -41,15 +46,17 @@ function align(){
  const a=diag.anchor;
  // Screen coordinates and browser chrome estimates can differ across DPI/monitors.
  // Keep this advisory alignment bounded; never hide or crop the extracted value.
- const approximate=a.screenY+a.chromeHeight+a.top-(window.screenY+window.outerHeight-window.innerHeight)-pane.getBoundingClientRect().top;
- const limit=Math.max(0,pane.clientHeight-block.offsetHeight-8);
- block.style.marginTop=Math.max(0,Math.min(limit,Number.isFinite(approximate)?approximate:0))+'px';
+ const value=st().label==='Image'&&!$('image').hidden?$('image'):$('value');
+ const publisherTop=a.screenY+a.chromeHeight+a.top;
+ const valueTop=window.screenY+Math.max(0,window.outerHeight-window.innerHeight)+value.getBoundingClientRect().top;
+ const style=getComputedStyle(pane),limit=pane.clientHeight-block.offsetHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+ block.style.marginTop=alignmentOffset(publisherTop,valueTop,limit)+'px';
 }
 function render(){
- const e=ev(),s=st();ready=false;manualAllowed=false;remaining=s.seconds*1000;diag=null;align();
+ const e=ev(),s=st();ready=false;manualAllowed=false;remaining=duration(s)*1000;diag=null;align();
  $('event').textContent='Event '+(ei+1)+'/'+events.length+' · '+e.site+' · #'+e.id+' · '+e.language;
  $('steps').replaceChildren();e.steps.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label+(x.language&&x.language!==e.language?' · '+x.language:'');b.className=i===si?'active':'';b.onclick=()=>{b.blur();jump(ei,i);};$('steps').append(b);});
- $('property').textContent=s.label+' · '+s.seconds+' s';
+ updateDuration();
  $('value').textContent=s.values.join('\n\n')||'(No saved value)';$('value').hidden=false;
  $('imageUrl').hidden=true;$('imageUrlText').textContent='';
  const image=$('image');image.onerror=null;image.hidden=true;image.removeAttribute('src');
@@ -100,7 +107,7 @@ function completed(kind){
 function countdown(){
  if(!ready||busy||finished)return;
  stopTimer();playing=true;auto=true;
- const start=performance.now(),budget=remaining>0?remaining:st().seconds*1000,total=st().seconds*1000;
+ const start=performance.now(),budget=remaining>0?remaining:duration(st())*1000,total=duration(st())*1000;
  say('Reviewing — '+(diag?.guidance||'live evidence'));buttons();
  timer=setInterval(()=>{remaining=Math.max(0,budget-(performance.now()-start));$('progress').value=1-remaining/total;if(!remaining)completed('timed');},50);
 }
@@ -179,7 +186,7 @@ const poll=setInterval(async()=>{
      // An operator pause remains a pause; completed evidence must be rechecked.
      const resume=playing&&auto;
      stopTimer();ready=false;manualAllowed=false;progress.invalidateEvidence(si);
-     remaining=st().seconds*1000;$('progress').value=0;auto=resume;
+     remaining=duration(st())*1000;$('progress').value=0;auto=resume;
      say('Publisher is settling — rechecking evidence…');buttons();
      await inspect({strict:true});
    }
@@ -192,9 +199,23 @@ function cleanup(){clearInterval(poll);stopTimer();}
 window.addEventListener('pagehide',cleanup,{once:true});
 document.addEventListener('turbo:before-cache',cleanup,{once:true});
 const root=document.querySelector('.guided-review');
-for(const [id,key,fallback] of [['alignment','guided-review-alignment','fixed'],['publisherSide','guided-review-side','right']]){
+for(const [id,key,fallback] of [['alignment','guided-review-alignment','adaptive'],['publisherSide','guided-review-side','right']]){
  const select=$(id);try{const saved=localStorage.getItem(key);select.value=[...select.options].some(o=>o.value===saved)?saved:fallback;}catch{select.value=fallback;}
  select.onchange=()=>{try{localStorage.setItem(key,select.value);}catch{}root.dataset.publisherSide=$('publisherSide').value;align();};
 }
+try{const saved=Number(localStorage.getItem('guided-review-speed'));if(saved>=1&&saved<=6&&Number.isInteger(saved*2))pace=saved;}catch{}
+function adjustSpeed(direction){
+ if(busy)return;
+ const before=pace,wasPlaying=playing;pace=changePace(pace,direction);
+ try{localStorage.setItem('guided-review-speed',String(pace));}catch{}
+ if(events.length&&!finished){
+   if(wasPlaying)stopTimer();
+   remaining=remaining*pace/before;updateDuration();
+   if(wasPlaying)countdown();
+ }
+ buttons();
+}
+$('speedDown').onclick=()=>{$('speedDown').blur();adjustSpeed(-1);};
+$('speedUp').onclick=()=>{$('speedUp').blur();adjustSpeed(1);};
 root.dataset.publisherSide=$('publisherSide').value;window.addEventListener('resize',align);
 buttons();loadQueue();
