@@ -1,4 +1,5 @@
 import {createReviewProgress} from './guided_review_progress.mjs';
+import {publisherState,waitForPublisher} from './guided_review_navigation.mjs';
 'use strict';
 const $=id=>document.getElementById(id);
 const chrome=window.footlightGuidedBridge;
@@ -63,15 +64,22 @@ async function connectPublisher(url){
  const [tab]=await chrome.tabs.query({windowId:w.id});if(!tab)throw Error('No publisher tab');
  tabId=tab.id;loaded=url;
 }
-async function waitPage(url){for(let n=0;n<60;n++){const tab=await chrome.tabs.get(tabId);if(tab.status==='complete'&&samePage(tab.url,url))return;await delay(250);}throw Error('Page not ready or redirected. Check publisher window and Retry.');}
-async function inspect({navigate=false}={}){
+const waitPage=(url,options)=>waitForPublisher(()=>chrome.tabs.get(tabId),url,samePage,delay,options);
+async function inspect({navigate=false,strict=false}={}){
  if(busy||tabId===null||finished)return;
  const s=st(),url=target();busy=true;epoch++;stopTimer();ready=false;manualAllowed=false;progress.clear(si);buttons();say('Waiting for live publisher evidence…');
  try{
-   if(navigate||loaded!==url){await clearMarks();await connectPublisher(url);await waitPage(url);}else await waitPage(url);
+   if(navigate||loaded!==url){await clearMarks();await connectPublisher(url);await waitPage(url);}else await waitPage(url,{strict});
+   // Metadata can be available before an animated or hydrated visible element.
+   // Retry only missing visual guidance; never retry a redirect or bypass a blocker.
+   for(let attempt=0;attempt<3;attempt++){
+     const result=await chrome.scripting.executeScript({target:{tabId},func:null,args:[{...s,url,language:s.language||ev().language}]});
+     diag=result[0]?.result;if(!diag)throw Error('No browser result');
+     await waitPage(url,{attempts:12,stableSamples:2,strict:true});
+     if(!diag.stop?.startsWith('No useful visible guidance')||attempt===2)break;
+     say('Waiting for visible publisher content…');await delay(400);
+   }
    manualAllowed=true;
-   const result=await chrome.scripting.executeScript({target:{tabId},func:null,args:[{...s,url,language:s.language||ev().language}]});
-   diag=result[0]?.result;if(!diag)throw Error('No browser result');
    $('diagnostics').textContent=JSON.stringify({source:s.source,selectors:s.selectors,...diag},null,2);align();
    if(diag.stop)throw Error(diag.stop);
    if(s.missing_value||!s.values.length)throw Error('No saved value; inspect or flag manually');
@@ -141,7 +149,7 @@ $('open').onclick=async()=>{
  if(tabId!==null)await inspect();
 };
 $('play').onclick=()=>{$('play').blur();toggle();};
-$('retry').onclick=()=>{$('retry').blur();auto=true;inspect({navigate:true});};
+$('retry').onclick=()=>{$('retry').blur();auto=true;inspect();};
 $('prev').onclick=()=>{$('prev').blur();jump(ei,si-1);};
 $('next').onclick=()=>{$('next').blur();jump(ei,si+1);};
 $('backEvent').onclick=()=>{$('backEvent').blur();jump(ei-1,0);};
@@ -164,7 +172,17 @@ const poll=setInterval(async()=>{
  try{
    const tab=await chrome.tabs.get(id);
    if(ticket!==epoch||busy||id!==tabId||finished)return;
-   if(tab.status!=='complete'||!samePage(tab.url,url))throw Error('Publisher navigated or reloaded. Retry evidence.');
+   const state=publisherState(tab,url,samePage);
+   if(state==='different')throw Error('Publisher navigated to a different page: '+tab.url);
+   if(state==='settling'){
+     // Stop timing immediately, then re-establish evidence without reloading.
+     // An operator pause remains a pause; completed evidence must be rechecked.
+     const resume=playing&&auto;
+     stopTimer();ready=false;manualAllowed=false;progress.invalidateEvidence(si);
+     remaining=st().seconds*1000;$('progress').value=0;auto=resume;
+     say('Publisher is settling — rechecking evidence…');buttons();
+     await inspect({strict:true});
+   }
  }catch(e){
    if(ticket!==epoch||busy||id!==tabId||finished)return;
    epoch++;stopTimer();ready=false;manualAllowed=false;progress.invalidateEvidence(si);say('Paused: '+e.message);buttons();

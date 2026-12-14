@@ -47,6 +47,14 @@ class GuidedReviews::QueueTest < ActiveSupport::TestCase
     ActiveRecord::Base.connection.expects(:execute).with('SET TRANSACTION READ ONLY')
     assert_equal [{id:@page.id}],queue.call
   end
+  test 'review timing defaults to three seconds and scales descriptions and performance counts' do
+    queue = GuidedReviews::Queue.new(@site)
+    %w[title photo location].each { |key| assert_equal 3, queue.send(:review_seconds, key) }
+    assert_equal 6, queue.send(:review_seconds, 'description')
+    assert_equal 3, queue.send(:review_seconds, 'dates', 0)
+    assert_equal 3, queue.send(:review_seconds, 'dates', 1)
+    assert_equal 9, queue.send(:review_seconds, 'dates', 3)
+  end
   test 'publisher URLs reject credentials and nonstandard ports' do
     queue=GuidedReviews::Queue.new(@site)
     assert queue.send(:safe_url?,'https://publisher.example/event')

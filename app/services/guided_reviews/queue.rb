@@ -2,6 +2,7 @@ module GuidedReviews
   # Reads saved Statements only; never instantiates VisualCapture or runs DSL.
   class Queue
     MODES = %w[new changed unreviewed current selected].freeze
+    BASE_REVIEW_SECONDS = 3
     def initialize(website, mode: 'unreviewed', ids: [], offset: 0)
       raise ArgumentError, 'Unknown queue' unless MODES.include?(mode)
       @site, @mode, @ids, @offset = website, mode, ids, Integer(offset).clamp(0, 10_000)
@@ -46,7 +47,7 @@ module GuidedReviews
         fields = rows.select { |row| labels.include?(row.source.property.label) }
         fields = fields.reject { |row| primary.values(row).empty? } if key == 'location' && fields.any? { |row| primary.values(row).any? }
         fields = fields.sort_by { |row| [row.webpage.language == @site.default_language ? 0 : 1, row.id] }
-        next [{label: label == 'Photo' ? 'Image' : label, values: [], selectors: [], seconds: key == 'description' ? 4 : 2, missing_value: true, required: required.values.any? { |requirements| (requirements.keys & labels).any? }}] if fields.empty?
+        next [{label: label == 'Photo' ? 'Image' : label, values: [], selectors: [], seconds: review_seconds(key), missing_value: true, required: required.values.any? { |requirements| (requirements.keys & labels).any? }}] if fields.empty?
         fields.map do |row|
           next unless safe_url?(row.webpage.url)
           values = primary.values(row).map { |v| CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(v)) }
@@ -65,12 +66,16 @@ module GuidedReviews
           {label: key == 'photo' ? 'Image' : label, source: row.source_id, statement_id: row.id, values: values,
             document_url: row.webpage.url, language: row.webpage.language, selectors: selectors.uniq.map { |selector| selector.merge(group: Digest::SHA256.hexdigest([row.webpage.url, row.webpage.language, selector[:kind], selector[:expression]].to_json).first(12)) },
             missing_value: values.empty?, required: required.fetch(row.webpage_id, {}).key?(row.source.property.label),
-            seconds: key == 'description' ? 4 : key == 'dates' ? 2 * [values.size,1].max : 2,
+            seconds: review_seconds(key, values.size),
             notes: changed_document ? ['Later document context is unverified; use Trace.'] : []}
         end.compact
       end
       steps = steps.flat_map { |step| step[:label] == 'Image' && step[:values].many? ? step[:values].map { |value| step.merge(values: [value]) } : [step] }
       {id: page.id, identity: page.rdf_uri, url: page.url, site: @site.name, language: page.language, steps: steps}
+    end
+
+    def review_seconds(key, value_count = 0)
+      BASE_REVIEW_SECONDS * (key == 'description' ? 2 : key == 'dates' ? [value_count, 1].max : 1)
     end
 
     def same_review?(row, review)
