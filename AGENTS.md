@@ -10,6 +10,14 @@ Keep context small and preserve behavior. This Rails repository is migrating leg
 5. Summarize decisions and changed files when switching subtasks; avoid repeatedly rereading unchanged material.
 
 ## Invariants
+
+### Non-negotiable: unselected Sources never block operations
+- An unselected Source is non-blocking. Its absence, blank result, extraction error, abort, failed validation, stale value or failed diagnostic must NEVER prevent, suspend, fail or delay unrelated work, webpage refresh, discovery/import, pairing, reconciliation, cycle completion, publication readiness, export or migration. Do not aggregate errors indiscriminately into an operational gate.
+- Honor effective Statement selection for the particular record, Property and language. A Source default is not a substitute for the effective selection; an individually selected Statement is evaluated as selected, while an unselected Statement never becomes a blocker merely because its Source is selected by default. A genuine failure of a required dependency explicitly used by a selected extraction is a failure of that selected extraction, not authority to gate on unrelated unselected Sources.
+- Preserve and expose unselected failures as non-blocking diagnostic evidence. Do not hide errors, delete Sources, overwrite last-good values, or weaken independent acquisition, identity, selected-data integrity or delivery safeguards to satisfy this rule.
+- Every change to extraction, refresh orchestration, Health, validation, migration or delivery gates MUST include or preserve regression coverage proving that a failing unselected Source does not block successful selected work or otherwise-authorized delivery. In particular, an unselected Dates Source failing on every Event must not block the Website cycle or export.
+- This is a hard repository invariant, not a configurable preference or a priority that an agent may trade away. Do not weaken, bypass or reinterpret it without explicit owner authorization.
+
 - Do not silently change legacy Wringer fetch/cache semantics, DSL extraction and selected statement behavior, ResourceList URL discovery/reconciliation, Artsdata/Databus exports, or serving modes.
 - Preserve safe fetching, failure/last-good-cache behavior, transition validation and recovery, and repeatable replay. Treat optimization as secondary to parity.
 - Do not loosen migration admission/qualification rules just to make a failing check pass. Distinguish genuine source/DSL issues from stale or missing operational evidence.
