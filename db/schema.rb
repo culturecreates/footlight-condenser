@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_15_020000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_15_030000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -181,6 +181,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_15_020000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.jsonb "publication_authorization", default: {}, null: false
+    t.string "operation_kind", default: "publish", null: false
+    t.string "refresh_stage"
     t.index ["website_id"], name: "index_distillator_refresh_cycles_on_website_id"
     t.index ["website_id"], name: "one_open_refresh_cycle", unique: true, where: "((status)::text = ANY ((ARRAY['building'::character varying, 'running'::character varying, 'blocked'::character varying, 'ready'::character varying, 'exporting'::character varying, 'failed'::character varying])::text[]))"
   end

@@ -23,10 +23,19 @@ module Preprocessing
       end
     end
 
+    def self.refresh_only_cycle_allowed?(website, cycle_id)
+      return false unless website && cycle_id
+      cycle = Distillator::RefreshCycle.find_by(id: cycle_id, website_id: website.id, operation_kind: "refresh_only")
+      cycle && cycle.scheduled_work_allowed?
+    end
+
     def self.run_allowed?(policy, run, website)
       context = run.activity_context
       return false unless website && website.id == website_id(policy)
       return false if context["website_id"] && context["website_id"] != website.id
+      if context["refresh_only_cycle_id"]
+        return refresh_only_cycle_allowed?(website, context["refresh_only_cycle_id"])
+      end
       context["manual"] == true || scheduled_allowed?(policy, website)
     end
 

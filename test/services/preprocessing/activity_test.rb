@@ -26,6 +26,25 @@ class PreprocessingActivityTest < ActiveJob::TestCase
     assert_no_enqueued_jobs only: ExportToArtsdataJob
   end
 
+  test "inactive refresh-only grants only its own effective Website explicit preprocessing work" do
+    @website.update!(operational_status: "inactive")
+    cycle = Distillator::RefreshCycle.create!(website: @website, root_url: "https://condenser.example",
+      operation_kind: "refresh_only", refresh_stage: "webpages", status: "running", queue_completed_at: Time.current)
+    run = nil
+    Distillator::Pacing::Context.with_cycle(cycle.id) do
+      assert_nil Preprocessing::Dispatcher.dispatch(@policy)
+      run = Preprocessing::Dispatcher.dispatch(@policy, force: true)
+    end
+    assert_equal cycle.id, run.activity_context.fetch("refresh_only_cycle_id")
+    refute run.activity_context.fetch("manual")
+    assert_equal cycle.id, cycle.tasks.sole.cycle_id
+    job = ActiveJob::Base.deserialize(enqueued_jobs.find { |entry| entry[:job] == RefreshPreprocessingStatementJob })
+    job.perform_now
+    assert_equal "succeeded", run.reload.status
+    assert_equal "completed_without_publication", cycle.reload.status
+    assert_no_enqueued_jobs only: ExportToArtsdataJob
+  end
+
   test "queued autonomous run and pacing retry cannot revive after activity transitions" do
     run = queued_preprocessing_run
     job = RefreshPreprocessingStatementJob.new(@policy.id, run.id)

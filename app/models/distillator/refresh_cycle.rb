@@ -5,6 +5,8 @@ module Distillator
     belongs_to :website
     has_many :tasks, class_name: "Distillator::RefreshTask", foreign_key: :cycle_id, dependent: :delete_all
     RefreshFailed = Class.new(StandardError)
+    validates :operation_kind, inclusion: { in: %w[publish refresh_only] }
+    attr_readonly :operation_kind
 
     def self.schedule!(website:, root_url:)
       cycle = website.with_lock do
@@ -17,6 +19,23 @@ module Distillator
       return unless cycle
       cycle.queue_roots!
       cycle
+    end
+
+    # Manual internal refresh has its own durable identity and never adopts an
+    # existing publication obligation. Retire obsolete work explicitly first.
+    def self.request_refresh_only!(website:, root_url:)
+      cycle = website.with_lock do
+        if where(website: website, status: OPEN).exists?
+          raise ArgumentError, "Inspect and resolve the outstanding refresh cycle before refreshing"
+        end
+        create!(website: website, root_url: root_url, operation_kind: "refresh_only", refresh_stage: "discovery")
+      end
+      cycle.queue_roots!
+      cycle
+    end
+
+    def refresh_only?
+      operation_kind == "refresh_only"
     end
 
     # An explicit manual publication is an identified, single-use
@@ -60,7 +79,7 @@ module Distillator
     end
 
     def inactive_override?
-      publication_authorization["kind"] == "inactive_override"
+      !refresh_only? && publication_authorization["kind"] == "inactive_override"
     end
 
     # Explicitly retire an obsolete publication obligation. This is never a
@@ -91,7 +110,11 @@ module Distillator
       end
     end
 
+    # Existing task/deferred-job consumers use this admission method. Explicit
+    # internal refresh is allowed for inactive and QA Websites, but only while
+    # its own cycle is open for work; activity transitions still retire it.
     def scheduled_work_allowed?
+      return status.in?(%w[building running blocked]) if refresh_only?
       status != "cancelled" && OperationalActivity.scheduled_allowed?(website.reload)
     end
 
@@ -109,8 +132,15 @@ module Distillator
           begin
             Pacing::Context.with_cycle(id) do
               EventLifecycle::ScheduledMaintenance.enqueue!(website)
-              BatchJobsController.new.refresh_upcoming_events_jobs(website.seedurl)
-              BatchJobsController.new.check_for_new_webpages_jobs(website.seedurl, scheduled: true)
+              batch = BatchJobsController.new
+              if refresh_only?
+                # Discovery, historical maintenance and every tracked descendant
+                # finish before the remaining operational webpages are queued.
+                batch.check_for_new_webpages_jobs(website.seedurl, scheduled: false)
+              else
+                batch.refresh_upcoming_events_jobs(website.seedurl)
+                batch.check_for_new_webpages_jobs(website.seedurl, scheduled: true)
+              end
             end
             update!(status: "running", queue_completed_at: Time.current)
             reconcile!
@@ -125,7 +155,7 @@ module Distillator
     end
 
     def reconcile!
-      publish = with_lock do
+      action = with_lock do
         # Override publication is explicitly queued once, not adopted by the
         # scheduler. Reconciliation must not clear its authorization receipt.
         if inactive_override?
@@ -139,18 +169,49 @@ module Distillator
           update!(status: "blocked")
           false
         elsif states.all? { |state| state == "succeeded" }
-          update!(status: "ready", error_message: nil)
-          true
+          if refresh_only?
+            if refresh_stage == "discovery"
+              # Reserve a tracked continuation atomically with the stage change.
+              # An interrupted or rejected enqueue cannot look like completion.
+              job = RefreshOnlyWebpagesJob.new(id)
+              job.refresh_cycle_id = id
+              update!(status: "running", refresh_stage: "webpages", error_message: nil)
+              RefreshTask.register!(job)
+              job
+            elsif refresh_stage == "webpages"
+              update!(status: "completed_without_publication", completed_at: Time.current, error_message: nil)
+              false
+            else
+              update!(status: "blocked", error_message: "Unknown refresh-only stage; review required")
+              false
+            end
+          else
+            update!(status: "ready", error_message: nil)
+            true
+          end
         else
           update!(status: "running")
           false
         end
       end
-      ExportToArtsdataJob.perform_later(website.seedurl, root_url, id) if publish
+      if action == true
+        ExportToArtsdataJob.perform_later(website.seedurl, root_url, id)
+      elsif action.is_a?(RefreshOnlyWebpagesJob)
+        # Reconcile may be called inside the finishing task's transaction.
+        # Do not hand the reserved continuation to a worker before it commits.
+        ActiveRecord.after_all_transactions_commit do
+          begin
+            raise RefreshFailed, "Queue did not accept webpage-stage work" unless action.enqueue
+          rescue StandardError => error
+            tasks.find_by!(active_job_id: action.job_id).finish!("failed", error: error)
+          end
+        end
+      end
     end
 
     def claim_export!(job_id: nil)
       with_lock do
+        return false if refresh_only?
         return false unless status == "ready" && queue_completed_at && tasks.where.not(status: "succeeded").none?
         if inactive_override?
           return false if expire_inactive_override!

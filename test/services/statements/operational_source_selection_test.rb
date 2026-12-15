@@ -156,6 +156,43 @@ module Statements
       assert row.reload.manual?
     end
 
+    test "refresh-only completion retains failed unselected Dates and independent pending bilingual evidence" do
+      @site.update!(default_language: "fr")
+      @page.update!(resource_list_identity_pending: true)
+      source = @site.sources.create!(property: properties(:ten), language: "", selected: true,
+        algorithm_value: 'ruby=raise "independent evidence failure"')
+      row = saved_dates(source, selected: false)
+      before = row.reload.attributes
+      cycle = Distillator::RefreshCycle.create!(website: @site, root_url: "https://condenser.example",
+        operation_kind: "refresh_only", refresh_stage: "webpages", status: "running", queue_completed_at: Time.current)
+      job = RefreshWebpageJob.new(@page.id)
+      job.refresh_cycle_id = cycle.id
+      job.enqueue
+      Distillator::WebpageRemovalCandidate.stubs(:call).returns(stub(delete?: false))
+      helper = Object.new
+      seen = []
+      helper.define_singleton_method(:refresh_statement_helper) do |statement, _options|
+        seen << [statement.source_id, statement.selected_individual?]
+        if statement.source_id == source.id
+          statement.errors.add(:base, "Independent evidence failure")
+          { saved: false, errors: ["Independent evidence failure"] }
+        else
+          statement.cache = "Selected title"
+          statement.save!
+          { saved: true }
+        end
+      end
+      ApplicationController.stubs(:helpers).returns(helper)
+      job.perform_now
+      assert_equal [[@title.id, true], [source.id, false]], seen
+      assert_equal "succeeded", cycle.tasks.find_by!(active_job_id: job.job_id).status
+      assert_equal "completed_without_publication", cycle.reload.status
+      assert_equal "Selected title", @page.statements.find_by!(source: @title).cache
+      refute row.reload.selected_individual?
+      assert_equal before["cache"], row.cache
+      assert_no_enqueued_jobs only: ExportToArtsdataJob
+    end
+
     test "cycle and otherwise authorized export progress despite an unselected Dates failure" do
       source = dates_source(selected: false, render_js: true)
       row = saved_dates(source, selected: false)

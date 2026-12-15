@@ -248,6 +248,7 @@ Rails.application.routes.draw do
       get 'refresh_webpages'
       get 'refresh_upcoming_events'
       get 'check_for_new_webpages'
+      post 'refresh_only'
     end
   end
 
