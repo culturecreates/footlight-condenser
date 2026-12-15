@@ -42,7 +42,7 @@
               <tr data-refresh-task-id="<%= task.id %>">
                 <td>#<%= task.id %> · <%= task.job_class %><details><summary>Job ID</summary><code><%= task.active_job_id %></code></details></td>
                 <td class="<%= "health-traffic--danger" if task.status == "failed" %>"><%= task.status.humanize %></td>
-                <td><% if (page = @task_pages[task.id]) %><%= link_to "##{page.id}", webpage_path(page), title: page.url %> · <%= truncate(page.url, length: 90) %><% else %>Not resolved in Website scope<% end %></td>
+                <td><% if (page = @task_pages[task.id]) %><%= link_to "##{page[:id]}", webpage_path(page[:id]), title: page[:url] %> · <%= truncate(page[:url], length: 90) %><% else %>Not resolved in Website scope<% end %></td>
                 <td><%= task.error_message.presence || "—" %></td><td><%= task.updated_at %></td><td><%= task.retry_at || "—" %></td>
               </tr>
             <% end %></tbody>

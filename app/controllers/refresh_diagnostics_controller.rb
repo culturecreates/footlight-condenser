@@ -38,9 +38,11 @@ class RefreshDiagnosticsController < ApplicationController
     ids = identifiers.values.grep(Integer)
     urls = identifiers.values.grep(String)
     scope = Webpage.where(website_id: @website.id).or(Webpage.where(id: Distillator::TransitionEventInventory.list_pages(@website.id).select(:id)))
-    pages = scope.where(id: ids).or(scope.where(url: urls)).select(:id, :url).to_a
-    by_id = pages.index_by(&:id)
-    by_url = pages.group_by(&:url)
+    # Project plain evidence rows, not partial Webpage models: after_initialize
+    # requires archive_date and must not run for this read-only lookup.
+    pages = scope.where(id: ids).or(scope.where(url: urls)).pluck(:id, :url).map { |id, url| { id: id, url: url } }
+    by_id = pages.index_by { |page| page[:id] }
+    by_url = pages.group_by { |page| page[:url] }
     identifiers.transform_values do |value|
       value.is_a?(Integer) ? by_id[value] : (by_url[value]&.sole if by_url[value]&.one?)
     end
