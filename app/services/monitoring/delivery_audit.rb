@@ -31,7 +31,7 @@ module Monitoring
             first_seen_at: issue.resolved_at? ? now : issue.first_seen_at, last_seen_at: now,
             occurrences: issue.resolved_at? ? 1 : issue.occurrences + 1, resolved_at: nil, evidence: delivery)
         end
-      elsif delivery[:state] == "acknowledged" || delivery[:state].in?(%w[suspended not_scheduled])
+      elsif delivery[:state] == "acknowledged" || delivery[:state].in?(%w[suspended not_scheduled not_applicable])
         issue = MonitoringIssue.open_issues.find_by(fingerprint: key)
         return unless issue
         issue.with_lock do
@@ -39,7 +39,14 @@ module Monitoring
           if delivery[:state] == "acknowledged" && issue.evidence["scheduled_at"].present?
             next if delivery[:last_successful_import_at] < Time.iso8601(issue.evidence.fetch("scheduled_at"))
           end
-          reason = delivery[:state] == "acknowledged" ? "acknowledgement_received" : "obligation_suspended"
+          # A removed Staging expectation is not a recovered delivery. Do not
+          # close a historical production incident simply because a copy is in QA.
+          next if delivery[:state] == "not_applicable" && issue.evidence["expectation_mode"] != "staging_check"
+          reason = case delivery[:state]
+          when "acknowledged" then "acknowledgement_received"
+          when "not_applicable" then "expectation_removed"
+          else "obligation_suspended"
+          end
           issue.update!(resolved_at: now, evidence: issue.evidence.merge("closure_reason" => reason,
             "closure_observation" => delivery))
         end

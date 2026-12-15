@@ -7,7 +7,7 @@
             <td><% if row[:website_ids].one? %><%= link_to row[:name], website_health_path(row[:website_ids].first, tab: "artsdata", days: accounting[:days], cohort: cohort) %><% else %><%= row[:name] %> (shared artifact)<% end %><% if row[:client] %> · Client<% end %></td>
             <td><% Array(row[:delivery_expectations]).each do |delivery| %>
               <div class="<%= "health-traffic--danger" if delivery[:state] == "overdue" %>" data-delivery-expectation="<%= delivery[:state] %>">
-                <strong><%= delivery[:state].humanize %></strong><% if delivery[:deadline] %> · <%= time_tag delivery[:deadline], format: "%b %-d, %Y %H:%M %Z" %><% end %>
+                <strong><%= delivery[:state].humanize %></strong><% if delivery[:expectation_mode] == "staging_check" %> · Staging check (callback origin unverified)<% end %><% if delivery[:deadline] %> · <%= time_tag delivery[:deadline], format: "%b %-d, %Y %H:%M %Z" %><% end %>
               </div>
             <% end %></td>
             <% %w[import_callback shacl_callback post_import_callback].each do |stage| %>

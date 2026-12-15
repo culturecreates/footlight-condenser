@@ -1,11 +1,33 @@
 # frozen_string_literal: true
 
+require "set"
+
 module Health
   # Scheduled artifact-level import acknowledgement, not graph certification.
   # Evaluate even when the scheduler never ran or no Messages exist.
   module DeliveryExpectation
     GRACE = 2.hours
     CODE = "artsdata_acknowledgement_overdue".freeze
+    STAGING_SCOPE_KEY = "ARTSDATA_DELIVERY_EXPECTED_SEEDURLS".freeze
+
+    # An expectation is a read-only diagnostic policy, not a publication grant.
+    # Staging must explicitly name each artifact; no wildcard or mode-based inference.
+    def self.expectation_modes(sites)
+      staging = Distillator::TransitionRuntime.staging?
+      production = Distillator::PublicationPolicy.production_environment? && !staging
+      scope = staging ? ENV.fetch(STAGING_SCOPE_KEY, "").split(/[\s,]+/).reject(&:blank?).to_set : Set.new
+      sites.to_h do |site|
+        mode = if !PortfolioScope.eligible?(site)
+          nil
+        elsif production
+          "production"
+        elsif staging && scope.include?(site.seedurl)
+          "staging_check"
+        end
+        [site.id, mode]
+      end
+    end
+    private_class_method :expectation_modes
 
     def self.call(website:, as_of: Time.current)
       for_websites([website], as_of: as_of).fetch(website.id)
@@ -13,8 +35,8 @@ module Health
 
     def self.for_websites(websites, as_of: Time.current)
       sites = websites.to_a
-      enabled = Distillator::PublicationPolicy.production_environment? && !Distillator::TransitionRuntime.staging?
-      eligible = sites.select { |site| enabled && site.refresh_scheduled? && site.seedurl.present? }
+      modes = expectation_modes(sites)
+      eligible = sites.select { |site| modes[site.id] && site.refresh_scheduled? }
       receipts = Message.where(artifact: eligible.map(&:seedurl), created_at: ..as_of)
         .where("message ILIKE ? AND message ~ ?", "Artsdata import result:%", DeliveryReceipt::SUCCESS_PATTERN)
         .order(Arel.sql("artifact, created_at DESC, id DESC"))
@@ -25,15 +47,20 @@ module Health
           { state: "not_applicable", reason: "QA copy" }
         elsif site.operational_status != "active"
           { state: "suspended", reason: "Website inactive" }
-        elsif !enabled
-          { state: "not_applicable", reason: "External publication disabled in this environment" }
+        elsif !modes[site.id]
+          { state: "not_applicable", reason: "No Artsdata delivery expectation configured for this Website in this environment" }
         elsif !site.refresh_scheduled? || site.seedurl.blank?
           { state: "not_scheduled", reason: "No executable publication schedule" }
         else
           assess(site, receipts[site.seedurl], as_of)
         end
-        [site.id, result.merge(as_of: as_of, grace_seconds: GRACE.to_i, basis: "configured_schedule_and_retained_artifact_import_callback",
-          dataset_lineage: "unverified")]
+        mode = modes[site.id]
+        if mode == "staging_check"
+          result[:reason] ||= "Staging expectation check; publication authorization and callback origin are separate."
+          result[:summary] = "Staging expectation check: #{result[:summary]} Callback origin is unverified." if result[:summary]
+        end
+        [site.id, result.merge(expectation_mode: mode, as_of: as_of, grace_seconds: GRACE.to_i,
+          basis: "configured_schedule_and_retained_artifact_import_callback", dataset_lineage: "unverified")]
       end
     end
 

@@ -6,7 +6,7 @@
   <div class="website-operations-metrics">
     <div><span>Recorded refresh</span><strong><%= refresh.fetch(:state, "unverified").humanize %></strong><small><%= refresh[:processing_completed_at]&.to_s || "Completion not established" %></small></div>
     <div><span>Saved Event requirements</span><strong><%= readiness[:numerator].nil? ? "Unknown" : "#{readiness[:numerator]} / #{readiness[:denominator]}" %></strong><small>Assessed current identities; not live verification</small></div>
-    <div class="health-traffic--<%= delivery[:state] == "overdue" ? "danger" : "neutral" %>"><span>Artsdata acknowledgement</span><strong><%= delivery.fetch(:state, "unverified").humanize %></strong><small><%= delivery[:last_successful_import_at]&.to_s || delivery[:reason] || "No verified current acknowledgement" %></small></div>
+    <div class="health-traffic--<%= delivery[:state] == "overdue" ? "danger" : "neutral" %>"><span>Artsdata acknowledgement<%= " (Staging check)" if delivery[:expectation_mode] == "staging_check" %></span><strong><%= delivery.fetch(:state, "unverified").humanize %></strong><small><%= delivery[:last_successful_import_at]&.to_s || delivery[:reason] || "No verified current acknowledgement" %></small></div>
   </div>
   <% if website.operational_status == "inactive" %><p>Autonomous processing suspended. Manual refresh and readiness review remain available.</p><% end %>
   <nav class="website-operations-toolbar" aria-label="Routine Website actions">

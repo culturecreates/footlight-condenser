@@ -55,8 +55,13 @@
               <%= link_to website.name.presence || website.seedurl, website, title: website.seedurl %>
               <% if action_view %><span class="website-state-badge"><%= website_status_hint(state.humanize, website_dashboard_state_explanation(website, state)) %></span><% end %>
             </div>
+            <% refresh_issue = @dashboard_refreshes&.dig(website.id, :issue) %>
+            <% if refresh_issue && Health::PortfolioScope.eligible?(website) && (!action_view || @primary_actions[website.id]&.code != refresh_issue[:code].to_sym) %>
+              <div data-refresh-issue="<%= refresh_issue[:code] %>"><%= link_to "P0 · Refresh #{refresh_issue[:code].delete_prefix('refresh_').humanize.downcase}", website_path(website, anchor: "website-operational-workspace"),
+                class: "health-traffic--#{refresh_issue[:state]}", title: refresh_issue[:summary] %></div>
+            <% end %>
             <% if (delivery = @dashboard_deliveries&.fetch(website.id, nil)) && delivery[:state] == "overdue" %>
-              <div data-delivery-expectation="overdue"><%= link_to "⚑ Artsdata acknowledgement overdue", website_health_path(website, tab: "artsdata"),
+              <div data-delivery-expectation="overdue" data-expectation-mode="<%= delivery[:expectation_mode] %>"><%= link_to "⚑ P1 · Artsdata acknowledgement overdue#{' (Staging check)' if delivery[:expectation_mode] == 'staging_check'}", website_health_path(website, tab: "artsdata"),
                 class: "health-traffic--danger", title: delivery[:summary] %></div>
             <% end %>
             <% if website.province.present? || website.city.present? %>

@@ -1,6 +1,39 @@
 require "test_helper"
 
 class WebsiteDashboardTest < ActionDispatch::IntegrationTest
+  test "both dashboards show blocked refresh and independently scoped Staging acknowledgement" do
+    site = websites(:one)
+    site.update_columns(schedule_every_days: 1, schedule_time: Time.current.utc - 4.hours,
+      last_refresh: 3.days.ago, created_at: 10.days.ago, distillator_mode: "active")
+    Distillator::TransitionRuntime.stubs(:staging?).returns(true)
+    Distillator::PublicationPolicy.stubs(:production_environment?).returns(false)
+    ENV.stubs(:fetch).with(Health::DeliveryExpectation::STAGING_SCOPE_KEY, "").returns(site.seedurl)
+    cycle = Distillator::RefreshCycle.create!(website: site, root_url: "https://example.org", status: "blocked",
+      queue_completed_at: 1.hour.ago)
+    cycle.tasks.create!(active_job_id: SecureRandom.uuid, job_class: "RefreshWebpageJob", status: "failed")
+    Message.where(artifact: site.seedurl).delete_all
+
+    assert_no_difference ["Distillator::RefreshCycle.count", "MonitoringIssue.count", "Message.count", "Statement.count"] do
+      %w[action information].each do |view|
+        get websites_path, params: { dashboard: view, q: site.name }
+        assert_response :success
+        row = "tr[data-website-id='#{site.id}']"
+        assert_select "#{row} [data-delivery-expectation=overdue][data-expectation-mode=staging_check]", text: /P1.*Staging check/
+        if view == "action"
+          assert_select "#{row} [data-action-code=refresh_cycle_blocked]"
+          assert_select "#{row} .website-action-priority--p0", text: "P0"
+        else
+          assert_select "#{row} [data-refresh-issue=refresh_cycle_blocked]"
+        end
+      end
+      get website_path(site)
+      assert_response :success
+      assert_select "#website-operational-workspace [data-health-issue=refresh_cycle_blocked]"
+      assert_select "#website-operational-workspace [data-health-issue=artsdata_acknowledgement_overdue]"
+    end
+    assert_not Distillator::PublicationPolicy.allowed?(site)
+  end
+
   test "a wildcard Accept header renders the dashboard as HTML" do
     get websites_path, params: { dashboard: "action" }, headers: { "Accept" => "*/*" }
     assert_response :success

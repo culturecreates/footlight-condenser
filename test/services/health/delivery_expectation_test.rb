@@ -92,6 +92,40 @@ class Health::DeliveryExpectationTest < ActiveSupport::TestCase
     assert issue.resolved_at
   end
 
+  test "Staging expectation is exact scoped and independent of publication authorization" do
+    Distillator::TransitionRuntime.stubs(:staging?).returns(true)
+    Distillator::PublicationPolicy.stubs(:production_environment?).returns(false)
+    ENV.stubs(:fetch).with(Health::DeliveryExpectation::STAGING_SCOPE_KEY, "").returns("other-site, #{@site.seedurl}")
+    other = Website.create!(name: "Other", seedurl: "not-selected", schedule_every_days: 1,
+      schedule_time: @site.schedule_time, last_refresh: @site.last_refresh, created_at: @site.created_at)
+    result = observe(@deadline)
+    assert_equal ["overdue", "staging_check"], result.values_at(:state, :expectation_mode)
+    assert_includes result[:summary], "Callback origin is unverified"
+    assert_equal "not_applicable", Health::DeliveryExpectation.call(website: other, as_of: @deadline)[:state]
+    assert_not Distillator::PublicationPolicy.allowed?(@site)
+    assert_raises(Distillator::PublicationPolicy::Denied) { Distillator::PublicationPolicy.authorize!(@site) }
+    report = Health::PortfolioOperations.call(websites: [@site, other], as_of: @deadline)
+    assert_equal [@site.id], report[:findings].select { |i| i[:code] == Health::DeliveryExpectation::CODE }.pluck(:website_id)
+    Monitoring::DeliveryAudit.call(now: @deadline)
+    incident = MonitoringIssue.where(kind: Health::DeliveryExpectation::CODE).sole
+    assert_equal "staging_check", incident.evidence["expectation_mode"]
+    ENV.stubs(:fetch).with(Health::DeliveryExpectation::STAGING_SCOPE_KEY, "").returns("")
+    Monitoring::DeliveryAudit.call(now: @deadline + 1.minute)
+    assert_equal "expectation_removed", incident.reload.evidence["closure_reason"]
+    assert incident.resolved_at
+  end
+
+  test "Staging expectation never overrides QA inactivity or unscheduled exemptions" do
+    Distillator::TransitionRuntime.stubs(:staging?).returns(true)
+    ENV.stubs(:fetch).with(Health::DeliveryExpectation::STAGING_SCOPE_KEY, "").returns(@site.seedurl)
+    @site.update_columns(operational_status: "inactive")
+    assert_equal "suspended", observe(@deadline)[:state]
+    @site.update_columns(operational_status: "active", schedule_every_days: 0)
+    assert_equal "not_scheduled", observe(@deadline)[:state]
+    @site.update_columns(schedule_every_days: 1, test_copy_of_website_id: Website.create!(name: "Original", seedurl: "original").id)
+    assert_equal "not_applicable", observe(@deadline)[:state]
+  end
+
   test "unscheduled QA and non-production sites have no live deadline" do
     @site.update_columns(schedule_every_days: 0)
     assert_equal "not_scheduled", observe(@deadline)[:state]
