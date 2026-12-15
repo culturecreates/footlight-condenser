@@ -3,6 +3,8 @@ class ExportToArtsdataJob < ApplicationJob
   queue_as :default
   def perform(seedurl, root_url, cycle_id = nil)
     cycle = Distillator::RefreshCycle.find(cycle_id) if cycle_id
+    site = Website.find_by(seedurl: seedurl)
+    return if site && site.operational_status == "inactive"
     if cycle
       raise ArgumentError, "Export context changed" unless cycle.website.seedurl == seedurl && cycle.root_url == root_url
       return unless cycle.claim_export!

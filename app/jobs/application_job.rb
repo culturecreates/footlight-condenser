@@ -15,8 +15,14 @@ class ApplicationJob < ActiveJob::Base
       task = Distillator::RefreshTask.find_by(active_job_id: job.job_id) if refresh_cycle_id
       raise Distillator::RefreshCycle::RefreshFailed, "Refresh task registration is missing" if refresh_cycle_id && !task
       operation = lambda do
-        next if task && (task.reload.status.in?(%w[succeeded cancelled]) || task.cycle.reload.status == "cancelled")
-        task&.update!(status: "running")
+        if task
+          admitted = task.cycle.with_lock do
+            next false unless task.cycle.scheduled_work_allowed? && !task.reload.status.in?(%w[succeeded cancelled])
+            task.update!(status: "running")
+            true
+          end
+          next unless admitted
+        end
         Distillator::FetchDeferredJob.where(active_job_id: job.job_id).update_all(status: "running", updated_at: Time.current)
         begin
           perform.call
@@ -38,12 +44,19 @@ class ApplicationJob < ActiveJob::Base
   end
 
   rescue_from Distillator::Pacing::Deferred do |error|
-    next if refresh_cycle_id && Distillator::RefreshCycle.where(id: refresh_cycle_id, status: "cancelled").exists?
-    self.pacing_retry_keys = (Array(pacing_retry_keys) + [error.request_key]).compact.uniq
-    record = Distillator::FetchDeferredJob.record!(self, error)
-    task = Distillator::RefreshTask.find_by(active_job_id: job_id) if refresh_cycle_id
-    task&.finish!(record.status == "waiting" ? "deferred" : "suspended", error: error, retry_at: record.retry_at)
-    retry_job(wait_until: record.retry_at + rand * 0.5) if record.status == "waiting"
+    operation = lambda do
+      self.pacing_retry_keys = (Array(pacing_retry_keys) + [error.request_key]).compact.uniq
+      record = Distillator::FetchDeferredJob.record!(self, error)
+      task = Distillator::RefreshTask.find_by(active_job_id: job_id) if refresh_cycle_id
+      task&.finish!(record.status == "waiting" ? "deferred" : "suspended", error: error, retry_at: record.retry_at)
+      retry_job(wait_until: record.retry_at + rand * 0.5) if record.status == "waiting"
+    end
+    if refresh_cycle_id
+      cycle = Distillator::RefreshCycle.find(refresh_cycle_id)
+      cycle.with_lock { operation.call if cycle.scheduled_work_allowed? }
+    else
+      operation.call
+    end
   end
 
   def serialize

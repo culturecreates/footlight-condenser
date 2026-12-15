@@ -137,6 +137,7 @@ class Website < ApplicationRecord
 
   before_validation :default_values, :normalize_province, :normalize_city
   before_validation :auto_set_monitorable
+  before_update :retire_scheduled_work_on_activity_change, if: :will_save_change_to_operational_status?
 
   def default_values
     self.default_language ||= 'en'
@@ -212,7 +213,7 @@ class Website < ApplicationRecord
 
   # These are the persisted prerequisites the refresh scheduler can act on.
   def refresh_scheduled?
-    return false if test_copy_of_website_id.present?
+    return false unless Distillator::OperationalActivity.scheduled_allowed?(self)
 
     schedule_every_days.to_i.positive? && schedule_time.present? && last_refresh.present?
   end
@@ -222,6 +223,14 @@ class Website < ApplicationRecord
   end
 
   private
+
+  def retire_scheduled_work_on_activity_change
+    Distillator::OperationalActivity.retire_on_transition!(self)
+  rescue Distillator::OperationalActivity::TransitionBusy => error
+    errors.add(:operational_status, error.message)
+    throw :abort
+  end
+
 
   def auto_set_monitorable
     self.monitorable = false if monitoring_excluded?
