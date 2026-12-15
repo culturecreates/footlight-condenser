@@ -118,13 +118,7 @@ module Events
       <<~SQL.squish
         statements.status IN (?)
         AND BTRIM(COALESCE(statements.cache, '')) NOT IN ('', '[]', 'null', '""', '{}')
-        AND COALESCE(statements.cache, '') !~ '^[[:space:]]*
-        AND (properties.label <> 'Dates' OR LENGTH(BTRIM(statements.cache)) > 3)
-      SQL
-    end
-  end
-end
-
+        AND COALESCE(statements.cache, '') !~ '^[[:space:]]*$'
         AND NOT ((LEFT(BTRIM(statements.cache), 1) IN ('[', '"', '{')) AND
           regexp_replace(translate(statements.cache, '[]{},"', ''), '[[:space:]]|null', '', 'g') = '')
         AND (properties.label <> 'Dates' OR LENGTH(BTRIM(statements.cache)) > 3)
