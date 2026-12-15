@@ -143,8 +143,7 @@ module Health
           last_successful_import_at: delivery[:last_successful_import_at])
       end
       publication_cycle = site.refresh_cycles.where(operation_kind: "publish").order(id: :desc).first
-      cycle = site.refresh_cycles.order(id: :desc).first
-      if cycle && (count = cycle.tasks.where(status: "completed_with_issues").count).positive?
+      if (count = refresh_observation[:task_counts].fetch("completed_with_issues", 0)).positive?
         issues << operational_issue("event_extraction_completed_with_issues", 4, "caution",
           "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.",
           routes.website_path(site, anchor: "website-transition-workflow"), affected_count: count, affected_unit: "webpage refresh tasks")

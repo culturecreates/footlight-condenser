@@ -48,7 +48,7 @@ module Health
         issue = if state == "blocked"
           { code: "refresh_cycle_blocked", priority: 0, state: "danger",
             summary: "Refresh cycle ##{cycle.id} is #{cycle.status}; inspect incomplete operation work.",
-            affected_count: pending, affected_unit: "registered tasks" }
+            affected_count: (pending if states.any?), affected_unit: "registered tasks" }
         elsif delayed
           { code: "refresh_cycle_delayed", priority: 0, state: "caution",
             summary: "Refresh cycle ##{cycle.id} remains incomplete beyond the configured freshness target.",

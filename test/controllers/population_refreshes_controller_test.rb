@@ -28,14 +28,21 @@ class PopulationRefreshesControllerTest < ActionDispatch::IntegrationTest
       assert_no_enqueued_jobs { get population_refresh_path(format: :json) }
     end
     assert_response :success
-    assert_equal [@good.id, @blocked.id].sort, response.parsed_body.fetch("rows").pluck("website_id").sort
+    observed = response.parsed_body.fetch("rows").pluck("website_id").sort
+    assert_equal @ids.sort, observed
+    assert_includes observed, @good.id
+    assert_includes observed, @blocked.id
+    assert_empty observed & [@inactive.id, @qa.id, @template.id]
     assert_equal @old.id, response.parsed_body.fetch("rows").find { |row| row["website_id"] == @blocked.id }["existing_cycle_id"]
   end
 
   test "a blocked Website cannot prevent another Website receiving independent refresh-only work" do
     marker = @good.last_refresh
+    # Exercise real per-site admission for these two Websites independently
+    # of any other fixtures left in the test database.
+    Distillator::PopulationRefresh.stubs(:sites).returns([@blocked, @good])
     Distillator::RefreshCycle.any_instance.expects(:queue_roots!).once
-    post population_refresh_path(format: :json), params: { confirm_refresh_only: "1", website_ids: @ids }
+    post population_refresh_path(format: :json), params: { confirm_refresh_only: "1", website_ids: [@blocked.id, @good.id] }
     assert_response :accepted
     result = response.parsed_body
     assert_equal({ "accepted" => 1, "existing_cycle" => 1 }, result.fetch("outcomes"))

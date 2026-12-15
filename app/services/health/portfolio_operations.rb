@@ -24,12 +24,8 @@ module Health
 
     def call
       collections = latest(ResourceListRefreshRun.all)
-      cycles = latest(Distillator::RefreshCycle.all,
-        Arel.sql("CASE WHEN error_message LIKE 'Export requires review%' THEN true ELSE false END"))
       publication_cycles = latest(Distillator::RefreshCycle.where(operation_kind: "publish"),
         Arel.sql("CASE WHEN error_message LIKE 'Export requires review%' THEN true ELSE false END"))
-      issue_counts = Distillator::RefreshTask.where(cycle_id: cycles.values.map { |row| row[1] },
-        status: "completed_with_issues").group(:cycle_id).count
       refresh = RefreshObservation.for_websites(@sites, as_of: @as_of)
       deliveries = DeliveryExpectation.for_websites(@sites, as_of: @as_of)
       lifecycle = latest(EventLifecycleRun.where(mode: "apply"))
@@ -58,16 +54,14 @@ module Health
           add.call(1, "scheduled_export_failed", "danger", "Latest scheduled export failed.", publication[3],
             @routes.website_path(site, anchor: "website-transition-workflow"))
         end
-        if (cycle = cycles[site.id])
-          _website_id, cycle_id, state, at, export_failure = cycle
-          if (count = issue_counts.fetch(cycle_id, 0)).positive?
-            add.call(4, "event_extraction_completed_with_issues", "caution",
-              "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.", at,
-              @routes.website_path(site, anchor: "website-transition-workflow"))
-            rows.last.merge!(affected_count: count, affected_unit: "webpage refresh tasks")
-          end
+        observation = refresh.fetch(site.id)
+        if (count = observation[:task_counts].fetch("completed_with_issues", 0)).positive?
+          add.call(4, "event_extraction_completed_with_issues", "caution",
+            "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.",
+            observation[:cycle_updated_at], @routes.website_path(site, anchor: "website-transition-workflow"))
+          rows.last.merge!(affected_count: count, affected_unit: "webpage refresh tasks", cycle_id: observation[:cycle_id])
         end
-        if (observation = refresh.fetch(site.id))[:issue]
+        if observation[:issue]
           issue = observation.fetch(:issue)
           add.call(issue[:priority], issue[:code], issue[:state], issue[:summary], observation[:cycle_updated_at] || site.last_refresh,
             @routes.website_path(site, anchor: "website-transition-workflow"))

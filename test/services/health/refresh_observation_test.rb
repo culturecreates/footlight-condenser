@@ -40,6 +40,17 @@ class Health::RefreshObservationTest < ActiveSupport::TestCase
     assert_equal operation.id, Health::RefreshObservation.call(website: @site)[:cycle_id]
     report = Health::Assessment.call(website: @site)
     refute report[:operational_issues].any? { |issue| issue[:priority] == 0 }
+    assert report[:operational_issues].any? { |issue| issue[:code] == "event_extraction_completed_with_issues" }
+  end
+
+  test "stale tracked completion is not hidden by a more recent scheduling marker" do
+    operation = cycle("completed_without_publication", operation_kind: "refresh_only", refresh_stage: "webpages",
+      queue_completed_at: 3.days.ago, completed_at: 3.days.ago)
+    task(operation, "succeeded").update_columns(completed_at: 3.days.ago)
+    observation = Health::RefreshObservation.call(website: @site)
+    assert_equal "stale", observation[:processing_currency]
+    assert_equal ["refresh_completion_stale", 0], observation[:issue].values_at(:code, :priority)
+    assert_equal 3.days.ago, observation[:processing_completed_at]
   end
 
   test "inactive site retains serious evidence but is not an active operational incident" do
