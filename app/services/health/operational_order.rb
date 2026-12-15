@@ -1,17 +1,23 @@
 module Health
-  # Technical priority is absolute. Business class and configured importance
-  # decide order only within the same technical priority.
+  # Technical severity is unchanged. Client SLA obligations receive a
+  # two-tier intervention advantage; importance ranks within a class.
   module OperationalOrder
     def self.business_weight(client: false, importance: 0)
       (client ? 100 : 0) + importance.to_i.clamp(0, 99)
     end
 
-    def self.priority_key(priority, client: false, importance: 0)
-      [priority, -business_weight(client: client, importance: importance)]
+    def self.tier(priority, client: false)
+      priority + (client ? 0 : 2)
     end
 
-    def self.score(priority, client: false, importance: 0)
-      (7 - priority) * 1000 + business_weight(client: client, importance: importance)
+    def self.priority_key(priority, client: false, importance: 0)
+      [tier(priority, client: client), priority, -importance.to_i.clamp(0, 99)]
+    end
+
+    # Equal intervention tiers have equal scores. The deterministic key
+    # resolves ties using raw severity and then within-class importance.
+    def self.score(priority, client: false)
+      (9 - tier(priority, client: client)) * 1000
     end
 
     def self.key(issue, client: false, importance: 0, name: "", website_id: 0)

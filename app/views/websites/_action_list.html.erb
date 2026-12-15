@@ -12,7 +12,8 @@
   <h2 class="website-index-list-heading" id="website-list-actions">Selected websites (<%= @action_rows.size %>)</h2>
   <%= render "index_table", websites: @action_rows, group: :actions %>
 <% else %>
-  <% group_labels = { progress: "In progress", intervention: "Needs intervention", p2: "Planned work",
+  <p class="muted">Intervention order: client SLA advantage of two levels; equal tiers use technical priority, then business importance.</p>
+  <% group_labels = { intervention: "Needs intervention", progress: "In progress",
       p3: "Migration opportunities", "no-action": "No action identified" } %>
   <% group_labels.each do |group, label| %>
     <% websites = @action_groups[group] %>

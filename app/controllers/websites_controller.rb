@@ -786,15 +786,20 @@ class WebsitesController < ApplicationController
     end
     @websites = @websites.select { |site| @primary_actions[site.id] } if @action_filter != "all"
     @transition_eligible_ids &= @websites.map(&:id)
-    # Preserve workflow categories and explicit table sort as the final tie
-    # breaker; client class and importance precede it within each priority.
+    # Workflow progress and migration opportunities are not SLA incidents.
+    # A single intervention group preserves cross-class ordering across P0–P2.
     @action_rows = @websites.each_with_index.sort_by do |site, index|
-      [*Health::OperationalOrder.priority_key(@primary_actions[site.id]&.rank || 5,
-        client: site.business_client?, importance: site.business_importance), index]
+      action = @primary_actions[site.id]
+      if action && action.priority.in?(%i[p0 p1 p2])
+        [0, *Health::OperationalOrder.priority_key(action.rank,
+          client: site.business_client?, importance: site.business_importance), index]
+      else
+        [1, action&.rank || 5, index]
+      end
     end.map(&:first)
     @action_groups = @action_rows.group_by do |site|
       priority = @primary_actions[site.id]&.priority
-      priority.in?(%i[p0 p1]) ? :intervention : priority || :"no-action"
+      priority.in?(%i[p0 p1 p2]) ? :intervention : priority || :"no-action"
     end
   end
 

@@ -36,7 +36,8 @@ module Health
         client = Distillator::Cohorts::Matcher.match?(site, "client_sites")
         add = ->(priority, code, state, summary, at, path) do
           rows << { priority: priority, code: code, state: state, summary: summary, observed_at: at,
-            website_id: site.id, website_name: site.name, client: client, path: path }
+            website_id: site.id, website_name: site.name, client: client, business_importance: site.business_importance,
+            intervention_tier: OperationalOrder.tier(priority, client: client), path: path }
         end
         if (delivery = deliveries.fetch(site.id))[:state] == "overdue"
           add.call(1, DeliveryExpectation::CODE, "danger", delivery[:summary], delivery[:deadline], @routes.messages_path(seedurl: site.seedurl))
@@ -85,7 +86,7 @@ module Health
         end
         rows
       end
-      findings.sort_by! { |row| OperationalOrder.key(row, client: row[:client], name: row[:website_name], website_id: row[:website_id]) }
+      findings.sort_by! { |row| OperationalOrder.key(row, client: row[:client], importance: row[:business_importance], name: row[:website_name], website_id: row[:website_id]) }
       { basis: "latest_retained_scalar_receipts", as_of: @as_of, days: @days, delivery_from: @as_of - @days.days,
         websites: @sites.size, findings: findings, system_health: "unverified",
         publication_requirements: "not_assessed", statement_health: "not_assessed" }

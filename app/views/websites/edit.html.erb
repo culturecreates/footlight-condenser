@@ -16,7 +16,7 @@
       <%= number_field_tag :business_importance, @website.business_importance, min: 0, max: 99, step: 1, required: true %>
       <%= submit_tag "Save business importance" %>
     <% end %>
-    <p class="website-settings__hint">0 = unranked; higher numbers rank first within the same business class. Technical priority always comes first. This setting does not change processing, publication, monitoring or migration.</p>
+    <p class="website-settings__hint">0 = unranked; higher numbers rank first within the same business class. Clients receive a two-level SLA advantage in intervention order. Equal tiers are ordered by raw technical severity, then importance within the class. This setting does not change processing, publication, monitoring or migration.</p>
   </section>
   <%= render "form", website: @website %>
 </main>

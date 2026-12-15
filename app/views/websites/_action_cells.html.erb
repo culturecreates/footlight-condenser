@@ -1,5 +1,6 @@
 <% if action %>
-  <td><span class="website-action-priority website-action-priority--<%= action.priority %>"><%= action.priority == :progress ? "In progress" : action.priority.to_s.upcase %></span></td>
+  <td><span class="website-action-priority website-action-priority--<%= action.priority %>"><%= action.priority == :progress ? "In progress" : action.priority.to_s.upcase %></span>
+    <% if action.priority.in?(%i[p0 p1 p2]) %><small class="muted" data-intervention-tier="<%= Health::OperationalOrder.tier(action.rank, client: website.business_client?) %>" title="Client-adjusted intervention tier; lower comes first">T<%= Health::OperationalOrder.tier(action.rank, client: website.business_client?) %></small><% end %></td>
   <td class="website-action-issue" data-action-code="<%= action.code %>">
     <strong><%= action.title %></strong>
     <% if (count = action.evidence[:event_count]) %>
