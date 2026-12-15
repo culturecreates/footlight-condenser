@@ -8,7 +8,11 @@ class ExportGraphToDatabus
     # Create Graph
     event_controller = EventsController.new
     publishable = event_controller.publishable_events(seedurl)
-    dump = JsonldGenerator.dump_events(publishable)
+    dump = JsonldGenerator.dump_events(publishable) do |uri, error|
+      receipt = { rdf_uri: uri, error_class: error.class.name, reason: error.message.to_s.first(500) }
+      Rails.logger.warn(event: "publication.event_excluded", seedurl: seedurl, **receipt)
+      yield receipt if block_given?
+    end
     resources_controller = ResourcesController.new
     other_entities = resources_controller.other_entities(seedurl) # other than events
     dump_other_entities = JsonldGenerator.dump_resources_besides_events(other_entities)

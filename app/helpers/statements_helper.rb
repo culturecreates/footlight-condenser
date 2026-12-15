@@ -459,10 +459,12 @@ module StatementsHelper
       begin
         # Isolate invalid source data rejected by PostgreSQL, including a
         # Date callback, without swallowing connection or transaction faults.
-        saved = optional_operation ? Statement.transaction(requires_new: true) { stat.save } : stat.save
+        event_operation = settings[:event_operational] && stat.webpage.rdfs_class.name == "Event"
+        isolate_data_error = optional_operation || event_operation
+        saved = isolate_data_error ? Statement.transaction(requires_new: true) { stat.save } : stat.save
       rescue ActiveRecord::StatementInvalid => error
-        raise unless optional_operation && error.cause.is_a?(PG::DataException)
-        stat.errors.add(:base, "Optional value rejected by database (#{error.cause.class.name})")
+        raise unless isolate_data_error && error.cause.is_a?(PG::DataException)
+        stat.errors.add(:base, "Event value rejected by database (#{error.cause.class.name})")
       end
       Monitoring::Recorder.success(stat) if saved && !(optional_operation && semantic_empty)
     end

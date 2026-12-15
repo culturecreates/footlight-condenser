@@ -1,6 +1,7 @@
 module Distillator
   class RefreshTask < ApplicationRecord
     self.table_name = "distillator_refresh_tasks"
+    COMPLETED = %w[succeeded completed_with_issues].freeze
     belongs_to :cycle, class_name: "Distillator::RefreshCycle"
 
     def self.register!(job)
@@ -31,10 +32,13 @@ module Distillator
     end
 
     def finish!(value, error: nil, retry_at: nil)
+      if value == "completed_with_issues" && (job_class != "RefreshWebpageJob" || error.nil?)
+        raise ArgumentError, "Only an identified Event extraction issue can complete with issues"
+      end
       cycle.with_lock do
         return unless cycle.scheduled_work_allowed?
         update!(status: value, error_message: error&.message&.first(500), retry_at: retry_at,
-          completed_at: value == "succeeded" ? Time.current : nil)
+          completed_at: COMPLETED.include?(value) ? Time.current : nil)
         cycle.reconcile!
       end
     end
@@ -44,7 +48,7 @@ module Distillator
       with_execution_lock do
         cycle.with_lock do
           reload
-          raise ArgumentError, "Finished or unauthorized tasks cannot be retried" if status.in?(%w[succeeded cancelled]) ||
+          raise ArgumentError, "Finished or unauthorized tasks cannot be retried" if status.in?(COMPLETED + ["cancelled"]) ||
             !cycle.scheduled_work_allowed? || !cycle.status.in?(%w[building blocked running])
           job = ActiveJob::Base.deserialize(job_payload)
           update!(status: "queued", error_message: nil, retry_at: nil)

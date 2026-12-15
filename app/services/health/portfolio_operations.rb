@@ -28,6 +28,8 @@ module Health
         Arel.sql("CASE WHEN error_message LIKE 'Export requires review%' THEN true ELSE false END"))
       publication_cycles = latest(Distillator::RefreshCycle.where(operation_kind: "publish"),
         Arel.sql("CASE WHEN error_message LIKE 'Export requires review%' THEN true ELSE false END"))
+      issue_counts = Distillator::RefreshTask.where(cycle_id: cycles.values.map { |row| row[1] },
+        status: "completed_with_issues").group(:cycle_id).count
       deliveries = DeliveryExpectation.for_websites(@sites, as_of: @as_of)
       lifecycle = latest(EventLifecycleRun.where(mode: "apply"))
       callbacks = latest_delivery_callbacks
@@ -56,7 +58,13 @@ module Health
             @routes.website_path(site, anchor: "website-transition-workflow"))
         end
         if (cycle = cycles[site.id])
-          _website_id, _id, state, at, export_failure = cycle
+          _website_id, cycle_id, state, at, export_failure = cycle
+          if (count = issue_counts.fetch(cycle_id, 0)).positive?
+            add.call(4, "event_extraction_completed_with_issues", "caution",
+              "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.", at,
+              @routes.website_path(site, anchor: "website-transition-workflow"))
+            rows.last.merge!(affected_count: count, affected_unit: "webpage refresh tasks")
+          end
           if state.in?(%w[blocked failed]) && !export_failure
             add.call(6, "refresh_cycle_attention", "danger", "Latest refresh cycle is #{state}; failure scope needs inspection.", at,
               @routes.website_path(site, anchor: "website-transition-workflow"))

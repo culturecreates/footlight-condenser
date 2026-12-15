@@ -157,6 +157,7 @@ module Statements
         nonblocking = optional && OperationalRequirement.optional?(webpage, src)
         options = refresh_options.dup
         options[:optional_operational] = true if nonblocking
+        options[:event_operational] = true if operational && webpage.rdfs_class.name == "Event"
         result = @refresh_helper.refresh_statement_helper(stat, options)
         errors = (Array(result[:errors]) + stat.errors.full_messages).compact.uniq
         stat.update(status: "updated") if src.auto_review && stat.is_initial? && result[:saved] && errors.empty?

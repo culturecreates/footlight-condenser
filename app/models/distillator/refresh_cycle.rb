@@ -168,7 +168,7 @@ module Distillator
         if states.any? { |state| state.in?(%w[failed suspended]) }
           update!(status: "blocked")
           false
-        elsif states.all? { |state| state == "succeeded" }
+        elsif states.all? { |state| RefreshTask::COMPLETED.include?(state) }
           if refresh_only?
             if refresh_stage == "discovery"
               # Reserve a tracked continuation atomically with the stage change.
@@ -212,7 +212,7 @@ module Distillator
     def claim_export!(job_id: nil)
       with_lock do
         return false if refresh_only?
-        return false unless status == "ready" && queue_completed_at && tasks.where.not(status: "succeeded").none?
+        return false unless status == "ready" && queue_completed_at && tasks.where.not(status: RefreshTask::COMPLETED).none?
         if inactive_override?
           return false if expire_inactive_override!
           return false unless job_id.present? && publication_authorization["authorized_job_id"] == job_id &&
@@ -257,7 +257,7 @@ module Distillator
           now = Time.current
           receipt = receipt.merge(retired_at: now.iso8601(6), previous_status: status, previous_error_message: error_message)
           update!(status: "cancelled", error_message: JSON.generate(receipt), completed_at: now)
-          tasks.where.not(status: "succeeded").update_all(status: "cancelled", retry_at: nil, completed_at: now, updated_at: now)
+          tasks.where.not(status: RefreshTask::COMPLETED).update_all(status: "cancelled", retry_at: nil, completed_at: now, updated_at: now)
           FetchDeferredJob.where(active_job_id: tasks.select(:active_job_id)).where.not(status: "completed")
             .update_all(status: "cancelled", retry_at: nil, updated_at: now)
         ensure

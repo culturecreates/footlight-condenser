@@ -1,7 +1,7 @@
 class ApplicationJob < ActiveJob::Base
   TRACKED_REFRESH_JOBS = %w[RefreshWebpageJob AddWebpagesJob RefreshPreprocessingStatementJob
     CoordinatedResourceListRefreshJob StrictPairingVerificationJob StoredEventLifecycleJob RefreshOnlyWebpagesJob].freeze
-  attr_accessor :refresh_cycle_id, :pacing_retry_keys
+  attr_accessor :refresh_cycle_id, :pacing_retry_keys, :refresh_task_issue
   before_enqueue do
     self.refresh_cycle_id ||= Distillator::Pacing::Context.current&.cycle_id if self.class.name.in?(TRACKED_REFRESH_JOBS)
     Distillator::RefreshTask.register!(self) if refresh_cycle_id
@@ -19,7 +19,7 @@ class ApplicationJob < ActiveJob::Base
         next if deferred_rows.where(status: "cancelled").exists?
         if task
           admitted = task.cycle.with_lock do
-            next false unless task.cycle.scheduled_work_allowed? && !task.reload.status.in?(%w[succeeded cancelled])
+            next false unless task.cycle.scheduled_work_allowed? && !task.reload.status.in?(Distillator::RefreshTask::COMPLETED + ["cancelled"])
             task.update!(status: "running")
             true
           end
@@ -27,10 +27,15 @@ class ApplicationJob < ActiveJob::Base
         end
         deferred_rows.where.not(status: "cancelled").update_all(status: "running", updated_at: Time.current)
         begin
+          self.refresh_task_issue = nil
           perform.call
           raise Distillator::Pacing::Context.current.deferral if Distillator::Pacing::Context.current.deferral
           deferred_rows.where.not(status: "cancelled").update_all(status: "completed", updated_at: Time.current)
-          task&.finish!("succeeded")
+          if refresh_task_issue
+            task&.finish!("completed_with_issues", error: refresh_task_issue)
+          else
+            task&.finish!("succeeded")
+          end
           begin
             Distillator::FetchPacingReceipt.where(active_job_id: job.job_id).update_all(completed_at: Time.current)
           rescue StandardError => error

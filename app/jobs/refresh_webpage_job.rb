@@ -84,7 +84,27 @@ class RefreshWebpageJob < ApplicationJob
         scrape_options: extract_scrape_options(options)
       )
       raise Distillator::Pacing::Context.current.deferral if Distillator::Pacing::Context.current&.deferral
-      raise Distillator::RefreshCycle::RefreshFailed, "Webpage refresh reported extraction errors" if refresh_cycle_id && errors.present?
+      if refresh_cycle_id && errors.present?
+        unless webpage.rdfs_class.name == "Event"
+          raise Distillator::RefreshCycle::RefreshFailed, "Webpage refresh reported extraction errors"
+        end
+        # This Event's extraction is finished with defects, not a successful
+        # refresh. Publication eligibility remains an independent RDF-identity
+        # decision over saved, reviewed values. Other Events may proceed.
+        self.refresh_task_issue = Distillator::RefreshCycle::RefreshFailed.new(
+          "Event webpage #{webpage.id}: #{errors.to_json}".first(500))
+        Rails.logger.warn(event: "event.extraction_completed_with_issues", webpage_id: webpage.id,
+          website_id: webpage.website_id, cycle_id: refresh_cycle_id, errors: errors)
+        if webpage.resource_list_refresh_requested_at
+          webpage.update!(resource_list_refreshed_at: nil)
+          run = webpage.website.resource_list_refresh_runs.order(id: :desc).first
+          CoordinatedResourceListRefreshJob.perform_later(webpage.website_id, nil, run.id) if
+            run&.details&.dig("snapshot") && !run.details["historical_classification_complete"]
+        end
+        # A failed extraction must not certify fresh acquisition or trigger
+        # deletion from this attempt. Retain the page and last-good data.
+        next
+      end
 
       if webpage.resource_list_refresh_requested_at
         requested_at, digest = webpage.resource_list_refresh_requested_at, webpage.resource_list_extraction_digest
