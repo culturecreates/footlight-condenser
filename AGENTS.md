@@ -60,6 +60,12 @@ Keep context small and preserve behavior. This Rails repository is migrating leg
 - Use the common table headers and document the primary sort for new tables. Prefer explicit semantic status ranks over lexical status names.
 - Independent data tables should expose the shared gear to switch between Tight and Relaxed presentation without losing filters, ordering, pagination, or disclosure state. Keep all data and actions accessible. Existing server-side density modes must retain their navigation contract. Do not add competing controls or alter layout-only/trace tables.
 
+## Shared CSS and asset pipeline
+- Read [Asset pipeline regression troubleshooting](docs/asset-pipeline-regressions.md) before changing CSS, Sass or asset configuration, or diagnosing HTML tests that fail at the shared layout stylesheet tag.
+- The installed SassC pipeline can evaluate browser-native mixed-unit CSS functions (notably nested `min()`, `max()`, `clamp()` and `calc()`) and fail with incompatible units. Prefer compatible layout declarations; prove actual asset compilation rather than relying on valid browser CSS syntax.
+- `application.css` is already linked in `app/assets/config/manifest.js` and includes the stylesheet tree. A missing-precompile error is not proof that this link is absent. Inspect the first compiler error, actual manifest, bundle resolution and local cache state; never duplicate the manifest link, disable asset checks, or reset the database as a workaround.
+- After CSS/manifest changes, run a guarded HTML-rendering smoke test before the wider regression suite, including a cold local asset-cache check when investigating recurring failures. Report compilation and functional failures separately.
+
 ## Verification and handoff
 - Start with relevant focused tests; the README documents `DISABLE_SPRING=1 bin/rails test:distillator_fast` and the full suite. For release-sensitive or cross-cutting changes, run broader integration/contract tests before proposing a merge.
 - Report commands and results actually observed, relevant test coverage, remaining risks, and any checks not run. Never claim passing tests without evidence.
