@@ -107,7 +107,9 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
   end
 
   test "refresh-only completion accounts for Event defects without authorizing export" do
-    @cycle.update_columns(operation_kind: "refresh_only", refresh_stage: "webpages")
+    @cycle.destroy!
+    @cycle = Distillator::RefreshCycle.create!(website: @site, root_url: "https://condenser.example",
+      operation_kind: "refresh_only", refresh_stage: "webpages", status: "running", queue_completed_at: Time.current)
     job = track(@bad)
     Distillator::RefreshRunner.stubs(:call).returns([{ "Property id #{@dates.property_id}" => ["No usable Dates"] }])
     job.perform_now

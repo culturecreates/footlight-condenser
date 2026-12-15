@@ -85,8 +85,9 @@ class EventSeriesExportSafetyTest < ActiveSupport::TestCase
   end
 
   test "a systemic EventSeries transformation error is not a local exclusion" do
+    graph = event_graph(locations: 1)
     JsonldGenerator.stubs(:load_all_statements).returns(EVENT_URI => [])
-    JsonldGenerator.stubs(:build_graph).returns(event_graph(locations: 1))
+    JsonldGenerator.stubs(:build_graph).returns(graph)
     RdfLoader.stubs(:load_sparql).returns("not a SPARQL update")
     assert_raises(JsonldGenerator::EventSeriesConversionError) do
       JsonldGenerator.dump_events([EVENT_URI]) { |*| flunk "Systemic error must not be classified as an Event exclusion" }
