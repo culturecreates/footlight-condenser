@@ -46,8 +46,11 @@
     </nav>
 
     <div class="condenser-header__status">
-      <% if Distillator::TransitionRuntime.staging? || Rails.env.development? %>
-        <span class="operator-status operator-status--review"><%= Rails.env.development? ? "Development" : "Staging" %></span>
+      <% if Rails.env.development? %>
+        <%= tag.span development_build_label, class: "operator-status operator-status--review", title: development_build_details,
+          tabindex: 0, data: { development_build: true }, aria: { label: development_build_details } %>
+      <% elsif Distillator::TransitionRuntime.staging? %>
+        <span class="operator-status operator-status--review">Staging</span>
       <% end %>
       <% if (wringer_url = wringer_navigation_url) %>
         <%= link_to wringer_url, title: wringer_url do %>

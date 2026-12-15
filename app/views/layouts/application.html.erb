@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title>Condenser <%= " DEV" if Rails.env.development? %></title>
+    <title>Condenser<%= " · #{development_build_label}" if Rails.env.development? %></title>
     <% if content_for?(:compact_operator_context) %>
       <meta name="viewport" content="width=device-width, initial-scale=1">
     <% end %>

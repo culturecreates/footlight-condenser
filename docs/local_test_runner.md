@@ -109,3 +109,13 @@ argument forwarding, explicit reset, unsafe inputs, locking and failure exits.
 Real PostgreSQL verification should additionally exercise explicit initialization,
 repeat runs, refusal after schema/fingerprint drift, pending migrations, and
 last-good database contents surviving each refused run.
+
+## Development build identifier
+
+The browser header and title show Development, the worktree basename and the
+short boot revision. A trailing asterisk means tracked changes at boot. Hover
+or focus the header label for the full branch/revision, boot time, worktree
+and configured database/host/port (never credentials). The checkout identity
+is captured once at development boot, not by running Git on each request.
+Development hot reloads can change code after boot; restart to confirm a new
+checkout. Staging, production and test do not expose these local details.

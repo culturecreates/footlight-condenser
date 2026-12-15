@@ -1,6 +1,36 @@
 module ApplicationHelper
   include AdminTableHelper
 
+  def development_build_label
+    return unless Rails.env.development?
+
+    build = Rails.application.config.x.development_build_identity
+    return "Development · build unknown" unless build.is_a?(Hash)
+
+    "Development · #{File.basename(build[:worktree])} · #{build[:short_revision] || 'unknown'}#{' *' if build[:tracked_changes] == 'modified'}"
+  end
+
+  def development_build_details
+    return unless Rails.env.development?
+
+    build = Rails.application.config.x.development_build_identity
+    return "Boot checkout unavailable" unless build.is_a?(Hash)
+
+    db = ActiveRecord::Base.connection_db_config.configuration_hash
+    [
+      "Worktree: #{build[:worktree]}",
+      "Branch: #{build[:branch]}",
+      "Boot revision: #{build[:revision] || 'unknown'}",
+      "Tracked changes at boot: #{build[:tracked_changes]}",
+      "Booted: #{build[:booted_at]}",
+      "Configured database: #{db[:database]}",
+      "PostgreSQL: #{db[:host] || 'default local socket'}:#{db[:port] || 5432}",
+      "Development reloads may change code after boot; restart to confirm the checkout."
+    ].join("\n")
+  rescue ActiveRecord::ConnectionNotEstablished
+    "Worktree: #{build[:worktree]}\nBoot revision: #{build[:revision] || 'unknown'}\nDatabase configuration unavailable"
+  end
+
   def webpage_url_link(url, label: nil, **options)
     text = label || url.to_s
     return ERB::Util.html_escape(text) unless external_http_url?(url)
