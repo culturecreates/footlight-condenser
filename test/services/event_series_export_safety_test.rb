@@ -42,6 +42,11 @@ class EventSeriesExportSafetyTest < ActiveSupport::TestCase
   end
 
   test "invalid EventSeries stops Databus publication before S3 upload or registration" do
+    # Exercise the conversion guard after real Website authorization, without
+    # changing Rails.env or allowing any external delivery in the test.
+    website = Website.create!(name: "EventSeries export safety fixture", seedurl: "culturemauricie_lepointdevente-com",
+      graph_name: "https://fixtures.example/event-series-export-safety", default_language: "en", operational_status: "active")
+    Distillator::PublicationPolicy.stubs(:production_environment?).returns(true)
     graph = event_graph(locations: 15)
     EventsController.any_instance.stubs(:publishable_events).returns([EVENT_URI])
     JsonldGenerator.stubs(:load_all_statements).returns(EVENT_URI => [])
@@ -50,7 +55,7 @@ class EventSeriesExportSafetyTest < ActiveSupport::TestCase
     ExportGraphToDatabus.expects(:add_to_databus).never
 
     assert_raises(JsonldGenerator::EventSeriesConversionError) do
-      ExportGraphToDatabus.export_events("culturemauricie_lepointdevente-com", "https://fixtures.example")
+      ExportGraphToDatabus.export_events(website.seedurl, "https://fixtures.example")
     end
   end
 
