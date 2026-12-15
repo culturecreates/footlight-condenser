@@ -41,6 +41,7 @@ Rails.application.routes.draw do
   resources :websites do
     # API: get /websites 
     member do
+      get :relationships, to: "website_relationships#show"
       post :copy_for_qa
       post :run_event_lifecycle
       post :resume_event_lifecycle
@@ -249,8 +250,8 @@ Rails.application.routes.draw do
     collection do
       get 'add_webpages'
       get 'refresh_webpages'
-      get 'refresh_upcoming_events'
-      get 'check_for_new_webpages'
+      match 'refresh_upcoming_events', via: [:get, :post]
+      match 'check_for_new_webpages', via: [:get, :post]
       post 'refresh_only'
     end
   end

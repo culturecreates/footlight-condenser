@@ -35,7 +35,7 @@
     <% end %>
   </div>
   <% end %>
-  <% if Array(assessment[:operational_issues]).any? %>
+  <% if !local_assigns[:workspace_detail] && Array(assessment[:operational_issues]).any? %>
     <section class="health-operational-issues" aria-label="Operational issues by impact">
       <h3>Operational attention — highest site impact first</h3>
       <ol>

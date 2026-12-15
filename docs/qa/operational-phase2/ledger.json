@@ -3,7 +3,7 @@
   "base": "5cb0a4671afb6cf5b6c7a96cee154dbd3606239f",
   "source_selection_amendment": "44e454087c8d76fecbbc3f86ce3a43b2a1f345ed",
   "branch": "feat/operational-readiness-phase2",
-  "status": "Draft: population refresh-only and refresh-evidence Health authored; prior 4036 Rails pass",
+  "status": "Draft: compact workspace and optional relationship navigator authored; population/Health/UI tests pending",
   "completed": [
     "Remote branch and AGENTS amendment read and ancestry verified",
     "Saved December optional-empty, explicit absence, physical/virtual Location and last-good protections confirmed; unchanged",
@@ -23,7 +23,8 @@
     "Complete read-only operational Website inventory (HTML/CSV/JSON), three tests NOT RUN",
     "Operational Website inventory and Event-level isolation Rails-qualified at 65283e6d",
     "Explicit exact-scope operational population refresh-only dispatch; per-site outcomes; NOT RUN",
-    "Shared refresh-cycle/task evidence and P0 Health/portfolio triage; inactive readiness projection; NOT RUN"
+    "Shared refresh-cycle/task evidence and P0 Health/portfolio triage; inactive readiness projection; NOT RUN",
+    "Compact Website workspace with routine actions and progressive disclosure; bounded relationship navigation; NOT RUN"
   ],
   "validation": {
     "rails": "Operator at 65283e6d: 4036 runs, 26336 assertions, zero failures/errors, one existing skip; line 92.28%, branch 74.86%.",
@@ -36,10 +37,10 @@
     "resume": "Fetch this branch; preserve any surviving local edits before reconciling them. Run guarded focused safety tests before UI work. Do not reuse Phase 1 results as Phase 2 qualification."
   },
   "remaining": [
-    "Qualify eight new population and refresh-evidence tests plus full Rails",
-    "Compact Website workspace and optional bounded navigation",
-    "Operator-approved staging recovery and refreshed population acceptance",
-    "Final Rails, JS and browser acceptance; before/after Health report and operator handoff"
+    "Qualify population, Health and workspace focused/full Rails tests",
+    "Actual browser and JavaScript acceptance; verify deep links and existing maintenance actions",
+    "Controlled Event inventory rebuild/protected-data accounting and remaining Health/scheduler qualification",
+    "Operator-approved staging recovery and refreshed population; before/after report and operator handoff"
   ],
   "safety": [
     "Pacing remains OFF; issue #77 deferred; no transport or learned-profile changes",
