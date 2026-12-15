@@ -10,8 +10,13 @@
 .website-operational-workspace h2 { font-size: 1.1rem; margin: .9rem 0 .35rem; }
 .website-map-center { max-width: 48rem; margin: 1rem auto; padding: 1rem; text-align: center; border: 1px solid var(--operator-line); border-radius: .5rem; overflow-wrap: anywhere; background: var(--operator-surface-raised); }
 .website-map-center h2 { margin: .25rem 0; }
-.website-map-branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .75rem; align-items: start; }
+.website-map-branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: .75rem; align-items: start; }
 .website-map-branch { position: relative; border: 1px solid var(--operator-line); padding: .65rem; border-radius: .4rem; }
 .website-map-branch::before { content: ""; position: absolute; left: 50%; top: -.75rem; height: .75rem; border-left: 1px solid var(--operator-line); }
 .website-map-branch summary { cursor: pointer; font-weight: 600; }
 .website-map-node { margin: .55rem 0 .3rem .4rem; border-left: 2px solid var(--operator-line); padding: .35rem .55rem; overflow-wrap: anywhere; }
+
+/* Avoid mixed-unit min(), which the legacy Sass compiler evaluates itself. */
+@media (max-width: 680px) {
+  .website-map-branches, .website-operations-metrics { grid-template-columns: minmax(0, 1fr); }
+}
