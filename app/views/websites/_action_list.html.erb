@@ -1,3 +1,6 @@
+<% if HealthRankingAudit.table_exists? && (audit = HealthRankingAudit.order(id: :desc).select(:id, :status).first) && audit.status == "failed" %>
+  <p role="alert" class="health-traffic--danger" data-ranking-integrity-failure><%= link_to "Ranking integrity violations detected — inspect audit", health_ranking_audit_path(audit) %></p>
+<% end %>
 <% unless @retry_transition_batch || @dashboard_selection_id %>
   <nav class="website-dashboard-action-filters" aria-label="Website action filters">
     <% Distillator::WebsiteActionSummary::FILTERS.each do |filter, label| %>

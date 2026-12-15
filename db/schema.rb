@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_15_040000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_15_050000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -508,6 +508,18 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_15_040000) do
     t.datetime "updated_at", null: false
     t.index ["cohort", "id"], name: "index_health_portfolio_reports_on_cohort_and_id"
     t.index ["cohort"], name: "one_active_health_portfolio_per_cohort", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"
+  end
+
+  create_table "health_ranking_audits", force: :cascade do |t|
+    t.date "scheduled_on"
+    t.datetime "captured_at", null: false
+    t.string "status", null: false
+    t.string "source_revision"
+    t.integer "duration_ms", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["scheduled_on"], name: "index_health_ranking_audits_on_scheduled_on", unique: true
   end
 
   create_table "health_source_checkpoints", force: :cascade do |t|

@@ -1,0 +1,14 @@
+<% content_for :compact_operator_context, "true" %>
+<main class="operator-workspace">
+  <h1>Ranking integrity audit</h1>
+  <p><%= link_to "Ranks", health_dashboard_path(tab: "ranks", cohort: "all") %></p>
+  <p>Scheduled once per Toronto calendar day when a worker is running; captures saved portfolio receipts only. Browser projections and independent technical reclassification are not assessed. No external requests or Website changes.</p>
+  <%= button_to "Run audit now", health_ranking_audits_path, method: :post %>
+  <table class="cache-table cache-table-compact"><thead><tr><th>Audit</th><th>Captured</th><th>Trigger</th><th>Status</th><th>Violations</th></tr></thead>
+    <tbody><% @audits.each do |audit| %>
+      <tr><td><%= link_to "Audit ##{audit.id}", health_ranking_audit_path(audit) %></td><td><%= audit.captured_at.iso8601 %></td>
+        <td><%= audit.scheduled_on || "Manual" %></td><td><%= audit.status.humanize %></td>
+        <td><%= audit.status == "incomplete" ? "Unknown" : Array(audit.payload["violations"]).size %></td></tr>
+    <% end %></tbody>
+  </table>
+</main>

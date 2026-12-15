@@ -1,5 +1,11 @@
 <section id="health-ranks">
   <h2>Intervention ranks — saved operational receipts</h2>
+  <% if HealthRankingAudit.table_exists? %>
+    <% audit = HealthRankingAudit.order(id: :desc).select(:id, :status, :captured_at).first %>
+    <p><%= link_to "Ranking integrity audit history", health_ranking_audits_path %> ·
+      <% if audit %><%= link_to "Last audit: #{audit.status} · #{audit.captured_at.iso8601}", health_ranking_audit_path(audit) %>
+      <% else %>No audit recorded<% end %></p>
+  <% end %>
   <p><%= pluralize(sites.size, "Website") %> · <%= pluralize(report[:findings].size, "ranked finding") %>. As of <%= report[:as_of].iso8601 %>. Default order is the complete intervention key. Select column headings to inspect alternate orders; reload to restore rank order.</p>
   <p>This is the lightweight global Operational risk population, not the Central Action recommendation population or a full Event/Statement assessment. No finding is not proof of health. Counts may have different units.</p>
   <div class="operator-table-scroll" role="region" aria-label="Ranked operational findings" tabindex="0">

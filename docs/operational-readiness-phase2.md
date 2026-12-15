@@ -2,6 +2,10 @@
 
 This branch starts at Phase 1 `5cb0a4671afb6cf5b6c7a96cee154dbd3606239f` and retains the Source-selection amendment `44e454087c8d76fecbbc3f86ce3a43b2a1f345ed`. PR #76 remains separate.
 
+## Ranking observability checkpoint (2026-12-15)
+
+Local QA operator verified 40 business importance records (11 clients; checksum 1830), 39 column-only updates and an independent no-op preview. Activity and scheduling unchanged. Central Action primary keys were inspected before this checkpoint. New shared RankingProjection exposes complete keys, and Central Action now resolves equal primary keys with available impact evidence. Global Health Ranks uses lightweight PortfolioOperations saved receipts, not the Central Action population or a full assessment. Monitoring is an incident log (C/NC and BI shown, no invented P/T); map node geometry is unchanged. Daily ranking audit verifies saved portfolio keys independently, records history, and explicitly does not certify browser projections or technical severity classification. Browser comparison remains an acceptance test. Migration 20261215050000 creates only audit evidence storage. New code and tests NOT RUN; no deployment or Staging writes. Guarded forward migration required; do not reset the persistent QA database.
+
 ## Qualification status
 
 **INCONCLUSIVE / NOT RUN.** The execution environment failed to start with `environment_offline`. No Phase 2 Rails, JavaScript or browser results exist. The earlier local PostgreSQL attempt failed before schema setup; it is not passing evidence. Earlier uncommitted work under `/tmp/condenser-phase2` cannot be inspected while the environment is offline. Do not assume it survived. Recover it separately before reconciling local changes.
