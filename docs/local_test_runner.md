@@ -15,7 +15,25 @@ bash script/run_local_tests.sh --reset -- test/services/distillator/fresh_wringe
 bash script/run_local_tests.sh -- test/services/distillator/fresh_wringer_snapshot_test.rb:12
 bash script/run_local_tests.sh -- test/services/distillator --seed 1234
 bash script/run_local_tests.sh
+# Focused files first; run the rest only if the focused stage succeeds:
+bash script/run_local_tests.sh --then-rest -- test/services/distillator/fresh_wringer_snapshot_test.rb
 ```
+
+`--then-rest` accepts exact, unique whole test-file paths in the default Rails
+suite (no directories, line filters, name filters, or runner options). It uses
+Rails' own default file discovery, including its usual exclusions, and rejects
+custom `DEFAULT_TEST` / `DEFAULT_TEST_EXCLUDE` settings. Both stages hold the
+same database lock and use the unchanged guarded Rails entrypoint in separate
+processes. A nonzero focused exit stops immediately; a nonzero remaining exit
+fails the command. An empty remainder never triggers an unfiltered run.
+
+The two Rails summaries together account for the normal suite's file scope;
+they are not a single randomized run (cross-file order interactions may differ).
+Skipped tests retain normal Rails semantics. Each invocation writes a fresh
+combined SimpleCov report under `coverage/then-rest.XXXXXX/index.html`, merging
+separate focused/remaining result sets without overwriting the usual report.
+A failed or interrupted run may leave partial coverage. Run an ordinary full
+suite for release/merge qualification when single-process interaction matters.
 
 `--status` is read-only: exit 0 means ready; exit 1 means not ready. The normal
 run refuses a missing extension, mismatched branch/schema checksum, mismatched

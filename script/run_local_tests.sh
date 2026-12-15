@@ -6,10 +6,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 usage() {
   cat <<'HELP'
-Usage: bash script/run_local_tests.sh [--db NAME] [--pgport PORT] [--pghost 127.0.0.1] [--status|--reset] [--] [test paths...]
+Usage: bash script/run_local_tests.sh [--db NAME] [--pgport PORT] [--pghost 127.0.0.1] [--status|--reset|--then-rest] [--] [test paths...]
 
 Defaults to an isolated *_test database derived from the current Git branch.
 --status  Check the database without making changes or running tests (exit 1 if not ready).
+--then-rest  Run specified whole test files first; on success run the remaining default Rails suite.
+             Accepts exact test file paths only; cannot be combined with --status or --reset.
 --reset   DESTRUCTIVE: recreate ONLY the named local *_test database, install
           pg_stat_statements as postgres, load schema, then run the tests.
 Without --reset, refuse any schema mismatch instead of letting Rails purge it.
@@ -32,8 +34,8 @@ while (($#)); do
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $1" >&2; exit 2; }
       case "$1" in --db) DB="$2";; --pgport) PORT="$2";; --pghost) LOCAL_HOST="$2";; esac
       shift 2;;
-    --reset|--status)
-      [[ "$MODE" == run ]] || { echo 'Choose only one of --reset and --status.' >&2; exit 2; }
+    --reset|--status|--then-rest)
+      [[ "$MODE" == run ]] || { echo 'Choose only one of --reset, --status and --then-rest.' >&2; exit 2; }
       MODE="${1#--}"; shift;;
     --) shift; break;;
     -h|--help) usage; exit 0;;
@@ -41,6 +43,15 @@ while (($#)); do
     *) break;;
   esac
 done
+
+if [[ "$MODE" == then-rest ]]; then
+  (($# > 0)) || { echo '--then-rest requires one or more whole test file paths.' >&2; exit 2; }
+  for path in "$@"; do
+    [[ "$path" =~ ^test/[A-Za-z0-9_./-]+_test\.rb$ && -f "$path" ]] || {
+      echo "--then-rest requires exact existing test file paths (no line/name filters or directories): $path" >&2; exit 2;
+    }
+  done
+fi
 
 # Local and explicitly disposable only; no forced backend disconnections.
 [[ "$DB" =~ ^footlight_condenser_[A-Za-z0-9_]+_test$ && ${#DB} -le 63 ]] || {
@@ -149,4 +160,36 @@ fi
 # Use Rails' native test runner, but never its automatic db:test:prepare path.
 # The Ruby entrypoint checks actual Rails configuration and pending migrations,
 # then disables only automatic test-schema maintenance for this process.
-rails_test_env bundle exec ruby script/support/run_local_tests.rb "$@"
+if [[ "$MODE" == then-rest ]]; then
+  # Use the installed Rails version's default discovery, without loading tests.
+  # Capture planner errors rather than treating an empty failed plan as success.
+  remaining_plan="$(rails_test_env bundle exec ruby script/support/test_partition.rb "$@")"
+  remaining=()
+  if [[ -n "$remaining_plan" ]]; then
+    mapfile -t remaining <<< "$remaining_plan"
+  fi
+
+  # Hold the existing DB lock across both stages. New processes prevent
+  # accidental test-runner filters or state from carrying to the next stage.
+  mkdir -p coverage
+  report_dir="$(mktemp -d coverage/then-rest.XXXXXX)"
+  printf 'Stage 1/2: %s focused files; combined coverage: %s/index.html\n' "$#" "$report_dir" >&2
+  if CONDENSER_PARTITION_COVERAGE_DIR="$report_dir" CONDENSER_PARTITION_PHASE=focused \
+      rails_test_env bundle exec ruby script/support/run_local_tests.rb "$@"; then
+    :
+  else
+    result=$?
+    echo 'Focused tests failed; remaining suite NOT run.' >&2
+    exit "$result"
+  fi
+  if ((${#remaining[@]} > 0)); then
+    printf 'Stage 2/2: %s remaining files (focused files excluded)\n' "${#remaining[@]}" >&2
+    CONDENSER_PARTITION_COVERAGE_DIR="$report_dir" CONDENSER_PARTITION_PHASE=remaining \
+      rails_test_env bundle exec ruby script/support/run_local_tests.rb "${remaining[@]}"
+  else
+    echo 'Stage 2/2: no remaining test files.' >&2
+  fi
+  printf 'Both stages passed; combined coverage: %s/index.html\n' "$report_dir" >&2
+else
+  rails_test_env bundle exec ruby script/support/run_local_tests.rb "$@"
+fi
