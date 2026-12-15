@@ -52,19 +52,19 @@ module Health
         end
         if (publication = publication_cycles[site.id]) && publication[2] == "failed" && publication[4]
           add.call(1, "scheduled_export_failed", "danger", "Latest scheduled export failed.", publication[3],
-            @routes.website_path(site, anchor: "website-transition-workflow"))
+            @routes.website_refresh_diagnostics_path(site, cycle_id: publication[1]))
         end
         observation = refresh.fetch(site.id)
         if (count = observation[:task_counts].fetch("completed_with_issues", 0)).positive?
           add.call(4, "event_extraction_completed_with_issues", "caution",
             "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.",
-            observation[:cycle_updated_at], @routes.website_path(site, anchor: "website-transition-workflow"))
+            observation[:cycle_updated_at], @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
           rows.last.merge!(affected_count: count, affected_unit: "webpage refresh tasks", cycle_id: observation[:cycle_id])
         end
         if observation[:issue]
           issue = observation.fetch(:issue)
           add.call(issue[:priority], issue[:code], issue[:state], issue[:summary], observation[:cycle_updated_at] || site.last_refresh,
-            @routes.website_path(site, anchor: "website-transition-workflow"))
+            @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
           rows.last.merge!(issue.slice(:affected_count, :affected_unit), cycle_id: observation[:cycle_id])
         end
         if (receipt = collections[site.id]) && receipt[2] == "failed"

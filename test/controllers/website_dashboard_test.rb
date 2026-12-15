@@ -30,14 +30,15 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
         assert_select "#{row} [data-delivery-expectation=overdue][data-expectation-mode=staging_check]", text: /P1.*Staging check/
         if view == "action"
           assert_select "#{row} [data-action-code=refresh_cycle_blocked]"
+          assert_select "#{row} a[href=?]", website_refresh_diagnostics_path(site, cycle_id: cycle.id), text: "Inspect refresh"
           assert_select "#{row} .website-action-priority--p0", text: "P0"
         else
-          assert_select "#{row} [data-refresh-issue=refresh_cycle_blocked]"
+          assert_select "#{row} [data-refresh-issue=refresh_cycle_blocked] a[href=?]", website_refresh_diagnostics_path(site, cycle_id: cycle.id)
         end
       end
       get website_path(site)
       assert_response :success
-      assert_select "#website-operational-workspace [data-health-issue=refresh_cycle_blocked]"
+      assert_select "#website-operational-workspace [data-health-issue=refresh_cycle_blocked] a[href=?]", website_refresh_diagnostics_path(site, cycle_id: cycle.id), text: "Inspect"
       assert_select "#website-operational-workspace [data-health-issue=artsdata_acknowledgement_overdue]"
     end
     assert_not Distillator::PublicationPolicy.allowed?(site)

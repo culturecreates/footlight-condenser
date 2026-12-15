@@ -842,7 +842,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_equal ["refresh_overdue", "critical_source_currency"], issues.pluck(:code)
     assert_equal [0, 4], issues.pluck(:priority)
     assert_equal "caution", issues.first[:state]
-    assert_equal website_path(@site, anchor: "website-operational-workspace"), report.dig(:next_diagnostic, :path)
+    assert_equal website_refresh_diagnostics_path(@site), report.dig(:next_diagnostic, :path)
 
     get website_health_path(@site)
     assert_response :success
@@ -853,8 +853,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_select "#website-health [data-health-issue='critical_source_currency']", text: /3 selected non-manual Statements predate Source updates/
     assert_select "#website-health [data-health-issue='critical_source_currency'] a[href='#{website_health_path(@site, population: "critical_source_update")}']", text: "Inspect"
     assert_select "#website-health [data-health-issue='refresh_overdue']", text: /Refresh scheduling marker is overdue.*completion is not established/
-    assert_select "#website-health [data-health-issue='refresh_overdue'] a[href='#{website_path(@site, anchor: "website-operational-workspace")}']", text: "Inspect"
-    assert_select "#health-findings a[href='#{website_path(@site, anchor: "website-operational-workspace")}']", text: "Inspect operational issue", count: 0
+    assert_select "#website-health [data-health-issue='refresh_overdue'] a[href='#{website_refresh_diagnostics_path(@site)}']", text: "Inspect"
+    assert_select "#health-findings a[href='#{website_refresh_diagnostics_path(@site)}']", text: "Inspect operational issue", count: 0
     assert_select "#health-findings", text: /No detected correction is required/, count: 0
   end
 

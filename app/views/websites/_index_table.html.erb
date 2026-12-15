@@ -57,7 +57,7 @@
             </div>
             <% refresh_issue = @dashboard_refreshes&.dig(website.id, :issue) %>
             <% if refresh_issue && Health::PortfolioScope.eligible?(website) && (!action_view || @primary_actions[website.id]&.code != refresh_issue[:code].to_sym) %>
-              <div data-refresh-issue="<%= refresh_issue[:code] %>"><%= link_to "P0 · Refresh #{refresh_issue[:code].delete_prefix('refresh_').humanize.downcase}", website_path(website, anchor: "website-operational-workspace"),
+              <div data-refresh-issue="<%= refresh_issue[:code] %>"><%= link_to "P0 · Refresh #{refresh_issue[:code].delete_prefix('refresh_').humanize.downcase}", website_refresh_diagnostics_path(website, cycle_id: @dashboard_refreshes.dig(website.id, :cycle_id)),
                 class: "health-traffic--#{refresh_issue[:state]}", title: refresh_issue[:summary] %></div>
             <% end %>
             <% if (delivery = @dashboard_deliveries&.fetch(website.id, nil)) && delivery[:state] == "overdue" %>

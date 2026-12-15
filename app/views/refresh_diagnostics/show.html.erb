@@ -1,0 +1,59 @@
+<main class="operator-workspace">
+  <header class="operator-editor__header">
+    <div><h1>Refresh diagnostics</h1><p><%= link_to @website.name, website_path(@website) %> · <%= @website.seedurl %></p></div>
+    <nav class="operator-editor__actions">
+      <%= link_to "Website", website_path(@website), class: "operator-editor__button" %>
+      <%= link_to "Health", website_health_path(@website), class: "operator-editor__button" %>
+      <%= link_to "Artsdata", website_health_path(@website, tab: "artsdata"), class: "operator-editor__button" %>
+    </nav>
+  </header>
+  <p>Read-only saved operation receipts. No fetch, retry, retirement or publication is performed. Recorded retry times do not establish current queue membership.</p>
+  <section class="website-show-section">
+    <h2>Current processing evidence</h2>
+    <p><strong><%= @observation[:state].humanize %></strong> · Last scheduling marker: <%= @schedule[:last_scheduled_refresh_at] || "None" %> · Processing completion: <%= @observation[:processing_completed_at] || "Unverified" %></p>
+    <% if @observation[:issue] %><p class="health-traffic--<%= @observation[:issue][:state] %>"><%= @observation[:issue][:summary] %></p><% end %>
+    <% if @observation[:cycle_id] && @cycle&.id != @observation[:cycle_id] %>
+      <%= link_to "Inspect current processing cycle", website_refresh_diagnostics_path(@website, cycle_id: @observation[:cycle_id]) %>
+    <% end %>
+    <details><summary>Recent cycles (up to 20)</summary>
+      <% if @recent_cycles.empty? %><p>No recorded cycles.</p><% else %>
+        <ul><% @recent_cycles.each do |cycle| %>
+          <li><%= link_to "##{cycle.id} · #{cycle.operation_kind.humanize} · #{cycle.status.humanize}", website_refresh_diagnostics_path(@website, cycle_id: cycle.id) %> · <%= cycle.created_at %></li>
+        <% end %></ul>
+      <% end %>
+    </details>
+  </section>
+  <% if @cycle %>
+    <section class="website-show-section" id="refresh-cycle-receipt" data-cycle-id="<%= @cycle.id %>">
+      <h2>Cycle #<%= @cycle.id %> · <%= @cycle.status.humanize %></h2>
+      <p><%= @cycle.operation_kind.humanize %><% if @cycle.refresh_stage.present? %> · <%= @cycle.refresh_stage.humanize %><% end %> · Created <%= @cycle.created_at %> · Updated <%= @cycle.updated_at %></p>
+      <p>Root queue submission: <%= @cycle.queue_completed_at || "Not established" %> · Cycle completion: <%= @cycle.completed_at || "Not established" %></p>
+      <% if @cycle.error_message.present? %><p class="health-traffic--danger"><%= @cycle.error_message %></p><% end %>
+      <div class="website-operations-metrics">
+        <% @counts.sort.each do |status, count| %><div><span><%= status.humanize %></span><strong><%= count %></strong></div><% end %>
+      </div>
+      <h3>Registered tasks (<%= @task_count %>)</h3>
+      <p>Failed and issue-bearing tasks first. A generic recorded error cannot identify a failing Source or property by itself.</p>
+      <% if @tasks.empty? %><p>No registered task receipts.</p><% else %>
+        <div class="operator-table-scroll" tabindex="0" role="region" aria-label="Refresh tasks">
+          <table class="cache-table">
+            <thead><tr><th>Task / job</th><th>Status</th><th>Webpage</th><th>Recorded error</th><th>Last update</th><th>Recorded retry</th></tr></thead>
+            <tbody><% @tasks.each do |task| %>
+              <tr data-refresh-task-id="<%= task.id %>">
+                <td>#<%= task.id %> · <%= task.job_class %><details><summary>Job ID</summary><code><%= task.active_job_id %></code></details></td>
+                <td class="<%= "health-traffic--danger" if task.status == "failed" %>"><%= task.status.humanize %></td>
+                <td><% if (page = @task_pages[task.id]) %><%= link_to "##{page.id}", webpage_path(page), title: page.url %> · <%= truncate(page.url, length: 90) %><% else %>Not resolved in Website scope<% end %></td>
+                <td><%= task.error_message.presence || "—" %></td><td><%= task.updated_at %></td><td><%= task.retry_at || "—" %></td>
+              </tr>
+            <% end %></tbody>
+          </table>
+        </div>
+        <nav aria-label="Task pages">
+          <%= link_to "Previous", website_refresh_diagnostics_path(@website, cycle_id: @cycle.id, page: @page - 1) if @page > 1 %>
+          Page <%= @page %> / <%= @last_page %>
+          <%= link_to "Next", website_refresh_diagnostics_path(@website, cycle_id: @cycle.id, page: @page + 1) if @page < @last_page %>
+        </nav>
+      <% end %>
+    </section>
+  <% else %><p>No tracked processing cycle is available. A scheduling marker alone is not a successful refresh receipt.</p><% end %>
+</main>

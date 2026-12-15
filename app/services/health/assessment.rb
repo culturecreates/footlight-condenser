@@ -98,10 +98,7 @@ module Health
     def build_operational_issues
       issues = []
       if (issue = refresh_observation[:issue])
-        # A missing/overdue scheduling marker may have no cycle to inspect.
-        # Lead to the actual refresh controls rather than migration controls.
-        anchor = issue[:code] == "refresh_overdue" ? "website-operational-workspace" : "website-transition-workflow"
-        issues << issue.merge(path: routes.website_path(site, anchor: anchor),
+        issues << issue.merge(path: routes.website_refresh_diagnostics_path(site, cycle_id: refresh_observation[:cycle_id]),
           cycle_id: refresh_observation[:cycle_id])
       end
       # Surface already-assessed collection failures in the primary queue.
@@ -149,12 +146,12 @@ module Health
       if (count = refresh_observation[:task_counts].fetch("completed_with_issues", 0)).positive?
         issues << operational_issue("event_extraction_completed_with_issues", 4, "caution",
           "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.",
-          routes.website_path(site, anchor: "website-transition-workflow"), affected_count: count, affected_unit: "webpage refresh tasks")
+          routes.website_refresh_diagnostics_path(site, cycle_id: refresh_observation[:cycle_id]), affected_count: count, affected_unit: "webpage refresh tasks")
       end
       if publication_cycle&.status == "failed" && publication_cycle.error_message.to_s.start_with?("Export requires review")
         issues << operational_issue("artsdata_export_failed", 1, "danger",
           "The latest scheduled Artsdata export failed; delivery needs investigation.",
-          routes.website_path(site, anchor: "website-transition-workflow"))
+          routes.website_refresh_diagnostics_path(site, cycle_id: publication_cycle.id))
       end
 
       # A ResourceList may be owned by another Website and target this one.
