@@ -38,6 +38,8 @@ module Health
         webpage_id: @evidence.webpage&.id, as_of: @evidence.as_of.iso8601(6), basis: "saved_evidence",
         configuration_digest: @evidence.configuration_digest, dimensions: @dimensions,
         schedule_observation: @evidence.schedule_observation,
+        operational_activity: site.operational_status,
+        refresh_observation: @evidence.webpage ? nil : refresh_observation,
         delivery_expectation: @evidence.webpage ? nil : delivery_expectation,
         pipeline: source_to_event_pipeline,
         measurements: measurements,
@@ -84,10 +86,21 @@ module Health
       @delivery_expectation ||= DeliveryExpectation.call(website: site, as_of: @evidence.as_of)
     end
 
+    def refresh_observation
+      @refresh_observation ||= RefreshObservation.call(website: site, as_of: @evidence.as_of)
+    end
+
     def operational_issues
       return [] if @evidence.webpage
+      @operational_issues ||= build_operational_issues
+    end
 
+    def build_operational_issues
       issues = []
+      if (issue = refresh_observation[:issue])
+        issues << issue.merge(path: routes.website_path(site, anchor: "website-transition-workflow"),
+          cycle_id: refresh_observation[:cycle_id])
+      end
       # Surface already-assessed collection failures in the primary queue.
       # Reuse the reliability evidence and its scoped investigation link.
       @findings.each do |finding|
@@ -177,16 +190,6 @@ module Health
         end
       end
 
-      if cycle&.status == "blocked"
-        issues << operational_issue("refresh_cycle_blocked", 6, "danger",
-          "The latest refresh cycle is blocked; inspect failed or suspended jobs.",
-          routes.website_path(site, anchor: "website-transition-workflow"))
-      elsif @evidence.schedule_observation[:scheduling_marker_overdue]
-        issues << operational_issue("refresh_overdue", 6, "caution",
-          "The last recorded refresh scheduling is overdue; this timestamp does not prove successful execution.",
-          routes.website_path(site))
-      end
-
       if current_resolved.any?
         affected_groups = current_resolved.select { |_key, members| @evidence.issues_for(members).any? }
         affected = affected_groups.size
@@ -236,6 +239,11 @@ module Health
           current_identities_missing_same_requirement: group[:current_identities_missing_same_requirement])
       end
 
+      if site.operational_status == "inactive"
+        issues = issues.map do |issue|
+          issue.merge(observed_state: issue[:state], state: "caution", operational_obligation: "suspended")
+        end
+      end
       issues.sort_by { |issue| OperationalOrder.key(issue) }
     end
 
@@ -557,6 +565,14 @@ module Health
     end
 
     def next_diagnostic
+      if !@evidence.webpage && site.operational_status == "inactive"
+        return { label: "Inspect reactivation readiness", path: routes.website_path(site),
+          reason: "Autonomous obligations are suspended. Retained findings remain available for explicit internal refresh and readiness review." }
+      end
+      urgent = operational_issues.find { |issue| issue[:priority] <= 1 }
+      if urgent
+        return { label: "Inspect operational issue", path: urgent[:path], reason: urgent[:summary] }
+      end
       # Preserve the original domain-specific drill-downs: severity is a
       # headline/triage signal, not permission to link arbitrary first examples.
       # Integrity and reviewed pairing holds outrank collection diagnostics.

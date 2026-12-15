@@ -12,6 +12,8 @@ module Health
       marker = website.last_refresh
       state = if website.test_copy_of_website_id.present?
         "qa"
+      elsif website.operational_status == "inactive"
+        "suspended"
       elsif interval.nil? || interval == 0
         "inactive"
       elsif website.refresh_scheduled?
@@ -27,7 +29,7 @@ module Health
         days_past >= interval.days && as_of.utc.strftime("%H%M") >= clock.utc.strftime("%H%M")
       end
       { version: VERSION, basis: "current_persisted_schedule", assessed_at: as_of.iso8601(6),
-        state: state, automatic_monitoring_eligible: eligible, interval_days: interval,
+        state: state, operational_status: website.operational_status, automatic_monitoring_eligible: eligible, interval_days: interval,
         scheduled_time_utc: clock&.utc&.strftime("%H:%M"), calendar_timezone: Time.zone.name,
         last_scheduled_refresh_at: marker&.iso8601(6),
         last_refresh_basis: "scheduling_marker_not_completion",

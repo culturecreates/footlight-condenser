@@ -243,6 +243,8 @@ Rails.application.routes.draw do
 
   resources :jsonld_outputs
 
+  resource :population_refresh, only: [:show, :create]
+
   resources :batch_jobs do
     collection do
       get 'add_webpages'

@@ -5,7 +5,7 @@ module Health
   # Assessment. Latest receipt per producer, not a verified current graph.
   class PortfolioOperations
     LEVELS = {
-      0 => "System disruption", 1 => "Artsdata delivery", 2 => "ResourceList discovery",
+      0 => "Infrastructure, acquisition and refresh", 1 => "Artsdata delivery", 2 => "ResourceList discovery",
       3 => "Event identity and lifecycle", 4 => "Publication-critical Statements",
       5 => "Other Statements", 6 => "Other operational findings"
     }.freeze
@@ -30,6 +30,7 @@ module Health
         Arel.sql("CASE WHEN error_message LIKE 'Export requires review%' THEN true ELSE false END"))
       issue_counts = Distillator::RefreshTask.where(cycle_id: cycles.values.map { |row| row[1] },
         status: "completed_with_issues").group(:cycle_id).count
+      refresh = RefreshObservation.for_websites(@sites, as_of: @as_of)
       deliveries = DeliveryExpectation.for_websites(@sites, as_of: @as_of)
       lifecycle = latest(EventLifecycleRun.where(mode: "apply"))
       callbacks = latest_delivery_callbacks
@@ -65,10 +66,12 @@ module Health
               @routes.website_path(site, anchor: "website-transition-workflow"))
             rows.last.merge!(affected_count: count, affected_unit: "webpage refresh tasks")
           end
-          if state.in?(%w[blocked failed]) && !export_failure
-            add.call(6, "refresh_cycle_attention", "danger", "Latest refresh cycle is #{state}; failure scope needs inspection.", at,
-              @routes.website_path(site, anchor: "website-transition-workflow"))
-          end
+        end
+        if (observation = refresh.fetch(site.id))[:issue]
+          issue = observation.fetch(:issue)
+          add.call(issue[:priority], issue[:code], issue[:state], issue[:summary], observation[:cycle_updated_at] || site.last_refresh,
+            @routes.website_path(site, anchor: "website-transition-workflow"))
+          rows.last.merge!(issue.slice(:affected_count, :affected_unit), cycle_id: observation[:cycle_id])
         end
         if (receipt = collections[site.id]) && receipt[2] == "failed"
           add.call(2, "collection_failed", "danger", "Latest ResourceList collection/reconciliation failed.", receipt[3],
@@ -81,8 +84,6 @@ module Health
         schedule = ScheduleObservation.call(website: site, as_of: @as_of)
         if schedule[:state] == "configuration_incomplete"
           add.call(6, "schedule_incomplete", "caution", "Refresh schedule prerequisites are incomplete.", site.updated_at, @routes.website_path(site))
-        elsif schedule[:scheduling_marker_overdue]
-          add.call(6, "schedule_overdue", "caution", "Refresh scheduling marker is overdue; completion is not established.", site.last_refresh, @routes.website_path(site))
         end
         if blocked.fetch(site.seedurl, 0).positive?
           add.call(6, "blocked_fetches", "caution", "#{blocked[site.seedurl]} open monitored fetch-block incidents; serving impact unverified.", nil,

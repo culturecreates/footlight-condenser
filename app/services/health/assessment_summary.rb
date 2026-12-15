@@ -14,6 +14,10 @@ module Health
       else
         "neutral"
       end
+      if report[:operational_activity] == "inactive"
+        return { state: state == "danger" ? "caution" : state, observed_state: state, operational_obligation: "suspended",
+          basis: "saved_evidence", overall_health_verified: false }
+      end
       { state: state, basis: "saved_evidence", overall_health_verified: false }
     end
   end

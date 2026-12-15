@@ -1,0 +1,33 @@
+<% content_for :compact_operator_context, "true" %>
+<main class="website-index operator-workspace">
+  <header class="operator-editor__header">
+    <div><h1>Refresh operational population</h1><p>Internal refresh only · no external publication · <%= Rails.env %></p></div>
+    <%= link_to "Operational inventory", operational_inventory_websites_path, class: "operator-editor__button" %>
+  </header>
+  <% if @scope_error %><p role="alert"><%= @scope_error %></p><% end %>
+  <% if @result %>
+    <p><strong><%= @result[:requested_count] %> Websites accounted for.</strong> <%= @result[:outcomes].map { |state, count| "#{count} #{state.humanize.downcase}" }.join(" · ") %>. Accepted means dispatched, not completed. Existing obligations remain unchanged.</p>
+  <% else %>
+    <p><strong><%= @population.size %> Websites</strong> in the active operational portfolio, including unscheduled sites. Inactive Websites, templates and test/QA sites are excluded. Discovery, current webpage refresh, pairing and historical maintenance use the existing tracked refresh-only operation. Outstanding cycles are not retired or reused.</p>
+  <% end %>
+  <div class="harmonized-table-shell">
+    <table class="cache-table" data-table-density-key="population-refresh">
+      <thead><tr><th scope="col">Website</th><th scope="col">Cycle</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <% (@result ? @result[:rows] : @population).each do |row| %>
+          <tr><th scope="row"><%= link_to row[:name].presence || row[:seedurl], website_path(row[:website_id]) %></th>
+            <td><%= (row[:cycle_id] || row[:existing_cycle_id]) ? "##{row[:cycle_id] || row[:existing_cycle_id]} · #{row[:cycle_status] || row[:existing_cycle_status]}" : "—" %></td>
+            <td><%= @result ? row[:outcome].humanize : row[:existing_cycle_id] ? "Existing cycle — will not replace" : "Eligible for request" %>
+              <% if row[:reason] %><br><small><%= row[:reason] %></small><% end %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <% unless @result || @population.empty? %>
+    <%= form_with url: population_refresh_path, method: :post, local: true do %>
+      <% @population.each do |row| %><%= hidden_field_tag "website_ids[]", row[:website_id], id: nil %><% end %>
+      <label><%= check_box_tag :confirm_refresh_only, "1", false, required: true %> Confirm internal refresh of this exact operational population</label>
+      <%= submit_tag "Start refresh-only", class: "operator-editor__button operator-editor__button--primary" %>
+    <% end %>
+  <% end %>
+</main>

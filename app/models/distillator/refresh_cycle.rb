@@ -23,13 +23,17 @@ module Distillator
 
     # Manual internal refresh has its own durable identity and never adopts an
     # existing publication obligation. Retire obsolete work explicitly first.
-    def self.request_refresh_only!(website:, root_url:)
+    def self.request_refresh_only!(website:, root_url:, population: false)
       cycle = website.with_lock do
+        if population && !Health::PortfolioScope.eligible?(website)
+          raise ArgumentError, "Website no longer belongs to the operational population"
+        end
         if where(website: website, status: OPEN).exists?
           raise ArgumentError, "Inspect and resolve the outstanding refresh cycle before refreshing"
         end
         create!(website: website, root_url: root_url, operation_kind: "refresh_only", refresh_stage: "discovery")
       end
+      yield cycle if block_given?
       cycle.queue_roots!
       cycle
     end
