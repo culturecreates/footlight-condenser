@@ -16,6 +16,7 @@ module CondenserLocalTest
       finished = false
       source.each_line do |raw|
         line = raw.strip
+        raise ArgumentError, "Schema dumper reported an incomplete table: #{line}" if line.match?(/\A#\s*Could not dump table/i)
         next if line.empty? || line.start_with?("#")
         raise ArgumentError, "Unexpected schema content after end: #{line}" if finished
         if !header

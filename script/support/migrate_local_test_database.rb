@@ -12,6 +12,16 @@ abort "Use script/run_local_tests.sh --migrate" unless ENV["RAILS_ENV"] == "test
   ["/var/run/postgresql", "127.0.0.1"].include?(ENV["PGHOST"]) && ENV["PGHOSTADDR"].nil?
 abort "Refusing connection overrides" if ENV["DATABASE_URL"].to_s != "" || ENV["TEST_DATABASE_URL"].to_s != ""
 
+# Inspect the migration inputs before booting Rails or opening a database.
+def git_output(*args)
+  out, err, status = Open3.capture3("git", *args)
+  raise ArgumentError, "Git verification failed: #{err.strip}" unless status.success?
+  out
+end
+
+abort "Refusing uncommitted schema or migration inputs; inspect git status -- db/schema.rb db/migrate" unless
+  git_output("status", "--porcelain", "--untracked-files=all", "--", "db/schema.rb", "db/migrate").empty?
+
 require_relative "../../config/boot"
 require_relative "../../config/application"
 configured = Rails.application.config.database_configuration.fetch("test").fetch("database")
@@ -19,12 +29,6 @@ abort "Refusing mismatched preboot test database" unless configured == expected
 Rails.application.config.active_record.maintain_test_schema = false
 Rails.application.config.active_record.dump_schema_after_migration = false
 require_relative "../../config/environment"
-
-def git_output(*args)
-  out, err, status = Open3.capture3("git", *args)
-  raise ArgumentError, "Git verification failed: #{err.strip}" unless status.success?
-  out
-end
 
 def schema_dump(pool)
   stream = StringIO.new

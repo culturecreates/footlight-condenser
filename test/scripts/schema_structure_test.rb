@@ -33,6 +33,7 @@ class SchemaStructureTest < Minitest::Test
 
   def test_unknown_syntax_refuses_instead_of_ignoring
     assert_raises(ArgumentError) { CondenserLocalTest::SchemaStructure.parse(schema('execute "DROP TABLE websites"')) }
+    assert_raises(ArgumentError) { CondenserLocalTest::SchemaStructure.parse(schema('# Could not dump table "websites"')) }
     assert_raises(ArgumentError) { CondenserLocalTest::SchemaStructure.parse(schema('create_table "websites", force: :cascade do |t|')) }
   end
 end
