@@ -1,7 +1,9 @@
 class ExportGraphToDatabus
   def self.export_events(seedurl, root_url)
     site = Website.find_by(seedurl: seedurl)
+    # Preserve the QA-specific rejection even when the environment is blocked.
     raise ArgumentError, "Artsdata publishing is disabled for QA website copies" if site&.test_copy_of_website_id.present?
+    Distillator::PublicationPolicy.authorize!(site)
 
     # Create Graph
     event_controller = EventsController.new
@@ -69,9 +71,13 @@ class ExportGraphToDatabus
 
   # Save a JSON-LD on S3
   def self.save_on_s3(jsonld:, artifact:, version:, file:)
-    bucket = "data.culturecreates.com"
+    Distillator::PublicationPolicy.with_artifact(artifact) do
+      unless [artifact, version, file].all? { |value| safe_artifact_segment?(value) }
+        raise Distillator::PublicationPolicy::Denied.new(:artifact, "Invalid Databus artifact path")
+      end
+      bucket = "data.culturecreates.com"
 
-    begin
+      begin
       client = Aws::S3::Client.new(
         region: "ca-central-1", 
         access_key_id: ENV["ACCESS_KEY_ID"], 
@@ -84,14 +90,23 @@ class ExportGraphToDatabus
         body: jsonld,
         cache_control: 'max-age=0'
       )
-    rescue Aws::Sigv4::Errors::MissingCredentialsError => credentials_error
-      credentials_error
+      rescue Aws::Sigv4::Errors::MissingCredentialsError => credentials_error
+        credentials_error
+      end
     end
   end
 
   def self.add_to_databus(group:, artifact:, download_url:, download_file:, version:, report_callback_url:, shacl_file: 'artsdata')
-    publisher = 'https://graph.culturecreates.com/id/footlight'
-    HTTParty.post(artsdata_databus_api_url,
+    Distillator::PublicationPolicy.with_artifact(artifact) do
+      # Do not allow a different artifact's download URL to be submitted
+      # through an active Website's authorization.
+      expected = "https://data.culturecreates.com/databus/culture-creates/footlight/#{artifact}/#{version}/#{download_file}"
+      unless group == "footlight" && download_url == expected &&
+          [artifact, version, download_file].all? { |value| safe_artifact_segment?(value) }
+        raise Distillator::PublicationPolicy::Denied.new(:artifact, "Databus artifact, version and download URL must agree")
+      end
+      publisher = 'https://graph.culturecreates.com/id/footlight'
+      HTTParty.post(artsdata_databus_api_url,
       query: {
         publisher: publisher,
         group: group,
@@ -101,8 +116,13 @@ class ExportGraphToDatabus
         downloadFile: download_file,
         reportCallbackUrl: report_callback_url,
         shacl: shacl_file
-      } 
-    )
+      }
+      )
+    end
+  end
+
+  def self.safe_artifact_segment?(value)
+    value.is_a?(String) && value.match?(/\A[a-zA-Z0-9][a-zA-Z0-9_.-]*\z/) && !value.include?("..")
   end
 
   # old approach to delete

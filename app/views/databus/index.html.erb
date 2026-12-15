@@ -6,7 +6,8 @@
       <% artifact_path = obj.key.delete_prefix("databus/culture-creates/footlight/") %>
       <li><a href=<%= downloadUrl %>><%= artifact_path %></a> | 
       <%= link_to 'validate', "#{ExportGraphToDatabus.artsdata_databus_api_url}/validate?downloadUrl=#{downloadUrl}&shacl=artsdata" %>  | 
-      <%= link_to 'push to artsdata', 
+      <% if Distillator::PublicationPolicy.allowed?(Website.find_by(seedurl: artifact_path.split('/')[0])) %>
+      <%= button_to 'push to artsdata', 
       databus_artsdata_path(
         group: make_databus_group(), 
         artifact: artifact_path.split('/')[0], 
@@ -14,7 +15,8 @@
         downloadFile: artifact_path.split('/')[2], 
         downloadUrl: downloadUrl,
         shacl: 'artsdata'), 
-      method: :post %>  
+      method: :post %>
+      <% end %>
       </li>
   
   <% end %>

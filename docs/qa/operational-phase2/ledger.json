@@ -3,7 +3,7 @@
   "base": "5cb0a4671afb6cf5b6c7a96cee154dbd3606239f",
   "source_selection_amendment": "44e454087c8d76fecbbc3f86ce3a43b2a1f345ed",
   "branch": "feat/operational-readiness-phase2",
-  "status": "Draft: previous Rails checkpoint green; scheduled activity checkpoint not run",
+  "status": "Draft: scheduled activity Rails qualified; publication boundary checkpoint NOT RUN",
   "completed": [
     "Remote branch and AGENTS amendment read and ancestry verified",
     "Saved December optional-empty, explicit absence, physical/virtual Location and last-good protections confirmed; unchanged",
@@ -12,10 +12,12 @@
     "Explicit retirement of blocked/failed cycles prepared with actor/reason, stale-snapshot check and execution leases; obsolete retries/export claims fenced",
     "Six obsolete-cycle retirement regression cases added (included in operator full-suite pass)",
     "Restore pending non-default shared evidence extraction independently of selection; separate rendered evidence requirements; three new regression cases included in operator full-suite pass",
-    "Scheduled-cycle activity admission, atomic retirement on normal status changes, stale task/deferred fences; seven tests NOT RUN"
+    "Scheduled-cycle activity admission, atomic retirement on normal status changes, stale task/deferred fences; seven tests NOT RUN",
+    "Dashboard projection corrected and scheduled activity full Rails qualified per operator report",
+    "Independent environment and actual S3/Databus boundary guard; identified active manual publication; stale unscoped job refusal; new tests NOT RUN"
   ],
   "validation": {
-    "rails": "Operator report after 2c5cafc5: 3968 runs, 25899 assertions, 0 failures/errors, 1 skip; scheduled activity changes NOT RUN.",
+    "rails": "Operator after e525a526: 3976 runs, 25935 assertions, 0 failures/errors, 1 skip; publication boundary changes NOT RUN.",
     "javascript": "NOT RUN",
     "browser": "NOT RUN",
     "environment": "Startup failed: exec-server connection attempt failed; environment_offline"

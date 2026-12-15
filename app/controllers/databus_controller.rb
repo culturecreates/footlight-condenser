@@ -23,10 +23,12 @@ class DatabusController < ApplicationController
     required = [:jsonld, :artifact, :version, :file]
     if required.all? { |k| params.key? k }
       result = ExportGraphToDatabus.save_on_s3(jsonld: params[:jsonld], artifact: params[:artifact], version: params[:version], file:params[:file] )
-      flash.now[:notice] = "Saving JSON-LD on S3: #{result}"
+      redirect_to databus_index_path, notice: "Saving JSON-LD on S3: #{result}"
     else
-      flash.now[:notice] = "Mising params. Required: #{required}"
+      render plain: "Missing params. Required: #{required}", status: :bad_request
     end
+  rescue Distillator::PublicationPolicy::Denied => error
+    render plain: error.message, status: :forbidden
   end
 
   # POST /databus/artsdata?group=&artifact=&version=&downloadUrl=&downloadFile=&shacl=
@@ -51,6 +53,8 @@ class DatabusController < ApplicationController
     else
       render json: { error: data }.to_json
     end
+  rescue Distillator::PublicationPolicy::Denied => error
+    render json: { error: error.message }, status: :forbidden
   end
 
 end

@@ -19,6 +19,20 @@ module Distillator
       cycle
     end
 
+    # An explicit active-site publication is an identified, single-use
+    # obligation. It must not adopt or release an unrelated incomplete cycle.
+    def self.request_publication!(website:, root_url:)
+      cycle = website.with_lock do
+        PublicationPolicy.authorize!(website)
+        if where(website: website, status: OPEN).exists?
+          raise PublicationPolicy::Denied.new(:open_cycle, "Inspect the outstanding refresh cycle before requesting publication")
+        end
+        create!(website: website, root_url: root_url, status: "ready", queue_completed_at: Time.current)
+      end
+      ExportToArtsdataJob.perform_later(website.seedurl, root_url, cycle.id)
+      cycle
+    end
+
     # Explicitly retire an obsolete publication obligation. This is never a
     # successful refresh and never retries tasks or queues external delivery.
     # A caller must first inspect a snapshot, then supply that exact timestamp.
@@ -83,7 +97,7 @@ module Distillator
     def reconcile!
       publish = with_lock do
         next false unless scheduled_work_allowed?
-        next false if queue_completed_at.nil? || status.in?(%w[building exporting exported failed cancelled])
+        next false if queue_completed_at.nil? || status.in?(%w[building exporting exported failed cancelled completed_without_publication])
         states = tasks.pluck(:status)
         if states.any? { |state| state.in?(%w[failed suspended]) }
           update!(status: "blocked")

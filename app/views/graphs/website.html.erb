@@ -7,6 +7,9 @@ Site: <%= @site %>
 <br>
 <%= @publishable.count  %> Publishable events 
 
+<% if Distillator::PublicationPolicy.allowed?(@publication_website) %>
+  <%= button_to "Export Events to Artsdata", graphs_website_queue_path(seedurl: @site), method: :post,
+      form: { data: { turbo_confirm: "Publish this Website to production Artsdata?" } } %>
 <%= form_with url: databus_create_path do |form| %>
   <%= form.hidden_field :jsonld, value: @dump %>
     <%= form.hidden_field :artifact, value: make_databus_artifact(@site)  %>
@@ -14,6 +17,9 @@ Site: <%= @site %>
     <%= form.text_field :file, value:  make_databus_file(@site)%>
      <%= form.submit %>
 
+<% end %>
+<% else %>
+  <p>External publication is not authorized. JSON-LD inspection remains available.</p>
 <% end %>
 <%= link_to "view saved artifacts", databus_index_path %>
 
