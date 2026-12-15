@@ -16,19 +16,22 @@ module ApplicationHelper
     build = Rails.application.config.x.development_build_identity
     return "Boot checkout unavailable" unless build.is_a?(Hash)
 
-    db = ActiveRecord::Base.connection_db_config.configuration_hash
+    db = ActiveRecord::Base.connection_pool.with_connection do |connection|
+      raw = connection.raw_connection
+      { database: raw.db, host: raw.host, port: raw.port }
+    end
     [
       "Worktree: #{build[:worktree]}",
       "Branch: #{build[:branch]}",
       "Boot revision: #{build[:revision] || 'unknown'}",
       "Tracked changes at boot: #{build[:tracked_changes]}",
       "Booted: #{build[:booted_at]}",
-      "Configured database: #{db[:database]}",
-      "PostgreSQL: #{db[:host] || 'default local socket'}:#{db[:port] || 5432}",
+      "Connected database: #{db[:database]}",
+      "PostgreSQL: #{db[:host].presence || 'unknown host'}:#{db[:port].presence || 'unknown port'}",
       "Development reloads may change code after boot; restart to confirm the checkout."
     ].join("\n")
-  rescue ActiveRecord::ConnectionNotEstablished
-    "Worktree: #{build[:worktree]}\nBoot revision: #{build[:revision] || 'unknown'}\nDatabase configuration unavailable"
+  rescue ActiveRecord::ConnectionNotEstablished, PG::Error
+    "Worktree: #{build[:worktree]}\nBoot revision: #{build[:revision] || 'unknown'}\nDatabase connection unavailable"
   end
 
   def webpage_url_link(url, label: nil, **options)
