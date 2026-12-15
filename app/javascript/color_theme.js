@@ -81,6 +81,12 @@
       select.hidden = false;
     }
     applyWallpaper();
+    const input = document.querySelector("[data-wallpaper-file]");
+    if (input) {
+      input.disabled = false;
+      document.querySelectorAll("[data-wallpaper-choice]").forEach(button => { button.disabled = false; });
+      status("Ready. Choose an image or a background option.");
+    }
   }
 
   function restoreTheme() {

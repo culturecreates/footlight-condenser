@@ -10,7 +10,7 @@ function loadPage(preferences = new Map(), blockedStorage = false) {
   const styles = new Map();
   const root = { dataset: {}, style: { setProperty: (key, value) => styles.set(key, value), removeProperty: key => styles.delete(key) } };
   const status = { textContent: "" };
-  const fileInput = { matches: selector => selector === "[data-wallpaper-file]", value: "" };
+  const fileInput = { matches: selector => selector === "[data-wallpaper-file]", value: "", disabled: true };
   const select = {
     hidden: true,
     value: "light",
@@ -42,6 +42,7 @@ function loadPage(preferences = new Map(), blockedStorage = false) {
     root,
     styles,
     status,
+    fileInput,
     select,
     chooseWallpaper: choice => listeners.get("click")({target:{closest:()=>({dataset:{wallpaperChoice:choice}})}}),
     upload: file => { fileInput.files = [file]; return listeners.get("change")({target:fileInput}); },
@@ -134,4 +135,12 @@ test("blocked storage permits a temporary wallpaper without claiming persistence
   page.chooseWallpaper("plain");
   assert.equal(page.root.dataset.wallpaper, "plain");
   assert.match(page.status.textContent, /this page only/);
+});
+
+test("appearance controls announce readiness when the current JavaScript initializes", () => {
+  const page = loadPage();
+  assert.equal(page.fileInput.disabled, true);
+  page.ready();
+  assert.equal(page.fileInput.disabled, false);
+  assert.match(page.status.textContent, /Ready/);
 });

@@ -30,3 +30,16 @@ html body { background-color: transparent; }
 .wallpaper-choices { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
 .wallpaper-choices button[aria-pressed="true"] { border-color: var(--operator-focus); background: var(--operator-selection); color: var(--operator-ink); }
 .wallpaper-options [data-wallpaper-status] { min-height: 1.25em; }
+
+.wallpaper-preview {
+  width: 100%;
+  max-width: 40rem;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--operator-line);
+  border-radius: .5rem;
+  background-color: var(--operator-page);
+  background-image: linear-gradient(var(--operator-wallpaper-wash), var(--operator-wallpaper-wash)), var(--operator-wallpaper);
+  background-position: center;
+  background-size: cover;
+}
+:root[data-wallpaper="plain"] .wallpaper-preview { background-image: none; }

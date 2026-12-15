@@ -3,12 +3,14 @@
 <div class="wallpaper-options">
   <p><strong>Current theme:</strong> <span data-wallpaper-theme>—</span> · <span data-wallpaper-current>Theme default</span></p>
   <div class="wallpaper-choices">
-    <button type="button" data-wallpaper-choice="default">Theme default</button>
-    <button type="button" data-wallpaper-choice="plain">Plain background</button>
+    <button type="button" data-wallpaper-choice="default" disabled>Theme default</button>
+    <button type="button" data-wallpaper-choice="plain" disabled>Plain background</button>
   </div>
   <label for="wallpaper-file">Choose your own image</label>
-  <input id="wallpaper-file" type="file" accept="image/jpeg,image/png,image/webp" data-wallpaper-file>
+  <input id="wallpaper-file" type="file" accept="image/jpeg,image/png,image/webp" data-wallpaper-file disabled>
   <p class="options-help">JPEG, PNG or WebP up to 12 MB. The image is resized and compressed locally; the usual contrast wash remains applied. Choosing a default or plain background removes the custom image for this theme.</p>
-  <p data-wallpaper-status role="status" aria-live="polite"></p>
+  <p data-wallpaper-status role="status" aria-live="polite">Wallpaper controls not initialized. If this persists, rebuild JavaScript assets and reload the page.</p>
+  <div class="wallpaper-preview" role="img" aria-label="Preview of the current page background"></div>
+  <p class="options-help">Preview of the background with its theme contrast wash.</p>
 </div>
 <noscript>JavaScript is required for personal backgrounds. Theme defaults remain available.</noscript>
