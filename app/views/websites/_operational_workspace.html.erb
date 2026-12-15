@@ -22,6 +22,7 @@
     <%= link_to "Sources", sources_path(seedurl: website.seedurl) %>
     <%= link_to "Guided Review", website_guided_review_path(website) %>
     <%= link_to "Export / JSON-LD", graphs_website_path(seedurl: website.seedurl) %>
+    <%= link_to "Health map", website_health_map_path(website) %>
     <%= link_to "Relationship map", relationships_website_path(website) %>
   </nav>
   <h2>What requires attention?</h2>

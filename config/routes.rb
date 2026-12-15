@@ -33,6 +33,7 @@ Rails.application.routes.draw do
   get "websites/:website_id/entity_linking/places", to: "entity_linking#places", as: :places_website_entity_linking
   get "websites/:website_id/entity_linking/search", to: "entity_linking#search", as: :search_website_entity_linking
   get "websites/:website_id/entity_linking", to: "entity_linking#index", as: :website_entity_linking
+  get "websites/:website_id/health_map", to: "health_maps#show", as: :website_health_map
   get "websites/:website_id/refresh_diagnostics", to: "refresh_diagnostics#show", as: :website_refresh_diagnostics
   get "websites/:website_id/health", to: "health#show", as: :website_health
   post "websites/:website_id/health", to: "health#create"

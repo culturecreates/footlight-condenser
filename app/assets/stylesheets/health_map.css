@@ -1,0 +1,40 @@
+.health-map { max-width: 1600px; margin: 0 auto; }
+.health-map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1rem; align-items: start; }
+.health-map-canvas { overflow: auto; border: 1px solid var(--operator-line); border-radius: .7rem; background: var(--operator-surface-raised); }
+.health-map-canvas svg { display: block; width: 100%; min-width: 720px; height: auto; }
+.health-map-zone { fill: var(--operator-surface-muted); opacity: .65; }
+.health-map-zone--now { fill: #b83c46; opacity: .085; }
+.health-map-zone--plan { fill: #b08b36; opacity: .08; }
+.health-map-zone--quick { fill: #b08b36; opacity: .045; }
+.health-map-zone-label { fill: var(--operator-muted); font-size: 14px; font-weight: 650; letter-spacing: .5px; }
+.health-map--danger { --map-color: #b83c46; }
+.health-map--caution { --map-color: #946719; }
+.health-map--good { --map-color: #257b65; }
+.health-map--neutral { --map-color: #60758b; }
+.health-map-connector { fill: none; stroke: var(--map-color); stroke-width: 3; stroke-opacity: .48; stroke-linecap: round; }
+.health-map-connector[data-selected=true] { stroke-width: 6; stroke-opacity: .95; }
+.health-map-node { cursor: pointer; outline: none; }
+.health-map-halo { fill: var(--map-color); fill-opacity: .09; stroke: var(--map-color); stroke-opacity: .35; }
+.health-map-disc { fill: var(--map-color); }
+.health-map-node:hover .health-map-halo, .health-map-node:focus .health-map-halo, .health-map-node[data-selected=true] .health-map-halo { stroke-width: 3; stroke-opacity: 1; }
+.health-map-node text { fill: #fff; text-anchor: middle; pointer-events: none; }
+.health-map-node-priority { font-size: 12px; font-weight: 700; }
+.health-map-node-value { font-weight: 700; }
+.health-map-node-label { font-size: 12px; }
+.health-map-hub-ring { fill: none; stroke: var(--operator-muted); stroke-opacity: .5; stroke-width: 2; }
+.health-map-hub { fill: #354253; }
+.health-map-hub-label, .health-map-hub-value { fill: #fff; text-anchor: middle; }
+.health-map-hub-label { font-size: 18px; font-weight: 700; }
+.health-map-hub-value { font-size: 12px; }
+.health-map-inspector { border: 1px solid var(--operator-line); border-radius: .6rem; padding: .8rem; overflow-wrap: anywhere; }
+.health-map-hint { color: var(--operator-muted); font-size: .85rem; margin-top: 0; }
+.health-map-detail { padding-bottom: .7rem; }
+.health-map-detail[hidden] { display: none; }
+.health-map-detail h2 { font-size: 1.15rem; margin: .35rem 0; }
+.health-map-detail-value { font-size: 1.5rem; }
+.health-map-actions { display: flex; gap: .4rem; flex-wrap: wrap; margin: .65rem 0; }
+.health-map-actions details, .health-map-actions small { width: 100%; }
+.health-map-detail ul { padding-left: 1.2rem; font-size: .9rem; }
+.health-map-detail li { margin: .4rem 0; }
+.health-map-legend { margin: .8rem 0; color: var(--operator-muted); }
+@media (max-width: 1000px) { .health-map-layout { grid-template-columns: minmax(0, 1fr); } }

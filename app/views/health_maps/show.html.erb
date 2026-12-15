@@ -1,0 +1,73 @@
+<main class="operator-workspace health-map" data-health-map>
+  <header class="operator-editor__header">
+    <div><h1><%= @website.name %> · Health map</h1><p class="operator-editor__context">Saved evidence · <%= @assessment[:as_of] %></p></div>
+    <nav class="operator-editor__actions">
+      <%= link_to "Website", website_path(@website), class: "operator-editor__button" %>
+      <%= link_to "Health evidence", website_health_path(@website), class: "operator-editor__button" %>
+      <%= link_to "Overview", website_health_map_path(@website), class: "operator-editor__button" if @map.focus != "health" %>
+    </nav>
+  </header>
+  <% if @assessment.dig(:confidence, :complete_sample) == false %><p>Assessment incomplete. Unknown evidence is not a pass.</p><% end %>
+  <% if @website.operational_status == "inactive" %><p>Autonomous processing suspended; retained findings are for readiness review.</p><% end %>
+  <div class="health-map-layout">
+    <div class="health-map-canvas" tabindex="0" role="region" aria-label="Connected urgency and importance map">
+      <svg viewBox="0 0 1120 800" xmlns="http://www.w3.org/2000/svg" aria-label="Select a connected node to inspect its evidence and actions">
+        <% [{ x: 10, y: 10, name: "URGENT · IMPORTANT", key: "now" }, { x: 570, y: 10, name: "IMPORTANT · PLAN", key: "plan" },
+            { x: 10, y: 410, name: "URGENT · LOCALIZED", key: "quick" }, { x: 570, y: 410, name: "MONITOR · DEFER", key: "observe" }].each do |q| %>
+          <rect class="health-map-zone health-map-zone--<%= q[:key] %>" x="<%= q[:x] %>" y="<%= q[:y] %>" width="540" height="380" rx="18"/>
+          <text class="health-map-zone-label" x="<%= q[:x] + 18 %>" y="<%= q[:y] + 28 %>"><%= q[:name] %></text>
+        <% end %>
+        <% @map.nodes.each do |node| %>
+          <path class="health-map-connector health-map--<%= node[:state] %>" data-map-connector="<%= node[:id] %>"
+            d="M560 400 C<%= (560 + (node[:x] - 560) * 0.25).round %> <%= (400 + (node[:y] - 400) * 0.75).round %>, <%= node[:x] %> <%= (400 + (node[:y] - 400) * 0.35).round %>, <%= node[:x] %> <%= node[:y] %>"/>
+        <% end %>
+        <% @map.nodes.each do |node| %>
+          <a href="#health-map-detail-<%= node[:id] %>" class="health-map-node health-map--<%= node[:state] %>" data-map-node="<%= node[:id] %>"
+            <% if @map.focus == "health" %>data-map-expand="<%= website_health_map_path(@website, focus: node[:id]) %>"<% end %>
+            aria-label="<%= [node[:label], node[:value], node[:priority] && "P#{node[:priority]}", node[:state]].compact.join(', ') %>">
+            <title><%= node[:label] %> · <%= node[:value] %> · <%= node[:detail] %></title>
+            <circle class="health-map-halo" cx="<%= node[:x] %>" cy="<%= node[:y] %>" r="<%= node[:radius] + 5 %>"/>
+            <circle class="health-map-disc" cx="<%= node[:x] %>" cy="<%= node[:y] %>" r="<%= node[:radius] %>"/>
+            <text class="health-map-node-priority" x="<%= node[:x] %>" y="<%= node[:y] - 20 %>"><%= node[:priority] ? "P#{node[:priority]}" : { "good" => "✓", "neutral" => "?", "caution" => "!", "danger" => "!" }.fetch(node[:state]) %></text>
+            <text class="health-map-node-value" x="<%= node[:x] %>" y="<%= node[:y] + 3 %>" style="font-size:<%= node[:value].length > 9 ? 12 : 16 %>px"><%= truncate(node[:value], length: 15) %></text>
+            <text class="health-map-node-label" x="<%= node[:x] %>" y="<%= node[:y] + 20 %>"><%= truncate(node[:label], length: 14) %></text>
+          </a>
+        <% end %>
+        <circle class="health-map-hub-ring" cx="560" cy="400" r="65"/>
+        <circle class="health-map-hub" cx="560" cy="400" r="57"/>
+        <text class="health-map-hub-label" x="560" y="392"><%= @map.center[:label] %></text>
+        <text class="health-map-hub-value" x="560" y="415"><%= truncate(@map.center[:value].to_s.humanize, length: 17) %></text>
+      </svg>
+    </div>
+    <aside class="health-map-inspector" aria-label="Selected node evidence and actions">
+      <p class="health-map-hint">Select a node · double-click to expand</p>
+      <% @map.nodes.each do |node| %>
+        <section id="health-map-detail-<%= node[:id] %>" data-map-detail="<%= node[:id] %>" class="health-map-detail" data-map-default="<%= node[:id] == @map.default_id %>">
+          <h2><%= node[:label] %> <small><%= "P#{node[:priority]}" if node[:priority] %></small></h2>
+          <strong class="health-map-detail-value health-traffic--<%= node[:state] %>"><%= node[:value] %></strong>
+          <p><%= node[:detail].presence || "Inspect retained Health evidence." %></p>
+          <nav class="health-map-actions" aria-label="Node actions">
+            <%= link_to "Inspect evidence", node[:path], class: "operator-editor__button" if node[:path].present? %>
+            <%= link_to "Expand branch", website_health_map_path(@website, focus: node[:id]), class: "operator-editor__button" if @map.focus == "health" %>
+            <%= render "actions", node: node %>
+          </nav>
+          <% if node[:issues].any? %>
+            <details open><summary><%= pluralize(node[:issues].size, "finding") %></summary>
+              <ul><% node[:issues].each do |issue| %>
+                <li><strong>P<%= issue[:priority] %></strong> <%= issue[:summary] %> · <%= link_to "Inspect", issue[:path] %></li>
+              <% end %></ul>
+            </details>
+          <% end %>
+        </section>
+      <% end %>
+      <% if @map.focus != "health" && @map.center[:issues].any? %><details><summary>Parent findings</summary><ul><% @map.center[:issues].each do |issue| %><li><%= link_to issue[:summary], issue[:path] %></li><% end %></ul></details><% end %>
+      <% if @map.overflow.any? %><details><summary><%= @map.overflow.size %> more findings</summary><ul><% @map.overflow.each do |node| %><li><%= link_to node[:label], node[:path] %> · <%= node[:detail] %></li><% end %></ul></details><% end %>
+    </aside>
+  </div>
+  <details class="health-map-legend">
+    <summary>Legend and evidence limits</summary>
+    <p>Position: P0/P1 and serious findings are urgent; P0–P4 and important domain evidence are important. Localized P5 missing/problem findings affecting current Events can be quick work. Inactive obligations are not urgent. Healthy observations are informational. Statement age exposure of at least 50% is important. This is a provisional visual heuristic, not a new SLA.</p>
+    <p>Color: red = danger, amber = caution, green = observed good, slate = unknown/neutral. Size is the affected fraction within the node's own population where known; otherwise standard. Connectors show membership, not proven causation. Counts are not comparable across units.</p>
+    <p>Selection and expansion are read-only. Explicit action buttons use existing scoped pages and protected operations. No direct external publication or job retirement is offered here.</p>
+  </details>
+</main>
