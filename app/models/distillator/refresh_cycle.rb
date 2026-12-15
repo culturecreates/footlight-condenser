@@ -18,13 +18,47 @@ module Distillator
       cycle
     end
 
+    # Explicitly retire an obsolete publication obligation. This is never a
+    # successful refresh and never retries tasks or queues external delivery.
+    # A caller must first inspect a snapshot, then supply that exact timestamp.
+    def retire_without_publication!(actor:, reason:, expected_updated_at:)
+      raise ArgumentError, "Actor and reason are required" if actor.to_s.strip.empty? || reason.to_s.strip.empty?
+      expected = expected_updated_at.respond_to?(:iso8601) ? expected_updated_at : Time.iso8601(expected_updated_at.to_s)
+      with_lock do
+        raise ArgumentError, "Cycle changed since inspection" unless updated_at.iso8601(6) == expected.iso8601(6)
+        raise ArgumentError, "Only blocked or failed cycles can be retired" unless status.in?(%w[blocked failed])
+        self.class.with_connection do |connection|
+          held = []
+          keys = ["distillator.refresh_roots:#{id}"] + tasks.order(:id).pluck(:id).map { |task_id| "distillator.refresh_task:#{task_id}" }
+          begin
+            keys.each do |name|
+              key = "hashtextextended(#{connection.quote(name)}, 0)"
+              raise ArgumentError, "Refresh work is still running; retirement made no changes" unless connection.select_value("SELECT pg_try_advisory_lock(#{key})")
+              held << key
+            end
+            now = Time.current
+            receipt = { action: "retired_without_publication", actor: actor.to_s.strip, reason: reason.to_s.strip,
+              retired_at: now.iso8601(6), previous_status: status, previous_error_message: error_message }
+            update!(status: "cancelled", error_message: JSON.generate(receipt), completed_at: now)
+            tasks.where.not(status: "succeeded").update_all(status: "cancelled", retry_at: nil, completed_at: now, updated_at: now)
+            FetchDeferredJob.where(active_job_id: tasks.select(:active_job_id)).where.not(status: "completed")
+              .update_all(status: "cancelled", retry_at: nil, updated_at: now)
+          ensure
+            held.reverse_each { |key| connection.select_value("SELECT pg_advisory_unlock(#{key})") }
+          end
+        end
+      end
+      self
+    end
+
     def queue_roots!
       self.class.with_connection do |connection|
         key = "hashtextextended(#{connection.quote("distillator.refresh_roots:#{id}")}, 0)"
         acquired = connection.select_value("SELECT pg_try_advisory_lock(#{key})")
         raise ArgumentError, "Root scheduling is already running" unless acquired
         begin
-          raise ArgumentError, "Root refresh work was already queued" if reload.queue_completed_at
+          raise ArgumentError, "Refresh cycle was retired without publication" if reload.status == "cancelled"
+          raise ArgumentError, "Root refresh work was already queued" if queue_completed_at
           begin
             Pacing::Context.with_cycle(id) do
               EventLifecycle::ScheduledMaintenance.enqueue!(website)
@@ -34,7 +68,7 @@ module Distillator
             update!(status: "running", queue_completed_at: Time.current)
             reconcile!
           rescue StandardError => error
-            update!(status: "blocked", error_message: "Refresh work could not be fully queued (#{error.class})")
+            update!(status: "blocked", error_message: "Refresh work could not be fully queued (#{error.class})") unless reload.status == "cancelled"
             raise
           end
         ensure
@@ -45,7 +79,7 @@ module Distillator
 
     def reconcile!
       publish = with_lock do
-        next false if queue_completed_at.nil? || status.in?(%w[building exporting exported failed])
+        next false if queue_completed_at.nil? || status.in?(%w[building exporting exported failed cancelled])
         states = tasks.pluck(:status)
         if states.any? { |state| state.in?(%w[failed suspended]) }
           update!(status: "blocked")

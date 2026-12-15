@@ -30,9 +30,12 @@ module Distillator
     end
 
     def finish!(value, error: nil, retry_at: nil)
-      update!(status: value, error_message: error&.message&.first(500), retry_at: retry_at,
-        completed_at: value == "succeeded" ? Time.current : nil)
-      cycle.reconcile!
+      cycle.with_lock do
+        return if cycle.status == "cancelled"
+        update!(status: value, error_message: error&.message&.first(500), retry_at: retry_at,
+          completed_at: value == "succeeded" ? Time.current : nil)
+        cycle.reconcile!
+      end
     end
 
     def retry_after_review!

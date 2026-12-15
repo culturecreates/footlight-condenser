@@ -8,7 +8,9 @@
     "Remote branch and AGENTS amendment read and ancestry verified",
     "Saved December optional-empty, explicit absence, physical/virtual Location and last-good protections confirmed; unchanged",
     "Selection-aware operational Source filtering prepared before PageFetch; diagnostic mode preserved",
-    "Six regression cases added; NOT EXECUTED"
+    "Six regression cases added; NOT EXECUTED",
+    "Explicit retirement of blocked/failed cycles prepared with actor/reason, stale-snapshot check and execution leases; obsolete retries/export claims fenced",
+    "Six obsolete-cycle retirement regression cases added; NOT EXECUTED"
   ],
   "validation": {
     "rails": "NOT RUN",
@@ -21,7 +23,7 @@
     "resume": "Fetch this branch; preserve any surviving local edits before reconciling them. Run guarded focused safety tests before UI work. Do not reuse Phase 1 results as Phase 2 qualification."
   },
   "remaining": [
-    "Explicit obsolete-cycle recovery and no-publication retirement",
+    "Execute and qualify explicit obsolete-cycle retirement; review exact Staging cycle/retry IDs before any operator action",
     "Operational activity admission, descendants, retries and inactive override",
     "Refresh-only orchestration and completion accounting",
     "Read-only inventory, refreshed-evidence Health and compact Website UI",

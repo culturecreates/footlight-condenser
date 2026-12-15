@@ -1,0 +1,66 @@
+# Phase 2 — operational readiness checkpoint
+
+This branch starts at Phase 1 `5cb0a4671afb6cf5b6c7a96cee154dbd3606239f` and retains the Source-selection amendment `44e454087c8d76fecbbc3f86ce3a43b2a1f345ed`. PR #76 remains separate.
+
+## Qualification status
+
+**INCONCLUSIVE / NOT RUN.** The execution environment failed to start with `environment_offline`. No Phase 2 Rails, JavaScript or browser results exist. The earlier local PostgreSQL attempt failed before schema setup; it is not passing evidence. Earlier uncommitted work under `/tmp/condenser-phase2` cannot be inspected while the environment is offline. Do not assume it survived. Recover it separately before reconciling local changes.
+
+Changes in this checkpoint are draft code, with regression tests awaiting execution. No staging/production reads, writes, refreshes, Sidekiq/Redis changes, publication, deployment or merge were performed. No operational Website designation was changed.
+
+## Selected work and retained corrections
+
+Normal RefreshRunner processing now requests operational Source selection before creating PageFetch. Existing Statement `selected_individual` is authoritative for that record; the Source default initializes a missing Statement only. Protected manual values do not trigger source execution. Language applicability remains owned by the existing Source inventory. Diagnostic callers can still inspect unselected Sources; saved failures, values and provenance are not erased.
+
+This also prevents an unrelated unselected rendered Source from changing shared acquisition requirements. A selected dependency failing remains a selected-extraction failure. This checkpoint is not proof that every downstream validation, Health, pairing or export gate satisfies the invariant: those paths still need the focused/full qualification matrix.
+
+The existing optional-empty Event check, authenticated publisher absence assertions, usable physical Location alternative and last-good protection in StatementsHelper are unchanged. Do not replace them with broad empty-result success.
+
+Keep these outcomes separate:
+
+| Evidence | Meaning | Does not establish |
+|---|---|---|
+| Acquisition | An authentic document attempt and its provider/status/time | Successful extraction or publication eligibility |
+| Extraction execution | Selected DSL completed or failed, with retained diagnostics | Accurate or complete saved content |
+| Statement quality | Effective selected values, manual protection, review state | Acquisition freshness |
+| Publication eligibility | Existing identity and required-property rules | Successful delivery |
+| Cycle completion | Every registered obligation reached its terminal outcome | Publication unless independently authorized and delivered |
+
+## Explicit recovery of historical blocked cycles
+
+The operator reports four historical blocked cycles and seven Sidekiq retries, some retried 18 times. Exact IDs, source revisions, queue payloads and current worker state have not been provided or inspected here. These are reported historical incidents, not independently observed fresh failures. Do not indiscriminately retry, mark tasks successful, delete queue sets or reset pacing profiles.
+
+**Do not use the draft recovery method in Staging until its tests pass and the operator approves the exact operation.**
+
+The intended procedure is:
+
+1. Export a private read-only snapshot of the exact cycle IDs, Website IDs, creation/update times, root-queue completion, task statuses, original errors and retry linkage. Identify whether each retry carries the same `distillator_refresh_cycle_id`. Preserve job payloads privately; do not commit them.
+2. Establish the current deployed source, pacing OFF, independent environment publication protection and worker state. Distinguish a queued retry from a currently executing task. An unscoped legacy export is not safe to infer from its seedurl alone.
+3. Inspect selected execution failures separately from unselected diagnostics. Preserve original attempts and last-good values. Do not reclassify historical incidents as current solely because an old retry remains present.
+4. For each obsolete blocked/failed cycle, explicitly retire its publication obligation with actor, reason and the exact inspected `updated_at`. The new `retire_without_publication!` method acquires the same root/task execution leases, refuses active work or stale inspection and records a durable cancellation receipt including the prior error. It marks unfinished tasks and their deferred records cancelled; it does not mark them successful or publish.
+5. Verify the cycle is cancelled, successful task evidence and original job payloads/errors remain, stale job delivery does not fetch or acquire descendants, task retry is refused and an old export claim is a no-op. If an execution lease is held, stop and inspect; do not force it.
+6. Only after those checks, an operator may separately remove the exact linked Sidekiq retries, preserving their private snapshot. No queue-management script or Redis mutation is included in this checkpoint.
+7. Start a separately identified refresh-only operation once that operation is implemented and qualified. Its completion must never reconcile or release the retired cycle. This last refresh-only contract remains an outstanding acceptance gate.
+
+New recovery code uses existing cycle/task records and execution locks; no database migration is needed. Cancellation is distinct from refresh completion and from external withdrawal. Existing published RDF is untouched.
+
+## Acquisition provenance finding — separate correction
+
+Reported hundreds of `redirect_changed` entries are not independently counted here. The inspected compatibility code sends the requested publisher URL through `use_wringer`, calls `agent.get(wringer_url)`, then derives metadata through `FetchService.fetch_metadata`. That makes the reported transport/publisher confusion plausible, but this inspection alone does not establish every affected row's cause.
+
+Preserve three distinct fields: logical/requested publisher URL; service/transport endpoint; verified final publisher URL. A service endpoint is not a publisher redirect. Unknown publisher destination must remain unknown, not be replaced with the requested URL as fake proof of no redirect. Do not rewrite saved historical evidence or count transport-only changes as verified publisher redirects. A separate transport-provenance correction and controlled regression test are required; neither is implemented or qualified here.
+
+## Pacing and refreshed baseline
+
+Issue #77 is explicitly deferred. Pacing remains OFF. No transport wrapper, learned rate, host profile or mode is changed here. Affected Shadow comparisons and contaminated learned profiles are excluded from migration qualification. Controlled Deferred objects in recovery tests exercise existing job-state safeguards; they do not qualify real pacing transport.
+
+The operator independently started the December 14 Staging refresh, ResourceLists first and webpages afterward. Do not start another refresh. When its saved results are available, record the deployed source and configuration, exact operation/cycle IDs, start/end times, per-stage outcomes, changed selection/configuration and before/after Health. Separate new failures from older open incidents. No resulting Staging evidence was available to this checkpoint.
+
+## Resume and acceptance order
+
+1. Recover the environment and any surviving local work, fetch the current branch and compare it with the ledger.
+2. Initialize a NEW disposable PostgreSQL 17 test database matching this checkout; preserve evidence databases. This environment previously refused Unix socket creation, so use PostgreSQL `unix_socket_directories = ''` and the guarded runner's loopback TCP mode where needed.
+3. Run focused regression through `bash script/run_local_tests.sh --db footlight_condenser_phase2_test --pghost 127.0.0.1 --pgport 5548 -- test/services/statements/operational_source_selection_test.rb test/jobs/obsolete_refresh_recovery_test.rb test/services/statements/refresh_webpage_statements_service_test.rb test/jobs/adaptive_refresh_test.rb test/jobs/consolidated_refresh_completion_test.rb`.
+4. Qualify active/inactive admission and descendants, explicit refresh-only completion, environment protection, single-operation inactive publication override, cross-Website dependencies and historical recovery. Include failing unselected Dates cases in every changed gate.
+5. Then continue refreshed-evidence Health prioritization, the compact Website workspace, read-only inventory and optional bounded relationship navigation.
+6. Finish guarded full Rails, JavaScript and actual browser acceptance against the final source. Keep this PR draft. No Phase 3 audit, persistent flags, auto-review or AI review is authorized.
