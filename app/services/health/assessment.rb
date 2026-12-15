@@ -98,7 +98,10 @@ module Health
     def build_operational_issues
       issues = []
       if (issue = refresh_observation[:issue])
-        issues << issue.merge(path: routes.website_path(site, anchor: "website-transition-workflow"),
+        # A missing/overdue scheduling marker may have no cycle to inspect.
+        # Lead to the actual refresh controls rather than migration controls.
+        anchor = issue[:code] == "refresh_overdue" ? "website-operational-workspace" : "website-transition-workflow"
+        issues << issue.merge(path: routes.website_path(site, anchor: anchor),
           cycle_id: refresh_observation[:cycle_id])
       end
       # Surface already-assessed collection failures in the primary queue.

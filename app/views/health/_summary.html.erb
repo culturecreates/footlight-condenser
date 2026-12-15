@@ -102,8 +102,11 @@
     Assessment calculated <time datetime="<%= assessment[:as_of] %>"><%= assessment[:as_of] %></time>.
     These are saved webpage counts, not a source catalogue completeness percentage.</p>
   <% unless detail_view %>
-    <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %> ·
-      <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %></p>
+    <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %>
+      <% unless local_assigns[:workspace_detail] && (assessment[:next_diagnostic][:path] == health_path_for(website, webpage) ||
+          Array(assessment[:operational_issues]).any? { |issue| issue[:path] == assessment[:next_diagnostic][:path] }) %>
+        · <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %>
+      <% end %></p>
   <% end %>
   <% action_label = latest&.status == "running" ? "Check worker and retry if interrupted" : latest&.status == "queued" ? "Retry queued diagnostic" : "Run saved-evidence diagnostic" %>
   <%= button_to action_label, health_path_for(website, webpage), method: :post %>

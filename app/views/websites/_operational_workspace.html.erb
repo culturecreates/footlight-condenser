@@ -28,22 +28,22 @@
   <% if issues.empty? %>
     <p><%= assessment.dig(:confidence, :complete_sample) == false ? "Assessment incomplete; inspect detailed evidence." : "No prioritized operational issue recorded. Current source and delivery evidence may remain unverified." %></p>
   <% else %>
+    <section class="health-operational-issues" aria-label="Operational issues by impact">
     <ol class="website-priority-findings">
       <% issues.first(5).each do |issue| %>
-        <li class="health-traffic--<%= issue[:state] %>" data-workspace-issue="<%= issue[:code] %>">
-          <strong>P<%= issue[:priority] %></strong> <%= health_operational_issue_text(issue) %> · <%= link_to "Inspect", issue[:path] %>
-        </li>
+        <%= render "health/workspace_issue", issue: issue, website: website %>
       <% end %>
     </ol>
     <% if issues.size > 5 %>
       <details><summary><%= issues.size - 5 %> additional findings</summary>
         <ol start="6" class="website-priority-findings">
           <% issues.drop(5).each do |issue| %>
-            <li class="health-traffic--<%= issue[:state] %>" data-workspace-issue="<%= issue[:code] %>"><strong>P<%= issue[:priority] %></strong> <%= health_operational_issue_text(issue) %> · <%= link_to "Inspect", issue[:path] %></li>
+            <%= render "health/workspace_issue", issue: issue, website: website %>
           <% end %>
         </ol>
       </details>
     <% end %>
+    </section>
   <% end %>
   <% if Distillator::PublicationPolicy.allowed?(website) %>
     <details class="website-workflow-collapse">

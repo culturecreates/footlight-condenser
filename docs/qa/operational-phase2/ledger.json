@@ -3,7 +3,7 @@
   "base": "5cb0a4671afb6cf5b6c7a96cee154dbd3606239f",
   "source_selection_amendment": "44e454087c8d76fecbbc3f86ce3a43b2a1f345ed",
   "branch": "feat/operational-readiness-phase2",
-  "status": "Draft: compact workspace and optional relationship navigator authored; population/Health/UI tests pending",
+  "status": "Draft: split runner qualified in actual execution; Health UI corrections awaiting qualification",
   "completed": [
     "Remote branch and AGENTS amendment read and ancestry verified",
     "Saved December optional-empty, explicit absence, physical/virtual Location and last-good protections confirmed; unchanged",
@@ -27,7 +27,7 @@
     "Compact Website workspace with routine actions and progressive disclosure; bounded relationship navigation; NOT RUN"
   ],
   "validation": {
-    "rails": "Operator at 65283e6d: 4036 runs, 26336 assertions, zero failures/errors, one existing skip; line 92.28%, branch 74.86%.",
+    "rails": "Operator ac008ede --then-rest: 4055 total / 26417 assertions, 7 Health controller failures, no errors, 1 skip; focused 123 green; combined coverage 92.13% line, 74.67% branch. Health selector/wording/priority corrections awaiting rerun.",
     "javascript": "NOT RUN",
     "browser": "NOT RUN",
     "environment": "Startup failed: exec-server connection attempt failed; environment_offline"

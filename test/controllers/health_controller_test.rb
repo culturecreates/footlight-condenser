@@ -60,7 +60,9 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_path(@site)
     assert_response :success
     assert_select "#website-health a[href='#{website_health_path(@site)}']", count: 1
-    assert_select "#website-health [data-health-issue='all_current_events_missing_location'] a[href='#{statements}']", count: 1
+    assert_select "#website-operational-workspace [data-health-issue='all_current_events_missing_location'] a[href='#{statements}']", count: 1
+    assert_select "#website-health a[href='#{statements}']", count: 0
+    assert_select "#website-operational-workspace [data-health-issue='all_current_events_missing_location'] a", text: "Review Events", count: 1
 
     get webpage_health_path(@page)
     assert_response :success
@@ -76,7 +78,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
 
     get website_path(@site)
     assert_response :success
-    assert_select "#website-health .health-operational-issues a[href='#{statements}']", count: 1
+    assert_select "#website-operational-workspace .health-operational-issues a[href='#{statements}']", count: 1
 
     get website_health_path(@site)
     assert_response :success
@@ -201,7 +203,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_no_enqueued_jobs do
       get website_path(@site)
       assert_response :success
-      assert_select "#website-health [data-health-schedule-state='inactive']", text: /Inactive/
+      assert_select "#website-health [data-health-schedule-state='inactive']", text: /No refresh schedule/
       %w[journal artsdata condenser].each do |tab|
         get website_health_path(@site, tab: tab)
         assert_response :success
@@ -328,7 +330,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     get website_path(@site)
     assert_response :success
     assert_select "#website-health .health-traffic-headline.health-traffic--danger", text: /Recorded serious problems need attention/
-    assert_select "#website-health [data-health-issue='missing_resource_list_language'].health-traffic--caution"
+    assert_select "#website-operational-workspace [data-health-issue='missing_resource_list_language'].health-traffic--caution"
     assert_select "#website-health .health-hazard--stop", count: 1
   end
 
@@ -404,7 +406,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#website-health [data-health-signal='existence'].health-traffic--neutral"
     assert_select "#website-health [data-health-signal='validity'].health-traffic--good"
-    assert_select "#website-health [data-health-issue='refresh_overdue'].health-traffic--caution"
+    assert_select "#website-operational-workspace [data-health-issue='refresh_overdue'].health-traffic--caution"
     assert_select "#website-health .health-traffic-headline.health-traffic--caution"
   end
 
@@ -419,15 +421,15 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     @site.update_columns(schedule_every_days: 0, schedule_time: nil, last_refresh: nil)
     get website_path(@site)
     assert_response :success
-    assert_select "#website-health [data-health-issue='missing_resource_list_language'].health-traffic--caution"
-    assert_select "#website-health [data-health-issue='refresh_overdue']", count: 0
-    assert_select "#website-health [data-health-issue='refresh_cycle_blocked']", count: 0
+    assert_select "#website-operational-workspace [data-health-issue='missing_resource_list_language'].health-traffic--caution"
+    assert_select "#website-operational-workspace [data-health-issue='refresh_overdue']", count: 0
+    assert_select "#website-operational-workspace [data-health-issue='refresh_cycle_blocked']", count: 0
     assert_select "#website-health .health-traffic--danger", count: 0
 
     @site.update_columns(schedule_every_days: nil)
     get website_path(@site)
-    assert_select "#website-health [data-health-issue='missing_resource_list_language'].health-traffic--caution"
-    assert_select "#website-health [data-health-issue='refresh_overdue']", count: 0
+    assert_select "#website-operational-workspace [data-health-issue='missing_resource_list_language'].health-traffic--caution"
+    assert_select "#website-operational-workspace [data-health-issue='refresh_overdue']", count: 0
   end
 
   test "an existing ResourceList in the default language resolves the missing-list warning" do
@@ -436,7 +438,7 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
       rdf_uri: "footlight:health-source_list", rdfs_class: list_class)
     get website_path(@site)
     assert_response :success
-    assert_select "#website-health [data-health-issue='missing_resource_list_language']", count: 0
+    assert_select "#website-operational-workspace [data-health-issue='missing_resource_list_language']", count: 0
     assert_select "#website-health .health-traffic--danger", count: 0
   end
 
@@ -825,7 +827,8 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
 
   test "overdue and stale saved extraction stays actionable even when coverage is unverified" do
     # Isolate scheduling and Source currency from missing ResourceList setup.
-    # Current required-field currency now outranks the overdue schedule marker.
+    # Phase II freshness-first triage: overdue processing evidence is P0
+    # caution; stale required-field Statements remain a separately actionable P4.
     @site.webpages.create!(url: "https://example.org/fr/events", language: "fr",
       rdf_uri: "footlight:health-source_list", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
     @site.update_columns(last_refresh: 3.days.ago)
@@ -836,20 +839,22 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
     assert_equal 3, report.dig(:dimensions, "freshness", :metrics, :extraction_age_exceeded_or_missing)
     assert_equal 3, report.dig(:dimensions, "freshness", :metrics, :source_changed_since_extraction)
     issues = report[:operational_issues]
-    assert_equal ["critical_source_currency", "refresh_overdue"], issues.pluck(:code)
-    assert_equal [4, 6], issues.pluck(:priority)
-    assert_equal website_health_path(@site, population: "critical_source_update"), report.dig(:next_diagnostic, :path)
+    assert_equal ["refresh_overdue", "critical_source_currency"], issues.pluck(:code)
+    assert_equal [0, 4], issues.pluck(:priority)
+    assert_equal "caution", issues.first[:state]
+    assert_equal website_path(@site, anchor: "website-operational-workspace"), report.dig(:next_diagnostic, :path)
 
     get website_health_path(@site)
     assert_response :success
     assert_select "#health-pipeline .health-pipeline-check", text: /3\/3.*exceed the extraction-age limit/m
     assert_select "#health-pipeline .health-pipeline-check", text: /3.*predate their Source updates/m
     assert_select "#health-findings", text: /operational attention is required/
-    assert_select "#health-findings", text: /3 selected non-manual Statements predate Source updates/
+    assert_select "#health-findings", text: /Refresh scheduling marker is overdue/
+    assert_select "#website-health [data-health-issue='critical_source_currency']", text: /3 selected non-manual Statements predate Source updates/
     assert_select "#website-health [data-health-issue='critical_source_currency'] a[href='#{website_health_path(@site, population: "critical_source_update")}']", text: "Inspect"
-    assert_select "#website-health [data-health-issue='refresh_overdue']", text: /last recorded refresh scheduling is overdue/
-    assert_select "#website-health [data-health-issue='refresh_overdue'] a[href='#{website_path(@site)}']", text: "Inspect"
-    assert_select "#health-findings a[href='#{website_path(@site)}']", text: "Inspect operational issue", count: 0
+    assert_select "#website-health [data-health-issue='refresh_overdue']", text: /Refresh scheduling marker is overdue.*completion is not established/
+    assert_select "#website-health [data-health-issue='refresh_overdue'] a[href='#{website_path(@site, anchor: "website-operational-workspace")}']", text: "Inspect"
+    assert_select "#health-findings a[href='#{website_path(@site, anchor: "website-operational-workspace")}']", text: "Inspect operational issue", count: 0
     assert_select "#health-findings", text: /No detected correction is required/, count: 0
   end
 
