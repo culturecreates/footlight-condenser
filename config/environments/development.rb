@@ -37,6 +37,11 @@ Rails.application.configure do
   # Raise an error on page load if there are pending migrations.
   config.active_record.migration_error = :page_load
 
+  # Local restored/QA databases can differ in extension placement and column
+  # ordering. Keep the committed schema unchanged during routine migrations.
+  # For schema authoring, explicitly run db:schema:dump (or opt in here).
+  config.active_record.dump_schema_after_migration = ENV["CONDENSER_DUMP_SCHEMA"] == "1"
+
   # Debug mode disables concatenation and preprocessing of assets.
   # This option may cause significant delays in view rendering with a large
   # number of complex assets.

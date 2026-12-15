@@ -43,8 +43,8 @@ tool prevents **automatic database reconstruction**, not ordinary test writes.
 
 Database names include a branch slug and hash, staying within PostgreSQL's
 63-byte limit. Switching to another branch chooses a different database. A
-changed schema on the same branch requires a deliberate reset of that disposable
-database. Two worktrees on the same branch share the default name: a database
+changed schema on the same branch requires a deliberate verified forward upgrade
+or explicit reset of that disposable database. Two worktrees on the same branch share the default name: a database
 lock prevents concurrent runs/resets through this tool. It cannot coordinate
 with older launchers, direct Rails commands or manual SQL.
 
@@ -119,3 +119,38 @@ and effective PostgreSQL database/host/port from the live libpq connection (neve
 is captured once at development boot, not by running Git on each request.
 Development hot reloads can change code after boot; restart to confirm a new
 checkout. Staging, production and test do not expose these local details.
+
+## Forward migration without a reset
+
+```bash
+bash script/run_local_tests.sh --migrate
+bash script/run_local_tests.sh --migrate --then-rest -- test/services/health/operational_order_test.rb
+```
+
+An explicit `--migrate` uses the same local-only database guards and lock. It
+requires an already initialized, owned test database, test metadata, and both
+previous fingerprints identifying a committed schema in the current branch's
+history. The actual Rails connection and previous structure must match.
+Only forward pending migrations are applied; no database creation, dropping,
+schema loading, test preparation, or automatic downgrade. The application
+migrations themselves can change schema/data as designed. After migration
+the actual schema is compared to the committed target, and only then are
+both fingerprints updated. The comparison ignores ordering of independent
+schema declarations and the known Heroku/local pg_stat_statements namespace,
+not column options, index definitions, foreign keys or constraints. Unknown
+schema syntax or differences fail closed. No migration is attempted for
+uncommitted changes to db/schema.rb. A failed or partially applied migration
+may need manual diagnosis or an explicit disposable DB reset; no false
+certification or automatic repair occurs. The lock coordinates this runner,
+not other clients. `--migrate` by itself prepares only; supply paths to run tests,
+or combine with `--then-rest`. Cannot combine with `--status` or `--reset`.
+
+## Keep local schema dumps out of Git
+
+Development and test no longer dump db/schema.rb automatically after routine
+migrations. Existing local edits are not discarded. When actually authoring
+a migration, deliberately regenerate with `cui db:schema:dump` (using your
+selected development database), or opt in to the automatic development dump
+with `CONDENSER_DUMP_SCHEMA=1 cui db:migrate`. Review the resulting diff before
+committing; hosted extension placement may differ. Production behavior is
+unchanged. The guarded test runner always verifies against committed schema.

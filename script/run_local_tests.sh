@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 # Safe local Rails test runner for Condenser worktrees (PostgreSQL 17).
-# Never automatically changes a database; initialization requires --reset.
+# No implicit schema changes. Initialization requires --reset; forward upgrades require --migrate.
 set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 usage() {
   cat <<'HELP'
-Usage: bash script/run_local_tests.sh [--db NAME] [--pgport PORT] [--pghost 127.0.0.1] [--status|--reset|--then-rest] [--] [test paths...]
+Usage: bash script/run_local_tests.sh [--db NAME] [--pgport PORT] [--pghost 127.0.0.1] [--status|--reset|--then-rest] [--migrate] [--] [test paths...]
 
 Defaults to an isolated *_test database derived from the current Git branch.
 --status  Check the database without making changes or running tests (exit 1 if not ready).
+--migrate Explicitly upgrade an existing guarded test database using forward migrations.
+          Verify actual schema before and after; never drop/reload the DB or write db/schema.rb.
+          Can combine with --then-rest. Without test paths or --then-rest, migrate only.
 --then-rest  Run specified whole test files first; on success run the remaining default Rails suite.
              Accepts exact test file paths only; cannot be combined with --status or --reset.
 --reset   DESTRUCTIVE: recreate ONLY the named local *_test database, install
           pg_stat_statements as postgres, load schema, then run the tests.
-Without --reset, refuse any schema mismatch instead of letting Rails purge it.
+Without --reset or --migrate, refuse any schema mismatch instead of letting Rails purge it.
 --pghost 127.0.0.1 opts into loopback TCP for non-reset runs only. Unix socket
 transport remains the default; remote addresses and TCP resets are refused.
 HELP
@@ -28,12 +31,16 @@ DB="footlight_condenser_${slug}_${branch_hash}_test"
 PORT="${CONDENSER_PGPORT:-5433}"
 LOCAL_HOST='/var/run/postgresql'
 MODE=run
+MIGRATE=0
 while (($#)); do
   case "$1" in
     --db|--pgport|--pghost)
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $1" >&2; exit 2; }
       case "$1" in --db) DB="$2";; --pgport) PORT="$2";; --pghost) LOCAL_HOST="$2";; esac
       shift 2;;
+    --migrate)
+      [[ "$MIGRATE" == 0 ]] || { echo 'Duplicate --migrate.' >&2; exit 2; }
+      MIGRATE=1; shift;;
     --reset|--status|--then-rest)
       [[ "$MODE" == run ]] || { echo 'Choose only one of --reset, --status and --then-rest.' >&2; exit 2; }
       MODE="${1#--}"; shift;;
@@ -43,6 +50,10 @@ while (($#)); do
     *) break;;
   esac
 done
+
+if [[ "$MIGRATE" == 1 && ( "$MODE" == status || "$MODE" == reset ) ]]; then
+  echo 'Cannot combine --migrate with --status or --reset.' >&2; exit 2
+fi
 
 if [[ "$MODE" == then-rest ]]; then
   (($# > 0)) || { echo '--then-rest requires one or more whole test file paths.' >&2; exit 2; }
@@ -130,12 +141,12 @@ if [[ "$MODE" == status ]]; then
   if ready; then echo 'READY'; exit 0; else echo 'NOT READY (no changes made)'; exit 1; fi
 fi
 
-# Serialize cooperating runners, including resets. Do not disconnect existing clients.
+# Serialize cooperating runners, including migrations and resets. Do not disconnect existing clients.
 command -v flock >/dev/null || { echo 'flock is required to protect this test database.' >&2; exit 2; }
 lock_dir="${TMPDIR:-/tmp}/condenser-local-tests-$(id -u)"
 mkdir -p -m 700 "$lock_dir"
 exec {lock_fd}>"$lock_dir/${PORT}-${DB}.lock"
-flock -n "$lock_fd" || { echo 'Another local test run/reset is using this database.' >&2; exit 1; }
+flock -n "$lock_fd" || { echo 'Another local test run/reset/migration is using this database.' >&2; exit 1; }
 
 if [[ "$MODE" == reset ]]; then
   command -v sudo >/dev/null || { echo 'sudo required for explicit test DB reset.' >&2; exit 2; }
@@ -151,9 +162,22 @@ if [[ "$MODE" == reset ]]; then
        ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW();"
 fi
 
+if [[ "$MIGRATE" == 1 ]]; then
+  # The Ruby entrypoint independently validates the actual connection and
+  # previous/current schema structure before changing the migration metadata.
+  rails_test_env bundle exec ruby script/support/migrate_local_test_database.rb
+  if ! ready; then
+    echo 'Migration verification failed; no tests started.' >&2; exit 1
+  fi
+  if [[ "$MODE" == run && $# == 0 ]]; then
+    echo 'READY (verified migration; no tests requested)'
+    exit 0
+  fi
+fi
+
 if ! ready; then
   echo 'REFUSED: test DB does not match this branch schema/extension/environment.' >&2
-  echo "Use a dedicated per-branch DB; run with --reset only if deletion of $DB is intended." >&2
+  echo "Use --migrate for a verified forward upgrade, or --reset only if deletion of $DB is intended." >&2
   exit 1
 fi
 

@@ -140,7 +140,7 @@ class RunLocalTestsScriptTest < Minitest::Test
 
   def test_rejects_unsafe_inputs_before_connecting
     [ ["--db", "footlight_condenser_production"], ["--db", 'footlight_condenser_x_test;DROP'],
-      ["--pgport", "0"], ["--pgport", "65536"], ["--reset", "--status"] ].each do |args|
+      ["--pgport", "0"], ["--pgport", "65536"], ["--reset", "--status"], ["--migrate", "--reset"], ["--status", "--migrate"] ].each do |args|
       _, _, status = run_script(*args)
       assert_equal 2, status.exitstatus, args.inspect
     end
@@ -254,6 +254,24 @@ class RunLocalTestsScriptTest < Minitest::Test
       assert_equal 2, status.exitstatus, args.inspect
     end
     assert_empty calls
+  end
+
+  def test_migrate_only_runs_guarded_entrypoint_without_reset_or_tests
+    stdout, stderr, status = run_script("--migrate")
+    assert status.success?, stderr
+    assert_match(/READY/, stdout)
+    assert_equal [["exec", "ruby", "script/support/migrate_local_test_database.rb"]], execution_calls.map { |row| row["args"] }
+    assert calls.select { |row| row["command"] == "psql" }.all? { |row| row["args"].last.start_with?("SELECT") }
+  end
+
+  def test_migrate_then_rest_uses_one_lock_and_stops_on_failed_migration
+    _, stderr, status = run_script("--migrate", "--then-rest", "--", "test/focus_test.rb")
+    assert status.success?, stderr
+    assert_equal %w[script/support/migrate_local_test_database.rb script/support/test_partition.rb script/support/run_local_tests.rb script/support/run_local_tests.rb], execution_calls.map { |row| row["args"][2] }
+    File.delete(@log)
+    _, _, status = run_script("--migrate", "--then-rest", "--", "test/focus_test.rb", env: { "FAKE_EXIT" => "19" })
+    assert_equal 19, status.exitstatus
+    assert_equal 1, execution_calls.size
   end
 
   def test_busy_database_is_not_reset
