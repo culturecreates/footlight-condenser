@@ -1,13 +1,22 @@
 require "test_helper"
 
 class WebsiteDashboardTest < ActionDispatch::IntegrationTest
+  setup do
+    @previous_delivery_scope = ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY]
+    ENV.delete(Health::DeliveryExpectation::STAGING_SCOPE_KEY)
+  end
+
+  teardown do
+    ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY] = @previous_delivery_scope
+  end
+
   test "both dashboards show blocked refresh and independently scoped Staging acknowledgement" do
     site = websites(:one)
     site.update_columns(schedule_every_days: 1, schedule_time: Time.current.utc - 4.hours,
       last_refresh: 3.days.ago, created_at: 10.days.ago, distillator_mode: "active")
     Distillator::TransitionRuntime.stubs(:staging?).returns(true)
     Distillator::PublicationPolicy.stubs(:production_environment?).returns(false)
-    ENV.stubs(:fetch).with(Health::DeliveryExpectation::STAGING_SCOPE_KEY, "").returns(site.seedurl)
+    ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY] = site.seedurl
     cycle = Distillator::RefreshCycle.create!(website: site, root_url: "https://example.org", status: "blocked",
       queue_completed_at: 1.hour.ago)
     cycle.tasks.create!(active_job_id: SecureRandom.uuid, job_class: "RefreshWebpageJob", status: "failed")

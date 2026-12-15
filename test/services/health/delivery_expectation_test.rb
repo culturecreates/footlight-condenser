@@ -4,6 +4,8 @@ class Health::DeliveryExpectationTest < ActiveSupport::TestCase
   self.fixture_table_names = []
 
   setup do
+    @previous_delivery_scope = ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY]
+    ENV.delete(Health::DeliveryExpectation::STAGING_SCOPE_KEY)
     Distillator::PublicationPolicy.stubs(:production_environment?).returns(true)
     Distillator::TransitionRuntime.stubs(:staging?).returns(false)
     @site = Website.create!(name: "Delivery watchdog", seedurl: "delivery-watchdog", default_language: "en",
@@ -12,6 +14,10 @@ class Health::DeliveryExpectationTest < ActiveSupport::TestCase
     @slot = Time.zone.local(2026, 12, 14, 23)
     @deadline = @slot + 2.hours
     callback(@slot - 1.day + 30.minutes)
+  end
+
+  teardown do
+    ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY] = @previous_delivery_scope
   end
 
   def callback(at, body = "Artsdata import result: {:code=>204}")
@@ -95,7 +101,7 @@ class Health::DeliveryExpectationTest < ActiveSupport::TestCase
   test "Staging expectation is exact scoped and independent of publication authorization" do
     Distillator::TransitionRuntime.stubs(:staging?).returns(true)
     Distillator::PublicationPolicy.stubs(:production_environment?).returns(false)
-    ENV.stubs(:fetch).with(Health::DeliveryExpectation::STAGING_SCOPE_KEY, "").returns("other-site, #{@site.seedurl}")
+    ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY] = "other-site, #{@site.seedurl}"
     other = Website.create!(name: "Other", seedurl: "not-selected", schedule_every_days: 1,
       schedule_time: @site.schedule_time, last_refresh: @site.last_refresh, created_at: @site.created_at)
     result = observe(@deadline)
@@ -109,7 +115,7 @@ class Health::DeliveryExpectationTest < ActiveSupport::TestCase
     Monitoring::DeliveryAudit.call(now: @deadline)
     incident = MonitoringIssue.where(kind: Health::DeliveryExpectation::CODE).sole
     assert_equal "staging_check", incident.evidence["expectation_mode"]
-    ENV.stubs(:fetch).with(Health::DeliveryExpectation::STAGING_SCOPE_KEY, "").returns("")
+    ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY] = ""
     Monitoring::DeliveryAudit.call(now: @deadline + 1.minute)
     assert_equal "expectation_removed", incident.reload.evidence["closure_reason"]
     assert incident.resolved_at
@@ -117,7 +123,7 @@ class Health::DeliveryExpectationTest < ActiveSupport::TestCase
 
   test "Staging expectation never overrides QA inactivity or unscheduled exemptions" do
     Distillator::TransitionRuntime.stubs(:staging?).returns(true)
-    ENV.stubs(:fetch).with(Health::DeliveryExpectation::STAGING_SCOPE_KEY, "").returns(@site.seedurl)
+    ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY] = @site.seedurl
     @site.update_columns(operational_status: "inactive")
     assert_equal "suspended", observe(@deadline)[:state]
     @site.update_columns(operational_status: "active", schedule_every_days: 0)
