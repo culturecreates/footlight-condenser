@@ -24,6 +24,9 @@ class Health::RefreshObservationTest < ActiveSupport::TestCase
     assert_equal 1, report.dig(:measurements, "events.saved_requirements", :numerator)
     portfolio = Health::PortfolioOperations.call(websites: [@site])
     assert_equal ["refresh_cycle_blocked", 0], portfolio[:findings].first.values_at(:code, :priority)
+    assert_equal operation.updated_at.to_f, Health::OperationalOrder.observation_time(portfolio[:findings].first[:observed_at])
+    assert_equal Health::OperationalOrder.observation_time(portfolio[:findings].first[:observed_at]),
+      Health::OperationalOrder.observation_time(report[:operational_issues].first[:observed_at])
     assert_equal @site.last_refresh.iso8601(6), report.dig(:schedule_observation, :last_scheduled_refresh_at)
   end
 

@@ -24,7 +24,7 @@ module Health
     # populations. Only carry counts and other inputs actually recorded.
     def self.for_action(website, action)
       return unless action && action.priority.in?(%i[p0 p1 p2])
-      evidence = action.evidence.with_indifferent_access
+      evidence = (action.evidence || {}).with_indifferent_access
       issue = evidence.slice(:attention_rank, :affected_count, :affected_unit, :affected_webpages, :state, :observed_at)
       if issue[:affected_count].nil? && evidence.key?(:event_count)
         issue[:affected_count] = evidence[:event_count]
