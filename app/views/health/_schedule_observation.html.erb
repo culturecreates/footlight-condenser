@@ -5,7 +5,7 @@
       <%= schedule[:scheduler_due].nil? ? "Due state unverified" : schedule[:scheduler_due] ? "Due for scheduling" : "Not due for scheduling" %>.
       <% if schedule[:last_scheduled_refresh_at] %>Last scheduling marker <time datetime="<%= schedule[:last_scheduled_refresh_at] %>"><%= l(Time.iso8601(schedule[:last_scheduled_refresh_at]).in_time_zone, format: :short) %></time> (not completion).<% end %>
     <% elsif schedule[:state] == "suspended" %>
-      <strong>Inactive Website — autonomous refresh suspended.</strong> Configured schedule retained; explicit internal refresh remains available.
+      <strong>Inactive Website — autonomous refresh suspended.</strong> Configured schedule retained; manual refresh remains available.
     <% elsif schedule[:state] == "inactive" %>
       <strong>No refresh schedule.</strong> No automatic freshness obligation; saved-data findings remain inspectable.
     <% elsif schedule[:state] == "qa" %>

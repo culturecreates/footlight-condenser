@@ -8,10 +8,10 @@
     <div><span>Saved Event requirements</span><strong><%= readiness[:numerator].nil? ? "Unknown" : "#{readiness[:numerator]} / #{readiness[:denominator]}" %></strong><small>Assessed current identities; not live verification</small></div>
     <div class="health-traffic--<%= delivery[:state] == "overdue" ? "danger" : "neutral" %>"><span>Artsdata acknowledgement</span><strong><%= delivery.fetch(:state, "unverified").humanize %></strong><small><%= delivery[:last_successful_import_at]&.to_s || delivery[:reason] || "No verified current acknowledgement" %></small></div>
   </div>
-  <% if website.operational_status == "inactive" %><p>Autonomous processing suspended. Explicit internal refresh and readiness review remain available.</p><% end %>
+  <% if website.operational_status == "inactive" %><p>Autonomous processing suspended. Manual refresh and readiness review remain available.</p><% end %>
   <nav class="website-operations-toolbar" aria-label="Routine Website actions">
     <%= button_to "Refresh", refresh_upcoming_events_batch_jobs_path(seedurl: website.seedurl), method: :post, title: "Refresh upcoming Event webpages" %>
-    <%= button_to "Refresh all (internal)", refresh_only_batch_jobs_path(seedurl: website.seedurl), method: :post, title: "Tracked discovery and current webpage refresh, without publication" %>
+    <%= button_to "Refresh all (no export)", refresh_only_batch_jobs_path(seedurl: website.seedurl), method: :post, title: "Tracked discovery and current webpage refresh, without publication" %>
     <% if website.coordinated_resource_list_refresh? %>
       <%= button_to "Refresh ResourceLists", refresh_resource_lists_website_path(website), method: :post %>
     <% else %>

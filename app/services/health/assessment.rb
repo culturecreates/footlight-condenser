@@ -566,7 +566,7 @@ module Health
     def next_diagnostic
       if !@evidence.webpage && site.operational_status == "inactive"
         return { label: "Inspect reactivation readiness", path: routes.website_path(site),
-          reason: "Autonomous obligations are suspended. Retained findings remain available for explicit internal refresh and readiness review." }
+          reason: "Autonomous obligations are suspended. Retained findings remain available for manual refresh and readiness review." }
       end
       urgent = operational_issues.find { |issue| issue[:priority] <= 1 }
       if urgent
