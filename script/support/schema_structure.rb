@@ -7,15 +7,36 @@ module CondenserLocalTest
   # types, index column order, predicates, FK targets and constraint expressions
   # remain significant. Unsupported syntax fails closed.
   module SchemaStructure
-    # Exact equivalent PostgreSQL deparser forms observed for these three
-    # constraints. Never normalize arbitrary SQL expressions or enum values.
+    # Exact full-declaration pairs for known PostgreSQL deparser variants.
+    # Preserve all enum values, column expressions, index options and predicates.
+    # No general SQL cast/parenthesis stripping: unrecognized changes fail closed.
     CONSTRAINT_SERIALIZATIONS = {
+      %q(t.check_constraint "outcome::text = ANY (ARRAY['excluded'::character varying::text, 'retained'::character varying::text, 'held'::character varying::text, 'unavailable'::character varying::text])", name: "event_lifecycle_decision_outcome") =>
+        %q(t.check_constraint "outcome::text = ANY (ARRAY['excluded'::character varying, 'retained'::character varying, 'held'::character varying, 'unavailable'::character varying]::text[])", name: "event_lifecycle_decision_outcome"),
+      %q(t.check_constraint "mode::text = ANY (ARRAY['dry_run'::character varying::text, 'apply'::character varying::text])", name: "event_lifecycle_run_mode") =>
+        %q(t.check_constraint "mode::text = ANY (ARRAY['dry_run'::character varying, 'apply'::character varying]::text[])", name: "event_lifecycle_run_mode"),
+      %q(t.check_constraint "status::text = ANY (ARRAY['queued'::character varying::text, 'running'::character varying::text, 'waiting'::character varying::text, 'completed'::character varying::text, 'failed'::character varying::text, 'stale'::character varying::text, 'enqueue_failed'::character varying::text, 'batch_limit'::character varying::text, 'no_progress'::character varying::text])", name: "event_lifecycle_run_status") =>
+        %q(t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'running'::character varying, 'waiting'::character varying, 'completed'::character varying, 'failed'::character varying, 'stale'::character varying, 'enqueue_failed'::character varying, 'batch_limit'::character varying, 'no_progress'::character varying]::text[])", name: "event_lifecycle_run_status"),
       %q(t.check_constraint "action::text = ANY (ARRAY['pair'::character varying::text, 'unpair'::character varying::text, 'automatic'::character varying::text])", name: "pairing_review_action_allowed") =>
         %q(t.check_constraint "action::text = ANY (ARRAY['pair'::character varying, 'unpair'::character varying, 'automatic'::character varying]::text[])", name: "pairing_review_action_allowed"),
       %q(t.check_constraint "status::text = ANY (ARRAY['verified'::character varying::text, 'blocked'::character varying::text, 'inconclusive'::character varying::text])", name: "pairing_verification_run_status_allowed") =>
         %q(t.check_constraint "status::text = ANY (ARRAY['verified'::character varying, 'blocked'::character varying, 'inconclusive'::character varying]::text[])", name: "pairing_verification_run_status_allowed"),
+      %q(t.check_constraint "operational_status::text = ANY (ARRAY['active'::character varying::text, 'inactive'::character varying::text])", name: "website_operational_status_allowed") =>
+        %q(t.check_constraint "operational_status::text = ANY (ARRAY['active'::character varying, 'inactive'::character varying]::text[])", name: "website_operational_status_allowed"),
       %q(t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying::text, 'strict'::character varying::text])", name: "website_pairing_verification_mode_allowed") =>
-        %q(t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying, 'strict'::character varying]::text[])", name: "website_pairing_verification_mode_allowed")
+        %q(t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying, 'strict'::character varying]::text[])", name: "website_pairing_verification_mode_allowed"),
+      %q(t.index ["website_id"], name: "one_open_refresh_cycle", unique: true, where: "((status)::text = ANY (ARRAY[('building'::character varying)::text, ('running'::character varying)::text, ('blocked'::character varying)::text, ('ready'::character varying)::text, ('exporting'::character varying)::text, ('failed'::character varying)::text]))") =>
+        %q(t.index ["website_id"], name: "one_open_refresh_cycle", unique: true, where: "((status)::text = ANY ((ARRAY['building'::character varying, 'running'::character varying, 'blocked'::character varying, 'ready'::character varying, 'exporting'::character varying, 'failed'::character varying])::text[]))"),
+      %q(t.index ["website_id"], name: "one_active_site_transition", unique: true, where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))") =>
+        %q(t.index ["website_id"], name: "one_active_site_transition", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"),
+      %q(t.index ["website_id"], name: "one_active_transition_run_per_website", unique: true, where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))") =>
+        %q(t.index ["website_id"], name: "one_active_transition_run_per_website", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"),
+      %q(t.index ["website_id"], name: "one_active_stored_event_lifecycle_run", unique: true, where: "(((kind)::text = 'stored_pages'::text) AND ((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text, ('waiting'::character varying)::text, ('enqueue_failed'::character varying)::text])))") =>
+        %q(t.index ["website_id"], name: "one_active_stored_event_lifecycle_run", unique: true, where: "(((kind)::text = 'stored_pages'::text) AND ((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'waiting'::character varying, 'enqueue_failed'::character varying])::text[])))"),
+      %q(t.index "website_id, COALESCE(webpage_id, (0)::bigint)", name: "one_active_health_diagnostic_per_scope", unique: true, where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))") =>
+        %q(t.index "website_id, COALESCE(webpage_id, (0)::bigint)", name: "one_active_health_diagnostic_per_scope", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"),
+      %q(t.index ["cohort"], name: "one_active_health_portfolio_per_cohort", unique: true, where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))") =>
+        %q(t.index ["cohort"], name: "one_active_health_portfolio_per_cohort", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))")
     }.freeze
 
     module_function

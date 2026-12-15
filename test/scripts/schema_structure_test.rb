@@ -33,12 +33,20 @@ class SchemaStructureTest < Minitest::Test
 
   def test_exact_postgresql_constraint_serializations_are_equivalent
     pairs = CondenserLocalTest::SchemaStructure::CONSTRAINT_SERIALIZATIONS
-    assert_equal 3, pairs.size
+    assert_equal 13, pairs.size
     pairs.each do |old, modern|
       make = ->(line) { schema("create_table \"websites\", force: :cascade do |t|\n  #{line}\nend") }
       assert_equal CondenserLocalTest::SchemaStructure.parse(make.call(old)), CondenserLocalTest::SchemaStructure.parse(make.call(modern))
       changed = modern.sub(/'[^']+'/, "'unexpected'")
       refute_equal CondenserLocalTest::SchemaStructure.parse(make.call(old)), CondenserLocalTest::SchemaStructure.parse(make.call(changed))
+      if modern.start_with?("t.index ")
+        refute_equal CondenserLocalTest::SchemaStructure.parse(make.call(old)),
+          CondenserLocalTest::SchemaStructure.parse(make.call(modern.sub("unique: true", "unique: false")))
+      end
+      if modern.include?("'stored_pages'")
+        refute_equal CondenserLocalTest::SchemaStructure.parse(make.call(old)),
+          CondenserLocalTest::SchemaStructure.parse(make.call(modern.sub(" AND ", " OR ")))
+      end
     end
   end
 
