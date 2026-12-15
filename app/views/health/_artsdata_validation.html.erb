@@ -4,7 +4,7 @@
   <% if report[:data_id].blank? %>
     <div class="health-export-stage health-traffic--neutral">
       <strong>No export attempt with a recorded DataID</strong>
-      <p>Artsdata validation and delivery are unverified. Absence of messages is not a failed export.</p>
+      <p>Artsdata validation and delivery are unverified. Absence of messages alone does not establish a failed export. See the scheduled acknowledgement deadline in Website Health.</p>
     </div>
   <% else %>
     <div class="health-export-stage health-traffic--<%= report[:status] == "good" ? "good" : report[:status] == "danger" ? "danger" : report[:status] == "caution" ? "caution" : "neutral" %>">

@@ -5,6 +5,7 @@ module Monitoring
     def self.call
       Preprocessing::Monitor.call
       Monitoring::ResourceListAudit.call
+      Monitoring::DeliveryAudit.call
       report = nil
       begin
         report = WeeklyReportCapture.call

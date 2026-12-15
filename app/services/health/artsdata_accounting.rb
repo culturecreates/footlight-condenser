@@ -13,10 +13,12 @@ module Health
 
       sites = websites.reject { |site| site.test_copy_of_website_id.present? || site.seedurl.blank? }
       by_artifact = sites.group_by(&:seedurl)
+      expectations = DeliveryExpectation.for_websites(sites, as_of: as_of)
       from = as_of - days.days
       rows = by_artifact.transform_values do |owners|
         { website_ids: owners.map(&:id).sort, name: owners.map(&:name).sort.join(" / "),
           client: owners.any? { |site| Distillator::Cohorts::Matcher.match?(site, "client_sites") },
+          delivery_expectations: owners.map { |site| expectations.fetch(site.id).merge(website_id: site.id) },
           messages: 0, counts: Hash.new(0), outcomes: Hash.new(0), latest: {},
           violations: 0, unknown_violation_counts: 0, nodes: Set.new, shapes: Hash.new(0),
           invalid_signatures: Set.new, incomplete_triple_messages: 0 }
@@ -50,7 +52,8 @@ module Health
       end
       result.sort_by! do |row|
         latest = row[:latest]
-        urgent = latest.dig("import_callback", :outcome) == "not_confirmed" || latest.dig("post_import_callback", :outcome) == "failed"
+        urgent = row[:delivery_expectations].any? { |delivery| delivery[:state] == "overdue" } ||
+          latest.dig("import_callback", :outcome) == "not_confirmed" || latest.dig("post_import_callback", :outcome) == "failed"
         review = latest.dig("shacl_callback", :outcome) == "failed" || row[:counts]["invalid_triples"].positive?
         [urgent ? 0 : review ? 1 : row[:messages].zero? ? 3 : 2,
           -latest.dig("shacl_callback", :referenced_nodes).to_i, -row[:distinct_referenced_nodes], -row[:violations],

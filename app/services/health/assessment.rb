@@ -38,6 +38,7 @@ module Health
         webpage_id: @evidence.webpage&.id, as_of: @evidence.as_of.iso8601(6), basis: "saved_evidence",
         configuration_digest: @evidence.configuration_digest, dimensions: @dimensions,
         schedule_observation: @evidence.schedule_observation,
+        delivery_expectation: @evidence.webpage ? nil : delivery_expectation,
         pipeline: source_to_event_pipeline,
         measurements: measurements,
         transition_observation: @evidence.webpage ? nil : TransitionObservation.call(website: site, as_of: @evidence.as_of),
@@ -62,7 +63,7 @@ module Health
         next_diagnostic: next_diagnostic,
         limitations: ["Saved values do not prove agreement with the live publisher.",
           "Past-only Dates without independent past-event evidence remain temporally unresolved.",
-          "No successful Artsdata delivery receipt is available to this assessment."] }
+          "Artifact-level Artsdata callbacks do not establish dataset lineage or current graph contents."] }
       report[:summary] = AssessmentSummary.call(report)
       report[:traffic_signals] = TrafficSignals.call(report)
       report
@@ -79,6 +80,10 @@ module Health
 
     # A separate site-impact triage queue. Keep five-dimensional evidence and
     # Risk findings unchanged: a missing receipt is not a confirmed failure.
+    def delivery_expectation
+      @delivery_expectation ||= DeliveryExpectation.call(website: site, as_of: @evidence.as_of)
+    end
+
     def operational_issues
       return [] if @evidence.webpage
 
@@ -118,8 +123,15 @@ module Health
           "A refresh interval is configured but scheduling prerequisites are incomplete or invalid.",
           routes.website_path(site))
       end
+      delivery = delivery_expectation
+      if delivery[:state] == "overdue"
+        issues << operational_issue(DeliveryExpectation::CODE, 1, "danger", delivery[:summary],
+          routes.messages_path(seedurl: site.seedurl), deadline: delivery[:deadline], scheduled_at: delivery[:scheduled_at],
+          last_successful_import_at: delivery[:last_successful_import_at])
+      end
+      publication_cycle = site.refresh_cycles.where(operation_kind: "publish").order(id: :desc).first
       cycle = site.refresh_cycles.order(id: :desc).first
-      if cycle&.status == "failed" && cycle.error_message.to_s.start_with?("Export requires review")
+      if publication_cycle&.status == "failed" && publication_cycle.error_message.to_s.start_with?("Export requires review")
         issues << operational_issue("artsdata_export_failed", 1, "danger",
           "The latest scheduled Artsdata export failed; delivery needs investigation.",
           routes.website_path(site, anchor: "website-transition-workflow"))
@@ -504,6 +516,12 @@ module Health
     end
 
     def reliability
+      delivery = @evidence.webpage ? nil : delivery_expectation
+      if delivery&.dig(:state) == "overdue"
+        add(DeliveryExpectation::CODE, "reliability", delivery[:summary], impact: 4, affected: 1, denominator: 1,
+          observed_at: delivery[:deadline], unit: "website delivery obligations", exposure_kind: "scheduled_acknowledgement_deadline",
+          links: [{ label: "Inspect Artsdata messages", path: routes.messages_path(seedurl: site.seedurl) }])
+      end
       attempt, success = @evidence.latest_attempt, @evidence.last_success
       if attempt&.status == "failed"
         add("latest_collection_failed", "reliability", "Latest collection/reconciliation attempt failed; last successful evidence is retained.",
@@ -530,7 +548,7 @@ module Health
           last_success_id: success&.id, last_success_at: success&.completed_at,
           latest_source_diagnostic_id: source_test&.id, latest_source_diagnostic_status: source_test&.status,
           latest_source_diagnostic_at: source_test&.completed_at || source_test&.created_at,
-          artsdata_delivery: @evidence.qa? ? "not_applicable" : "unverified" }, known: false)
+          artsdata_delivery: @evidence.qa? ? "not_applicable" : "unverified", delivery_expectation: delivery }, known: false)
     end
 
     def next_diagnostic

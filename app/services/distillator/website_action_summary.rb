@@ -37,7 +37,7 @@ module Distillator
       checks.merge(workflows)
     end
 
-    def self.for_websites(websites, inventories:, validations:, eligible_ids:, running:)
+    def self.for_websites(websites, inventories:, validations:, eligible_ids:, running:, deliveries: nil)
       ids = websites.map(&:id)
       seeds = websites.map(&:seedurl)
       issues = MonitoringIssue.open_issues.where(seedurl: seeds).select(:id, :seedurl, :kind, :property_name, :message, :last_seen_at)
@@ -47,16 +47,17 @@ module Distillator
         .reject { |_, fields| fields.empty? }.group_by { |(website_id, _), _| website_id }
       eligible = eligible_ids.to_set
       staging = TransitionRuntime.staging?
+      deliveries ||= Health::DeliveryExpectation.for_websites(websites)
 
       websites.to_h do |website|
         actions = new(website, inventory: inventories.fetch(website.id), validation: validations.fetch(website.id),
           eligible: eligible.include?(website.id), running: running[website.id], issues: issues.fetch(website.seedurl, []),
-          requirements: requirements.fetch(website.id, []), staging: staging).call
+          requirements: requirements.fetch(website.id, []), staging: staging, delivery: deliveries.fetch(website.id)).call
         [website.id, actions]
       end
     end
 
-    def initialize(website, inventory:, validation:, eligible:, running:, issues: [], requirements: [], staging: false)
+    def initialize(website, inventory:, validation:, eligible:, running:, issues: [], requirements: [], staging: false, delivery: nil)
       @website = website
       @inventory = inventory
       @validation = validation
@@ -65,10 +66,11 @@ module Distillator
       @issues = issues
       @requirements = requirements
       @staging = staging
+      @delivery = delivery || Health::DeliveryExpectation.call(website: website)
     end
 
     def call
-      candidates = [recovery, running, *discovery, data_quality, comparison_attention, monitoring, staging_mode].compact
+      candidates = [recovery, delivery_attention, running, *discovery, data_quality, comparison_attention, monitoring, staging_mode].compact
       if candidates.none? { |item| item.priority.in?(%i[p0 p1]) || item.code == :staging_mode ||
           (item.category == :discovery && !item.evidence[:verified_discovery]) }
         candidates << progression
@@ -179,6 +181,13 @@ module Distillator
           title, item.error_message.presence,
           "Review the recorded result before starting another comparison.", :check, evidence: { record: item })
       end
+    end
+
+    def delivery_attention
+      return unless @delivery[:state] == "overdue"
+
+      action(:artsdata_acknowledgement_overdue, :operations, :p1, "Artsdata acknowledgement overdue",
+        @delivery[:summary], "Expected Artsdata delivery is not confirmed.", :health, evidence: @delivery)
     end
 
     def monitoring

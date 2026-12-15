@@ -480,6 +480,7 @@ class WebsitesController < ApplicationController
     end
 
     if html_dashboard
+      @dashboard_deliveries = Health::DeliveryExpectation.for_websites(@websites.to_a)
       @dashboard_running = Distillator::WebsiteActionSummary.running_for(website_ids)
       if @dashboard == "action"
         prepare_action_dashboard
@@ -734,7 +735,7 @@ class WebsitesController < ApplicationController
   def prepare_action_dashboard
     @dashboard_actions = Distillator::WebsiteActionSummary.for_websites(@websites.to_a,
       inventories: @inventory_freshness, validations: @validation_summaries, eligible_ids: @transition_eligible_ids,
-      running: @dashboard_running)
+      running: @dashboard_running, deliveries: @dashboard_deliveries)
     @action_filter = @filters[:action_filter] unless @retry_transition_batch || @dashboard_selection_id
     @action_filter ||= "all"
     @primary_actions = @dashboard_actions.transform_values do |actions|

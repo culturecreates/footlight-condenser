@@ -199,6 +199,7 @@ module WebsitesHelper
       ["Inspect ResourceList", webpage_path(evidence.fetch(:webpage_id), anchor: "webpage-source-extraction")]
     when :event_statements
       ["Review event statements", statements_path(seedurl: website.seedurl, rdf_uri: evidence.fetch(:rdf_uri))]
+    when :health then ["Inspect Artsdata delivery", website_health_path(website, tab: "artsdata")]
     when :monitoring then ["Open monitoring", monitoring_path(seedurl: website.seedurl)]
     when :website then ["Review website", website_path(website)]
     when :confirm_cutover then ["Open cutover confirmation", website_path(website, anchor: "website-confirm-migrate")]

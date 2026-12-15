@@ -3,7 +3,7 @@
   "base": "5cb0a4671afb6cf5b6c7a96cee154dbd3606239f",
   "source_selection_amendment": "44e454087c8d76fecbbc3f86ce3a43b2a1f345ed",
   "branch": "feat/operational-readiness-phase2",
-  "status": "Draft: preprocessing activity Rails qualified; refresh-only orchestration NOT RUN",
+  "status": "Draft: refresh-only Rails qualified; scheduled Artsdata acknowledgement watchdog NOT RUN",
   "completed": [
     "Remote branch and AGENTS amendment read and ancestry verified",
     "Saved December optional-empty, explicit absence, physical/virtual Location and last-good protections confirmed; unchanged",
@@ -17,10 +17,11 @@
     "Independent environment and actual S3/Databus boundary guard; identified active manual publication; stale unscoped job refusal; new tests NOT RUN",
     "Single-operation inactive authorization receipt, claim and delivery guards; seven tests NOT RUN",
     "Autonomous preprocessing admission, retirement and retry safeguards: operator Rails qualified at aa96fcae",
-    "Explicit refresh-only intent, staged discovery and webpage completion, no export claim, inactive manual admission; regression cases NOT RUN"
+    "Refresh-only orchestration: operator Rails qualified at 93b380d7",
+    "Scheduled Artsdata import acknowledgement watchdog, rolling two-hour deadline across dashboard, Health, reports and configured monitoring; NOT RUN"
   ],
   "validation": {
-    "rails": "Operator at aa96fcae: 4002 runs, 26085 assertions, 0 failures/errors, 1 skip; line 92.24%, branch 74.83%, schema 20261215020000. Refresh-only changes NOT RUN.",
+    "rails": "Operator at 93b380d7: 4013 runs, 26168 assertions, zero failures/errors, one existing skip; line 92.09%, branch 74.86%. Watchdog NOT RUN.",
     "javascript": "NOT RUN",
     "browser": "NOT RUN",
     "environment": "Startup failed: exec-server connection attempt failed; environment_offline"

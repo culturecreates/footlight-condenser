@@ -1,10 +1,15 @@
   <div class="operator-table-scroll" tabindex="0" role="region" aria-label="Artsdata Website accounting">
     <table class="cache-table cache-table-compact" data-health-sortable>
-      <thead><tr><%= health_sort_header "Website" %><%= health_sort_header "Latest import" %><%= health_sort_header "Latest SHACL" %><%= health_sort_header "Latest post-import" %><%= health_sort_header "Delivery exceptions in period", type: "number", descending: true %><%= health_sort_header "Historical violation occurrences", type: "number", descending: true %><%= health_sort_header "Historical distinct nodes", type: "number", descending: true %><%= health_sort_header "URI findings", type: "number", descending: true %></tr></thead>
+      <thead><tr><%= health_sort_header "Website" %><%= health_sort_header "Expected acknowledgement" %><%= health_sort_header "Latest import" %><%= health_sort_header "Latest SHACL" %><%= health_sort_header "Latest post-import" %><%= health_sort_header "Delivery exceptions in period", type: "number", descending: true %><%= health_sort_header "Historical violation occurrences", type: "number", descending: true %><%= health_sort_header "Historical distinct nodes", type: "number", descending: true %><%= health_sort_header "URI findings", type: "number", descending: true %></tr></thead>
       <tbody>
         <% rows.each do |row| %>
           <tr data-artsdata-artifact="<%= row[:artifact] %>">
             <td><% if row[:website_ids].one? %><%= link_to row[:name], website_health_path(row[:website_ids].first, tab: "artsdata", days: accounting[:days], cohort: cohort) %><% else %><%= row[:name] %> (shared artifact)<% end %><% if row[:client] %> · Client<% end %></td>
+            <td><% Array(row[:delivery_expectations]).each do |delivery| %>
+              <div class="<%= "health-traffic--danger" if delivery[:state] == "overdue" %>" data-delivery-expectation="<%= delivery[:state] %>">
+                <strong><%= delivery[:state].humanize %></strong><% if delivery[:deadline] %> · <%= time_tag delivery[:deadline], format: "%b %-d, %Y %H:%M %Z" %><% end %>
+              </div>
+            <% end %></td>
             <% %w[import_callback shacl_callback post_import_callback].each do |stage| %>
               <% latest = row[:latest][stage] %>
               <td data-sort-value="<%= latest&.fetch(:outcome) %>"><% if latest %>

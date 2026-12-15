@@ -26,6 +26,9 @@ module Health
       collections = latest(ResourceListRefreshRun.all)
       cycles = latest(Distillator::RefreshCycle.all,
         Arel.sql("CASE WHEN error_message LIKE 'Export requires review%' THEN true ELSE false END"))
+      publication_cycles = latest(Distillator::RefreshCycle.where(operation_kind: "publish"),
+        Arel.sql("CASE WHEN error_message LIKE 'Export requires review%' THEN true ELSE false END"))
+      deliveries = DeliveryExpectation.for_websites(@sites, as_of: @as_of)
       lifecycle = latest(EventLifecycleRun.where(mode: "apply"))
       callbacks = latest_delivery_callbacks
       blocked = MonitoringIssue.open_issues.where(seedurl: @sites.map(&:seedurl), kind: "blocked_fetch").group(:seedurl).count(:id)
@@ -36,6 +39,10 @@ module Health
           rows << { priority: priority, code: code, state: state, summary: summary, observed_at: at,
             website_id: site.id, website_name: site.name, client: client, path: path }
         end
+        if (delivery = deliveries.fetch(site.id))[:state] == "overdue"
+          add.call(1, DeliveryExpectation::CODE, "danger", delivery[:summary], delivery[:deadline], @routes.messages_path(seedurl: site.seedurl))
+          rows.last.merge!(deadline: delivery[:deadline], scheduled_at: delivery[:scheduled_at], last_successful_import_at: delivery[:last_successful_import_at])
+        end
         callbacks.fetch(site.seedurl, []).each do |id, at, evidence|
           stage, outcome = evidence.values_at(:stage, :outcome)
           next unless (stage == "import_callback" && outcome == "not_confirmed") ||
@@ -44,12 +51,13 @@ module Health
             "Latest import acceptance not confirmed (recorded callback)." : "Latest post-import callback reports failure.",
             at, @routes.message_path(id))
         end
+        if (publication = publication_cycles[site.id]) && publication[2] == "failed" && publication[4]
+          add.call(1, "scheduled_export_failed", "danger", "Latest scheduled export failed.", publication[3],
+            @routes.website_path(site, anchor: "website-transition-workflow"))
+        end
         if (cycle = cycles[site.id])
           _website_id, _id, state, at, export_failure = cycle
-          if state == "failed" && export_failure
-            add.call(1, "scheduled_export_failed", "danger", "Latest scheduled export failed.", at,
-              @routes.website_path(site, anchor: "website-transition-workflow"))
-          elsif state.in?(%w[blocked failed])
+          if state.in?(%w[blocked failed]) && !export_failure
             add.call(6, "refresh_cycle_attention", "danger", "Latest refresh cycle is #{state}; failure scope needs inspection.", at,
               @routes.website_path(site, anchor: "website-transition-workflow"))
           end

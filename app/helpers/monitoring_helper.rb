@@ -13,6 +13,11 @@ module MonitoringHelper
 
   def monitoring_issue_actions(issue, targets)
     links = []
+    if issue.kind == Health::DeliveryExpectation::CODE
+      links << ["Inspect Artsdata messages", messages_path(seedurl: issue.seedurl)]
+      website = monitoring_issue_website(issue, targets)
+      links << ["Website Health", website_health_path(website, tab: "artsdata")] if website
+    end
     if targets.fetch(:webpages).include?(issue.webpage_id)
       links << ["Inspect webpage", webpage_path(issue.webpage_id)]
     end

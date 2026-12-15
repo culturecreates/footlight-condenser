@@ -55,6 +55,10 @@
               <%= link_to website.name.presence || website.seedurl, website, title: website.seedurl %>
               <% if action_view %><span class="website-state-badge"><%= website_status_hint(state.humanize, website_dashboard_state_explanation(website, state)) %></span><% end %>
             </div>
+            <% if (delivery = @dashboard_deliveries&.fetch(website.id, nil)) && delivery[:state] == "overdue" %>
+              <div data-delivery-expectation="overdue"><%= link_to "⚑ Artsdata acknowledgement overdue", website_health_path(website, tab: "artsdata"),
+                class: "health-traffic--danger", title: delivery[:summary] %></div>
+            <% end %>
             <% if website.province.present? || website.city.present? %>
               <div class="muted" data-website-geography><%= [website.province, website.city].compact_blank.join(" · ") %></div>
             <% end %>
