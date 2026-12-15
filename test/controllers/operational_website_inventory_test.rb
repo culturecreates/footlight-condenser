@@ -5,6 +5,10 @@ class OperationalWebsiteInventoryTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   setup do
+    @old_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    clear_enqueued_jobs
+    clear_performed_jobs
     @site = Website.create!(name: "Inventory active", seedurl: "inventory-active-fixture", operational_status: "active",
       distillator_mode: "shadow", schedule_every_days: 1, schedule_time: Time.utc(2000, 1, 1, 23),
       last_refresh: 3.days.ago, monitorable: true)
@@ -13,6 +17,12 @@ class OperationalWebsiteInventoryTest < ActionDispatch::IntegrationTest
       last_refresh: 3.days.ago, monitorable: true)
     @qa = Website.create!(name: "Inventory QA", seedurl: "inventory-qa-fixture", test_copy_of_website_id: @site.id,
       operational_status: "active", schedule_every_days: 1, schedule_time: Time.utc(2000, 1, 1, 23), last_refresh: 3.days.ago)
+  end
+
+  teardown do
+    clear_enqueued_jobs
+    clear_performed_jobs
+    ActiveJob::Base.queue_adapter = @old_adapter
   end
 
   test "complete inventory preserves independent activity and scheduler axes and performs no operational mutation" do
