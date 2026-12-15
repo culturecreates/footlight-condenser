@@ -18,7 +18,23 @@ module Health
       raise ArgumentError, "Unavailable map branch" unless @center
       candidates = @focus == "health" ? overview : children(@center)
       ordered = candidates.sort_by { |node| [ZONES.index(node[:zone]), node[:priority] || 99, -STATES.fetch(node[:state]), node[:id]] }
-      @nodes, @overflow = ordered.first(8), ordered.drop(8)
+      # Cap each sector independently so every visible node has its own spoke.
+      # All remaining findings keep their exact inspection links in the inspector.
+      @nodes, @overflow = [], []
+      sector_counts = Hash.new(0)
+      ordered.each do |node|
+        if @nodes.size < 8 && sector_counts[node[:zone]] < 4
+          @nodes << node
+          sector_counts[node[:zone]] += 1
+        else
+          @overflow << node
+        end
+      end
+      @center[:state] = severity(@center[:state] || @center[:value])
+      if @focus == "health"
+        urgent = Array(@report[:operational_issues]).reject { |issue| issue[:operational_obligation] == "suspended" || @site.operational_status == "inactive" }
+        @center[:priority_counts] = urgent.select { |issue| [0, 1].include?(issue[:priority]) }.group_by { |issue| issue[:priority] }.transform_values(&:size)
+      end
       @default_id = @nodes.first&.fetch(:id)
       arrange
     end
@@ -69,7 +85,20 @@ module Health
       zone = urgent ? (important ? :now : :quick) : (important ? :plan : :observe)
       zone = :observe if sign == "good" && issues.empty?
       { id: id, parent: parent, label: label, value: value.to_s, state: sign, priority: priority, zone: zone,
-        radius: exposure ? (43 + 15 * Math.sqrt(exposure)).round : 45, exposure: exposure, detail: detail.to_s, path: path, issues: issues }
+        radius: visual_radius(sign, priority, exposure, suspended), exposure: exposure, detail: detail.to_s, path: path, issues: issues }
+    end
+
+    # Radius deliberately combines urgency and relative exposure. It is a
+    # visual emphasis, not a numeric severity score or cross-unit comparison.
+    def visual_radius(sign, priority, exposure, suspended)
+      base = if !suspended && priority == 0
+        65
+      elsif !suspended && priority == 1
+        54
+      else
+        { "danger" => 48, "caution" => 39, "neutral" => 35, "good" => 34 }.fetch(sign)
+      end
+      (base + 12 * Math.sqrt(exposure || 0)).round
     end
 
     def overview_nodes
@@ -103,7 +132,7 @@ module Health
         node("statements", "Statements", age_share ? "#{(age_share * 100).round}% stale" : "?", signals[:freshness],
           "#{ratio(age)} selected non-manual Statements outside the age target. Counts are not Event counts.", @routes.website_health_path(@site),
           important: age_share && age_share >= 0.5, exposure: age_share),
-        node("identity", "Identity", pending.nil? ? "?" : "#{pending} pending", "neutral",
+        node("identity", "Identity", pending.nil? ? "?" : pending.positive? ? "#{pending} pending" : unresolved.to_i.positive? ? "#{unresolved} uncertain" : "0 pending", "neutral",
           "#{pending || 'Unknown'} pending identity webpages; #{unresolved || 'unknown'} temporally unresolved Event identities.", @routes.website_health_path(@site), important: pending.to_i.positive?)
       ]
       if @issues.fetch("other", []).any?
@@ -130,15 +159,41 @@ module Health
 
     def arrange
       @nodes.group_by { |n| n[:zone] }.each do |zone, group|
-        ox = %i[plan observe].include?(zone) ? 560 : 0
-        oy = %i[quick observe].include?(zone) ? 400 : 0
-        positions = case group.size
-        when 1 then [[270, 190]]
-        when 2 then [[145, 135], [375, 255]]
-        when 3 then [[110, 145], [280, 260], [450, 145]]
-        else (0...8).map { |i| [82 + (i % 4) * 132, 128 + (i / 4) * 155] }
+        sx = %i[plan observe].include?(zone) ? 1 : -1
+        sy = %i[quick observe].include?(zone) ? 1 : -1
+        # Distinct rays on an ellipse. No connector represents a dependency.
+        # Leave margins for labels, the hub and the neighbouring quadrant.
+        angles = case group.size
+        when 1 then [45]
+        when 2 then [63, 27]
+        when 3 then [70, 45, 20]
+        else [74, 55, 35, 16]
         end
-        group.each_with_index { |n, i| n[:x], n[:y] = positions.fetch(i).zip([ox, oy]).map(&:sum) }
+        group.each_with_index do |node, i|
+          theta = angles.fetch(i) * Math::PI / 180
+          node[:x] = (560 + sx * 426 * Math.cos(theta)).round
+          node[:y] = (400 + sy * 290 * Math.sin(theta)).round
+          node[:radius] = [node[:radius], 46].min if group.size == 4
+          node[:radius] = [node[:radius], 55].min if group.size == 3
+        end
+      end
+      # Keep each straight spoke outside all unrelated discs, including the
+      # selection halo. Scale only the obstructing node in crowded layouts.
+      @nodes.each do |node|
+        distances = @nodes.reject { |other| other.equal?(node) }.map do |other|
+          dx, dy = other[:x] - 560, other[:y] - 400
+          px, py = node[:x] - 560, node[:y] - 400
+          t = ((px * dx + py * dy).to_f / (dx * dx + dy * dy)).clamp(0.0, 1.0)
+          Math.hypot(px - t * dx, py - t * dy)
+        end
+        node[:radius] = [node[:radius], (distances.min - 12).floor].min if distances.any?
+      end
+      @nodes.combination(2) do |a, b|
+        distance = Math.hypot(a[:x] - b[:x], a[:y] - b[:y])
+        available = distance - 14
+        total = a[:radius] + b[:radius]
+        next if total <= available
+        [a, b].each { |node| node[:radius] = (node[:radius] * available / total).floor }
       end
     end
   end
