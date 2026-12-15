@@ -61,6 +61,7 @@ Rails.application.routes.draw do
       post :activate_anyway
     end
     collection do
+      get :operational_inventory
       patch :default_view
       patch :default_dashboard
       get 'events'         # Internal Webpages Only

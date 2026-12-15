@@ -3,7 +3,7 @@
   "base": "5cb0a4671afb6cf5b6c7a96cee154dbd3606239f",
   "source_selection_amendment": "44e454087c8d76fecbbc3f86ce3a43b2a1f345ed",
   "branch": "feat/operational-readiness-phase2",
-  "status": "Draft: refresh-only Rails qualified; scheduled Artsdata acknowledgement watchdog NOT RUN",
+  "status": "Draft: watchdog Rails-qualified; optional isolation focused pass; Event-level isolation test corrections awaiting qualification; read-only inventory authored",
   "completed": [
     "Remote branch and AGENTS amendment read and ancestry verified",
     "Saved December optional-empty, explicit absence, physical/virtual Location and last-good protections confirmed; unchanged",
@@ -18,10 +18,12 @@
     "Single-operation inactive authorization receipt, claim and delivery guards; seven tests NOT RUN",
     "Autonomous preprocessing admission, retirement and retry safeguards: operator Rails qualified at aa96fcae",
     "Refresh-only orchestration: operator Rails qualified at 93b380d7",
-    "Scheduled Artsdata import acknowledgement watchdog, rolling two-hour deadline across dashboard, Health, reports and configured monitoring; NOT RUN"
+    "Scheduled Artsdata import acknowledgement watchdog, rolling two-hour deadline across dashboard, Health, reports and configured monitoring; NOT RUN",
+    "AGENTS.md hard Event independence and publication invariants at 850971a2",
+    "Complete read-only operational Website inventory (HTML/CSV/JSON), three tests NOT RUN"
   ],
   "validation": {
-    "rails": "Operator at 93b380d7: 4013 runs, 26168 assertions, zero failures/errors, one existing skip; line 92.09%, branch 74.86%. Watchdog NOT RUN.",
+    "rails": "Operator at 8410d782: 4020/26199, zero failures/errors, one existing skip; afd9bcea: 17/128 focused pass; 5ad8080b: 45/300 focused with 1 failure and 1 error in fixture setup, corrections 27dc30aa NOT RUN.",
     "javascript": "NOT RUN",
     "browser": "NOT RUN",
     "environment": "Startup failed: exec-server connection attempt failed; environment_offline"
@@ -31,12 +33,12 @@
     "resume": "Fetch this branch; preserve any surviving local edits before reconciling them. Run guarded focused safety tests before UI work. Do not reuse Phase 1 results as Phase 2 qualification."
   },
   "remaining": [
-    "Execute and qualify explicit obsolete-cycle retirement; review exact Staging cycle/retry IDs before any operator action",
-    "Operational activity admission, descendants, retries and inactive override",
-    "Refresh-only orchestration and completion accounting",
-    "Read-only inventory, refreshed-evidence Health and compact Website UI",
+    "Qualify optional/Event isolation focused and full Rails tests",
+    "Operator-approved staging migration and obsolete-cycle recovery; verify real mixed outcomes",
+    "Population refresh-only orchestration",
+    "Refreshed-evidence Health, inactive degradability and compact Website workspace",
     "Optional bounded relationship navigation",
-    "Guarded focused/full Rails, JavaScript and real browser acceptance"
+    "Final guarded Rails, JavaScript and real browser acceptance; refreshed baseline and operator handoff"
   ],
   "safety": [
     "Pacing remains OFF; issue #77 deferred; no transport or learned-profile changes",

@@ -318,6 +318,37 @@ class WebsitesController < ApplicationController
 
   # GET /websites
   # GET /websites.json
+  # Complete operator reconciliation inventory, independent of display filters.
+  # No refresh, job enqueue, configuration changes or publication.
+  def operational_inventory
+    @inventory = Distillator::OperationalWebsiteInventory.call
+    response.headers["Cache-Control"] = "no-store"
+    respond_to do |format|
+      format.html
+      format.json { render json: @inventory }
+      format.csv do
+        require "csv"
+        columns = %i[website_id name seedurl operational_status display_category qa_copy_of_id preferred transition_mode
+          monitoring_configured client lavitrine cohort_keys portfolio_eligible schedule_configuration interval_days clock_utc
+          scheduler_eligible last_scheduled_at latest_cycle_id latest_cycle_kind latest_cycle_status latest_cycle_updated_at
+          latest_cycle_completed_at latest_cycle_task_counts open_cycle last_successful_import_at delivery_lineage]
+        body = CSV.generate do |csv|
+          csv << %i[as_of environment calendar_timezone] + columns
+          @inventory[:rows].each do |row|
+            values = [@inventory[:as_of], @inventory[:environment], @inventory[:calendar_timezone]] + row.values_at(*columns)
+            csv << values.map do |value|
+              value = value.to_json if value.is_a?(Hash) || value.is_a?(Array)
+              value = value.iso8601(6) if value.respond_to?(:iso8601)
+              # Prevent spreadsheet formula interpretation of saved text.
+              value.is_a?(String) && value.match?(/\A[[:space:]]*[=+@-]/) ? "'#{value}" : value
+            end
+          end
+        end
+        send_data body, type: "text/csv", filename: "website-operational-inventory-#{Time.current.strftime('%Y%m%d-%H%M%S')}.csv"
+      end
+    end
+  end
+
   def index
     return render json: Distillator::FetchCacheStore.lookup_by_term(params[:term]) if wringer_lookup_request?
 

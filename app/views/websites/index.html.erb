@@ -6,6 +6,7 @@
       <p class="operator-editor__context"><%= @filters.present? ? "#{@websites.size} of #{@rollout_counts.values.sum} sites match" : "#{@rollout_counts.values.sum} sites" %> · <%= number_to_human(@total_statements) %> statements across all websites in this scope<%= " and cohort" if @filters[:cohort].present? %><%= " (Preferred)" if @website_index_view == "preferred" %></p>
     </div>
     <div class="operator-editor__actions">
+      <%= link_to "Operational inventory", operational_inventory_websites_path, class: "operator-editor__button" %>
       <%= link_to "Recent transitions", distillator_transition_batches_path, class: "operator-editor__button" %>
       <%= link_to "New Website", new_website_path, class: "operator-editor__button operator-editor__button--primary" %>
     </div>
