@@ -3,6 +3,19 @@ require "test_helper"
 class PublicationRequestsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
+  setup do
+    @previous_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    clear_enqueued_jobs
+    clear_performed_jobs
+  end
+
+  teardown do
+    clear_enqueued_jobs
+    clear_performed_jobs
+    ActiveJob::Base.queue_adapter = @previous_adapter
+  end
+
   test "legacy GET only redirects to JSON-LD inspection" do
     site = websites(:one)
     assert_no_difference("Distillator::RefreshCycle.count") do
