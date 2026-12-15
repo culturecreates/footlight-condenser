@@ -642,6 +642,11 @@ class Distillator::TransitionBatchesControllerTest < ActionDispatch::Integration
     website = event.website
     inventory = Distillator::TransitionEventInventory.new(as_of: Time.current).for_websites([website.id],
       events: website.webpages.public_publishable_events.active).fetch(website.id)
+    # Do not manufacture a proof for unverified discovery. Report the
+    # inventory rejection reason rather than failing with an opaque KeyError.
+    assert_equal "confirmed_discovery", inventory.status, "Discovery proof fixture rejected: #{inventory.lists.inspect}"
+    assert inventory.lists.all? { |list| list[:status] == "event" && list[:contents_digest].present? },
+      "Discovery proof fixture lacks verified list digests: #{inventory.lists.inspect}"
     run.update!(progress: {
       discovery_prepared: true,
       discovery_at_start: inventory.status,
@@ -669,18 +674,25 @@ class Distillator::TransitionBatchesControllerTest < ActionDispatch::Integration
   end
 
   def create_verified_resource_list(event)
+    # Give the saved proof an explicit chronological baseline. Do not depend
+    # on wall-clock movement or fractional timestamp round trips between saves.
+    configured_at = 2.minutes.ago.change(usec: 0)
+    extracted_at = configured_at + 1.minute
     list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
-    page = event.website.webpages.create!(url: "#{event.url}/list", rdf_uri: "rdf:resource-list", rdfs_class: list_class)
+    page = event.website.webpages.create!(url: "#{event.url}/list", rdf_uri: "rdf:resource-list", rdfs_class: list_class,
+      created_at: configured_at, updated_at: configured_at)
     {
       AddWebpagesJob::RDF_CLASS_LABEL => "Event",
       AddWebpagesJob::WEBPAGE_URL_LIST_LABEL => [event.url].to_json,
       AddWebpagesJob::URI_LIST_LABEL => [event.rdf_uri].to_json
     }.each do |label, cache|
-      property = Property.create!(rdfs_class: list_class, label: label, uri: "urn:inventory:#{label.parameterize}")
+      property = Property.create!(rdfs_class: list_class, label: label, uri: "urn:inventory:#{label.parameterize}",
+        created_at: configured_at, updated_at: configured_at)
       manual = label == AddWebpagesJob::RDF_CLASS_LABEL
-      source = event.website.sources.create!(property: property, selected: true, algorithm_value: manual ? "manual=#{cache}" : "xpath=//a")
+      source = event.website.sources.create!(property: property, selected: true, algorithm_value: manual ? "manual=#{cache}" : "xpath=//a",
+        created_at: configured_at, updated_at: configured_at)
       page.statements.create!(source: source, cache: cache, status: "ok", selected_individual: true, manual: manual,
-        cache_refreshed: Time.current).update_column(:status, "ok")
+        cache_refreshed: extracted_at).update_column(:status, "ok")
     end
   end
 

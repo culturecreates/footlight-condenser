@@ -17,10 +17,12 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     Distillator::TransitionRuntime.stubs(:staging?).returns(true)
     Distillator::PublicationPolicy.stubs(:production_environment?).returns(false)
     ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY] = site.seedurl
+    observed_at = 1.hour.ago.change(usec: 0)
     cycle = Distillator::RefreshCycle.create!(website: site, root_url: "https://example.org", status: "blocked",
-      queue_completed_at: 1.hour.ago)
+      created_at: observed_at, updated_at: observed_at, queue_completed_at: observed_at)
     cycle.tasks.create!(active_job_id: SecureRandom.uuid, job_class: "RefreshWebpageJob", status: "failed")
     Message.where(artifact: site.seedurl).delete_all
+    assert_equal "refresh_cycle_blocked", Health::RefreshObservation.call(website: site.reload).dig(:issue, :code)
 
     assert_no_difference ["Distillator::RefreshCycle.count", "MonitoringIssue.count", "Message.count", "Statement.count"] do
       %w[action information].each do |view|
