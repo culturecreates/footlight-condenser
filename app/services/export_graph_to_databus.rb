@@ -1,9 +1,9 @@
 class ExportGraphToDatabus
-  def self.export_events(seedurl, root_url)
+  def self.export_events(seedurl, root_url, **authorization)
     site = Website.find_by(seedurl: seedurl)
     # Preserve the QA-specific rejection even when the environment is blocked.
     raise ArgumentError, "Artsdata publishing is disabled for QA website copies" if site&.test_copy_of_website_id.present?
-    Distillator::PublicationPolicy.authorize!(site)
+    Distillator::PublicationPolicy.authorize_delivery!(site, **authorization)
 
     # Create Graph
     event_controller = EventsController.new
@@ -26,12 +26,12 @@ class ExportGraphToDatabus
     report_callback_url = "#{root_url}/messages/webhook.json?artifact=#{artifact}"
 
     # Save to S3
-    result = save_on_s3(jsonld: dump, artifact: artifact, version: version, file: file)
+    result = save_on_s3(jsonld: dump, artifact: artifact, version: version, file: file, **authorization)
     Rails.logger.debug "Result of save_on_s3: #{result.inspect}"
 
     if result && !result.is_a?(Exception)
       # Add to Artsdata Databus
-      result = add_to_databus(group: group, artifact: artifact, download_url: download_url, download_file: file, version: version, report_callback_url: report_callback_url)
+      result = add_to_databus(group: group, artifact: artifact, download_url: download_url, download_file: file, version: version, report_callback_url: report_callback_url, **authorization)
       Rails.logger.debug "Result of add_to_databus: #{result.inspect}"
 
 
@@ -70,8 +70,8 @@ class ExportGraphToDatabus
   end
 
   # Save a JSON-LD on S3
-  def self.save_on_s3(jsonld:, artifact:, version:, file:)
-    Distillator::PublicationPolicy.with_artifact(artifact) do
+  def self.save_on_s3(jsonld:, artifact:, version:, file:, **authorization)
+    Distillator::PublicationPolicy.with_artifact(artifact, **authorization) do
       unless [artifact, version, file].all? { |value| safe_artifact_segment?(value) }
         raise Distillator::PublicationPolicy::Denied.new(:artifact, "Invalid Databus artifact path")
       end
@@ -96,8 +96,8 @@ class ExportGraphToDatabus
     end
   end
 
-  def self.add_to_databus(group:, artifact:, download_url:, download_file:, version:, report_callback_url:, shacl_file: 'artsdata')
-    Distillator::PublicationPolicy.with_artifact(artifact) do
+  def self.add_to_databus(group:, artifact:, download_url:, download_file:, version:, report_callback_url:, shacl_file: 'artsdata', **authorization)
+    Distillator::PublicationPolicy.with_artifact(artifact, **authorization) do
       # Do not allow a different artifact's download URL to be submitted
       # through an active Website's authorization.
       expected = "https://data.culturecreates.com/databus/culture-creates/footlight/#{artifact}/#{version}/#{download_file}"

@@ -10,9 +10,10 @@ class ExportToArtsdataJob < ApplicationJob
     end
     cycle = Distillator::RefreshCycle.find(cycle_id)
     raise ArgumentError, "Export context changed" unless cycle.website.seedurl == seedurl && cycle.root_url == root_url
-    claimed = cycle.claim_export!
+    claimed = cycle.claim_export!(job_id: job_id)
     return unless claimed
-    result = ExportGraphToDatabus.export_events(seedurl, root_url)
+    authorization = cycle.inactive_override? ? { publication_cycle_id: cycle.id, publication_job_id: job_id } : {}
+    result = ExportGraphToDatabus.export_events(seedurl, root_url, **authorization)
     if cycle
       unless result.respond_to?(:code) && result.code.to_i.between?(200, 299)
         raise Distillator::RefreshCycle::RefreshFailed, "Export was not confirmed successful"

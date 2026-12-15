@@ -19,18 +19,48 @@ module Distillator
       cycle
     end
 
-    # An explicit active-site publication is an identified, single-use
+    # An explicit manual publication is an identified, single-use
     # obligation. It must not adopt or release an unrelated incomplete cycle.
-    def self.request_publication!(website:, root_url:)
+    def self.request_publication!(website:, root_url:, override_inactive: false, actor: nil, reason: nil)
+      job = nil
       cycle = website.with_lock do
-        PublicationPolicy.authorize!(website)
+        receipt = {}
+        if override_inactive == true
+          PublicationPolicy.authorize_environment_and_site!(website)
+          unless website.operational_status == "inactive" && actor.to_s.strip.present? && reason.to_s.strip.present? &&
+              actor.to_s.length <= 200 && reason.to_s.length <= 1000
+            raise PublicationPolicy::Denied.new(:override, "Inactive override requires an inactive Website, authenticated actor and reason")
+          end
+          now = Time.current
+          receipt = { "kind" => "inactive_override", "actor" => actor.to_s.strip, "reason" => reason.to_s.strip,
+            "seedurl" => website.seedurl, "requested_at" => now.iso8601(6), "expires_at" => (now + 24.hours).iso8601(6) }
+        else
+          PublicationPolicy.authorize!(website)
+        end
         if where(website: website, status: OPEN).exists?
           raise PublicationPolicy::Denied.new(:open_cycle, "Inspect the outstanding refresh cycle before requesting publication")
         end
-        create!(website: website, root_url: root_url, status: "ready", queue_completed_at: Time.current)
+        operation = create!(website: website, root_url: root_url, status: "ready", queue_completed_at: Time.current,
+          publication_authorization: receipt)
+        job = ExportToArtsdataJob.new(website.seedurl, root_url, operation.id)
+        if operation.inactive_override?
+          operation.update!(publication_authorization: receipt.merge("authorized_job_id" => job.job_id))
+        end
+        operation
       end
-      ExportToArtsdataJob.perform_later(website.seedurl, root_url, cycle.id)
+      begin
+        raise RefreshFailed, "Queue did not accept publication" unless job.enqueue
+      rescue StandardError
+        cycle.with_lock do
+          cycle.update!(status: "failed", error_message: "Publication could not be queued; review required") if cycle.status == "ready"
+        end
+        raise
+      end
       cycle
+    end
+
+    def inactive_override?
+      publication_authorization["kind"] == "inactive_override"
     end
 
     # Explicitly retire an obsolete publication obligation. This is never a
@@ -96,6 +126,12 @@ module Distillator
 
     def reconcile!
       publish = with_lock do
+        # Override publication is explicitly queued once, not adopted by the
+        # scheduler. Reconciliation must not clear its authorization receipt.
+        if inactive_override?
+          expire_inactive_override! if status == "ready"
+          next false
+        end
         next false unless scheduled_work_allowed?
         next false if queue_completed_at.nil? || status.in?(%w[building exporting exported failed cancelled completed_without_publication])
         states = tasks.pluck(:status)
@@ -113,16 +149,39 @@ module Distillator
       ExportToArtsdataJob.perform_later(website.seedurl, root_url, id) if publish
     end
 
-    def claim_export!
+    def claim_export!(job_id: nil)
       with_lock do
-        return false unless scheduled_work_allowed?
         return false unless status == "ready" && queue_completed_at && tasks.where.not(status: "succeeded").none?
-        update!(status: "exporting")
+        if inactive_override?
+          return false if expire_inactive_override!
+          return false unless job_id.present? && publication_authorization["authorized_job_id"] == job_id &&
+            tasks.none? && website.reload.operational_status == "inactive" &&
+            publication_authorization["claimed_at"].blank? && publication_authorization["seedurl"] == website.seedurl
+          begin
+            PublicationPolicy.authorize_environment_and_site!(website)
+          rescue PublicationPolicy::Denied => error
+            update!(status: "cancelled", completed_at: Time.current, error_message: error.message)
+            return false
+          end
+          update!(status: "exporting", publication_authorization: publication_authorization.merge(
+            "claimed_job_id" => job_id, "claimed_at" => Time.current.iso8601(6)))
+        else
+          return false unless scheduled_work_allowed?
+          update!(status: "exporting")
+        end
         true
       end
     end
 
     private
+
+    def expire_inactive_override!
+      expires_at = Time.iso8601(publication_authorization.fetch("expires_at"))
+      return false if expires_at > Time.current
+
+      update!(status: "cancelled", completed_at: Time.current, error_message: "Inactive publication authorization expired")
+      true
+    end
 
     def cancel_with_execution_leases!(receipt:, busy_error: ArgumentError)
       self.class.with_connection do |connection|

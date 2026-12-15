@@ -22,7 +22,12 @@ class GraphsController < ApplicationController
     website = Website.find_by!(seedurl: params[:seedurl])
     return redirect_to graphs_website_path(seedurl: website.seedurl) if request.get?
 
-    cycle = Distillator::RefreshCycle.request_publication!(website: website, root_url: 'https://footlight-condenser.herokuapp.com')
+    override = params[:override_inactive] == "1"
+    actor = if override && ActionController::HttpAuthentication::Basic.has_basic_credentials?(request)
+      ActionController::HttpAuthentication::Basic.user_name_and_password(request).first
+    end
+    cycle = Distillator::RefreshCycle.request_publication!(website: website, root_url: 'https://footlight-condenser.herokuapp.com',
+      override_inactive: override, actor: actor, reason: params[:override_reason])
     redirect_to website_path(website), notice: "Queued Artsdata publication #{cycle.id} for #{website.seedurl}."
   rescue Distillator::PublicationPolicy::Denied => error
     render plain: error.message, status: :forbidden

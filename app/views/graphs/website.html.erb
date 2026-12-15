@@ -18,6 +18,15 @@ Site: <%= @site %>
      <%= form.submit %>
 
 <% end %>
+<% elsif Distillator::PublicationPolicy.override_request_available?(@publication_website) %>
+  <p>This Website is inactive. The following request permits one production publication without reactivating the Website.</p>
+  <%= form_with url: graphs_website_queue_path(seedurl: @site), method: :post, local: true do |form| %>
+    <%= form.label :override_reason, "Reason for inactive publication" %>
+    <%= form.text_area :override_reason, required: true, maxlength: 1000 %>
+    <%= form.check_box :override_inactive, { required: true }, "1", "0" %>
+    <%= form.label :override_inactive, "Override inactive for this publication only" %>
+    <%= form.submit "Request one production publication" %>
+  <% end %>
 <% else %>
   <p>External publication is not authorized. JSON-LD inspection remains available.</p>
 <% end %>
