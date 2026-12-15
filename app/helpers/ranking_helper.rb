@@ -5,6 +5,14 @@ module RankingHelper
       title: projection.explanation, aria: { label: "#{label}. #{projection.explanation}" }, data: projection.data)
   end
 
+  def ranking_business_link(website)
+    client = website.business_client?
+    label = "#{client ? 'C' : 'NC'} · BI #{website.business_importance}"
+    explanation = "#{client ? 'Client' : 'Non-client'} (client_sites cohort); business importance #{website.business_importance} (0–99; 0 = unranked)."
+    link_to label, edit_website_path(website, anchor: "website-business-importance"), title: explanation,
+      aria: { label: "#{label}. #{explanation}" }
+  end
+
   def ranking_business_hint(website)
     client = website.business_client?
     label = "#{client ? 'C' : 'NC'} · BI #{website.business_importance}"

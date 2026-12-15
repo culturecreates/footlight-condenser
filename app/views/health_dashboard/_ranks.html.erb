@@ -47,7 +47,7 @@
         <tr data-rank-inventory-website-id="<%= site.id %>">
           <td><%= link_to site.name.presence || site.seedurl, website_path(site) %></td>
           <td><%= site.business_client? ? "C" : "NC" %></td>
-          <td data-sort-value="<%= site.business_importance %>"><%= link_to ranking_business_hint(site), edit_website_path(site, anchor: "website-business-importance") %></td>
+          <td data-sort-value="<%= site.business_importance %>"><%= ranking_business_link(site) %></td>
           <td><%= ranked_ids.include?(site.id) ? "Recorded" : "No ranked finding in this scope" %></td>
         </tr>
       <% end %></tbody>

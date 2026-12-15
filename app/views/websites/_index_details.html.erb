@@ -4,7 +4,7 @@
     <dl>
       <dt>Seedurl</dt><dd><%= website.seedurl %></dd>
       <dt>Language</dt><dd><%= website.default_language.presence || "Not set" %></dd>
-      <dt>Business importance</dt><dd><%= link_to ranking_business_hint(website), edit_website_path(website, anchor: "website-business-importance") %></dd>
+      <dt>Business importance</dt><dd><%= ranking_business_link(website) %></dd>
       <dt>Schedule</dt><dd><%= website_index_schedule(website) %></dd>
       <dt>Graph</dt><dd><%= website.graph_name.presence || "Not set" %></dd>
       <dt>Rollout mode</dt><dd><%= website_rollout_label_for(website) %></dd>

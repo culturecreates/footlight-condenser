@@ -46,6 +46,26 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     assert_not Distillator::PublicationPolicy.allowed?(site)
   end
 
+  test "Central Action resolves equal BI by affected Event identities and exposes exact keys" do
+    small = Website.create!(name: "Rank example A", seedurl: "rank-example-a", business_importance: 70)
+    large = Website.create!(name: "Rank example Z", seedurl: "rank-example-z", business_importance: 70)
+    actions = [[small, 10], [large, 15]].to_h do |site, count|
+      [site.id, [Distillator::WebsiteActionSummary::Action.new(code: :missing_event_fields, category: :data_quality,
+        priority: :p1, title: "Missing Dates", explanation: "Saved requirements", operation: :details,
+        evidence: { event_count: count })]]
+    end
+    Distillator::WebsiteActionSummary.expects(:for_websites).returns(actions)
+    get websites_path, params: { dashboard: "action", q: "rank-example-*" }
+    assert_response :success
+    assert_select "#website-list-intervention tr.website-index-row" do |rows|
+      assert_equal [large.id, small.id], rows.map { |row| row["data-website-id"].to_i }
+    end
+    assert_select "tr[data-website-id='#{large.id}'] [data-ranking-key][data-affected-count='15'][data-intervention-tier='3']" do |nodes|
+      assert_equal [3, 1, -70, 0, 0, -15], JSON.parse(nodes.sole["data-ranking-key"]).first(6)
+      assert_equal "0", nodes.sole["tabindex"]
+    end
+  end
+
   test "business settings change only ranking and reject invalid values" do
     site = websites(:one)
     before = site.attributes.except("business_importance")
