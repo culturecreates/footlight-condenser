@@ -23,8 +23,10 @@ class ApplicationHelperTest < ActionView::TestCase
     config = stub(configuration_hash: { database: "footlight_qa", password: "must-not-render" })
     ActiveRecord::Base.stubs(:connection_db_config).returns(config)
     raw = stub(db: "footlight_qa", host: "/var/run/postgresql", port: 5433)
-    pool = mock
-    pool.expects(:with_connection).at_least_once.yields(stub(raw_connection: raw))
+    connection = stub(raw_connection: raw)
+    pool = Object.new
+    # Rails returns the block result; Mocha's yields alone returns nil.
+    pool.define_singleton_method(:with_connection) { |&block| block.call(connection) }
     ActiveRecord::Base.stubs(:connection_pool).returns(pool)
     assert_equal "Development · condenser-phase2 · 12345678 *", development_build_label
     assert_includes development_build_details, "Branch: qa/operational-phase2"
