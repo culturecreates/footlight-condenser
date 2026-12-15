@@ -323,10 +323,11 @@ class JsonldGenerator
 
   # Returns an RDF graph from condenser statements hash
   def self.build_graph(statements, nesting_options = {})    
-    # map statements that have a datatype xsd:anyURI to a list of URIs
+    # Ignore semantic empty values before URI/datatype conversion; blank
+    # optional statements must not manufacture triples or break graph export.
+    statements.reject! { |s| Statements::EmptyValue.call(s[:value]) }
     statements.map { |s|  s[:value] = JsonUriWrapper.extract_uris_from_cache(s[:value]) if s[:datatype] == "xsd:anyURI" }
-    # remove any blank statements
-    statements.select! { |s| s[:value].present? && s[:value] != '[]' }
+    statements.reject! { |s| Statements::EmptyValue.call(s[:value]) }
     
     graph = RDF::Graph.new
 

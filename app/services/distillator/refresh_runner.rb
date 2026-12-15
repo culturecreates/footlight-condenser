@@ -15,7 +15,8 @@ module Distillator
       service_class = Statements::RefreshWebpageStatementsService
       sources = service_class.sources_for_webpage(webpage, default_language: webpage.website.default_language)
       selected = service_class.operational_sources_for_webpage(webpage, default_language: webpage.website.default_language, sources: sources)
-      primary = selected.presence || service_class.pending_evidence_sources_for_webpage(webpage,
+      required = service_class.required_sources_for_webpage(webpage, selected)
+      primary = required.presence || selected.presence || service_class.pending_evidence_sources_for_webpage(webpage,
         default_language: webpage.website.default_language, sources: sources)
       page_fetch = Statements::PageFetch.new(render_js: primary.any?(&:render_js?), scrape_options: scrape_options)
       service = service_class.new(refresh_helper: refresh_helper)
