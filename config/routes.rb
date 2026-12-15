@@ -59,6 +59,7 @@ Rails.application.routes.draw do
       post :verify_pairing_date
       post :review_pairing
       patch :preference
+      patch :business_importance
       post :activate_after_review
       post :confirm_cutover
       post :activate_anyway

@@ -7,7 +7,7 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:run_event_lifecycle, :resume_event_lifecycle, :event_lifecycle_report, :retry_resource_list_dates, :refresh_resource_lists, :retry_resource_list_exclusion, :run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:run_event_lifecycle, :resume_event_lifecycle, :event_lifecycle_report, :retry_resource_list_dates, :refresh_resource_lists, :retry_resource_list_exclusion, :run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference, :business_importance]
 
   def run_event_lifecycle
     readiness = EventLifecycle::Readiness.call(@website)
@@ -531,6 +531,16 @@ class WebsitesController < ApplicationController
     redirect_to safe_return_to_param || websites_path, status: :see_other
   end
 
+  # A ranking edit is not a Website configuration or rollout operation.
+  # Only the dedicated column changes; no schedule, monitoring, or mode callbacks.
+  def business_importance
+    value = params[:business_importance]
+    return head :unprocessable_entity unless value.to_s.match?(/\A(?:0|[1-9][0-9]?)\z/)
+    @website.update_columns(business_importance: value.to_i)
+    redirect_to edit_website_path(@website, anchor: "website-business-importance"), status: :see_other,
+      notice: "Business importance saved."
+  end
+
   def website_search_pattern(value)
     pattern = Website.sanitize_sql_like(value.downcase).gsub("*", "%")
     value.include?("*") ? pattern : "%#{pattern}%"
@@ -776,8 +786,12 @@ class WebsitesController < ApplicationController
     end
     @websites = @websites.select { |site| @primary_actions[site.id] } if @action_filter != "all"
     @transition_eligible_ids &= @websites.map(&:id)
-    # The existing explicit table sort breaks ties within a priority.
-    @action_rows = @websites.each_with_index.sort_by { |site, index| [@primary_actions[site.id]&.rank || 5, index] }.map(&:first)
+    # Preserve workflow categories and explicit table sort as the final tie
+    # breaker; client class and importance precede it within each priority.
+    @action_rows = @websites.each_with_index.sort_by do |site, index|
+      [*Health::OperationalOrder.priority_key(@primary_actions[site.id]&.rank || 5,
+        client: site.business_client?, importance: site.business_importance), index]
+    end.map(&:first)
     @action_groups = @action_rows.group_by do |site|
       priority = @primary_actions[site.id]&.priority
       priority.in?(%i[p0 p1]) ? :intervention : priority || :"no-action"

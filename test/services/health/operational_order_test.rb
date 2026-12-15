@@ -10,7 +10,7 @@ class Health::OperationalOrderTest < ActiveSupport::TestCase
     assert_equal %w[problem missing failure currency], rows.sort_by { |row| Health::OperationalOrder.key(row) }.pluck(:code)
   end
 
-  test "global urgency then recorded affected count then client tie breaker" do
+  test "global priority then client class then recorded technical impact" do
     issues = [
       { code: "small", priority: 6, affected_count: 2, state: "caution", client: true },
       { code: "unknown", priority: 6, state: "danger", client: true },
@@ -21,7 +21,17 @@ class Health::OperationalOrderTest < ActiveSupport::TestCase
       { code: "system", priority: 0, client: false }
     ]
     sorted = issues.sort_by { |row| Health::OperationalOrder.key(row, client: row[:client], name: row[:code]) }
-    assert_equal %w[system urgent nonclient larger_nonclient large small unknown], sorted.pluck(:code)
+    assert_equal %w[system urgent nonclient large small unknown larger_nonclient], sorted.pluck(:code)
     assert_equal Health::OperationalOrder.key(issues.first), Health::OperationalOrder.key(issues.first.stringify_keys)
+  end
+
+  test "business importance has strict priority and client boundaries" do
+    order = Health::OperationalOrder
+    rows = [[1, true, 99], [0, false, 0], [0, true, 0], [0, false, 99], [0, true, 70], [0, true, 25]]
+    sorted = rows.sort_by { |p, c, b| order.priority_key(p, client: c, importance: b) }
+    assert_equal [[0, true, 70], [0, true, 25], [0, true, 0], [0, false, 99], [0, false, 0], [1, true, 99]], sorted
+    assert_equal sorted, rows.sort_by { |p, c, b| -order.score(p, client: c, importance: b) }
+    assert_equal order.business_weight(client: true, importance: nil), 100
+    assert_equal 1, order.key({ priority: 0, affected_count: 900 }, client: false, importance: 99) <=> order.key({ priority: 0, affected_count: 1 }, client: true)
   end
 end

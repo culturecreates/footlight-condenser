@@ -8,5 +8,15 @@
     </div>
     <%= link_to "Website overview", website_path(@website), class: "website-settings__back" %>
   </header>
+  <section class="website-settings__section" id="website-business-importance">
+    <h2>Business importance</h2>
+    <p><strong><%= @website.business_client? ? "Client" : "Non-client" %></strong> · Client status comes from the existing client cohort.</p>
+    <%= form_with url: business_importance_website_path(@website), method: :patch, local: true do %>
+      <%= label_tag :business_importance, "Importance (0–99)" %>
+      <%= number_field_tag :business_importance, @website.business_importance, min: 0, max: 99, step: 1, required: true %>
+      <%= submit_tag "Save business importance" %>
+    <% end %>
+    <p class="website-settings__hint">0 = unranked; higher numbers rank first within the same business class. Technical priority always comes first. This setting does not change processing, publication, monitoring or migration.</p>
+  </section>
   <%= render "form", website: @website %>
 </main>

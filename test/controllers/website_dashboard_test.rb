@@ -44,6 +44,26 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     assert_not Distillator::PublicationPolicy.allowed?(site)
   end
 
+  test "business settings change only ranking and reject invalid values" do
+    site = websites(:one)
+    before = site.attributes.except("business_importance")
+    Distillator::RolloutTransition.expects(:call).never
+    get edit_website_path(site)
+    assert_response :success
+    assert_select "#website-business-importance form[action=?]", business_importance_website_path(site)
+    patch business_importance_website_path(site), params: { business_importance: "70" }
+    assert_redirected_to edit_website_path(site, anchor: "website-business-importance")
+    assert_equal 70, site.reload.business_importance
+    assert_equal before, site.attributes.except("business_importance")
+    %w[-1 100 1.5 junk].each do |value|
+      patch business_importance_website_path(site), params: { business_importance: value }
+      assert_response :unprocessable_entity
+      assert_equal 70, site.reload.business_importance
+    end
+    patch business_importance_website_path(site), params: { business_importance: "0" }
+    assert_equal 0, site.reload.business_importance
+  end
+
   test "a wildcard Accept header renders the dashboard as HTML" do
     get websites_path, params: { dashboard: "action" }, headers: { "Accept" => "*/*" }
     assert_response :success
