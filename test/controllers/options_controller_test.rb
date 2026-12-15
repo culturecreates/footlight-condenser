@@ -243,10 +243,10 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
     Distillator::ProductionPreflight.expects(:call).never
     get options_path(tab: "trace")
 
-    assert_select "nav[aria-label='Options subjects'] a", count: 4
+    assert_select "nav[aria-label='Options subjects'] a", count: 5
     assert_select "nav a[aria-current=page]", text: "DSL trace"
     assert_select "#options-trace details summary", text: "Advanced display settings"
-    assert_select "#options-monitoring, #options-transition, #options-connections", count: 0
+    assert_select "#options-monitoring, #options-transition, #options-connections, #options-appearance", count: 0
     post options_path, params: { trace_code_tooltip_length: 180 }
     assert_redirected_to options_path(tab: "trace")
     assert_equal "180", cookies[:trace_code_tooltip_length]
@@ -331,6 +331,17 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
     get options_path
     assert_select "input[type=checkbox][name='monitoring_setting[weekly_pulse_enabled]'][checked]"
     assert_select "input[name='monitoring_setting[maintenance_threshold]'][value='12']"
+  end
+
+  test "appearance offers browser-only wallpaper choices without operational forms" do
+    Distillator::ProductionPreflight.expects(:call).never
+    get options_path(tab: "appearance")
+    assert_response :success
+    assert_select "nav a[aria-current=page]", text: "Appearance"
+    assert_select "#options-appearance [data-wallpaper-choice=default]"
+    assert_select "#options-appearance [data-wallpaper-choice=plain]"
+    assert_select "#options-appearance input[type=file][data-wallpaper-file]"
+    assert_select "#options-appearance form", count: 0
   end
 
   private

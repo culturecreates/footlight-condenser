@@ -25,3 +25,8 @@ html body { background-color: transparent; }
   :root { background-image: none; }
   html body { background-color: var(--operator-page); }
 }
+
+:root[data-wallpaper="plain"] { background-image: none; }
+.wallpaper-choices { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.wallpaper-choices button[aria-pressed="true"] { border-color: var(--operator-focus); background: var(--operator-selection); color: var(--operator-ink); }
+.wallpaper-options [data-wallpaper-status] { min-height: 1.25em; }
