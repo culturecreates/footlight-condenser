@@ -15,6 +15,24 @@ module Statements
       end
     end
 
+    # Operational work uses record-level selection. Source defaults apply only
+    # before a Statement exists; diagnostics can still request every Source.
+    # Do this before constructing PageFetch so an unselected rendered Source
+    # cannot change acquisition requirements for selected work.
+    def self.operational_sources_for_webpage(webpage, default_language: "en", sources: nil)
+      candidates = sources || sources_for_webpage(webpage, default_language: default_language)
+      statements = webpage.statements.where(source_id: candidates.map(&:id)).index_by(&:source_id)
+      candidates.select do |source|
+        statement = statements[source.id]
+        if statement
+          statement.selected_individual? && !statement.manual?
+        else
+          source.selected? && !(webpage.resource_list_identity_pending? &&
+            source.language.blank? && webpage.language != default_language)
+        end
+      end
+    end
+
     def self.property_ids_for_class_name(rdfs_class_name, property_ids)
       class_list = rdfs_class_name.to_s.split(",")
       class_list.each do |class_name|
@@ -35,10 +53,11 @@ module Statements
       @refresh_helper = refresh_helper
     end
 
-    def call(webpage:, default_language: "en", scrape_options: {}, page_fetch: nil, sources: nil)
+    def call(webpage:, default_language: "en", scrape_options: {}, page_fetch: nil, sources: nil, operational: false)
       error_list = []
       refresh_options = normalized_scrape_options(scrape_options)
       sources ||= self.class.sources_for_webpage(webpage, default_language: default_language)
+      sources = self.class.operational_sources_for_webpage(webpage, default_language: default_language, sources: sources) if operational
       refresh_options[:page_fetch] = page_fetch || PageFetch.new(render_js: sources.any?(&:render_js?), scrape_options: refresh_options)
 
       sources.each do |src|
