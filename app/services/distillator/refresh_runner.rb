@@ -12,16 +12,25 @@ module Distillator
         return Statements::RefreshWebpageStatementsService.new(refresh_helper: refresh_helper).call(
           webpage: webpage, default_language: webpage.website.default_language, scrape_options: normalized_scrape_options(scrape_options), operational: true)
       end
-      sources = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(webpage, default_language: webpage.website.default_language)
-      page_fetch = Statements::PageFetch.new(render_js: sources.any?(&:render_js?), scrape_options: scrape_options)
-      result = Statements::RefreshWebpageStatementsService.new(refresh_helper: refresh_helper).call(
+      service_class = Statements::RefreshWebpageStatementsService
+      sources = service_class.sources_for_webpage(webpage, default_language: webpage.website.default_language)
+      selected = service_class.operational_sources_for_webpage(webpage, default_language: webpage.website.default_language, sources: sources)
+      primary = selected.presence || service_class.pending_evidence_sources_for_webpage(webpage,
+        default_language: webpage.website.default_language, sources: sources)
+      page_fetch = Statements::PageFetch.new(render_js: primary.any?(&:render_js?), scrape_options: scrape_options)
+      service = service_class.new(refresh_helper: refresh_helper)
+      result = service.call(
         webpage: webpage,
         default_language: webpage.website.default_language,
         scrape_options: normalized_scrape_options(scrape_options), page_fetch: page_fetch, sources: sources, operational: true
       )
       if webpage.resource_list_refresh_requested_at
+        # Prefer selected acquisition evidence; if selected DSLs did not
+        # fetch any document, the independent evidence fetch may supply it.
+        document = page_fetch
+        document = service.evidence_page_fetch || page_fetch unless page_fetch.result || page_fetch.last_response
         evidence = ResourceLists::EventDatesProbe.document_evidence(website: webpage.website, url: webpage.url, language: webpage.language,
-          response: page_fetch.result || page_fetch.last_response, response_url: page_fetch.result ? webpage.url : page_fetch.last_url)
+          response: document.result || document.last_response, response_url: document.result ? webpage.url : document.last_url)
         webpage.update!(resource_list_fetch_evidence: evidence)
       end
       result

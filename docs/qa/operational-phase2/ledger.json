@@ -3,17 +3,18 @@
   "base": "5cb0a4671afb6cf5b6c7a96cee154dbd3606239f",
   "source_selection_amendment": "44e454087c8d76fecbbc3f86ce3a43b2a1f345ed",
   "branch": "feat/operational-readiness-phase2",
-  "status": "Draft implementation checkpoint; runtime qualification blocked by environment_offline",
+  "status": "Draft; prior focused tests passed, full suite exposed bilingual acquisition regression; correction awaiting tests",
   "completed": [
     "Remote branch and AGENTS amendment read and ancestry verified",
     "Saved December optional-empty, explicit absence, physical/virtual Location and last-good protections confirmed; unchanged",
     "Selection-aware operational Source filtering prepared before PageFetch; diagnostic mode preserved",
     "Six regression cases added; NOT EXECUTED",
     "Explicit retirement of blocked/failed cycles prepared with actor/reason, stale-snapshot check and execution leases; obsolete retries/export claims fenced",
-    "Six obsolete-cycle retirement regression cases added; NOT EXECUTED"
+    "Six obsolete-cycle retirement regression cases added; NOT EXECUTED",
+    "Restore pending non-default shared evidence extraction independently of selection; separate rendered evidence requirements; three new regression cases NOT RUN"
   ],
   "validation": {
-    "rails": "NOT RUN",
+    "rails": "Operator at f2b919d5: focused 41/220 green; full 3965/25747, 7 failures, 0 errors, 1 skip. Correction NOT RUN.",
     "javascript": "NOT RUN",
     "browser": "NOT RUN",
     "environment": "Startup failed: exec-server connection attempt failed; environment_offline"

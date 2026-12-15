@@ -99,6 +99,63 @@ module Statements
       assert errors.present?
     end
 
+    test "pending counterpart creates and refreshes shared evidence without selecting or blocking it" do
+      @site.update!(default_language: "fr")
+      @page.update!(resource_list_identity_pending: true)
+      source = @site.sources.create!(property: properties(:ten), language: "", selected: true,
+        algorithm_value: "manual=2027-06-21T19:00:00-04:00")
+      helper = Object.new
+      calls = []
+      helper.define_singleton_method(:refresh_statement_helper) do |statement, options|
+        calls << [statement.source_id, statement.selected_individual?, options.fetch(:page_fetch)]
+        statement.cache = "evidence #{calls.size}"
+        statement.save!
+        { saved: true }
+      end
+      service = RefreshWebpageStatementsService.new(refresh_helper: helper)
+      2.times do
+        assert_empty service.call(webpage: @page, default_language: "fr", operational: true)
+      end
+      row = @page.statements.find_by!(source: source)
+      assert_equal "evidence 4", row.cache
+      refute row.selected_individual?
+      assert_equal [@title.id, source.id, @title.id, source.id], calls.map(&:first)
+      assert_equal [true, false, true, false], calls.map { |call| call[1] }
+      assert_same calls[0][2], calls[1][2]
+      assert_same calls[2][2], calls[3][2]
+    end
+
+    test "rendered pending evidence failure cannot change or fail selected extraction" do
+      @site.update!(default_language: "fr")
+      @page.update!(resource_list_identity_pending: true)
+      source = @site.sources.create!(property: properties(:ten), language: "", selected: true, render_js: true,
+        algorithm_value: 'ruby=raise "Evidence failure"')
+      row = saved_dates(source, selected: false)
+      before = row.reload.attributes
+      seen = []
+      helper = Object.new
+      helper.define_singleton_method(:refresh_statement_helper) do |statement, options|
+        seen << [statement.source_id, options.fetch(:page_fetch).render_js]
+        statement.errors.add(:base, "Evidence failure") if statement.source_id == source.id
+        { saved: false }
+      end
+      assert_empty RefreshWebpageStatementsService.new(refresh_helper: helper).call(
+        webpage: @page, default_language: "fr", operational: true)
+      assert_equal [[@title.id, false], [source.id, true]], seen
+      assert_equal before, row.reload.attributes
+    end
+
+    test "protected pending shared evidence stays untouched" do
+      @site.update!(default_language: "fr")
+      @page.update!(resource_list_identity_pending: true)
+      source = @site.sources.create!(property: properties(:ten), language: "", selected: true, render_js: true,
+        algorithm_value: "manual=2027-06-21T19:00:00-04:00")
+      row = saved_dates(source, selected: false, manual: true)
+      assert_empty RefreshWebpageStatementsService.pending_evidence_sources_for_webpage(@page, default_language: "fr")
+      assert_equal [@title.id], RefreshWebpageStatementsService.operational_sources_for_webpage(@page, default_language: "fr").map(&:id)
+      assert row.reload.manual?
+    end
+
     test "cycle and otherwise authorized export progress despite an unselected Dates failure" do
       source = dates_source(selected: false, render_js: true)
       row = saved_dates(source, selected: false)
