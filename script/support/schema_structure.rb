@@ -7,6 +7,17 @@ module CondenserLocalTest
   # types, index column order, predicates, FK targets and constraint expressions
   # remain significant. Unsupported syntax fails closed.
   module SchemaStructure
+    # Exact equivalent PostgreSQL deparser forms observed for these three
+    # constraints. Never normalize arbitrary SQL expressions or enum values.
+    CONSTRAINT_SERIALIZATIONS = {
+      %q(t.check_constraint "action::text = ANY (ARRAY['pair'::character varying::text, 'unpair'::character varying::text, 'automatic'::character varying::text])", name: "pairing_review_action_allowed") =>
+        %q(t.check_constraint "action::text = ANY (ARRAY['pair'::character varying, 'unpair'::character varying, 'automatic'::character varying]::text[])", name: "pairing_review_action_allowed"),
+      %q(t.check_constraint "status::text = ANY (ARRAY['verified'::character varying::text, 'blocked'::character varying::text, 'inconclusive'::character varying::text])", name: "pairing_verification_run_status_allowed") =>
+        %q(t.check_constraint "status::text = ANY (ARRAY['verified'::character varying, 'blocked'::character varying, 'inconclusive'::character varying]::text[])", name: "pairing_verification_run_status_allowed"),
+      %q(t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying::text, 'strict'::character varying::text])", name: "website_pairing_verification_mode_allowed") =>
+        %q(t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying, 'strict'::character varying]::text[])", name: "website_pairing_verification_mode_allowed")
+    }.freeze
+
     module_function
 
     def parse(source)
@@ -32,6 +43,7 @@ module CondenserLocalTest
             if line.match?(/\At\.check_constraint .*name: "(?:website_business_importance_range|health_portfolio_item_business_importance_range)"\z/)
               line = line.gsub(/\((business_importance (?:>= 0|<= 99))\)/, '\\1')
             end
+            line = CONSTRAINT_SERIALIZATIONS.fetch(line, line)
             table << [table.first.first, line]
           else
             raise ArgumentError, "Unsupported table declaration: #{line}"

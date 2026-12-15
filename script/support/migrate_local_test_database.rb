@@ -76,6 +76,25 @@ begin
         break
       end
     end
+    # Explicit recovery only: a saved local schema dump may have different
+    # bytes from its committed ancestor while describing the same structure.
+    # Require the exact saved Git object, both original hashes, an ancestor
+    # parent, and structural equivalence. Never rewrite fingerprints here.
+    if baseline.nil? && (saved = ENV["CONDENSER_PREVIOUS_SCHEMA_STASH"]).present?
+      abort "Expected full stash commit SHA" unless saved.match?(/\A[0-9a-f]{40}\z/)
+      parents = git_output("show", "-s", "--format=%P", saved).split
+      abort "Expected a stash commit with an ancestor base" unless parents.size.in?(2..3) &&
+        git_output("merge-base", "HEAD", parents.first).strip == parents.first
+      candidate = git_output("show", "#{saved}:db/schema.rb")
+      ancestor = git_output("show", "#{parents.first}:db/schema.rb")
+      abort "Saved schema does not match both existing fingerprints" unless
+        Digest::SHA256.hexdigest(candidate) == old_sha && Digest::SHA1.hexdigest(candidate) == old_rails_sha
+      abort "Saved schema/base migration versions disagree" unless
+        structure.version(candidate) == current && structure.version(ancestor) == current
+      structure.verify!(ancestor, candidate, label: "Saved local schema versus committed ancestor")
+      baseline = candidate
+      puts "Verified saved schema #{saved} against ancestor #{parents.first}; checking live structure next."
+    end
     abort "Previous fingerprints do not identify a committed ancestor schema; refusing migration" unless baseline
     abort "Previous schema version disagrees with migration history; refusing migration" unless structure.version(baseline) == current
     structure.verify!(baseline, schema_dump(pool), label: "Before migration")

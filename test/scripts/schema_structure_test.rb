@@ -31,6 +31,17 @@ class SchemaStructureTest < Minitest::Test
     refute_equal CondenserLocalTest::SchemaStructure.parse(left), CondenserLocalTest::SchemaStructure.parse(right.sub("null: false", "null: true"))
   end
 
+  def test_exact_postgresql_constraint_serializations_are_equivalent
+    pairs = CondenserLocalTest::SchemaStructure::CONSTRAINT_SERIALIZATIONS
+    assert_equal 3, pairs.size
+    pairs.each do |old, modern|
+      make = ->(line) { schema("create_table \"websites\", force: :cascade do |t|\n  #{line}\nend") }
+      assert_equal CondenserLocalTest::SchemaStructure.parse(make.call(old)), CondenserLocalTest::SchemaStructure.parse(make.call(modern))
+      changed = modern.sub(/'[^']+'/, "'unexpected'")
+      refute_equal CondenserLocalTest::SchemaStructure.parse(make.call(old)), CondenserLocalTest::SchemaStructure.parse(make.call(changed))
+    end
+  end
+
   def test_unknown_syntax_refuses_instead_of_ignoring
     assert_raises(ArgumentError) { CondenserLocalTest::SchemaStructure.parse(schema('execute "DROP TABLE websites"')) }
     assert_raises(ArgumentError) { CondenserLocalTest::SchemaStructure.parse(schema('# Could not dump table "websites"')) }

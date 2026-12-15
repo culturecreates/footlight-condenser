@@ -12,6 +12,8 @@ Defaults to an isolated *_test database derived from the current Git branch.
 --status  Check the database without making changes or running tests (exit 1 if not ready).
 --migrate Explicitly upgrade an existing guarded test database using forward migrations.
           Verify actual schema before and after; never drop/reload the DB or write db/schema.rb.
+          CONDENSER_PREVIOUS_SCHEMA_STASH=<full stash SHA> explicitly permits recovery
+          of a fingerprint-matching local dump proven equivalent to its committed ancestor.
           Can combine with --then-rest. Without test paths or --then-rest, migrate only.
 --then-rest  Run specified whole test files first; on success run the remaining default Rails suite.
              Accepts exact test file paths only; cannot be combined with --status or --reset.
