@@ -2,7 +2,7 @@
 <main class="operator-workspace">
   <h1>Health</h1>
   <nav class="health-perspective-tabs" aria-label="Global Health perspectives">
-    <% { "operations" => "Operational risk", "artsdata" => "Artsdata validation", "ranks" => "Ranks" }.each do |tab, label| %>
+    <% { "operations" => "Operational risk", "artsdata" => "Artsdata validation", "ranks" => "Ranks", "map" => "Map" }.each do |tab, label| %>
       <% if @tab == tab %><span class="health-perspective-tab is-active" aria-current="page"><%= label %></span>
       <% else %><%= link_to label, health_dashboard_path(tab: tab, cohort: @cohort, days: @days), class: "health-perspective-tab" %><% end %>
     <% end %>
@@ -22,8 +22,11 @@
   <% end %>
   <% if @tab == "operations" %>
     <%= render "operations", report: @operations %>
+  <% elsif @tab == "map" %>
+    <%= render "portfolio_map", central: @central, report: @operations %>
   <% elsif @tab == "ranks" %>
     <%= render "ranks", report: @operations, sites: @rank_sites.select { |site| @rank_website_id.nil? || site.id.to_s == @rank_website_id } %>
+    <%= render "central_ranks", central: @central, reconciliation: @reconciliation %>
   <% else %>
     <%= render "health/artsdata_accounting", accounting: @accounting, cohort: @cohort %>
   <% end %>

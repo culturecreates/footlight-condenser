@@ -60,6 +60,7 @@ module Health
           { code: "refresh_overdue", priority: 0, state: "caution",
             summary: "Refresh scheduling marker is overdue and current processing completion is not established." }
         end
+        issue = issue.merge(observed_at: cycle&.updated_at || site.last_refresh) if issue
         [site.id, { state: state, cycle_id: cycle&.id, cycle_kind: cycle&.operation_kind,
           cycle_status: cycle&.status, cycle_updated_at: cycle&.updated_at, processing_completed_at: completed_at,
           task_counts: states, freshness_target_seconds: target,

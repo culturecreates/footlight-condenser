@@ -780,22 +780,12 @@ class WebsitesController < ApplicationController
       running: @dashboard_running, deliveries: @dashboard_deliveries, refreshes: @dashboard_refreshes)
     @action_filter = @filters[:action_filter] unless @retry_transition_batch || @dashboard_selection_id
     @action_filter ||= "all"
-    @primary_actions = @dashboard_actions.transform_values do |actions|
-      match = actions.find { |action| action.matches?(@action_filter) }
-      actions.first.takes_precedence? ? actions.first : match if match
-    end
+    @primary_actions = Health::CentralActionRanks.primary_actions(@dashboard_actions, @action_filter)
     @websites = @websites.select { |site| @primary_actions[site.id] } if @action_filter != "all"
     @transition_eligible_ids &= @websites.map(&:id)
     # Workflow progress and migration opportunities are not SLA incidents.
     # A single intervention group preserves cross-class ordering across P0–P2.
-    @action_rows = @websites.each_with_index.sort_by do |site, index|
-      action = @primary_actions[site.id]
-      if action && action.priority.in?(%i[p0 p1 p2])
-        [0, *Health::RankingProjection.for_action(site, action).key, index]
-      else
-        [1, action&.rank || 5, index]
-      end
-    end.map(&:first)
+    @action_rows = Health::CentralActionRanks.ordered_sites(@websites, @primary_actions)
     @action_groups = @action_rows.group_by do |site|
       priority = @primary_actions[site.id]&.priority
       priority.in?(%i[p0 p1 p2]) ? :intervention : priority || :"no-action"

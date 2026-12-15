@@ -4,15 +4,16 @@ module Health
   # Independent policy assertions over a single saved-receipt snapshot.
   # Not an assessment of publisher content or a browser/UI audit.
   class RankingIntegrityAudit
-    VERSION = 1
+    VERSION = 2
 
     def self.capture(as_of: Time.current)
       sites = PortfolioScope.select(Website.order(:id).to_a)
       report = PortfolioOperations.call(websites: sites, days: 30, as_of: as_of)
-      evaluate(sites: sites, report: report)
+      central = CentralActionRanks.capture(sites, as_of: as_of)
+      evaluate(sites: sites, report: report, central: central)
     end
 
-    def self.evaluate(sites:, report:)
+    def self.evaluate(sites:, report:, central: nil)
       inventory = sites.to_h { |site| [site.id, { id: site.id, seedurl: site.seedurl, name: site.name,
         client: site.business_client?, business_importance: site.business_importance }] }
       violations = []
@@ -52,13 +53,33 @@ module Health
           :attention_rank, :affected_count, :affected_unit, :affected_webpages, :state, :observed_at).merge(
             position: position + 1, tier: projection.tier, score: projection.score, key: projection.key)
       end.compact
-      { version: VERSION, basis: "latest_retained_scalar_receipts", days: 30,
-        scope: "active non-template/non-test Websites; global Operational risk and Ranks projection",
+      reconciliation = RankingReconciliation.call(sites: sites, central: central, report: report) if central
+      central_rows = []
+      if central
+        reconciliation[:violations].each { |row| flag.call(row[:status], row.except(:status)) }
+        previous = nil
+        central[:sites].each_with_index do |site, index|
+          rank = RankingProjection.for_action(site, central[:primary][site.id])
+          next unless rank
+          expected = expected_key(rank.issue, inventory.fetch(site.id))
+          context = { website_id: site.id, issue: rank.issue[:code].to_s, position: index + 1 }
+          flag.call("central_key_mismatch", context) unless rank.key == expected
+          flag.call("central_score_mismatch", context) unless rank.score == (9 - expected[0]) * 1000 && rank.tier == expected[0]
+          flag.call("central_ordering_violation", context) if previous && (previous <=> expected) == 1
+          previous = expected
+          central_rows << context.merge(rank.issue.slice(:priority, :attention_rank, :affected_count, :affected_unit, :affected_webpages, :state, :observed_at).symbolize_keys,
+            client: rank.client, business_importance: rank.importance, tier: rank.tier, score: rank.score, key: rank.key, zone: CentralActionRanks.zone(rank))
+        end
+      end
+      { version: VERSION, basis: "latest_retained_scalar_receipts_and_central_action", days: 30,
+        scope: "active non-template/non-test Websites; global Operational risk, Central Action and shared receipt comparison",
         coverage: { portfolio_order: "checked", presentation_key: "checked",
+          central_action_projection: central ? "checked" : "not_assessed",
+          shared_refresh_and_delivery: central ? "checked" : "not_assessed",
           central_action_browser: "not_assessed", website_health_browser: "not_assessed",
           monitoring_browser: "not_assessed", map_browser: "not_assessed",
           technical_severity_source: "not_independently_reclassified" },
-        websites: inventory.values, findings: findings, violations: violations,
+        websites: inventory.values, findings: findings, central_actions: central_rows, reconciliation: reconciliation, violations: violations,
         unranked_website_ids: inventory.values.select { |site| site[:business_importance] == 0 }.pluck(:id) }
     end
 
@@ -97,6 +118,8 @@ module Health
         end
       end
       { websites: compare.call(old.fetch("websites", []), new.fetch("websites", []), ->(row) { row["id"] }, %w[seedurl client business_importance]),
+        central_actions: compare.call(old.fetch("central_actions", []), new.fetch("central_actions", []), ->(row) { row["website_id"] },
+          %w[issue priority client business_importance tier score attention_rank affected_count affected_unit affected_webpages state observed_at position zone]),
         findings: compare.call(old.fetch("findings", []), new.fetch("findings", []), ->(row) { row.values_at("website_id", "code", "path") },
           %w[priority client business_importance tier score attention_rank affected_count affected_unit affected_webpages state observed_at position]) }
     end

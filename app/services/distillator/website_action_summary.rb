@@ -200,7 +200,7 @@ module Distillator
       return unless @delivery[:state] == "overdue"
 
       action(:artsdata_acknowledgement_overdue, :operations, :p1, "Artsdata acknowledgement overdue",
-        @delivery[:summary], "Expected Artsdata delivery is not confirmed.", :health, evidence: @delivery)
+        @delivery[:summary], "Expected Artsdata delivery is not confirmed.", :health, evidence: @delivery.merge(state: "danger", observed_at: @delivery[:deadline]))
     end
 
     def monitoring

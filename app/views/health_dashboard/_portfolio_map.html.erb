@@ -1,0 +1,30 @@
+<section id="health-portfolio-map">
+  <h2>Portfolio Health map · intervention perspective</h2>
+  <p><%= pluralize(central[:sites].size, "Website") %> · saved evidence as of <%= report[:as_of].iso8601 %>. Reload to recalculate; no live origin fetch or fleet-wide Health assessment.</p>
+  <p>One Website per node; the default Central Action recommendation determines its position. Urgent = P0/P1; important = client or BI ≥ 50 (provisional visual threshold only). Full rank order is preserved inside each quadrant. No ranked recommendation is not proof of Health.</p>
+  <p><%= link_to "Inspect both ranking populations and reconciliation", health_dashboard_path(tab: "ranks", cohort: @cohort, days: @days) %></p>
+  <% positions = central[:sites].each_with_index.to_h { |site, index| [site.id, index + 1] } %>
+  <% grouped = central[:sites].group_by { |site| Health::CentralActionRanks.zone(Health::RankingProjection.for_action(site, central[:primary][site.id])) } %>
+  <% findings = report[:findings].group_by { |row| row[:website_id] } %>
+  <div class="portfolio-map-grid">
+    <% { now: "Urgent · Important", plan: "Important · Plan", quick: "Urgent · Localized", observe: "Monitor · Defer / unranked" }.each do |zone, title| %>
+      <% members = grouped.fetch(zone, []) %>
+      <section class="portfolio-map-quadrant" data-portfolio-zone="<%= zone %>">
+        <h3><%= title %> · <%= members.size %></h3>
+        <div class="portfolio-map-nodes">
+          <% members.each do |site| %>
+            <% action = central[:primary][site.id]; rank = Health::RankingProjection.for_action(site, action); state = rank&.issue&.dig(:state) %>
+            <% state = "neutral" unless %w[danger caution good].include?(state) %>
+            <details class="portfolio-map-node" data-portfolio-website-id="<%= site.id %>" data-portfolio-position="<%= positions[site.id] if rank %>" data-portfolio-state="<%= state %>">
+              <summary><span class="portfolio-map-disc health-traffic--<%= state %>" style="--portfolio-disc-size:<%= 38 + site.business_importance * 0.4 %>px; border-style:<%= site.business_client? ? 'double' : 'solid' %>"><%= rank ? "##{positions[site.id]}" : "?" %></span><span><%= site.name %><small><%= rank ? rank.label : "Unranked · BI #{site.business_importance}" %></small></span></summary>
+              <p><%= action&.title || "No recommendation recorded" %> · <%= pluralize(findings.fetch(site.id, []).size, "saved Health finding") %></p>
+              <% if rank %><%= ranking_hint(rank) %><details><summary>Ranking evidence</summary><pre><%= rank.explanation %></pre></details><% end %>
+              <p><%= link_to "Website Health map", website_health_map_path(site) %> · <%= link_to "Health evidence", website_health_path(site) %> · <%= link_to "Ranks", health_dashboard_path(tab: "ranks", cohort: @cohort, days: @days, website_id: site.id) %></p>
+            </details>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+  </div>
+  <p>Circle size = BI; double border = client. Color = recorded recommendation state, neutral when not recorded. Quadrants are visualization categories, not alternative scores or SLA findings.</p>
+</section>

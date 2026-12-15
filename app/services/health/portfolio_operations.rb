@@ -64,9 +64,9 @@ module Health
         end
         if observation[:issue]
           issue = observation.fetch(:issue)
-          add.call(issue[:priority], issue[:code], issue[:state], issue[:summary], observation[:cycle_updated_at] || site.last_refresh,
+          add.call(issue[:priority], issue[:code], issue[:state], issue[:summary], issue[:observed_at],
             @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
-          rows.last.merge!(issue.slice(:affected_count, :affected_unit), cycle_id: observation[:cycle_id])
+          rows.last.merge!(issue.slice(:attention_rank, :affected_count, :affected_unit, :affected_webpages), cycle_id: observation[:cycle_id])
         end
         if (receipt = collections[site.id]) && receipt[2] == "failed"
           add.call(2, "collection_failed", "danger", "Latest ResourceList collection/reconciliation failed.", receipt[3],

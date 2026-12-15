@@ -139,7 +139,7 @@ module Health
       delivery = delivery_expectation
       if delivery[:state] == "overdue"
         issues << operational_issue(DeliveryExpectation::CODE, 1, "danger", delivery[:summary],
-          routes.messages_path(seedurl: site.seedurl), deadline: delivery[:deadline], scheduled_at: delivery[:scheduled_at],
+          routes.messages_path(seedurl: site.seedurl), observed_at: delivery[:deadline], deadline: delivery[:deadline], scheduled_at: delivery[:scheduled_at],
           last_successful_import_at: delivery[:last_successful_import_at])
       end
       publication_cycle = site.refresh_cycles.where(operation_kind: "publish").order(id: :desc).first

@@ -6,18 +6,24 @@ class HealthDashboardController < ApplicationController
     return head :bad_request unless %w[7 30 90].include?(raw_days)
 
     @tab = params[:tab].presence || "artsdata"
-    return head :bad_request unless %w[artsdata operations ranks].include?(@tab)
+    return head :bad_request unless %w[artsdata operations ranks map].include?(@tab)
     @days = raw_days.to_i
     sites = Website.all.to_a
     sites = sites.select { |site| Distillator::Cohorts::Matcher.match?(site, @cohort) } unless @cohort == "all"
-    if @tab.in?(%w[operations ranks])
+    if @tab.in?(%w[operations ranks map])
       @rank_sites = Health::PortfolioScope.select(sites)
       @rank_website_id = params[:website_id].presence if @tab == "ranks"
       if @rank_website_id
         return head :bad_request unless @rank_website_id.is_a?(String) && @rank_sites.any? { |site| site.id.to_s == @rank_website_id }
         sites = @rank_sites.select { |site| site.id.to_s == @rank_website_id }
       end
-      @operations = Health::PortfolioOperations.call(websites: sites, days: @days)
+      as_of = Time.current
+      @operations = Health::PortfolioOperations.call(websites: sites, days: @days, as_of: as_of)
+      if @tab.in?(%w[ranks map])
+        scoped = Health::PortfolioScope.select(sites)
+        @central = Health::CentralActionRanks.capture(scoped, as_of: as_of)
+        @reconciliation = Health::RankingReconciliation.call(sites: scoped, central: @central, report: @operations)
+      end
     else
       @accounting = Health::ArtsdataAccounting.call(websites: sites, days: @days)
     end
