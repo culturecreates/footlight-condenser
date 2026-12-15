@@ -34,6 +34,7 @@ class OperationalWebsiteInventoryTest < ActionDispatch::IntegrationTest
     assert_response :success
     data = response.parsed_body
     assert_equal Website.count, data.fetch("total")
+    assert data.fetch("rows").all? { |row| row.key?("business_importance") && row.key?("business_weight") }
     rows = data.fetch("rows").index_by { |row| row.fetch("website_id") }
     assert_equal ["active", "shadow", true], rows.fetch(@site.id).values_at("operational_status", "transition_mode", "scheduler_eligible")
     assert_equal ["inactive", "active", "configured", false, true], rows.fetch(@inactive.id).values_at(

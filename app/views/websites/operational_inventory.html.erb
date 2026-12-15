@@ -22,7 +22,7 @@
       <table class="cache-table website-index-table" data-table-density-key="operational-inventory">
         <thead><tr>
           <th scope="col">Website</th><th scope="col">Activity / category</th><th scope="col">Schedule / admission</th>
-          <th scope="col">Transition</th><th scope="col">Monitoring</th><th scope="col">Cohorts</th>
+          <th scope="col">Transition</th><th scope="col">Monitoring</th><th scope="col">Cohorts / business</th>
           <th scope="col">Latest cycle</th><th scope="col">Last import acknowledgement</th>
         </tr></thead>
         <tbody>
@@ -34,7 +34,7 @@
                 <br><small><%= row[:scheduler_eligible] ? "Eligible" : "Not eligible" %> · Last scheduled: <%= row[:last_scheduled_at]&.iso8601 || "Unknown" %></small></td>
               <td><%= row[:transition_mode].humanize %></td>
               <td><%= row[:monitoring_configured].nil? ? "Unset" : row[:monitoring_configured] ? "Configured" : "Off" %></td>
-              <td><%= row[:cohort_keys].map(&:humanize).join(", ").presence || "None recorded" %><br><small><%= row[:portfolio_eligible] ? "In operational portfolio" : "Outside operational portfolio" %></small></td>
+              <td><%= row[:cohort_keys].map(&:humanize).join(", ").presence || "None recorded" %><br><small><%= row[:portfolio_eligible] ? "In operational portfolio" : "Outside operational portfolio" %></small><br><small><%= row[:client] ? "Client" : "Non-client" %> · <%= row[:business_importance].zero? ? "Unranked" : row[:business_importance] %></small></td>
               <td><% if row[:latest_cycle_id] %>
                 #<%= row[:latest_cycle_id] %> · <%= row[:latest_cycle_kind].humanize %> · <strong><%= row[:latest_cycle_status].humanize %></strong>
                 <br><small><%= row[:latest_cycle_updated_at]&.iso8601 %></small>

@@ -329,7 +329,7 @@ class WebsitesController < ApplicationController
       format.csv do
         require "csv"
         columns = %i[website_id name seedurl operational_status display_category qa_copy_of_id preferred transition_mode
-          monitoring_configured client lavitrine cohort_keys portfolio_eligible schedule_configuration interval_days clock_utc
+          monitoring_configured client business_importance business_weight lavitrine cohort_keys portfolio_eligible schedule_configuration interval_days clock_utc
           scheduler_eligible last_scheduled_at latest_cycle_id latest_cycle_kind latest_cycle_status latest_cycle_updated_at
           latest_cycle_completed_at latest_cycle_task_counts open_cycle last_successful_import_at delivery_lineage]
         body = CSV.generate do |csv|
