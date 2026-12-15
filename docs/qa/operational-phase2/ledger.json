@@ -3,7 +3,7 @@
   "base": "5cb0a4671afb6cf5b6c7a96cee154dbd3606239f",
   "source_selection_amendment": "44e454087c8d76fecbbc3f86ce3a43b2a1f345ed",
   "branch": "feat/operational-readiness-phase2",
-  "status": "Draft: publication protection operator green; inactive override checkpoint NOT RUN",
+  "status": "Draft: inactive publication override Rails qualified; preprocessing activity checkpoint NOT RUN",
   "completed": [
     "Remote branch and AGENTS amendment read and ancestry verified",
     "Saved December optional-empty, explicit absence, physical/virtual Location and last-good protections confirmed; unchanged",
@@ -15,10 +15,11 @@
     "Scheduled-cycle activity admission, atomic retirement on normal status changes, stale task/deferred fences; seven tests NOT RUN",
     "Dashboard projection corrected and scheduled activity full Rails qualified per operator report",
     "Independent environment and actual S3/Databus boundary guard; identified active manual publication; stale unscoped job refusal; new tests NOT RUN",
-    "Single-operation inactive authorization receipt, claim and delivery guards; seven tests NOT RUN"
+    "Single-operation inactive authorization receipt, claim and delivery guards; seven tests NOT RUN",
+    "Autonomous preprocessing activity admission, queued run retirement, explicit manual intent and deferred retry guard; nine new tests NOT RUN"
   ],
   "validation": {
-    "rails": "Operator confirmed tests good after b2da9d3b; exact counts not supplied. Inactive override changes NOT RUN.",
+    "rails": "Operator at 256fa1f5: 3993 runs, 26034 assertions, 0 failures/errors, 1 skip. Preprocessing activity changes NOT RUN.",
     "javascript": "NOT RUN",
     "browser": "NOT RUN",
     "environment": "Startup failed: exec-server connection attempt failed; environment_offline"

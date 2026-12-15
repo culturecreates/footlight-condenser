@@ -18,6 +18,7 @@ module Distillator
       RefreshCycle.where(website_id: website.id, status: RefreshCycle::OPEN).order(:id).each do |cycle|
         cycle.retire_for_activity_change!(from: previous, to: website.operational_status)
       end
+      Preprocessing::Activity.retire_on_transition!(website, from: previous, to: website.operational_status)
     end
   end
 end

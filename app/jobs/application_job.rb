@@ -15,6 +15,8 @@ class ApplicationJob < ActiveJob::Base
       task = Distillator::RefreshTask.find_by(active_job_id: job.job_id) if refresh_cycle_id
       raise Distillator::RefreshCycle::RefreshFailed, "Refresh task registration is missing" if refresh_cycle_id && !task
       operation = lambda do
+        deferred_rows = Distillator::FetchDeferredJob.where(active_job_id: job.job_id)
+        next if deferred_rows.where(status: "cancelled").exists?
         if task
           admitted = task.cycle.with_lock do
             next false unless task.cycle.scheduled_work_allowed? && !task.reload.status.in?(%w[succeeded cancelled])
@@ -23,11 +25,11 @@ class ApplicationJob < ActiveJob::Base
           end
           next unless admitted
         end
-        Distillator::FetchDeferredJob.where(active_job_id: job.job_id).update_all(status: "running", updated_at: Time.current)
+        deferred_rows.where.not(status: "cancelled").update_all(status: "running", updated_at: Time.current)
         begin
           perform.call
           raise Distillator::Pacing::Context.current.deferral if Distillator::Pacing::Context.current.deferral
-          Distillator::FetchDeferredJob.where(active_job_id: job.job_id).update_all(status: "completed", updated_at: Time.current)
+          deferred_rows.where.not(status: "cancelled").update_all(status: "completed", updated_at: Time.current)
           task&.finish!("succeeded")
           begin
             Distillator::FetchPacingReceipt.where(active_job_id: job.job_id).update_all(completed_at: Time.current)
@@ -54,6 +56,10 @@ class ApplicationJob < ActiveJob::Base
     if refresh_cycle_id
       cycle = Distillator::RefreshCycle.find(refresh_cycle_id)
       cycle.with_lock { operation.call if cycle.scheduled_work_allowed? }
+    elsif is_a?(RefreshPreprocessingStatementJob)
+      # A standalone deferred preprocessing job may have been cancelled
+      # between rolling back the DSL and recording its pacing retry.
+      Preprocessing::Activity.with_queued_run(*arguments, &operation)
     else
       operation.call
     end

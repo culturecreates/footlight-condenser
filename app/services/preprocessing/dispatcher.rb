@@ -13,8 +13,11 @@ module Preprocessing
 
     def self.dispatch(policy, force: false)
       run = nil
-      policy.with_lock do
+      Activity.with_policy(policy) do |website|
         return unless policy.enabled?
+        manual = force && Distillator::Pacing::Context.current&.cycle_id.nil?
+        return unless website && website.id == Activity.website_id(policy) &&
+          (manual || Activity.scheduled_allowed?(policy, website))
         now = Time.current
         return if policy.active_run_id && policy.lease_expires_at && policy.lease_expires_at > now
         if policy.active_run_id
@@ -30,7 +33,8 @@ module Preprocessing
           policy.save!
           return
         end
-        run = policy.runs.create!(status: "queued", configuration_digest: policy.configuration_digest)
+        run = policy.runs.create!(status: "queued", configuration_digest: policy.configuration_digest,
+          activity_context: { "website_id" => website.id, "manual" => manual == true })
         policy.update!(active_run_id: run.id, lease_expires_at: now + QUEUED_LEASE, last_enqueued_at: now)
       end
       begin

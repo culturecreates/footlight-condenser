@@ -24,6 +24,13 @@ module Distillator
             task.cycle.status.in?(%w[building running blocked])
           restart_authorized!
         end
+      elsif job_class == "RefreshPreprocessingStatementJob"
+        admitted = false
+        Preprocessing::Activity.with_queued_run(*job_payload.fetch("arguments")) do
+          restart_authorized!
+          admitted = true
+        end
+        raise ArgumentError, "Preprocessing run is no longer authorized" unless admitted
       else
         restart_authorized!
       end

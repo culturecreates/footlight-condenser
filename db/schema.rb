@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_15_010000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_15_020000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -646,6 +646,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_15_010000) do
     t.text "error"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "activity_context", default: {}, null: false
     t.index ["preprocessing_policy_id"], name: "index_preprocessing_runs_on_preprocessing_policy_id"
   end
 
