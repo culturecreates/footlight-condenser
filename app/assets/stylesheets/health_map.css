@@ -47,7 +47,8 @@
 .portfolio-map-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .portfolio-map-quadrant { border: 1px solid currentColor; border-radius: 12px; padding: 12px; min-width: 0; }
 .portfolio-map-quadrant h3 { margin: 0 0 10px; }
-.portfolio-map-nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.portfolio-map-nodes { display: flex; flex-wrap: wrap; gap: 8px; }
+.portfolio-map-nodes > .portfolio-map-node { flex: 1 1 220px; max-width: 100%; box-sizing: border-box; }
 .portfolio-map-node { min-width: 0; padding: 5px; }
 .portfolio-map-node summary { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .portfolio-map-node small { display: block; }
