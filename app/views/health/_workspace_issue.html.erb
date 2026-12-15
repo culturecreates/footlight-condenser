@@ -1,4 +1,4 @@
 <li class="health-operational-issue health-traffic--<%= issue[:state] %>" data-health-issue="<%= issue[:code] %>" data-workspace-issue="<%= issue[:code] %>">
-  <strong>P<%= issue[:priority] %></strong> <%= health_operational_issue_text(issue) %> · <%= link_to "Inspect", issue[:path] %>
+  <%= ranking_hint(Health::RankingProjection.for_website(website, issue)) %> <%= health_operational_issue_text(issue) %> · <%= link_to "Inspect", issue[:path] %>
   <% if (review_path = health_content_review_path(website, nil, issue[:path])) %><%= link_to "Review Events", review_path %><% end %>
 </li>

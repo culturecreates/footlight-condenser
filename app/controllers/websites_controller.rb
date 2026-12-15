@@ -791,8 +791,7 @@ class WebsitesController < ApplicationController
     @action_rows = @websites.each_with_index.sort_by do |site, index|
       action = @primary_actions[site.id]
       if action && action.priority.in?(%i[p0 p1 p2])
-        [0, *Health::OperationalOrder.priority_key(action.rank,
-          client: site.business_client?, importance: site.business_importance), index]
+        [0, *Health::RankingProjection.for_action(site, action).key, index]
       else
         [1, action&.rank || 5, index]
       end

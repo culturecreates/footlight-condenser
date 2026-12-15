@@ -4,6 +4,7 @@
 <tr>
   <th scope="row">
     <%= website ? link_to(site_name, website_path(website)) : site_name %>
+    <% if website %><div class="operator-editor__muted"><%= ranking_business_hint(website) %> · Incident log (not an intervention rank)</div><% end %>
     <% if site_name != issue.seedurl %><div class="operator-editor__muted"><%= issue.seedurl %></div><% end %>
   </th>
   <td>

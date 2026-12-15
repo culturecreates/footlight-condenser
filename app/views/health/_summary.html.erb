@@ -41,7 +41,7 @@
       <ol>
         <% assessment[:operational_issues].each do |issue| %>
           <li class="health-operational-issue health-traffic--<%= issue[:state] %>" data-health-issue="<%= issue[:code] %>">
-            <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
+            <%= ranking_hint(Health::RankingProjection.for_website(website, issue)) %> <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
             <%= health_operational_issue_text(issue) %>
             <%# The detail page already links to its next diagnostic below the summary. %>
             <% unless detail_view && !compact_detail && issue[:path] == assessment.dig(:next_diagnostic, :path) %>

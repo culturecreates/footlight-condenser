@@ -55,7 +55,7 @@
       </svg>
     </div>
     <aside class="health-map-inspector" aria-label="Selected node evidence and actions">
-      <p class="health-map-hint">Select a node · double-click to expand</p>
+      <p class="health-map-hint">Select a node · double-click to expand · <%= ranking_business_hint(@website) %></p>
       <% @map.nodes.each do |node| %>
         <section id="health-map-detail-<%= node[:id] %>" data-map-detail="<%= node[:id] %>" class="health-map-detail" data-map-default="<%= node[:id] == @map.default_id %>">
           <h2><%= node[:label] %> <small><%= "P#{node[:priority]}" if node[:priority] %></small></h2>
@@ -69,13 +69,13 @@
           <% if node[:issues].any? %>
             <details><summary><%= pluralize(node[:issues].size, "finding") %></summary>
               <ul><% node[:issues].each do |issue| %>
-                <li><strong>P<%= issue[:priority] %></strong> <%= issue[:summary] %> · <%= link_to "Inspect", issue[:path] %></li>
+                <li><%= ranking_hint(Health::RankingProjection.for_website(@website, issue)) %> <%= issue[:summary] %> · <%= link_to "Inspect", issue[:path] %></li>
               <% end %></ul>
             </details>
           <% end %>
         </section>
       <% end %>
-      <% if @map.focus != "health" && @map.center[:issues].any? %><details><summary>Parent findings</summary><ul><% @map.center[:issues].each do |issue| %><li><%= link_to issue[:summary], issue[:path] %></li><% end %></ul></details><% end %>
+      <% if @map.focus != "health" && @map.center[:issues].any? %><details><summary>Parent findings</summary><ul><% @map.center[:issues].each do |issue| %><li><%= ranking_hint(Health::RankingProjection.for_website(@website, issue)) %> <%= link_to issue[:summary], issue[:path] %></li><% end %></ul></details><% end %>
       <% if @map.overflow.any? %><details><summary><%= @map.overflow.size %> more findings</summary><ul><% @map.overflow.each do |node| %><li><%= link_to node[:label], node[:path] %> · <%= node[:detail] %></li><% end %></ul></details><% end %>
     </aside>
   </div>

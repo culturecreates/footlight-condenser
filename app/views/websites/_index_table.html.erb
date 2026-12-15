@@ -56,7 +56,7 @@
               <% if action_view %><span class="website-state-badge"><%= website_status_hint(state.humanize, website_dashboard_state_explanation(website, state)) %></span><% end %>
             </div>
             <% if action_view %>
-              <div class="muted" data-business-importance="<%= website.business_importance %>"><%= link_to website.business_priority_label, edit_website_path(website, anchor: "website-business-importance"), title: "Business importance within technical priority" %></div>
+              <div class="muted" data-business-importance="<%= website.business_importance %>"><%= link_to ranking_business_hint(website), edit_website_path(website, anchor: "website-business-importance") %></div>
             <% end %>
             <% refresh_issue = @dashboard_refreshes&.dig(website.id, :issue) %>
             <% if refresh_issue && Health::PortfolioScope.eligible?(website) && (!action_view || @primary_actions[website.id]&.code != refresh_issue[:code].to_sym) %>
