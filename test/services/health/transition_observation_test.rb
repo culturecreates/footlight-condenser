@@ -338,7 +338,7 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
   end
 
   test "inventory growth does not invalidate recorded configuration and sampled page lineage" do
-    page = health_event(1)
+    page = health_event(1).reload # Dates creation updates archive_date directly in the database.
     run, evidence = completed_check([row(page).merge(webpage_id: page.id)])
     evidence.update!(details: evidence.details.merge("representative_webpages" => [page.url],
       "representative_webpage_ids" => [page.id], "receipt_identity_basis" => "webpage_id_and_url_v1",
@@ -346,6 +346,8 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
       "dsl_contract_version" => Dsl::Core::AlgorithmRunner::CONTRACT_VERSION,
       "validation_coverage" => { configuration: Distillator::TransitionFingerprint.configuration(@site),
         pages: Distillator::TransitionFingerprint.event_pages([page]) }))
+    before_growth = Health::TransitionObservation.call(website: @site)
+    assert_equal "matching", before_growth.dig(:comparability, :sampled_page_lineage), "Persisted sample must match before inventory growth"
     health_event(2)
     observation = Health::TransitionObservation.call(website: @site)
     assert_equal run.id, observation[:completed_run_id]
@@ -361,12 +363,13 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
   end
 
   test "a changed sampled page is distinguishable from a changed source configuration" do
-    page = health_event(1)
+    page = health_event(1).reload # Dates creation updates archive_date directly in the database.
     _run, evidence = completed_check([row(page).merge(webpage_id: page.id)])
     evidence.update!(details: evidence.details.merge("representative_webpages" => [page.url],
       "representative_webpage_ids" => [page.id], "receipt_identity_basis" => "webpage_id_and_url_v1",
       "validation_coverage" => { configuration: Distillator::TransitionFingerprint.configuration(@site),
         pages: Distillator::TransitionFingerprint.event_pages([page]) }))
+    assert_equal "matching", Health::TransitionObservation.call(website: @site).dig(:comparability, :sampled_page_lineage)
     page.update_column(:rdf_uri, "#{page.rdf_uri}-changed")
     lineage = Health::TransitionObservation.call(website: @site).fetch(:comparability, {})
     assert_equal "matching", lineage[:recorded_configuration]
@@ -407,8 +410,8 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
   end
 
   test "incomplete recorded page lineage cannot certify the entire sample" do
-    first = health_event(1)
-    second = health_event(2)
+    first = health_event(1).reload
+    second = health_event(2).reload
     _run, evidence = completed_check([row(first).merge(webpage_id: first.id), row(second).merge(webpage_id: second.id)])
     evidence.update!(details: evidence.details.merge("representative_webpages" => [first.url, second.url],
       "representative_webpage_ids" => [first.id, second.id], "receipt_identity_basis" => "webpage_id_and_url_v1",
@@ -421,7 +424,7 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
   end
 
   test "failed fetch observation retains its own age and recorded lineage rather than the completed run's" do
-    page = health_event(1)
+    page = health_event(1).reload # Dates creation updates archive_date directly in the database.
     old, = completed_check([row(page)])
     cutoff = Time.current
     run = @site.transition_runs.create!(requested_at: cutoff - 30.seconds, completed_at: cutoff - 5.seconds,
