@@ -14,7 +14,7 @@ Operator verified staging console: Rails.env staging, staging runtime true, publ
 |---|---|---|
 | PH3-01 | P1 preventive | Explicit staging veto in external publication environment predicate; retain all other boundaries. |
 | PH3-02 | P1 | Preflight, dry run and repair use Health operational portfolio scope; report inspected/compliant/invalid/excluded; lock/recheck before mutation. |
-| PH3-03 | P0 operational | Inspect blocked cycles Danse Danse #7, Cogeco #3, Marais #2, Petit Théâtre #4; 113 registered task observations in prior evidence, verify actual statuses and live queue state. Do not retry or retire without inspection and operator authorization. |
+| PH3-03 | P0 operational | Operator retired obsolete publish cycles #2/#3/#4/#7 (113 outstanding tasks cancelled, 37 succeeded preserved); 40 refresh-only cycles #15–54 dispatched. Acceptance in progress; compare T0 and actual outcomes, not cancellation as recovery. See staging evidence procedure below. |
 | PH3-04 | P1 | Fault-injection: interrupted building/queued/running/exporting, ambiguous external completion; durable recovery without false success or duplicate publication. |
 | PH3-05 | P1 | Investigate widespread network_error and delay ceiling; distinguish transport/infrastructure/renderer/publisher signals. Pacing #77 remains off/deferred. |
 | PH3-06 | P1 | Immutable deployed web/worker revision provenance in headers and saved reports. |
@@ -22,7 +22,8 @@ Operator verified staging console: Rails.env staging, staging runtime true, publ
 | PH3-08 | P1 | Validate recommendation relevance at RDF identity level, especially Culture 3R and PdA. Distinguish current, historical, unresolved and stale. |
 | PH3-09 | P2 | Scheduler/expectation midnight, DST, configuration and reactivation semantics. |
 | PH3-10 | P2 | Audit skipped/incomplete execution accounting; readable reconciliation and changes; explain unmapped categories. |
-| PH3-11 | P2 | Renew transition evidence and progressively migrate only qualified Websites. |
+| PH3-11 | P2 | Renew transition evidence and progressively migrate only qualified Websites after evidence-contract review. |
+| PH3-13 | P1 / foundational | Audit Transition evidence reliability and mine retained reports into Health; shared findings, cross-validation, prioritization and performance. Precedes new standalone technical Health diagnostics. |
 | PH3-12 | P2 | Measure actual intervention cost and data quality; establish targets from observed work. |
 | PH3-UI | Parallel | Compact horizontal semantic filter bars (cohort purple, time cyan, Website green, Class/Property amber, language blue, status pink, other neutral; theme-aware brackets/arrows, accessible labels, wrap). Remove redundant navigation, reduce vertical space, preserve context and provide readable diagnostic summaries. Full-height sidebar, translucent menu option, consistent headings and form alignment. |
 
@@ -35,3 +36,7 @@ Next operational investigation: read-only Danse Danse #7 task evidence, compare 
 ## Cache contract regression checkpoint
 
 Operator reports WringerContractDistillatorTest zero-hour forced scrape returned the previous HTML. FetchCacheStore is byte-identical to Phase II at the initial Phase III checkpoint. Static inspection establishes a pre-existing boundary defect: a strict timestamp comparison can classify a zero threshold as fresh at equal/future timestamps. This is a plausible explanation for the reported failure; the original run's precise clock/cache decision was not observed. Zero is now unconditional in the shared decision; positive thresholds, blank values, existing reason vocabulary, last-good retention, body validation and pacing admission remain unchanged. Strengthened integration and preview tests with a frozen clock and added equality/future timestamp unit coverage. Focused/full guarded tests pending. No staging changes.
+
+## Transition–Health evidence workstream (December 16)
+
+Owner direction: capitalize on the extensive Transition diagnostic implementation while auditing its reliability. Health consumes retained technical evidence; migration qualification stays separate from operational priority. See [audit ledger TR-01–TR-10](transition-health-audit-2026-12-16.md) and [read-only staging cross-validation procedure](transition-health-staging-evidence.md). Static review at `d97477dfea890ebd78869efab0eb885dd5c94bdd`; no runtime reproduction yet. First priority: effective Statement selection/acquisition profiles, misleading aggregate HTTP evidence, qualified failed-run evidence and campaign cross-validation. Do not trigger another fleet check or change staging during current experiment. Documentation only; no code/tests/deployment. Previous checkpoint test statuses are historical, not a claim of current suite qualification.
