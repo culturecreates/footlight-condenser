@@ -92,6 +92,32 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { task.retry_after_review! }
   end
 
+  test "ResourceList retry reports affected property and safe extraction reason without exposing raw values" do
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    list = @site.webpages.create!(url: "https://fixtures.example/list", rdf_uri: "footlight:publication-isolation-list",
+      language: "en", rdfs_class: list_class)
+    property = Property.create!(label: "Webpage URL List", uri: "urn:test:resource-list-urls", rdfs_class: list_class)
+    job = RefreshWebpageJob.new(list.id, "resource_list")
+    job.refresh_cycle_id = @cycle.id
+    job.enqueue
+    Distillator::RefreshRunner.stubs(:call).returns([{ "Property id #{property.id}" =>
+      ["DSL returned blank result (possible parsing failure)", "unclassified private extracted value"] }])
+
+    error = assert_raises(Distillator::RefreshCycle::RefreshFailed) { job.perform_now }
+    task = @cycle.tasks.find_by!(active_job_id: job.job_id)
+    assert_equal "failed", task.status
+    assert_equal "blocked", @cycle.reload.status
+    assert_equal error.message, task.error_message
+    assert_includes error.message, "ResourceList webpage #{list.id}"
+    assert_includes error.message, "Property id #{property.id}"
+    assert_includes error.message, "Webpage URL List"
+    assert_match(/blank result/i, error.message)
+    refute_includes error.message, "unclassified private extracted value"
+    assert_operator error.message.length, :<=, 500
+    assert_no_enqueued_jobs only: AddWebpagesJob
+    assert_no_enqueued_jobs only: ExportToArtsdataJob
+  end
+
   test "genuine infrastructure failure still blocks publication" do
     job = track(@bad)
     Distillator::RefreshRunner.stubs(:call).raises(ActiveRecord::ConnectionNotEstablished, "Database unavailable")
