@@ -90,40 +90,7 @@ module Distillator
           OR (statements.selected_individual IS TRUE) IS DISTINCT FROM
             (sources.selected IS TRUE AND NOT (
               webpages.resource_list_identity_pending IS TRUE
-              AND COALESCE(sources.language, '') ~ '^[[:space:]]*
-      rows.each_with_object({}) do |(page_id, source_id, selected, manual, status, cache, default, language, page_language, pending, default_language), result|
-        default_selected = default == true && !(pending && language.blank? && page_language != default_language)
-        effective = selected == true
-        next if effective == default_selected && !(effective && manual)
-
-        row = [source_id, effective, effective && manual == true]
-        row += [status, digest(cache)] if effective && manual
-        (result[page_id] ||= []) << row
-      end
-    end
-
-    def self.configuration_inputs(website)
-      settings = website.attributes.slice("seedurl", "default_language", "graph_name")
-      discovery = website.attributes.slice("resource_list_refresh_plan", "auto_pair_events", "exclude_past_events")
-      settings.merge!(discovery) if discovery.values.any?(&:present?)
-      inputs = [["dsl_contract", Dsl::Core::AlgorithmRunner::CONTRACT_VERSION], ["selection_contract", "effective_operational_nonmanual_v1"], settings,
-        website.sources.order(:id).pluck(*Source.column_names),
-        Property.where(id: website.sources.select(:property_id)).order(:id).pluck(*Property.column_names),
-        RdfsClass.order(:id).pluck(:id, :name)]
-      if Webpage.where(discovery_target_website_id: website.id).exists?
-        inputs << ["linked_discovery", TransitionEventInventory.definition_digest(website.id)]
-      end
-      inputs
-    end
-
-    def self.digest(values)
-      Digest::SHA256.hexdigest(JSON.generate(values))
-    end
-
-    private_class_method :full_digest, :selection_overrides, :page_columns, :current_exclusions, :recorded_digest, :configuration_inputs, :digest
-  end
-end
-
+              AND COALESCE(sources.language, '') ~ '^[[:space:]]*$'
               AND webpages.language IS DISTINCT FROM websites.default_language))
         SQL
         .order("statements.webpage_id", "statements.source_id")
