@@ -86,7 +86,7 @@ class RefreshWebpageJob < ApplicationJob
       raise Distillator::Pacing::Context.current.deferral if Distillator::Pacing::Context.current&.deferral
       if refresh_cycle_id && errors.present?
         unless webpage.rdfs_class.name == "Event"
-          raise Distillator::RefreshCycle::RefreshFailed, "Webpage refresh reported extraction errors"
+          raise Distillator::RefreshCycle::RefreshFailed, Distillator::RefreshFailureMessage.call(webpage: webpage, errors: errors)
         end
         # This Event's extraction is finished with defects, not a successful
         # refresh. Publication eligibility remains an independent RDF-identity
