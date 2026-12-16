@@ -92,7 +92,7 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { task.retry_after_review! }
   end
 
-  test "ResourceList retry reports affected property and safe extraction reason without exposing raw values" do
+  test "ResourceList local extraction defects retain safe reasons and allow unrelated refresh work" do
     list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
     list = @site.webpages.create!(url: "https://fixtures.example/list", rdf_uri: "footlight:publication-isolation-list",
       language: "en", rdfs_class: list_class)
@@ -106,11 +106,13 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
       { "Property id #{uri_property.id}" => ["ResourceList URL Source did not produce a valid, unique URL array",
         "Scrape aborted (LinkedDataLookupError): confidential response body"] }])
 
-    error = assert_raises(Distillator::RefreshCycle::RefreshFailed) { job.perform_now }
+    good_job = track(@good)
+    job.perform_now
     task = @cycle.tasks.find_by!(active_job_id: job.job_id)
-    assert_equal "failed", task.status
-    assert_equal "blocked", @cycle.reload.status
-    assert_equal error.message, task.error_message
+    assert_equal "completed_with_issues", task.status
+    assert task.completed_at
+    assert_equal "running", @cycle.reload.status
+    error = Struct.new(:message).new(task.error_message)
     assert_includes error.message, "ResourceList webpage #{list.id}"
     assert_includes error.message, "Property id #{property.id}"
     assert_includes error.message, "Webpage URL List"
@@ -123,6 +125,63 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     refute_includes error.message, "confidential response body"
     assert_operator error.message.length, :<=, 500
     assert_no_enqueued_jobs only: AddWebpagesJob
+    assert_no_enqueued_jobs only: ExportToArtsdataJob
+    Distillator::RefreshRunner.stubs(:call).returns([])
+    good_job.perform_now
+    assert_equal "succeeded", @cycle.tasks.find_by!(active_job_id: good_job.job_id).status
+    assert_equal "ready", @cycle.reload.status
+    assert_enqueued_with(job: ExportToArtsdataJob, args: [@site.seedurl, @cycle.root_url, @cycle.id])
+    job.perform_now
+    assert_equal "completed_with_issues", task.reload.status
+  end
+
+  test "a failed ResourceList discovery root does not prevent the refresh-only webpage stage" do
+    @cycle.destroy!
+    @cycle = Distillator::RefreshCycle.create!(website: @site, root_url: "https://condenser.example",
+      operation_kind: "refresh_only", refresh_stage: "discovery", status: "running", queue_completed_at: Time.current)
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    bad_list, good_list = %w[bad good].map do |key|
+      @site.webpages.create!(url: "https://fixtures.example/list-#{key}", rdf_uri: "footlight:independent-list-#{key}",
+        language: "en", rdfs_class: list_class)
+    end
+    url_property = Property.create!(label: "Webpage URL List", uri: "urn:test:independent-list-urls", rdfs_class: list_class)
+    bad_source = @site.sources.create!(property: url_property, language: "en", selected: true, algorithm_value: "manual=")
+    saved = save_value(bad_list, bad_source, '["https://fixtures.example/last-good"]')
+    saved_before = saved.attributes
+    jobs = [bad_list, good_list].map do |list|
+      job = RefreshWebpageJob.new(list.id, "resource_list")
+      job.refresh_cycle_id = @cycle.id
+      job.enqueue
+      job
+    end
+    Distillator::RefreshRunner.stubs(:call).with(has_entries(webpage: bad_list)).returns([
+      { "Property id #{url_property.id}" => ["DSL returned blank result (possible parsing failure)"] }])
+    Distillator::RefreshRunner.stubs(:call).with(has_entries(webpage: good_list)).returns([])
+    jobs.first.perform_now
+    assert_equal "completed_with_issues", @cycle.tasks.find_by!(active_job_id: jobs.first.job_id).status
+    assert_equal "running", @cycle.reload.status
+    assert_equal "discovery", @cycle.refresh_stage
+    assert_no_enqueued_jobs only: AddWebpagesJob
+    assert_no_enqueued_jobs only: RefreshOnlyWebpagesJob
+    assert_equal saved_before["cache"], saved.reload.cache
+    assert_equal saved_before["cache_refreshed"], saved.cache_refreshed
+    jobs.last.perform_now
+    child = @cycle.tasks.find_by!(job_class: "AddWebpagesJob")
+    assert_equal [good_list.id], child.job_payload.fetch("arguments")
+    assert_equal "discovery", @cycle.reload.refresh_stage
+    assert_no_enqueued_jobs only: RefreshOnlyWebpagesJob
+    # The independent discovery child must finish before the remaining stage.
+    AddWebpagesJob.any_instance.stubs(:perform).returns([])
+    ActiveJob::Base.deserialize(child.job_payload).perform_now
+    assert_equal "webpages", @cycle.reload.refresh_stage
+    stage = @cycle.tasks.find_by!(job_class: "RefreshOnlyWebpagesJob")
+    ActiveJob::Base.deserialize(stage.job_payload).perform_now
+    remaining = @cycle.tasks.where(job_class: "RefreshWebpageJob", status: "queued").to_a
+    assert_equal [@good.id, @bad.id].sort, remaining.map { |t| t.job_payload.fetch("arguments").first }.sort
+    Distillator::RefreshRunner.stubs(:call).returns([])
+    remaining.each { |t| ActiveJob::Base.deserialize(t.job_payload).perform_now }
+    assert_equal "completed_without_publication", @cycle.reload.status
+    assert_equal "completed_with_issues", Health::RefreshObservation.call(website: @site)[:state]
     assert_no_enqueued_jobs only: ExportToArtsdataJob
   end
 
