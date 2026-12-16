@@ -202,6 +202,97 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
     assert_equal "unverified", observation[:current_serving_health]
   end
 
+  test "failed run preserves qualified Statement artifacts despite incomplete page coverage" do
+    first = health_event(1)
+    second = health_event(2)
+    source = @sources.fetch(@title_property)
+    run = @site.transition_runs.create!(requested_at: 3.minutes.ago, completed_at: 1.minute.ago,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site), progress: { phase: "export" })
+    artifact = { webpage_id: first.id, webpage_url: first.url, source_id: source.id, property_id: source.property_id,
+      property_label: "Title", severity: "blocker", verdict: "DIFFERENT_VALUE", core_field: true,
+      legacy: "private diagnostic value", condenser: "different diagnostic value" }
+    evidence = run.transition_evidences.create!(website: @site, url: first.url, check_kind: "statement_delta",
+      status: "failed", checked_at: 2.minutes.ago, details: {
+        comparison_basis: "paired_dsl", value_stage: "before_reconciliation",
+        representative_webpage_count: 2, representative_webpages: [first.url, second.url],
+        representative_webpage_ids: [first.id, second.id], receipt_identity_basis: "webpage_id_and_url_v1",
+        representative_url_statement_results: [{ webpage_id: first.id, url: first.url, status: "failed" }],
+        compared_webpage_count: 1, statement_artifacts: [artifact, artifact.dup,
+          artifact.merge(webpage_id: second.id), artifact.merge(verdict: "MATCH")] })
+    attempt = Health::TransitionObservation.call(website: @site).fetch(:latest_failed_attempt)
+    statement = attempt.fetch(:statement_observation, {})
+    assert_equal evidence.id, statement.dig(:evidence_ref, :id)
+    assert_equal false, statement[:receipt_coverage_complete]
+    assert_nil statement[:compared_webpages]
+    assert_equal "before_reconciliation", statement[:value_stage]
+    group = Array(statement[:issue_groups]).sole
+    assert_equal [source.id, source.property_id, "DIFFERENT_VALUE", "blocker", 1],
+      group.values_at(:source_id, :property_id, :verdict, :migration_severity, :observed_webpages)
+    refute_includes statement.to_json, "private diagnostic value"
+    refute_includes statement.to_json, "different diagnostic value"
+    assert_nil statement[:affected_rdf_resources], "No RDF identity coverage is recorded in these artifacts"
+    assert_equal false, attempt[:comparison_complete]
+  end
+
+  test "optional acquisition unverified is not a confirmed Statement value discrepancy" do
+    page = health_event(1)
+    source = @sources.fetch(@title_property)
+    run = @site.transition_runs.create!(requested_at: 3.minutes.ago, completed_at: 1.minute.ago,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "statement_delta", status: "pending",
+      checked_at: 2.minutes.ago, details: { comparison_basis: "paired_dsl", value_stage: "before_reconciliation",
+        representative_webpage_count: 1, representative_webpages: [page.url], representative_webpage_ids: [page.id],
+        receipt_identity_basis: "webpage_id_and_url_v1", compared_webpage_count: 0,
+        representative_url_statement_results: [{ webpage_id: page.id, url: page.url, status: "inconclusive" }],
+        statement_artifacts: [{ webpage_id: page.id, webpage_url: page.url, source_id: source.id,
+          property_id: source.property_id, severity: "unverified", verdict: "ACQUISITION_UNVERIFIED",
+          acquisition_profile: "optional_rendered" }] })
+    statement = Health::TransitionObservation.call(website: @site).dig(:latest_failed_attempt, :statement_observation)
+    assert statement
+    assert_equal 0, statement[:compared_webpages]
+    group = statement.fetch(:issue_groups).sole
+    assert_equal ["ACQUISITION_UNVERIFIED", "unverified", "optional_rendered", 1],
+      group.values_at(:verdict, :migration_severity, :acquisition_profile, :observed_webpages)
+    assert_equal false, group[:value_discrepancy_observed]
+  end
+
+  test "partial graph diff is Website evidence not individual Event verification or delivery" do
+    page = health_event(1)
+    run = @site.transition_runs.create!(requested_at: 3.minutes.ago, completed_at: 1.minute.ago,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
+    evidence = run.transition_evidences.create!(website: @site, url: page.url, check_kind: "export_diff",
+      status: "pending", export_diff_status: "partial", rdf_added_count: 3, rdf_removed_count: 2,
+      checked_at: 2.minutes.ago, details: { graph_diff_performed: true, graph_diff_scope: "website",
+        export_compared: false, webpage_export_verification: false,
+        reason: "partial_fetch_failed_before_export_comparison",
+        changed_literal_values: [{ actual: "private graph value" }] })
+    attempt = Health::TransitionObservation.call(website: @site).fetch(:latest_failed_attempt)
+    graph = attempt.fetch(:graph_observation, {})
+    assert_equal evidence.id, graph.dig(:evidence_ref, :id)
+    assert_equal ["website", true, 3, 2], graph.values_at(:scope, :graph_diff_performed, :rdf_added_count, :rdf_removed_count)
+    assert_equal false, graph[:comparison_complete]
+    assert_equal false, graph[:webpage_export_verification]
+    assert_equal "unverified", graph[:delivery_state]
+    refute_includes graph.to_json, "private graph value"
+    assert_equal false, attempt[:comparison_complete]
+  end
+
+  test "graph generation failure does not turn absent comparison counts into zero differences" do
+    page = health_event(1)
+    run = @site.transition_runs.create!(requested_at: 3.minutes.ago, completed_at: 1.minute.ago,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "export_diff",
+      status: "failed", export_diff_status: "failed", checked_at: 2.minutes.ago,
+      details: { export_compared: false, reason: "export_generation_failed" })
+    graph = Health::TransitionObservation.call(website: @site).dig(:latest_failed_attempt, :graph_observation)
+    assert graph
+    assert_equal "export_generation_failed", graph[:reason]
+    assert_equal false, graph[:graph_diff_performed]
+    assert_nil graph[:rdf_added_count]
+    assert_nil graph[:rdf_removed_count]
+    assert_equal "unverified", graph[:delivery_state]
+  end
+
   private
 
   def row(page, native: "passed", legacy: "ok")
