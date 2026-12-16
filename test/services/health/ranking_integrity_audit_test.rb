@@ -19,6 +19,28 @@ class Health::RankingIntegrityAuditTest < ActiveSupport::TestCase
     assert_includes Health::RankingIntegrityAudit.evaluate(sites: [site], report: report)[:violations].pluck(:code), "score_mismatch"
   end
 
+  test "historical comparison normalizes persisted JSONB and fresh Ruby values without false changes" do
+    at = Time.zone.iso8601("2026-11-26T04:20:27.219493-05:00")
+    current = { websites: [{ id: 177, business_importance: 70, client: false }],
+      findings: [{ website_id: 177, code: "refresh_overdue", path: "/refresh", observed_at: at, position: 1 }],
+      central_actions: [{ website_id: 177, issue: "refresh_overdue", zone: :now, observed_at: at, position: 10 }] }
+    persisted = ActiveSupport::JSON.decode(ActiveSupport::JSON.encode(current))
+    assert_kind_of String, persisted["findings"].sole["observed_at"]
+    assert_equal "now", persisted["central_actions"].sole["zone"]
+    assert_equal({ websites: [], findings: [], central_actions: [] }, Health::RankingIntegrityAudit.changes(persisted, current))
+
+    changed = current.deep_dup
+    changed[:findings].sole[:observed_at] = at + 1.second
+    changed[:central_actions].sole[:zone] = :plan
+    changed[:central_actions].sole[:position] = 11
+    changed[:websites].sole[:business_importance] = 30
+    result = Health::RankingIntegrityAudit.changes(persisted, changed)
+    assert_equal [70, 30], result[:websites].sole[:fields]["business_importance"]
+    assert_equal [at.as_json, (at + 1.second).as_json], result[:findings].sole[:fields]["observed_at"]
+    assert_equal({ "zone" => ["now", "plan"], "position" => [10, 11] }, result[:central_actions].sole[:fields])
+    assert_nil result[:central_actions].sole[:fields]["observed_at"]
+  end
+
   test "daily comparison records legitimate changes without treating them as violations" do
     old = { websites: [{ id: 1, business_importance: 50 }], findings: [] }
     new = { websites: [{ id: 1, business_importance: 70 }], findings: [] }

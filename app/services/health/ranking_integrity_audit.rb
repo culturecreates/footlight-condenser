@@ -100,8 +100,11 @@ module Health
     end
 
     def self.changes(previous, current)
-      old = previous.deep_stringify_keys
-      new = current.deep_stringify_keys
+      # Compare the same JSON representation on both sides: the previous
+      # receipt is JSONB, while the fresh capture still has Time and Symbol
+      # values. Key normalization alone makes identical values look changed.
+      old = ActiveSupport::JSON.decode(ActiveSupport::JSON.encode(previous))
+      new = ActiveSupport::JSON.decode(ActiveSupport::JSON.encode(current))
       # Match stable Website identity and issue code; ambiguous multiple issues
       # are reported as additions/removals by exact evidence path.
       compare = ->(old_rows, new_rows, identity, fields) do
