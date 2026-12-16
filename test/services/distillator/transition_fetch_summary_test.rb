@@ -100,6 +100,52 @@ class Distillator::TransitionFetchSummaryTest < ActiveSupport::TestCase
     assert_includes issue[:reason], "system_cloudflare"
   end
 
+  test "historical partial receipts retain unique observed problems without claiming aggregate coverage" do
+    rows = successful_rows
+    rows[2].merge!(fetch_status: "failed", fetch_reason: "network_failure", http_response_code: 503)
+    rows[1] = rows[0].dup
+    result = summarize(rows)
+    assert_equal false, result.coverage_complete
+    assert_equal "historical_distinct_urls", result.coverage_basis
+    assert_nil result.attempted
+    assert_nil result.condenser_succeeded
+    assert_nil result.wringer_available
+    assert_nil result.paired
+    assert_equal ["https://example.org/event/2"], result.issues.select { |issue| issue[:backend] == "Condenser" }.pluck(:url)
+    assert_includes result.issues.pluck(:code), "receipt_coverage_unverified"
+  end
+
+  test "modern receipt coverage verifies saved pairs regardless of row order" do
+    rows = successful_rows.each_with_index.map { |row, index| row.merge(webpage_id: index + 1) }
+    details = { representative_webpage_count: 9, fetch_basis: "fresh_both",
+      receipt_identity_basis: "webpage_id_and_url_v1", representative_webpages: rows.pluck(:url),
+      representative_webpage_ids: rows.pluck(:webpage_id), representative_url_results: rows.reverse,
+      fetch_attempted_webpage_count: 8 }
+    result = Distillator::TransitionFetchSummary.call(fetch_details: details, statement_details: {})
+    assert_equal true, result.coverage_complete
+    assert_equal "webpage_id_and_url", result.coverage_basis
+    assert_equal 9, result.attempted, "Explicit per-row attempts take precedence over a stale aggregate"
+    assert_equal 9, result.paired
+    assert_empty result.issues
+
+    rows[1][:webpage_id], rows[2][:webpage_id] = rows[2][:webpage_id], rows[1][:webpage_id]
+    result = Distillator::TransitionFetchSummary.call(fetch_details: details, statement_details: {})
+    assert_equal false, result.coverage_complete
+    assert_nil result.paired
+    assert_includes result.issues.pluck(:code), "receipt_coverage_unverified"
+  end
+
+  test "historical URL scope rejects a substituted receipt despite a complete distinct row count" do
+    rows = successful_rows
+    urls = rows.pluck(:url)
+    rows.last[:url] = "https://example.org/unselected"
+    result = Distillator::TransitionFetchSummary.call(fetch_details: { representative_webpage_count: 9,
+      representative_webpages: urls, representative_url_results: rows }, statement_details: {})
+    assert_equal false, result.coverage_complete
+    assert_equal "historical_url_scope", result.coverage_basis
+    assert_nil result.paired
+  end
+
   private
 
   def successful_rows
