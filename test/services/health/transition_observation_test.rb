@@ -443,6 +443,83 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
     assert_equal "unverified", observation[:current_serving_health]
   end
 
+  test "completed report exposes the same qualified Statement and graph observations as failed attempts" do
+    page = health_event(1).reload
+    source = @sources.fetch(@title_property)
+    run, _fetch = completed_check([row(page).merge(webpage_id: page.id)])
+    statement = run.transition_evidences.create!(website: @site, url: page.url, check_kind: "statement_delta",
+      status: "failed", checked_at: run.completed_at, details: {
+        comparison_basis: "paired_dsl", value_stage: "before_reconciliation", representative_webpage_count: 1,
+        representative_webpages: [page.url], representative_webpage_ids: [page.id], receipt_identity_basis: "webpage_id_and_url_v1",
+        compared_webpage_count: 1, representative_url_statement_results: [{ webpage_id: page.id, url: page.url, status: "failed" }],
+        statement_artifacts: [{ webpage_id: page.id, webpage_url: page.url, source_id: source.id, property_id: source.property_id,
+          severity: "blocker", verdict: "DIFFERENT_VALUE", legacy: "private comparison input", condenser: "different input" }] })
+    graph = run.transition_evidences.create!(website: @site, url: page.url, check_kind: "export_diff", status: "failed",
+      checked_at: run.completed_at, rdf_added_count: 2, rdf_removed_count: 1, details: {
+        graph_diff_performed: true, graph_diff_scope: "website", export_compared: true })
+    observation = Health::TransitionObservation.call(website: @site)
+    assert_equal statement.id, observation.dig(:statement_observation, :evidence_ref, :id)
+    assert_equal 1, observation.dig(:statement_observation, :compared_webpages)
+    assert_equal "value_discrepancy", observation.dig(:statement_observation, :issue_groups).sole[:category]
+    assert_equal graph.id, observation.dig(:graph_observation, :evidence_ref, :id)
+    assert_equal [2, 1], observation.fetch(:graph_observation).values_at(:rdf_added_count, :rdf_removed_count)
+    assert_equal "unverified", observation.dig(:graph_observation, :delivery_state)
+    assert_equal "unverified", observation[:current_serving_health]
+    refute_includes observation.to_json, "private comparison input"
+  end
+
+  test "duplicate completed fetch phases do not erase an independently recorded graph failure" do
+    page = health_event(1)
+    run, fetch = completed_check([row(page)])
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "fetch_parity",
+      status: "failed", checked_at: run.completed_at, details: fetch.details)
+    graph = run.transition_evidences.create!(website: @site, url: page.url, check_kind: "export_diff",
+      status: "failed", checked_at: run.completed_at, details: { export_compared: false, reason: "export_generation_failed" })
+    observation = Health::TransitionObservation.call(website: @site)
+    assert_equal 2, observation.dig(:ambiguous_phase_evidence_ids, "fetch_parity").size
+    assert_nil observation[:evidence_ref]
+    assert_nil observation[:paired_results_available]
+    assert_equal graph.id, observation.dig(:graph_observation, :evidence_ref, :id)
+    assert_equal "export_generation_failed", observation.dig(:graph_observation, :reason)
+    assert_nil observation.dig(:graph_observation, :rdf_added_count)
+  end
+
+  test "recorded eligible candidate tier is separate from overall Website candidate count" do
+    page = health_event(1)
+    _run, fetch = completed_check([row(page)])
+    fetch.update!(details: fetch.details.merge("candidate_webpage_count" => 12,
+      "selected_candidate_tier_count" => 1, "publishable_event_page_count" => 1, "sample_small" => false))
+    lineage = Health::TransitionObservation.call(website: @site).fetch(:comparability)
+    assert_equal 12, lineage[:recorded_candidate_count]
+    assert_equal 1, lineage[:recorded_eligible_candidate_count]
+    assert_equal "recorded_eligible_tier", lineage[:eligible_coverage_scope]
+    assert_equal "sample", lineage[:coverage_scope], "Eligible tier coverage is not entire Website coverage"
+  end
+
+  test "qualified Statement groups retain bounded recorded identity examples without inferring RDF exposure" do
+    pages = (1..12).map { |n| health_event(n).reload }
+    source = @sources.fetch(@title_property)
+    run = @site.transition_runs.create!(requested_at: 3.minutes.ago, completed_at: 1.minute.ago,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
+    artifacts = pages.map do |page|
+      { webpage_id: page.id, webpage_url: page.url, source_id: source.id, property_id: source.property_id,
+        severity: "warning", verdict: "DIFFERENT_VALUE" }
+    end
+    run.transition_evidences.create!(website: @site, url: pages.first.url, check_kind: "statement_delta",
+      status: "warning", checked_at: 2.minutes.ago, details: { comparison_basis: "paired_dsl",
+        value_stage: "before_reconciliation", representative_webpage_count: pages.size,
+        representative_webpages: pages.map(&:url), representative_webpage_ids: pages.map(&:id),
+        receipt_identity_basis: "webpage_id_and_url_v1", compared_webpage_count: pages.size,
+        representative_url_statement_results: pages.map { |page| { webpage_id: page.id, url: page.url, status: "warning" } },
+        statement_artifacts: artifacts + [artifacts.first] })
+    statement = Health::TransitionObservation.call(website: @site).dig(:latest_failed_attempt, :statement_observation)
+    group = statement.fetch(:issue_groups).sole
+    assert_equal 12, group[:observed_webpages]
+    assert_equal pages.map(&:id).sort.first(10), group[:example_webpage_ids]
+    assert_equal true, group[:identity_examples_truncated]
+    assert_nil statement[:affected_rdf_resources]
+  end
+
   private
 
   def row(page, native: "passed", legacy: "ok")
