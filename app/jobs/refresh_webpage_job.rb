@@ -97,7 +97,7 @@ class RefreshWebpageJob < ApplicationJob
         self.refresh_task_issue = @webpage_extraction_issue if refresh_cycle_id
         Rails.logger.warn(event: webpage.rdfs_class.name == "Event" ? "event.extraction_completed_with_issues" : "webpage.extraction_completed_with_issues",
           webpage_id: webpage.id, website_id: webpage.website_id, cycle_id: refresh_cycle_id, summary: @webpage_extraction_issue.message)
-        Monitoring::ResourceListRefresh.failed(webpage, scheduled_at: scheduled_at, phase: :refresh, error: @webpage_extraction_issue) if scheduled_at
+        Monitoring::ResourceListRefresh.extraction_unverified(webpage, scheduled_at: scheduled_at) if scheduled_at
         if webpage.resource_list_refresh_requested_at
           webpage.update!(resource_list_refreshed_at: nil)
           run = webpage.website.resource_list_refresh_runs.order(id: :desc).first
