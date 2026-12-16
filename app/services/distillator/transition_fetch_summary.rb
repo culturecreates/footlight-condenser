@@ -2,14 +2,15 @@ module Distillator
   # Read only the completed run's recorded evidence, never current cache health.
   class TransitionFetchSummary
     Result = Struct.new(:selected, :attempted, :condenser_succeeded, :wringer_available,
-      :paired, :compared, :fresh, :issues, :wringer_retries, keyword_init: true)
+      :paired, :compared, :fresh, :issues, :wringer_retries, :coverage_complete, :coverage_basis, keyword_init: true)
 
     def self.call(fetch_details:, statement_details:)
       fetch = fetch_details.to_h.with_indifferent_access
       statements = statement_details.to_h.with_indifferent_access
-      rows = Array(fetch[:representative_url_results]).map { |row| row.to_h.with_indifferent_access }
-      selected = fetch[:representative_webpage_count] || statements[:representative_webpage_count] || rows.length
-      count = ->(field, &predicate) { rows.any? && rows.all? { |row| row[field].present? } ? rows.count(&predicate) : nil }
+      raw_rows = Array(fetch[:representative_url_results])
+      selected = fetch[:representative_webpage_count] || statements[:representative_webpage_count] || raw_rows.length
+      rows, coverage_complete, coverage_basis = qualify_rows(fetch, raw_rows, selected.to_i)
+      count = ->(field, &predicate) { coverage_complete && rows.all? { |row| row[field].present? } ? rows.count(&predicate) : nil }
       profiles = ->(row) { [row, row[:optional_fetch]].compact }
       native = count.call(:fetch_status) { |row| profiles.call(row).all? { |profile| profile[:fetch_status] == "passed" } }
       legacy = count.call(:legacy_lookup_status) do |row|
@@ -18,8 +19,16 @@ module Distillator
       paired = if !native.nil? && !legacy.nil?
         rows.count { |row| profiles.call(row).all? { |profile| profile[:fetch_status] == "passed" && profile[:legacy_lookup_status] == "ok" && !profile[:compare_missing].to_h.values.any? } }
       end
-      attempts = fetch[:fetch_attempted_webpage_count]
-      attempts ||= rows.count { |row| row[:attempted_condenser_fetch] } if rows.any? && rows.all? { |row| row.key?(:attempted_condenser_fetch) }
+      attempts = if coverage_complete
+        if rows.all? { |row| [true, false].include?(row[:attempted_condenser_fetch]) }
+          rows.count { |row| row[:attempted_condenser_fetch] }
+        else
+          fetch[:fetch_attempted_webpage_count]
+        end
+      elsif raw_rows.empty?
+        # Preserve explicitly recorded legacy aggregate attempts, not a new estimate.
+        fetch[:fetch_attempted_webpage_count]
+      end
       fresh = fetch[:fetch_basis] == "fresh_both"
       shared_missing, other = rows.partition { |row| fresh && TransitionExclusionReview.shared_source_missing?(row) }
       issues = other.flat_map { |row| issues_for(row) } + shared_missing.map { |row| shared_source_issue(row) }
@@ -30,9 +39,47 @@ module Distillator
 
         issues.concat(issues_for(optional).map { |issue| issue.merge(profile_role: "optional_rendered", source_ids: optional[:source_ids]) })
       end
+      if raw_rows.any? && !coverage_complete
+        issues << { backend: "Transition check", code: "receipt_coverage_unverified", kind: "evidence_incomplete",
+          reason: "Recorded receipts do not establish complete unique selected Webpage coverage.",
+          action: "Inspect the recorded scope and receipts; do not infer publisher failure." }
+      end
       Result.new(selected: selected.to_i, attempted: attempts, condenser_succeeded: native,
         wringer_available: legacy, paired: paired, compared: statements[:compared_webpage_count],
-        fresh: fresh, issues: issues, wringer_retries: rows.filter_map { |row| wringer_retry(row) })
+        fresh: fresh, issues: issues, wringer_retries: rows.filter_map { |row| wringer_retry(row) },
+        coverage_complete: coverage_complete, coverage_basis: coverage_basis)
+    end
+
+    # Historical URL-only receipts remain usable at their recorded scope; never
+    # resolve them against today's inventory. Modern receipts must agree with
+    # the saved ID/URL pairs. Ambiguous rows are not individually authoritative.
+    def self.qualify_rows(fetch, raw_rows, selected)
+      rows = raw_rows.select { |row| row.is_a?(Hash) }.map(&:with_indifferent_access)
+      urls = fetch[:representative_webpages]
+      ids = fetch[:representative_webpage_ids]
+      modern = fetch[:receipt_identity_basis] == "webpage_id_and_url_v1" || fetch.key?(:representative_webpage_ids)
+      basis = modern ? "webpage_id_and_url" : (urls.nil? ? "historical_distinct_urls" : "historical_url_scope")
+      scope_valid = urls.nil? || (urls.is_a?(Array) && urls.length == selected &&
+        urls.all? { |url| url.is_a?(String) && url.present? } && urls.uniq.length == selected)
+      if modern
+        scope_valid &&= urls.is_a?(Array) && ids.is_a?(Array) && ids.length == selected &&
+          ids.all? { |id| id.is_a?(Integer) && id.positive? } && ids.uniq.length == selected
+      end
+      return [[], false, basis] unless scope_valid
+
+      expected = ids.zip(urls).to_h if modern
+      expected_urls = urls&.to_set
+      by_url = rows.group_by { |row| row[:url] }
+      by_id = rows.select { |row| row[:webpage_id].present? }.group_by { |row| row[:webpage_id] }
+      qualified = rows.select do |row|
+        url = row[:url]
+        id = row[:webpage_id]
+        url.is_a?(String) && url.present? && by_url.fetch(url).one? &&
+          (id.blank? || by_id.fetch(id).one?) &&
+          (!expected_urls || expected_urls.include?(url)) &&
+          (!modern || expected[id] == url)
+      end
+      [qualified, selected.positive? && raw_rows.length == selected && qualified.length == selected, basis]
     end
 
     def self.wringer_retry(row)
@@ -115,6 +162,6 @@ module Distillator
 
       "Retry the transition check; both backends will fetch fresh results again."
     end
-    private_class_method :issues_for, :shared_source_issue, :action_for, :wringer_retry
+    private_class_method :issues_for, :shared_source_issue, :action_for, :wringer_retry, :qualify_rows
   end
 end
