@@ -508,7 +508,7 @@ module Distillator
       if details.dig(:event_inventory, :status) == "active_event_scope" && representative_webpages.any?
         details[:validation_coverage] = {
           configuration: TransitionFingerprint.configuration(website),
-          pages: representative_webpages.to_h { |page| [page.id.to_s, TransitionFingerprint.event_page(page)] }
+          pages: TransitionFingerprint.event_pages(representative_webpages)
         }
       end
 

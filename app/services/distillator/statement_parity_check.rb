@@ -36,8 +36,11 @@ module Distillator
         # Candidate lookup may be shared by class/language, but effective selection
         # is specific to this page. Manual values and pending counterpart evidence
         # are not operational DSL obligations.
+        candidates = source_lookup.call(page)
         sources = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(page,
-          default_language: website.default_language, sources: source_lookup.call(page))
+          default_language: website.default_language, sources: candidates)
+        protected_fields = event ? protected_manual_fields(page, candidates) : {}
+        protected_ids = protected_fields.values.flatten
         interrupted = false
         comparison = begin
           comparator.new(website: website, webpage: page, legacy_html: legacy,
@@ -69,10 +72,10 @@ module Distillator
             artifacts << entry
           end
         end
-        uncovered = (required.keys - entries.pluck(:property_label)).any? ||
-          (individual_source_ids - entries.pluck(:source_id)).any?
+        uncovered = (required.keys - (entries.pluck(:property_label) | protected_fields.keys)).any? ||
+          (individual_source_ids - (entries.pluck(:source_id) | protected_ids)).any?
         unsupported = entries.any? { |entry| unsupported_fetch?(entry) }
-        if interrupted
+        outcome = if interrupted
           { url: page.url, status: "inconclusive", reason: "transition_check_timeout_budget_exceeded" }
         elsif entries.any? { |entry| MigrationComparator.reconciliation_failure?(entry) }
           { url: page.url, status: "inconclusive", reason: "reconciliation_inconclusive" }
@@ -87,6 +90,10 @@ module Distillator
         else
           { url: page.url, status: "passed", reason: "paired_statements_match" }
         end
+        # Protected saved coverage is not an executed comparison. Never add it
+        # to the parity artifacts or increment the comparison denominator.
+        outcome[:protected_manual_fields] = protected_fields if protected_fields.any?
+        outcome
       end
       progress&.call(webpages.length, webpages.length, timings)
       summarize(rows: rows, artifacts: artifacts, comparison_count: comparison_count, timings: timings, strict: strict)
@@ -124,6 +131,14 @@ module Distillator
         slowest_sources: timings.values.sort_by { |row| -(row[:extraction_ms] + row[:formatting_ms]) }.first(10).map do |row|
           row.merge(extraction_ms: row[:extraction_ms].round(2), formatting_ms: row[:formatting_ms].round(2))
         end)
+    end
+
+    def self.protected_manual_fields(page, candidates)
+      ids = page.statements.where(source_id: candidates.map(&:id), selected_individual: true, manual: true).pluck(:source_id)
+      return {} if ids.empty?
+
+      usable = Events::ResourcePublishability.new(Webpage.where(id: page.id)).usable_fields_by_page.fetch(page.id, {})
+      usable.transform_values { |source_ids| source_ids & ids }.reject { |_, source_ids| source_ids.empty? }
     end
 
     def self.accumulate_timing(timings, entry)
@@ -165,6 +180,6 @@ module Distillator
       entry.values_at(:legacy_error, :condenser_error).compact.map { |error| error.to_h["error_type"].to_s }
     end
 
-    private_class_method :accumulate_timing, :compact_artifact, :unsupported_fetch?, :lookup_error_types
+    private_class_method :protected_manual_fields, :accumulate_timing, :compact_artifact, :unsupported_fetch?, :lookup_error_types
   end
 end

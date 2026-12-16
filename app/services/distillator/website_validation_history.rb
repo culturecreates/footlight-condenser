@@ -109,7 +109,7 @@ module Distillator
         if last || baseline || summary.cutover
           pages = eligible_pages.fetch(website.id, [])
           current_digest, configuration = TransitionFingerprint.for_validation_history(website, library_version: library_version)
-          page_digests = pages.to_h { |page| [page.id.to_s, TransitionFingerprint.event_page(page)] }
+          page_digests = TransitionFingerprint.event_pages(pages)
           summary.eligible = pages.size
           coverage = passed.to_h do |pass|
             ids = pass.runs.map { |run| covered_pages(run, evidence, pages, page_digests, configuration, current_digest) }
