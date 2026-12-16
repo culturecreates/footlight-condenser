@@ -97,11 +97,14 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     list = @site.webpages.create!(url: "https://fixtures.example/list", rdf_uri: "footlight:publication-isolation-list",
       language: "en", rdfs_class: list_class)
     property = Property.create!(label: "Webpage URL List", uri: "urn:test:resource-list-urls", rdfs_class: list_class)
+    uri_property = Property.create!(label: "URI List", uri: "urn:test:resource-list-uris", rdfs_class: list_class)
     job = RefreshWebpageJob.new(list.id, "resource_list")
     job.refresh_cycle_id = @cycle.id
     job.enqueue
     Distillator::RefreshRunner.stubs(:call).returns([{ "Property id #{property.id}" =>
-      ["DSL returned blank result (possible parsing failure)", "unclassified private extracted value"] }])
+      ["DSL returned blank result (possible parsing failure)", "unclassified private extracted value"] },
+      { "Property id #{uri_property.id}" => ["ResourceList URL Source did not produce a valid, unique URL array",
+        "Scrape aborted (LinkedDataLookupError): confidential response body"] }])
 
     error = assert_raises(Distillator::RefreshCycle::RefreshFailed) { job.perform_now }
     task = @cycle.tasks.find_by!(active_job_id: job.job_id)
@@ -112,10 +115,30 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     assert_includes error.message, "Property id #{property.id}"
     assert_includes error.message, "Webpage URL List"
     assert_match(/blank result/i, error.message)
+    assert_includes error.message, "Property id #{uri_property.id}"
+    assert_includes error.message, "URI List"
+    assert_includes error.message, "valid, unique URL array"
+    assert_includes error.message, "LinkedDataLookupError"
     refute_includes error.message, "unclassified private extracted value"
+    refute_includes error.message, "confidential response body"
     assert_operator error.message.length, :<=, 500
     assert_no_enqueued_jobs only: AddWebpagesJob
     assert_no_enqueued_jobs only: ExportToArtsdataJob
+  end
+
+  test "refresh failure summary preserves unknown scope and acknowledges omitted Property groups" do
+    formatter = Distillator::RefreshFailureMessage
+    message = formatter.call(webpage: @bad, errors: [
+      { "Property id #{@dates.property_id}" => ["DSL returned blank result (possible parsing failure)"],
+        "unknown key containing sensitive input" => ["arbitrary sensitive failure payload"] }
+    ])
+    assert_includes message, "Property id #{@dates.property_id}"
+    assert_includes message, "Unknown Property: Unclassified extraction error"
+    refute_includes message, "sensitive"
+    many = (1..20).map { |id| { "Property id #{id}" => ["DSL returned blank result (possible parsing failure)"] } }
+    bounded = formatter.call(webpage: @bad, errors: many)
+    assert_operator bounded.length, :<=, 500
+    assert_match(/\+\d+ more Property groups/, bounded)
   end
 
   test "genuine infrastructure failure still blocks publication" do
