@@ -15,11 +15,11 @@ module Health
       raise ArgumentError, "Invalid findings limit" unless limit.is_a?(Integer) && limit.between?(1, MAX_FINDINGS)
 
       observation ||= TransitionObservation.call(website: website, as_of: as_of)
-      new(website.id, observation, limit).call
+      new(website.id, observation, limit, as_of).call
     end
 
-    def initialize(website_id, observation, limit)
-      @website_id, @observation, @limit = website_id, observation, limit
+    def initialize(website_id, observation, limit, as_of)
+      @website_id, @observation, @limit, @as_of = website_id, observation, limit, as_of
     end
 
     def call
@@ -40,7 +40,7 @@ module Health
       end
       { schema_version: VERSION, website_id: @website_id, basis: "qualified_transition_diagnostics",
         current_serving_health: "unverified", total_findings: findings.size, findings_truncated: findings.size > @limit,
-        findings: findings.first(@limit) }
+        findings: TransitionOperationalOverlap.call(website_id: @website_id, findings: findings.first(@limit), as_of: @as_of) }
     end
 
     private
@@ -83,7 +83,7 @@ module Health
         phase_base(phase, id, status, "transition_statement_#{group.fetch(:category)}", "source_property")
           .merge(phase: "statements", **group.slice(:category, :source_id, :property_id, :verdict, :migration_severity,
             :acquisition_profile, :observed_webpages, :example_webpage_ids, :identity_examples_truncated,
-            :recorded_webpage_ids_available, :value_discrepancy_observed),
+            :recorded_webpage_ids_available, :value_discrepancy_observed, :example_webpage_identity_digests),
             **phase.slice(:selected_webpages, :compared_webpages, :receipt_coverage_complete,
               :receipt_coverage_basis, :comparison_basis, :value_stage))
       end
