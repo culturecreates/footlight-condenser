@@ -1,7 +1,7 @@
 <section id="health-portfolio-map">
   <h2>Portfolio Health map · intervention perspective</h2>
   <p><%= pluralize(central[:sites].size, "Website") %> · saved evidence as of <%= report[:as_of].iso8601 %>. Reload to recalculate; no live origin fetch or fleet-wide Health assessment.</p>
-  <p>One Website per node; the default Central Action recommendation determines its position. Urgent = P0/P1; important = client or BI ≥ 50 (provisional visual threshold only). Full rank order is preserved inside each quadrant. No ranked recommendation is not proof of Health.</p>
+  <p>One Website per node; the default Central Action recommendation determines its position. Urgent = effective P0/P1; important = client or BI ≥ 50 (provisional visual threshold only). Full rank order is preserved inside each quadrant. No ranked recommendation is not proof of Health.</p>
   <p><%= link_to "Inspect both ranking populations and reconciliation", health_dashboard_path(tab: "ranks", cohort: @cohort, days: @days) %></p>
   <% positions = central[:sites].each_with_index.to_h { |site, index| [site.id, index + 1] } %>
   <% grouped = central[:sites].group_by { |site| Health::CentralActionRanks.zone(Health::RankingProjection.for_action(site, central[:primary][site.id])) } %>

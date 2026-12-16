@@ -11,7 +11,7 @@ module Health
       actions = Distillator::WebsiteActionSummary.for_websites(sites, inventories: inventories, validations: validations,
         eligible_ids: Distillator::EventSiteSelection.eligible_ids(sites),
         running: Distillator::WebsiteActionSummary.running_for(ids),
-        deliveries: DeliveryExpectation.for_websites(sites, as_of: as_of), refreshes: RefreshObservation.for_websites(sites, as_of: as_of))
+        deliveries: DeliveryExpectation.for_websites(sites, as_of: as_of), refreshes: RefreshObservation.for_websites(sites, as_of: as_of), as_of: as_of)
       primary = primary_actions(actions, "all")
       { actions: actions, primary: primary, sites: ordered_sites(sites.sort_by { |site| [site.name.to_s.downcase, site.id] }, primary) }
     end
@@ -19,7 +19,13 @@ module Health
     def self.primary_actions(actions, filter)
       actions.transform_values do |items|
         match = items.find { |action| action.matches?(filter) }
-        items.first.takes_precedence? ? items.first : match if match
+        next unless match
+        original = items.first.takes_precedence? ? items.first : match
+        # Preserve progress/admission semantics; only reorder ranked findings.
+        next original unless original.priority.in?(%i[p0 p1 p2])
+        ranked = items.select { |item| item.priority.in?(%i[p0 p1 p2]) && (item.matches?(filter) || item == original) }
+        next original unless ranked.any? { |item| item.evidence&.key?(:priority_adjustment) }
+        ranked.each_with_index.min_by { |item, index| [(item.evidence || {}).fetch(:effective_priority, item.rank), item.rank, index] }.first
       end
     end
 
@@ -35,7 +41,7 @@ module Health
     # provisional and explicit. Unranked actions are not proof of Health.
     def self.zone(rank)
       return :observe unless rank
-      urgent = rank.priority <= 1
+      urgent = rank.effective_priority <= 1
       important = rank.client || rank.importance >= 50
       urgent ? (important ? :now : :quick) : (important ? :plan : :observe)
     end

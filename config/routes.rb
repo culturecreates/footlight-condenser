@@ -38,6 +38,7 @@ Rails.application.routes.draw do
   get "websites/:website_id/refresh_diagnostics", to: "refresh_diagnostics#show", as: :website_refresh_diagnostics
   get "websites/:website_id/health", to: "health#show", as: :website_health
   post "websites/:website_id/health", to: "health#create"
+  post "websites/:website_id/priority_adjustment", to: "health_priority_adjustments#update", as: :website_priority_adjustment
   get "webpages/:webpage_id/health", to: "health#show", as: :webpage_health
   post "webpages/:webpage_id/health", to: "health#create"
 

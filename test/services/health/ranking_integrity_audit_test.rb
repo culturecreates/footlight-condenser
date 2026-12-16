@@ -41,6 +41,15 @@ class Health::RankingIntegrityAuditTest < ActiveSupport::TestCase
     assert_nil result[:central_actions].sole[:fields]["observed_at"]
   end
 
+  test "audit detects a misapplied manual priority adjustment" do
+    site = Website.new(id: 1, name: "Co-motion Laval", seedurl: "co-motion-ca", business_importance: 70)
+    row = { website_id: 1, website_name: site.name, client: true, business_importance: 70,
+      priority: 4, intervention_tier: 3, code: "missing", path: "/one", priority_adjustment: -1, effective_priority: 3 }
+    assert_empty Health::RankingIntegrityAudit.evaluate(sites: [site], report: { websites: 1, findings: [row] })[:violations]
+    row[:effective_priority] = 2
+    assert_includes Health::RankingIntegrityAudit.evaluate(sites: [site], report: { websites: 1, findings: [row] })[:violations].pluck(:code), "invalid_priority_adjustment"
+  end
+
   test "daily comparison records legitimate changes without treating them as violations" do
     old = { websites: [{ id: 1, business_importance: 50 }], findings: [] }
     new = { websites: [{ id: 1, business_importance: 70 }], findings: [] }

@@ -25,7 +25,7 @@ module Health
     def self.for_action(website, action)
       return unless action && action.priority.in?(%i[p0 p1 p2])
       evidence = (action.evidence || {}).with_indifferent_access
-      issue = evidence.slice(:attention_rank, :affected_count, :affected_unit, :affected_webpages, :state, :observed_at)
+      issue = evidence.slice(:attention_rank, :affected_count, :affected_unit, :affected_webpages, :state, :observed_at, *PriorityAdjustments::FIELDS)
       if issue[:affected_count].nil? && evidence.key?(:event_count)
         issue[:affected_count] = evidence[:event_count]
         issue[:affected_unit] = "Event identities"
@@ -35,17 +35,21 @@ module Health
     end
 
     def priority = issue.fetch(:priority)
-    def tier = OperationalOrder.tier(priority, client: client)
-    def score = OperationalOrder.score(priority, client: client)
+    def effective_priority = issue.fetch(:effective_priority, priority)
+    def adjustment = issue[:priority_adjustment].to_i
+    def priority_label = adjustment.zero? ? "P#{priority}" : "P#{priority} → P#{effective_priority}"
+    def tier = OperationalOrder.tier(effective_priority, client: client)
+    def score = OperationalOrder.score(effective_priority, client: client)
     def key
       OperationalOrder.key(issue, client: client, importance: importance, name: name, website_id: website_id)
     end
 
-    def label = "P#{priority} · #{client ? 'C' : 'NC'} · BI #{importance} · T#{tier}"
+    def label = "#{priority_label} · #{client ? 'C' : 'NC'} · BI #{importance} · T#{tier}"
 
     def explanation
       [
         "Technical priority P#{priority}: #{issue[:summary].presence || issue[:code]}",
+        ("Effective priority P#{effective_priority}; adjustment #{adjustment}; expires #{issue[:priority_adjustment_expires_at] || 'on reset'}; #{issue[:priority_adjustment_reason]}" unless adjustment.zero?),
         "#{client ? 'Client' : 'Non-client'}; tier adjustment #{client ? 0 : 2}",
         "BI #{importance} (0–99; 0 = unranked); effective tier T#{tier}; score #{score}",
         "Attention rank: #{issue[:attention_rank].nil? ? 'not recorded (ordering default 0)' : issue[:attention_rank]}",
@@ -53,11 +57,11 @@ module Health
         "Affected webpages: #{issue[:affected_webpages] || 'unknown'}",
         "State: #{issue[:state].presence || 'not recorded'}; observed: #{issue[:observed_at] || 'unknown'}",
         "Ordering key: #{key.to_json}"
-      ].join("\n")
+      ].compact.join("\n")
     end
 
     def data
-      { technical_priority: priority, business_client: client.to_s, business_importance: importance,
+      { technical_priority: priority, effective_priority: effective_priority, priority_adjustment: adjustment, business_client: client.to_s, business_importance: importance,
         intervention_tier: tier, intervention_score: score, ranking_key: key.to_json,
         ranking_issue: issue[:code], ranking_website_id: website_id,
         affected_count: issue[:affected_count], affected_unit: issue[:affected_unit],

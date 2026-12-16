@@ -11,7 +11,17 @@
             <td data-sort-value="<%= index + 1 if rank %>"><%= index + 1 if rank %></td><td><%= link_to site.name, website_health_map_path(site) %></td>
             <td><%= action&.title || "No recommendation recorded" %></td>
             <td><%= rank ? ranking_hint(rank) : ranking_business_hint(site) %></td>
-            <td><% if rank %><details><summary>Key and inputs</summary><pre><%= rank.explanation %></pre></details><% end %></td>
+            <td>
+              <% candidates = central[:actions].fetch(site.id, []).filter_map { |item| Health::RankingProjection.for_action(site, item) } %>
+              <% if rank %><details><summary>Key and inputs</summary><pre><%= rank.explanation %></pre></details><% end %>
+              <% if rank && candidates.count { |item| item.issue[:code] == rank.issue[:code] } == 1 %><%= render "health/priority_adjustment", rank: rank, scope: "central" %><% end %>
+              <% alternatives = candidates.reject { |item| rank && item.key == rank.key } %>
+              <% if alternatives.any? %><details><summary>Other ranked recommendations (<%= alternatives.size %>)</summary>
+                <% alternatives.each do |item| %><p><%= ranking_hint(item) %> · <%= item.issue[:summary] %></p>
+                  <% if candidates.count { |candidate| candidate.issue[:code] == item.issue[:code] } == 1 %><%= render "health/priority_adjustment", rank: item, scope: "central" %><% else %><small>Repeated finding code; adjustment unavailable.</small><% end %>
+                <% end %>
+              </details><% end %>
+            </td>
           </tr>
         <% end %>
       </tbody>

@@ -243,7 +243,8 @@ module Health
           issue.merge(observed_state: issue[:state], state: "caution", operational_obligation: "suspended")
         end
       end
-      issues.sort_by { |issue| OperationalOrder.key(issue) }
+      adjustments = PriorityAdjustments.for_websites([site], as_of: @evidence.as_of)
+      PriorityAdjustments.apply(site, "health", issues, adjustments).sort_by { |issue| OperationalOrder.key(issue) }
     end
 
     def operational_issue(code, priority, state, summary, path, **exposure)

@@ -37,7 +37,7 @@ module Distillator
       checks.merge(workflows)
     end
 
-    def self.for_websites(websites, inventories:, validations:, eligible_ids:, running:, deliveries: nil, refreshes: nil)
+    def self.for_websites(websites, inventories:, validations:, eligible_ids:, running:, deliveries: nil, refreshes: nil, as_of: Time.current)
       ids = websites.map(&:id)
       seeds = websites.map(&:seedurl)
       issues = MonitoringIssue.open_issues.where(seedurl: seeds).select(:id, :seedurl, :kind, :property_name, :message, :last_seen_at)
@@ -50,12 +50,13 @@ module Distillator
       deliveries ||= Health::DeliveryExpectation.for_websites(websites)
       refreshes ||= Health::RefreshObservation.for_websites(websites)
 
+      adjustments = Health::PriorityAdjustments.for_websites(websites, as_of: as_of)
       websites.to_h do |website|
         actions = new(website, inventory: inventories.fetch(website.id), validation: validations.fetch(website.id),
           eligible: eligible.include?(website.id), running: running[website.id], issues: issues.fetch(website.seedurl, []),
           requirements: requirements.fetch(website.id, []), staging: staging, delivery: deliveries.fetch(website.id),
           refresh: refreshes.fetch(website.id)).call
-        [website.id, actions]
+        [website.id, Health::PriorityAdjustments.apply_actions(website, actions, adjustments)]
       end
     end
 

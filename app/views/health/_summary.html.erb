@@ -41,13 +41,15 @@
       <ol>
         <% assessment[:operational_issues].each do |issue| %>
           <li class="health-operational-issue health-traffic--<%= issue[:state] %>" data-health-issue="<%= issue[:code] %>">
-            <%= ranking_hint(Health::RankingProjection.for_website(website, issue)) %> <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
+            <% rank = Health::RankingProjection.for_website(website, issue) %>
+            <%= ranking_hint(rank) %> <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
             <%= health_operational_issue_text(issue) %>
             <%# The detail page already links to its next diagnostic below the summary. %>
             <% unless detail_view && !compact_detail && issue[:path] == assessment.dig(:next_diagnostic, :path) %>
               <%= link_to "Inspect", issue[:path] %>
             <% end %>
             <% if (review_path = health_content_review_path(website, webpage, issue[:path])) %><%= link_to 'Review Events', review_path %><% end %>
+            <% if detail_view && !webpage && assessment[:operational_issues].count { |row| row[:code] == issue[:code] } == 1 %><%= render "health/priority_adjustment", rank: rank, scope: "health" %><% end %>
           </li>
         <% end %>
       </ol>

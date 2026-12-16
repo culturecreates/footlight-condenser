@@ -5,7 +5,7 @@ module Health
   # generic discovery, monitoring, or Event findings by title or count.
   module RankingReconciliation
     CODES = %w[refresh_cycle_blocked refresh_cycle_delayed refresh_completion_stale refresh_overdue artsdata_acknowledgement_overdue].freeze
-    INPUTS = %i[priority attention_rank affected_count affected_unit affected_webpages state observed_at].freeze
+    INPUTS = (%i[priority attention_rank affected_count affected_unit affected_webpages state observed_at] + PriorityAdjustments::FIELDS).freeze
 
     def self.call(sites:, central:, report:)
       health = report.fetch(:findings).group_by { |row| [row[:website_id], row[:code].to_s] }
@@ -23,7 +23,7 @@ module Health
           a, b = left.first, RankingProjection.for_portfolio(right.first)
           diffs = INPUTS.filter_map do |field|
             x, y = a.issue[field], b.issue[field]
-            x, y = [x, y].map { |at| OperationalOrder.observation_time(at) } if field == :observed_at
+            x, y = [x, y].map { |at| OperationalOrder.observation_time(at) } if field.in?(%i[observed_at priority_adjustment_expires_at])
             [field, [x, y]] unless x == y
           end.to_h
           # Paths are consumer-specific navigation, not comparable evidence.

@@ -4,7 +4,7 @@ module Health
   # Independent policy assertions over a single saved-receipt snapshot.
   # Not an assessment of publisher content or a browser/UI audit.
   class RankingIntegrityAudit
-    VERSION = 2
+    VERSION = 3
 
     def self.capture(as_of: Time.current)
       sites = PortfolioScope.select(Website.order(:id).to_a)
@@ -40,6 +40,7 @@ module Health
         flag.call("identity_mismatch", context) unless row[:website_name] == site[:name]
         flag.call("client_mismatch", context) unless row[:client] == site[:client]
         flag.call("importance_mismatch", context) unless row[:business_importance] == site[:business_importance]
+        flag.call("invalid_priority_adjustment", context) unless valid_adjustment?(row)
         expected = expected_key(row, site)
         projection = RankingProjection.for_portfolio(row)
         flag.call("tier_mismatch", context) unless row[:intervention_tier] == expected[0] && projection.tier == expected[0]
@@ -50,7 +51,7 @@ module Health
         end
         previous_key = expected
         row.slice(:website_id, :website_name, :code, :path, :priority, :client, :business_importance,
-          :attention_rank, :affected_count, :affected_unit, :affected_webpages, :state, :observed_at).merge(
+          :attention_rank, :affected_count, :affected_unit, :affected_webpages, :state, :observed_at, *PriorityAdjustments::FIELDS).merge(
             position: position + 1, tier: projection.tier, score: projection.score, key: projection.key)
       end.compact
       reconciliation = RankingReconciliation.call(sites: sites, central: central, report: report) if central
@@ -63,11 +64,12 @@ module Health
           next unless rank
           expected = expected_key(rank.issue, inventory.fetch(site.id))
           context = { website_id: site.id, issue: rank.issue[:code].to_s, position: index + 1 }
+          flag.call("invalid_priority_adjustment", context) unless valid_adjustment?(rank.issue)
           flag.call("central_key_mismatch", context) unless rank.key == expected
           flag.call("central_score_mismatch", context) unless rank.score == (9 - expected[0]) * 1000 && rank.tier == expected[0]
           flag.call("central_ordering_violation", context) if previous && (previous <=> expected) == 1
           previous = expected
-          central_rows << context.merge(rank.issue.slice(:priority, :attention_rank, :affected_count, :affected_unit, :affected_webpages, :state, :observed_at).symbolize_keys,
+          central_rows << context.merge(rank.issue.slice(:priority, :attention_rank, :affected_count, :affected_unit, :affected_webpages, :state, :observed_at, *PriorityAdjustments::FIELDS).symbolize_keys,
             client: rank.client, business_importance: rank.importance, tier: rank.tier, score: rank.score, key: rank.key, zone: CentralActionRanks.zone(rank))
         end
       end
@@ -93,10 +95,17 @@ module Health
       rescue ArgumentError, NoMethodError
         at = nil
       end
-      [p + (site[:client] ? 0 : 2), p, -site[:business_importance].to_i.clamp(0, 99),
+      effective = (p + row[:priority_adjustment].to_i).clamp(0, 7)
+      [effective + (site[:client] ? 0 : 2), p, -site[:business_importance].to_i.clamp(0, 99),
         row[:attention_rank].to_i, row[:affected_count].nil? ? 1 : 0, -row[:affected_count].to_i,
         -row[:affected_webpages].to_i, row[:state] == "danger" ? 0 : 1, at.nil? ? 1 : 0, at || 0,
         site[:name].to_s.downcase, site[:id], row[:code].to_s, row[:path].to_s]
+    end
+
+    def self.valid_adjustment?(row)
+      delta = row[:priority_adjustment]
+      return !row.key?(:effective_priority) || row[:effective_priority] == row[:priority] if delta.nil?
+      [-1, 1].include?(delta) && row[:effective_priority] == (row[:priority] + delta).clamp(0, 7)
     end
 
     def self.changes(previous, current)
@@ -122,9 +131,9 @@ module Health
       end
       { websites: compare.call(old.fetch("websites", []), new.fetch("websites", []), ->(row) { row["id"] }, %w[seedurl client business_importance]),
         central_actions: compare.call(old.fetch("central_actions", []), new.fetch("central_actions", []), ->(row) { row["website_id"] },
-          %w[issue priority client business_importance tier score attention_rank affected_count affected_unit affected_webpages state observed_at position zone]),
+          %w[issue priority client business_importance tier score attention_rank affected_count affected_unit affected_webpages state observed_at position zone effective_priority priority_adjustment priority_adjustment_expires_at priority_adjustment_reason]),
         findings: compare.call(old.fetch("findings", []), new.fetch("findings", []), ->(row) { row.values_at("website_id", "code", "path") },
-          %w[priority client business_importance tier score attention_rank affected_count affected_unit affected_webpages state observed_at position]) }
+          %w[priority client business_importance tier score attention_rank affected_count affected_unit affected_webpages state observed_at position effective_priority priority_adjustment priority_adjustment_expires_at priority_adjustment_reason]) }
     end
   end
 end

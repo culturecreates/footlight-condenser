@@ -31,6 +31,7 @@ module Health
       lifecycle = latest(EventLifecycleRun.where(mode: "apply"))
       callbacks = latest_delivery_callbacks
       blocked = MonitoringIssue.open_issues.where(seedurl: @sites.map(&:seedurl), kind: "blocked_fetch").group(:seedurl).count(:id)
+      adjustments = PriorityAdjustments.for_websites(@sites, as_of: @as_of)
       findings = @sites.flat_map do |site|
         rows = []
         client = Distillator::Cohorts::Matcher.match?(site, "client_sites")
@@ -84,7 +85,9 @@ module Health
           add.call(6, "blocked_fetches", "caution", "#{blocked[site.seedurl]} open monitored fetch-block incidents; serving impact unverified.", nil,
             @routes.monitoring_path(seedurl: site.seedurl))
         end
-        rows
+        PriorityAdjustments.apply(site, "portfolio", rows, adjustments).map do |row|
+          row.merge(intervention_tier: OperationalOrder.tier(row.fetch(:effective_priority, row[:priority]), client: client))
+        end
       end
       findings.sort_by! { |row| OperationalOrder.key(row, client: row[:client], importance: row[:business_importance], name: row[:website_name], website_id: row[:website_id]) }
       { basis: "latest_retained_scalar_receipts", as_of: @as_of, days: @days, delivery_from: @as_of - @days.days,

@@ -24,7 +24,7 @@ module Health
       issue = issue.with_indifferent_access
       count = issue[:affected_count]
       at = observation_time(issue[:observed_at])
-      [*priority_key(issue.fetch(:priority), client: client, importance: importance),
+      [tier(issue.fetch(:effective_priority, issue.fetch(:priority)), client: client), issue.fetch(:priority), -importance.to_i.clamp(0, 99),
         issue[:attention_rank].to_i, count.nil? ? 1 : 0, -count.to_i, -issue[:affected_webpages].to_i,
         issue[:state] == "danger" ? 0 : 1, at.nil? ? 1 : 0, at || 0,
         name.to_s.downcase, website_id, issue[:code].to_s, issue[:path].to_s]

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_15_050000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_15_060000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -510,6 +510,18 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_15_050000) do
     t.index ["cohort"], name: "one_active_health_portfolio_per_cohort", unique: true, where: "((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))"
   end
 
+  create_table "health_priority_adjustments", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.string "finding_key", null: false
+    t.integer "adjustment", null: false
+    t.datetime "expires_at"
+    t.string "reason", limit: 255
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "finding_key"], name: "idx_health_priority_adjustments_identity", unique: true
+    t.check_constraint "adjustment = ANY (ARRAY['-1'::integer, 1])", name: "health_priority_adjustment_one_level"
+  end
+
   create_table "health_ranking_audits", force: :cascade do |t|
     t.date "scheduled_on"
     t.datetime "captured_at", null: false
@@ -899,6 +911,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_15_050000) do
   add_foreign_key "health_diagnostic_runs", "webpages", on_delete: :cascade
   add_foreign_key "health_diagnostic_runs", "websites", on_delete: :cascade
   add_foreign_key "health_portfolio_report_items", "health_portfolio_reports", on_delete: :cascade
+  add_foreign_key "health_priority_adjustments", "websites", on_delete: :cascade
   add_foreign_key "health_source_checkpoints", "websites", on_delete: :cascade
   add_foreign_key "pairing_review_decisions", "websites"
   add_foreign_key "pairing_verification_runs", "websites"

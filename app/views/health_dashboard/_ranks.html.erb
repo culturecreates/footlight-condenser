@@ -25,7 +25,7 @@
             <td data-sort-value="<%= index + 1 %>"><%= index + 1 %></td>
             <td><%= link_to row[:website_name].presence || row[:website_id], website_health_path(row[:website_id]) %></td>
             <td><%= row[:summary] %></td>
-            <td data-sort-value="<%= rank.priority %>">P<%= rank.priority %></td>
+            <td data-sort-value="<%= rank.priority %>"><%= rank.priority_label %></td>
             <td><%= rank.client ? "C" : "NC" %></td>
             <td data-sort-value="<%= rank.importance %>"><%= rank.importance %></td>
             <td data-sort-value="<%= rank.tier %>"><%= ranking_hint(rank, label: "T#{rank.tier}") %></td>
@@ -33,7 +33,7 @@
             <td data-sort-value="<%= row[:attention_rank].to_i %>"><%= row[:attention_rank] || "— (0)" %></td>
             <td data-sort-value="<%= row[:affected_count] %>"><%= row[:affected_count] || "Unknown" %> <%= row[:affected_unit] %></td>
             <td data-sort-value="<%= row[:affected_webpages] %>"><%= row[:affected_webpages] || "Unknown" %></td>
-            <td><%= link_to "Inspect", row[:path] %><details><summary>Key</summary><code><%= rank.key.to_json %></code></details></td>
+            <td><%= link_to "Inspect", row[:path] %><details><summary>Key</summary><code><%= rank.key.to_json %></code></details><%= render "health/priority_adjustment", rank: rank, scope: "portfolio" %></td>
           </tr>
         <% end %>
       </tbody>
