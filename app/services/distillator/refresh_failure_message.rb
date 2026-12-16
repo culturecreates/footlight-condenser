@@ -28,7 +28,7 @@ module Distillator
         end
         entry.each do |key, value|
           match = /\AProperty id ([1-9]\d*)\z/.match(key.to_s)
-          id = match[1].to_i if match
+          id = match && match[1].to_i
           groups[id].concat(Array(value).flatten.map { |item| classify(item) })
           groups[id] << "Unclassified extraction error" if groups[id].empty?
         end
