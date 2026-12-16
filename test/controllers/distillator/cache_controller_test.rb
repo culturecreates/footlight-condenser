@@ -416,7 +416,7 @@ class Distillator::CacheControllerTest < ActionDispatch::IntegrationTest
     assert_match "HTTP 200 returned HTML, but content was rejected before cache storage: Generic error text observed", text
   end
 
-  test "pages without website context keep the default top nav" do
+  test "pages without website context keep global navigation available" do
     cache = create_cache(uri: "https://example.org/no-context")
     assert_read_only_page_does_not_fetch
 
@@ -424,7 +424,12 @@ class Distillator::CacheControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select 'nav[aria-label="Current website"]', count: 0
-    assert_select 'nav[aria-label="Condenser"] details a[href=?]', webpages_path(seedurl: "all"), text: "Webpages"
+    assert_select 'nav[data-section-tabs="system"] a[href=?][aria-current=page]', distillator_cache_index_path
+    assert_select 'nav[aria-label="Condenser"] a[data-navigation-section="data"][href=?]', webpages_path(seedurl: "all"), text: "Data"
+    get webpages_path(seedurl: "all")
+    assert_response :success
+    assert_select 'nav[data-section-tabs="data"] a[href=?][aria-current=page]', webpages_path(seedurl: "all"), text: "Webpages"
+    assert_select 'nav[aria-label="Current website"]', count: 0
   end
 
   test "cache owner overrides an unrelated sticky website and singleton redirect is Direct" do
@@ -453,14 +458,16 @@ class Distillator::CacheControllerTest < ActionDispatch::IntegrationTest
     get website_url(previous)
     get distillator_cache_path(cache)
     assert_select '[data-transition-context]', count: 0
-    assert_select 'nav[aria-label="Condenser"] details a', text: /\AConsole/ do |links|
-      assert_not_includes links.first["href"], "seedurl="
-    end
+    assert_select 'nav[aria-label="Current website"]', count: 0
+    assert_select 'nav[aria-label="Condenser"] a[data-navigation-section="data"][href=?]', webpages_path(seedurl: "all")
+    assert_select 'nav[data-section-tabs="system"] a[href=?][aria-current=page]', distillator_cache_index_path
     [previous, websites(:two)].each do |site|
       site.webpages.create!(url: cache.normalized_url, rdf_uri: "rdf:shared-#{site.id}", rdfs_class: rdfs_classes(:one), language: "en")
     end
     get distillator_cache_path(cache)
     assert_select '[data-transition-context]', count: 0
+    assert_select 'nav[aria-label="Current website"]', count: 0
+    assert_select 'nav[data-section-tabs="system"] a[href=?][aria-current=page]', distillator_cache_index_path
     get distillator_cache_index_path
     follow_redirect! if response.redirect?
     assert_select '[data-transition-context]', count: 0
@@ -468,7 +475,10 @@ class Distillator::CacheControllerTest < ActionDispatch::IntegrationTest
     get webpages_path(seedurl: "all")
     assert_response :success
     assert_select 'nav[aria-label="Current website"]', count: 0
-    assert_select 'nav[aria-label="Condenser"] details a[href=?][aria-current=page]', webpages_path(seedurl: "all")
+    assert_select 'nav[data-section-tabs="data"] a[href=?][aria-current=page]', webpages_path(seedurl: "all")
+    assert_select 'nav[data-section-tabs="data"] a', text: /\AConsole/ do |links|
+      assert_not_includes links.first["href"], "seedurl="
+    end
   end
 
   test "show page keeps non http normalized urls as escaped text instead of external links" do
