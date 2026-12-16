@@ -11,15 +11,19 @@ module Health
       fetch_evidence_identity_mismatch invalid_fetch_evidence contradictory_fetch_attempt
       fetch_profile_identity_unverified transition_check_timeout_budget_exceeded].freeze
 
-    def self.call(website:, as_of: Time.current, limit: MAX_FINDINGS, observation: nil)
+    def self.call(website:, as_of: nil, limit: MAX_FINDINGS, observation: nil, evidence: nil)
       raise ArgumentError, "Invalid findings limit" unless limit.is_a?(Integer) && limit.between?(1, MAX_FINDINGS)
 
+      as_of ||= evidence&.as_of || Time.current
+      if evidence && (evidence.website.id != website.id || evidence.as_of != as_of)
+        raise ArgumentError, "Exposure evidence must belong to the same Website and observation cutoff"
+      end
       observation ||= TransitionObservation.call(website: website, as_of: as_of)
-      new(website.id, observation, limit, as_of).call
+      new(website.id, observation, limit, as_of, evidence).call
     end
 
-    def initialize(website_id, observation, limit, as_of)
-      @website_id, @observation, @limit, @as_of = website_id, observation, limit, as_of
+    def initialize(website_id, observation, limit, as_of, evidence)
+      @website_id, @observation, @limit, @as_of, @evidence = website_id, observation, limit, as_of, evidence
     end
 
     def call
@@ -38,9 +42,11 @@ module Health
           finding[:source_id].to_i, finding[:property_id].to_i, finding[:backend].to_s,
           finding[:verdict].to_s, finding[:acquisition_profile].to_s, finding[:migration_severity].to_s, finding[:field].to_s]
       end
+      displayed = TransitionOperationalOverlap.call(website_id: @website_id, findings: findings.first(@limit), as_of: @as_of)
+      TransitionExposure.call(findings: displayed, evidence: @evidence) if @evidence
       { schema_version: VERSION, website_id: @website_id, basis: "qualified_transition_diagnostics",
         current_serving_health: "unverified", total_findings: findings.size, findings_truncated: findings.size > @limit,
-        findings: TransitionOperationalOverlap.call(website_id: @website_id, findings: findings.first(@limit), as_of: @as_of) }
+        findings: displayed }
     end
 
     private
