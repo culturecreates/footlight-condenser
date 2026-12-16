@@ -293,6 +293,50 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
     assert_equal "unverified", graph[:delivery_state]
   end
 
+  test "shared extraction and linked data errors are not classified as value discrepancies" do
+    page = health_event(1)
+    source = @sources.fetch(@title_property)
+    run = @site.transition_runs.create!(requested_at: 3.minutes.ago, completed_at: 1.minute.ago,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
+    artifact = { webpage_id: page.id, webpage_url: page.url, source_id: source.id, property_id: source.property_id,
+      verdict: "PARSE_ERROR", severity: "unverified" }
+    shared = { error_type: "ArgumentError", error: "private extraction message" }
+    lookup = { error_type: "LinkedDataLookupError", error: "private lookup message" }
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "statement_delta", status: "pending",
+      checked_at: 2.minutes.ago, details: { comparison_basis: "paired_dsl", value_stage: "before_reconciliation",
+        representative_webpage_count: 1, representative_webpages: [page.url], representative_webpage_ids: [page.id],
+        receipt_identity_basis: "webpage_id_and_url_v1", compared_webpage_count: 0,
+        representative_url_statement_results: [{ webpage_id: page.id, url: page.url, status: "inconclusive" }],
+        statement_artifacts: [artifact.merge(legacy_error: shared, condenser_error: shared),
+          artifact.merge(legacy_error: lookup)] })
+    statement = Health::TransitionObservation.call(website: @site).dig(:latest_failed_attempt, :statement_observation)
+    groups = statement.fetch(:issue_groups)
+    assert_equal %w[reconciliation_unverified shared_extraction_failure], groups.pluck(:category).sort
+    assert groups.none? { |group| group[:value_discrepancy_observed] }
+    refute_includes statement.to_json, "private extraction message"
+    refute_includes statement.to_json, "private lookup message"
+  end
+
+  test "ambiguous Statement phase does not suppress an independent graph generation failure" do
+    page = health_event(1)
+    run = @site.transition_runs.create!(requested_at: 3.minutes.ago, completed_at: 1.minute.ago,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
+    2.times do
+      run.transition_evidences.create!(website: @site, url: page.url, check_kind: "statement_delta", status: "failed",
+        checked_at: 2.minutes.ago)
+    end
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "export_diff", status: "failed",
+      checked_at: 2.minutes.ago, rdf_added_count: 0, rdf_removed_count: 0,
+      details: { export_compared: false, graph_diff_performed: false, reason: "export_generation_failed" })
+    attempt = Health::TransitionObservation.call(website: @site).fetch(:latest_failed_attempt)
+    assert_nil attempt[:statement_observation]
+    assert_equal 2, attempt.dig(:ambiguous_phase_evidence_ids, "statement_delta").size
+    graph = attempt.fetch(:graph_observation)
+    assert_equal "export_generation_failed", graph[:reason]
+    assert_nil graph[:rdf_added_count]
+    assert_nil graph[:rdf_removed_count]
+  end
+
   private
 
   def row(page, native: "passed", legacy: "ok")
