@@ -24,7 +24,8 @@ module Health
 
       records, ambiguous = phase_receipts(completed, website.id, [as_of, completed.completed_at].min)
       result[:ambiguous_phase_evidence_ids] = ambiguous if ambiguous.any?
-      result.merge(fetch_observation(records, completed, fingerprint, website, as_of) || {})
+      result.merge!(fetch_observation(records, completed, fingerprint, website, as_of) || {})
+      result.merge!(extraction_observations(records))
     end
 
     def self.phase_receipts(run, website_id, as_of)
@@ -65,16 +66,19 @@ module Health
       end
       fetch = fetch_observation(records, run, fingerprint, website, as_of)
       attempt[:fetch_observation] = fetch if fetch
-      statement = statement_observation(records)
-      attempt[:statement_observation] = statement if statement
-      graph = graph_observation(records["export_diff"])
-      attempt[:graph_observation] = graph if graph
-      attempt
+      attempt.merge!(extraction_observations(records))
+    end
+
+    # Use identical phase qualification regardless of terminal run status.
+    def self.extraction_observations(records)
+      { statement_observation: statement_observation(records), graph_observation: graph_observation(records["export_diff"]) }.compact
     end
 
     # Only mine artifacts whose page identity is independently established by
     # the Statement phase. Inconclusive rows may retain actual comparisons.
     # Never infer current RDF identities or Source membership from today's DB.
+    IDENTITY_EXAMPLE_LIMIT = 10
+
     def self.statement_observation(records)
       evidence = records["statement_delta"]
       return unless evidence
@@ -125,9 +129,11 @@ module Health
         (groups[key] ||= Set.new) << (page[:webpage_id] || page[:url])
       end
       issue_groups = groups.map do |(source_id, property_id, verdict, severity, profile, category), pages|
+        ids = pages.select { |id| id.is_a?(Integer) && id.positive? }.sort
         { source_id: source_id, property_id: property_id, verdict: verdict, migration_severity: severity,
           acquisition_profile: profile, category: category, value_discrepancy_observed: category == "value_discrepancy",
-          observed_webpages: pages.size }
+          observed_webpages: pages.size, example_webpage_ids: ids.first(IDENTITY_EXAMPLE_LIMIT),
+          identity_examples_truncated: ids.size > IDENTITY_EXAMPLE_LIMIT, recorded_webpage_ids_available: ids.size }
       end
       # Reuse the count contract, including rejection of duplicate rows and
       # inconsistent aggregate counts. No valid count implies semantic parity.
@@ -184,11 +190,25 @@ module Health
       else
         "unknown"
       end
+      eligible = details[:selected_candidate_tier_count]
+      eligible = nil unless eligible.is_a?(Integer) && eligible >= 0 && (!candidate || eligible <= candidate)
+      eligible_scope = if selected && eligible && selected <= eligible
+        if selected < eligible
+          "sample"
+        elsif details[:sample_small] != true
+          "recorded_eligible_tier"
+        else
+          "unknown"
+        end
+      else
+        "unknown"
+      end
       contract = details[:dsl_contract_version]
       { recorded_configuration: configuration,
         sampled_page_lineage: sampled_page_lineage(coverage, details, website, selected),
         dsl_contract: contract.present? ? (contract == Dsl::Core::AlgorithmRunner::CONTRACT_VERSION ? "matching" : "changed") : "unknown",
         recorded_sample_size: selected, recorded_candidate_count: candidate, coverage_scope: scope,
+        recorded_eligible_candidate_count: eligible, eligible_coverage_scope: eligible_scope,
         evidence_age_seconds: (as_of - evidence.checked_at).round,
         comparison_target: "current_stored_configuration" }
     end
@@ -242,6 +262,6 @@ module Health
     end
 
     private_class_method :phase_receipts, :failed_attempt, :diagnostic_code, :fetch_observation, :statement_observation, :graph_observation,
-      :comparability, :sampled_page_lineage, :digest_present?
+      :comparability, :sampled_page_lineage, :digest_present?, :extraction_observations
   end
 end
