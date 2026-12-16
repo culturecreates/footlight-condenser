@@ -40,6 +40,47 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
     assert_equal ["unverified", 2, nil, nil], observation.values_at(:state, :selected_webpages, :condenser_results_available, :wringer_results_available)
   end
 
+  test "duplicate historical receipt URLs cannot satisfy selected coverage even when row counts match" do
+    first = health_event(1)
+    second = health_event(2)
+    _run, evidence = completed_check([row(first), row(first)])
+    evidence.update!(details: evidence.details.merge("representative_webpages" => [first.url, second.url]))
+    observation = Health::TransitionObservation.call(website: @site)
+
+    assert_equal "unverified", observation[:state]
+    assert_equal 2, observation[:selected_webpages]
+    assert_nil observation[:paired_results_available]
+    assert_equal "unverified", observation[:current_serving_health]
+  end
+
+  test "current receipt identity mismatch cannot establish coverage despite matching URL counts" do
+    first = health_event(1)
+    second = health_event(2)
+    _run, evidence = completed_check([row(first).merge(webpage_id: first.id), row(second).merge(webpage_id: first.id)])
+    evidence.update!(details: evidence.details.merge("receipt_identity_basis" => "webpage_id_and_url_v1",
+      "representative_webpages" => [first.url, second.url], "representative_webpage_ids" => [first.id, second.id]))
+    observation = Health::TransitionObservation.call(website: @site)
+
+    assert_equal "unverified", observation[:state]
+    assert_nil observation[:condenser_results_available]
+    assert_nil observation[:wringer_results_available]
+    assert_nil observation[:paired_results_available]
+  end
+
+  test "contradictory duplicate phase receipts cannot silently replace one another" do
+    page = health_event(1)
+    run, evidence = completed_check([row(page)])
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "fetch_parity",
+      status: "failed", checked_at: evidence.checked_at, details: evidence.details.merge(
+        "representative_url_results" => [row(page, native: "failed", legacy: "unreachable")]))
+    observation = Health::TransitionObservation.call(website: @site)
+
+    assert_equal run.id, observation[:completed_run_id]
+    assert_equal "unverified", observation[:state]
+    assert_nil observation[:paired_results_available]
+    assert_nil observation[:evidence_ref], "Neither contradictory phase receipt is authoritative"
+  end
+
   test "historical audits are excluded and no observation does not become zero" do
     @site.transition_runs.create!(requested_at: Time.current, completed_at: Time.current, status: "completed",
       configuration_digest: "audit", check_options: { "include_retired" => true })
