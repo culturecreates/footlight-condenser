@@ -85,7 +85,88 @@ class Health::TransitionFindingsTest < ActiveSupport::TestCase
     assert_equal report, Health::TransitionFindings.call(website: @site, limit: 1)
   end
 
+  test "later selected Statement failure is related evidence not proof of the same value discrepancy" do
+    page = health_event(1).reload
+    source = @sources.fetch(@title_property)
+    run = recorded_run(page, source, status: "completed", age: 5.minutes)
+    statement = page.statements.find_by!(source: source)
+    record_attempt(statement, result: "failed", at: 1.minute.ago, primary: "ok")
+
+    finding = Health::TransitionFindings.call(website: @site).fetch(:findings).sole
+    overlap = finding.fetch(:operational_overlap, {})
+    assert_equal "recorded_identity_examples", overlap[:basis]
+    assert_equal [1, 1, 1], overlap.values_at(:example_webpages, :matched_selected_webpages, :later_failed_webpages)
+    assert_equal [statement.id], overlap[:failed_statement_ids]
+    assert_equal 1, overlap.dig(:later_failed_primary_results, "primary_ok")
+    assert_equal run.id, finding[:run_id]
+    assert_equal "unverified", finding[:operational_corroboration], "A later extraction error does not prove the same value mismatch"
+    assert_nil finding[:priority]
+    assert_nil finding[:affected_rdf_resources]
+    assert_nil finding[:potential_exposure]
+    refute_includes finding.to_json, "private attempt"
+  end
+
+  test "earlier future and unrelated attempts do not qualify as later same-identity evidence" do
+    page = health_event(1).reload
+    other = health_event(2).reload
+    source = @sources.fetch(@title_property)
+    recorded_run(page, source, status: "completed", age: 5.minutes)
+    statement = page.statements.find_by!(source: source)
+    record_attempt(statement, result: "failed", at: 6.minutes.ago, primary: "ok")
+    record_attempt(other.statements.find_by!(source: source), result: "failed", at: 1.minute.ago, primary: "ok")
+    record_attempt(page.statements.find_by!(source: @sources.fetch(@date_property)), result: "failed", at: 1.minute.ago, primary: "ok")
+
+    finding = Health::TransitionFindings.call(website: @site).fetch(:findings).sole
+    assert_equal [1, 0], finding.fetch(:operational_overlap, {}).values_at(:matched_selected_webpages, :later_failed_webpages)
+    record_attempt(statement, result: "failed", at: 1.minute.from_now, primary: "ok")
+    finding = Health::TransitionFindings.call(website: @site).fetch(:findings).sole
+    assert_equal 0, finding.dig(:operational_overlap, :later_failed_webpages)
+    assert_equal "unverified", finding[:operational_corroboration]
+  end
+
+  test "changed page URL manual values and unselected Statements cannot establish operational overlap" do
+    page = health_event(1).reload
+    source = @sources.fetch(@title_property)
+    recorded_run(page, source, status: "completed", age: 5.minutes)
+    statement = page.statements.find_by!(source: source)
+    record_attempt(statement, result: "failed", at: 1.minute.ago, primary: "abort")
+    statement.update_columns(selected_individual: false)
+    finding = Health::TransitionFindings.call(website: @site).fetch(:findings).sole
+    assert_equal 0, finding.dig(:operational_overlap, :matched_selected_webpages)
+
+    statement.update_columns(selected_individual: true, manual: true)
+    finding = Health::TransitionFindings.call(website: @site).fetch(:findings).sole
+    assert_equal 0, finding.dig(:operational_overlap, :matched_selected_webpages)
+
+    statement.update_columns(manual: false)
+    page.update_column(:url, "#{page.url}-changed")
+    finding = Health::TransitionFindings.call(website: @site).fetch(:findings).sole
+    assert_equal 0, finding.dig(:operational_overlap, :matched_selected_webpages)
+    assert_equal "unverified", finding[:operational_corroboration]
+  end
+
+  test "later saved extraction is not verified semantic recovery" do
+    page = health_event(1).reload
+    source = @sources.fetch(@title_property)
+    recorded_run(page, source, status: "completed", age: 5.minutes)
+    statement = page.statements.find_by!(source: source)
+    record_attempt(statement, result: "saved", at: 1.minute.ago, primary: "ok")
+
+    finding = Health::TransitionFindings.call(website: @site).fetch(:findings).sole
+    overlap = finding.fetch(:operational_overlap, {})
+    assert_equal 1, overlap[:later_saved_webpages]
+    assert_equal 0, overlap[:later_failed_webpages]
+    assert_equal "unverified", finding[:operational_corroboration]
+    assert_nil finding[:priority]
+    assert_nil finding[:affected_rdf_resources]
+  end
+
   private
+
+  def record_attempt(statement, result:, at:, primary:)
+    statement.update_columns(fetch_provenance: { "attempt" => { "result" => result, "recorded_at" => at.iso8601(6),
+      "primary" => { "result" => primary }, "private" => "private attempt" } })
+  end
 
   def recorded_run(page, source, status:, age:)
     run = @site.transition_runs.create!(requested_at: age.ago - 1.minute, completed_at: age.ago,
