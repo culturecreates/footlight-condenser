@@ -88,6 +88,84 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
     assert_equal ["unverified", nil, nil], observation.values_at(:state, :latest_run_id, :selected_webpages)
   end
 
+  test "a failed discovery attempt without a completed report retains structured diagnostic evidence" do
+    page = health_event(1)
+    run = @site.transition_runs.create!(requested_at: 2.minutes.ago, started_at: 2.minutes.ago,
+      status: "running", configuration_digest: Distillator::TransitionFingerprint.call(@site), progress: { phase: "discovery" })
+    run.fail!("Discovery failed", discovery_error: { webpage_id: page.id, reason: "missing_statement_extraction",
+      next_action: "run_thorough", raw_html: "<html>not part of Health evidence</html>" })
+    observation = Health::TransitionObservation.call(website: @site)
+
+    assert_nil observation[:completed_run_id]
+    assert_equal "unverified", observation[:state]
+    attempt = observation.fetch(:latest_failed_attempt, {})
+    assert_equal [run.id, "failed", "discovery"], attempt.values_at(:run_id, :status, :phase)
+    assert_equal({ webpage_id: page.id, reason: "missing_statement_extraction", next_action: "run_thorough" },
+      attempt[:discovery_error])
+    assert_nil attempt[:fetch_observation]
+    assert_equal "unverified", observation[:current_serving_health]
+  end
+
+  test "newer failed partial fetch evidence is separate from the older completed comparison" do
+    first = health_event(1)
+    second = health_event(2)
+    old, = completed_check([row(first), row(second)])
+    run = @site.transition_runs.create!(requested_at: 30.seconds.ago, completed_at: Time.current,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site), progress: { phase: "statements" })
+    evidence = run.transition_evidences.create!(website: @site, url: first.url, check_kind: "fetch_parity",
+      status: "failed", checked_at: 10.seconds.ago, details: { fetch_basis: "fresh_both", representative_webpage_count: 2,
+        representative_webpages: [first.url, second.url], representative_url_results: [row(first, native: "failed", legacy: "ok").merge(
+          fetch_reason: "network_failure", http_response_code: 503)] })
+    observation = Health::TransitionObservation.call(website: @site)
+
+    assert_equal old.id, observation[:completed_run_id]
+    assert_equal 2, observation[:paired_results_available], "Retain the older completed observation at its own scope"
+    attempt = observation.fetch(:latest_failed_attempt, {})
+    assert_equal [run.id, "failed", "statements"], attempt.values_at(:run_id, :status, :phase)
+    assert_equal false, attempt[:comparison_complete]
+    partial = attempt.fetch(:fetch_observation, {})
+    assert_equal evidence.id, partial.dig(:evidence_ref, :id)
+    assert_equal "unverified", partial[:state]
+    assert_equal 2, partial[:selected_webpages]
+    assert_nil partial[:paired_results_available]
+    assert_includes Array(partial[:issue_groups]).map { |group| group[:code] }, "network_failure"
+    assert_equal "unverified", observation[:current_serving_health]
+  end
+
+  test "failed discovery blockers count distinct RDF identities rather than language representations" do
+    first = health_event(1)
+    second = health_event(2)
+    run = @site.transition_runs.create!(requested_at: 2.minutes.ago, status: "running",
+      configuration_digest: Distillator::TransitionFingerprint.call(@site), progress: { phase: "discovery" })
+    run.fail!("Required fields unavailable", discovery_blockers: [
+      { rdf_uri: first.rdf_uri, webpages: [{ url: first.url }, { url: "#{first.url}/fr" }],
+        fields: [{ field: "Dates", reasons: ["No selected Dates statement"] }] },
+      { rdf_uri: first.rdf_uri, webpages: [{ url: first.url }], fields: [{ field: "Dates", reasons: ["No selected Dates statement"] }] },
+      { rdf_uri: second.rdf_uri, webpages: [{ url: second.url }], fields: [{ field: "Location", reasons: ["No selected Location statement"] }] }
+    ])
+    observation = Health::TransitionObservation.call(website: @site)
+    attempt = observation.fetch(:latest_failed_attempt, {})
+    assert_equal run.id, attempt[:run_id]
+    assert_equal 2, attempt[:discovery_blocked_resource_count]
+    assert_equal({ "Dates" => 1, "Location" => 1 }, attempt[:discovery_blocked_field_counts])
+    assert_nil attempt[:fetch_observation]
+    assert_equal "unverified", observation[:current_serving_health]
+  end
+
+  test "failed run projection does not leak future terminal outcomes or historical audits" do
+    page = health_event(1)
+    old, = completed_check([row(page)])
+    cutoff = Time.current
+    @site.transition_runs.create!(requested_at: cutoff - 30.seconds, completed_at: cutoff + 30.seconds, status: "failed",
+      configuration_digest: "future", progress: { phase: "discovery", discovery_error: { reason: "missing_statement_extraction" } })
+    @site.transition_runs.create!(requested_at: cutoff - 20.seconds, completed_at: cutoff - 10.seconds, status: "failed",
+      configuration_digest: "audit", check_options: { include_retired: true },
+      progress: { phase: "discovery", discovery_error: { reason: "pending_reconciliation" } })
+    observation = Health::TransitionObservation.call(website: @site, as_of: cutoff)
+    assert_equal old.id, observation[:completed_run_id]
+    assert_nil observation[:latest_failed_attempt]
+  end
+
   private
 
   def row(page, native: "passed", legacy: "ok")
