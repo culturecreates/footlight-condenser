@@ -67,12 +67,12 @@ class Health::RefreshObservationTest < ActiveSupport::TestCase
     code = Health::DiscoveryFailurePattern::CODE
     report = Health::Assessment.call(website: @site)
     health_issue = report[:operational_issues].find { |i| i[:code] == code }
-    assert_equal [2, "danger", 2], health_issue.values_at(:priority, :state, :affected_count)
+    assert_equal [1, "danger", 2], health_issue.values_at(:priority, :state, :affected_count)
     portfolio = Health::PortfolioOperations.call(websites: [@site])
-    assert_equal [2, "danger", 2], portfolio[:findings].find { |i| i[:code] == code }.values_at(:priority, :state, :affected_count)
+    assert_equal [1, "danger", 2], portfolio[:findings].find { |i| i[:code] == code }.values_at(:priority, :state, :affected_count)
     actions = Health::CentralActionRanks.capture([@site])[:actions].fetch(@site.id)
     action = actions.find { |a| a.code == code.to_sym }
-    assert_equal :p2, action.priority
+    assert_equal :p1, action.priority
     assert_equal "danger", action.evidence[:state]
     assert_equal "running", operation.reload.status
     pending.update!(status: "completed_with_issues", error_message: "ResourceList extraction failed", completed_at: Time.current)
