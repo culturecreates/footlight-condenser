@@ -164,6 +164,42 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
     observation = Health::TransitionObservation.call(website: @site, as_of: cutoff)
     assert_equal old.id, observation[:completed_run_id]
     assert_nil observation[:latest_failed_attempt]
+    assert_equal "unverified", observation[:latest_run_status]
+  end
+
+  test "ambiguous failed phase evidence is not authoritative and later receipts are excluded" do
+    page = health_event(1)
+    failed_at = 1.minute.ago
+    run = @site.transition_runs.create!(requested_at: 3.minutes.ago, completed_at: failed_at,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
+    records = 2.times.map do
+      run.transition_evidences.create!(website: @site, url: page.url, check_kind: "fetch_parity",
+        status: "checked", checked_at: failed_at - 1.second, details: { fetch_basis: "fresh_both",
+          representative_webpage_count: 1, representative_url_results: [row(page)] })
+    end
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "statement_delta",
+      status: "checked", checked_at: failed_at + 1.second)
+    attempt = Health::TransitionObservation.call(website: @site).fetch(:latest_failed_attempt)
+    assert_equal({ "fetch_parity" => records.map(&:id) }, attempt[:ambiguous_phase_evidence_ids])
+    assert_empty attempt[:phase_evidence]
+    assert_nil attempt[:fetch_observation]
+    assert_equal false, attempt[:comparison_complete]
+  end
+
+  test "a later completed check preserves the failed attempt as historical without claiming recovery" do
+    page = health_event(1)
+    run = @site.transition_runs.create!(requested_at: 10.minutes.ago, completed_at: 9.minutes.ago,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site),
+      progress: { phase: "discovery", discovery_error: { reason: "pending_reconciliation" } })
+    completed, = completed_check([row(page)])
+    observation = Health::TransitionObservation.call(website: @site)
+    assert_equal completed.id, observation[:completed_run_id]
+    attempt = observation.fetch(:latest_failed_attempt)
+    assert_equal run.id, attempt[:run_id]
+    assert_equal false, attempt[:newer_than_completed]
+    assert_equal false, attempt[:latest_requested_run]
+    assert_equal "pending_reconciliation", attempt.dig(:discovery_error, :reason)
+    assert_equal "unverified", observation[:current_serving_health]
   end
 
   private
