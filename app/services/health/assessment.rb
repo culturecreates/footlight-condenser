@@ -120,6 +120,10 @@ module Health
         issues << issue.merge(path: routes.website_refresh_diagnostics_path(site, cycle_id: refresh_observation[:cycle_id]),
           cycle_id: refresh_observation[:cycle_id])
       end
+      if (issue = refresh_observation.dig(:discovery_failure_pattern, :issue))
+        issues << issue.merge(path: routes.website_refresh_diagnostics_path(site, cycle_id: refresh_observation[:cycle_id]),
+          cycle_id: refresh_observation[:cycle_id])
+      end
       # Surface already-assessed collection failures in the primary queue.
       # Reuse the reliability evidence and its scoped investigation link.
       @findings.each do |finding|
