@@ -84,8 +84,11 @@ snapshot = ActiveRecord::Base.transaction(isolation: :repeatable_read) do
         completed_at: cycle.completed_at, tasks: cycle.tasks.group(:status).count,
         failed_tasks: cycle.tasks.where(status: "failed").order(:id).map { |t|
           args = t.job_payload["arguments"]
-          { id: t.id, job: t.job_class, webpage_id: (args.first if args.is_a?(Array) && args.first.is_a?(Integer)),
-            scope: (args[1] if args.is_a?(Array) && %w[event resource_list].include?(args[1])) }
+          first_id = args.first if args.is_a?(Array) && args.first.is_a?(Integer)
+          { id: t.id, job: t.job_class,
+            webpage_id: (first_id if t.job_class == "RefreshWebpageJob"),
+            lifecycle_run_id: (first_id if t.job_class == "StoredEventLifecycleJob"),
+            scope: (args[1] if t.job_class == "RefreshWebpageJob" && args.is_a?(Array) && %w[event resource_list].include?(args[1])) }
         } },
       acquisition: acquisition.slice(:basis, :current_origin_health, :events, :resource_lists, :blocked_fetches)
         .transform_values { |v| v.is_a?(Hash) ? v.except(:failed_attempt_breakdown) : v },
