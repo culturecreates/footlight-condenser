@@ -130,12 +130,7 @@ module Distillator
       return nil if statements[:representative_webpage_count] && statements[:representative_webpage_count].to_i != selected
 
       if statements.key?(:representative_url_statement_results)
-        scope = fetch.slice(:representative_webpages, :representative_webpage_ids, :receipt_identity_basis)
-        scope = scope.merge(statements.slice(:representative_webpages, :representative_webpage_ids, :receipt_identity_basis)) do |_, left, right|
-          return nil if left != right
-          left
-        end
-        rows, complete, = qualify_rows(scope, Array(statements[:representative_url_statement_results]), selected)
+        rows, complete, = statement_receipt_coverage(fetch_details: fetch, statement_details: statements, selected: selected)
         return nil unless complete
         return nil unless rows.all? { |row| %w[passed warning failed unverified inconclusive blocked_by_fetch].include?(row[:status]) }
         return nil unless rows.count { |row| row[:status].in?(%w[passed warning failed unverified]) } == count
@@ -143,6 +138,24 @@ module Distillator
         return nil
       end
       count
+    end
+
+    # Shared scope qualification for retained Statement observations. Partial
+    # unique rows may support local observations, never aggregate completion.
+    def self.statement_receipt_coverage(fetch_details:, statement_details:, selected:)
+      fetch = fetch_details.to_h.with_indifferent_access
+      statements = statement_details.to_h.with_indifferent_access
+      return [[], false, "scope_unverified"] unless selected.is_a?(Integer) && selected.positive?
+      return [[], false, "scope_unverified"] if [fetch, statements].any? do |details|
+        details[:representative_webpage_count] && details[:representative_webpage_count].to_i != selected
+      end
+
+      keys = %i[representative_webpages representative_webpage_ids receipt_identity_basis]
+      scope = fetch.slice(*keys).merge(statements.slice(*keys)) do |_, left, right|
+        return [[], false, "scope_unverified"] if left != right
+        left
+      end
+      qualify_rows(scope, Array(statements[:representative_url_statement_results]), selected)
     end
 
     def self.wringer_retry(row)
