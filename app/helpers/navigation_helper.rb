@@ -45,7 +45,8 @@ module NavigationHelper
         { key: "transition", label: "Transition", icon: "transition", items: [
           navigation_entry("Transition report", distillator_shadow_report_path, %w[distillator/shadow_reports distillator/transition_checks distillator/site_transitions]),
           navigation_entry("Batches", distillator_transition_batches_path, "distillator/transition_batches"),
-          navigation_entry("Capabilities", distillator_capabilities_path, "distillator/capabilities")
+          navigation_entry("Capabilities", distillator_capabilities_path, "distillator/capabilities"),
+          navigation_entry("Transition settings", options_path(tab: "transition"), description: "Transition configuration and production preflight.")
         ] },
         { key: "system", label: "System", icon: "server", items: [
           navigation_entry("Job queue", sidekiq_web_path, description: "Sidekiq's own administration interface."),
