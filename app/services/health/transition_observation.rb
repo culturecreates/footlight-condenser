@@ -128,12 +128,15 @@ module Health
         key = [artifact[:source_id], property_id, verdict, artifact[:severity], profile, category]
         (groups[key] ||= Set.new) << (page[:webpage_id] || page[:url])
       end
+      recorded_urls = page_rows.values.select { |page| page[:webpage_id].is_a?(Integer) && page[:webpage_id].positive? }
+        .to_h { |page| [page[:webpage_id], page[:url]] }
       issue_groups = groups.map do |(source_id, property_id, verdict, severity, profile, category), pages|
         ids = pages.select { |id| id.is_a?(Integer) && id.positive? }.sort
         { source_id: source_id, property_id: property_id, verdict: verdict, migration_severity: severity,
           acquisition_profile: profile, category: category, value_discrepancy_observed: category == "value_discrepancy",
           observed_webpages: pages.size, example_webpage_ids: ids.first(IDENTITY_EXAMPLE_LIMIT),
-          identity_examples_truncated: ids.size > IDENTITY_EXAMPLE_LIMIT, recorded_webpage_ids_available: ids.size }
+          identity_examples_truncated: ids.size > IDENTITY_EXAMPLE_LIMIT, recorded_webpage_ids_available: ids.size,
+          example_webpage_identity_digests: ids.first(IDENTITY_EXAMPLE_LIMIT).to_h { |id| [id.to_s, Digest::SHA256.hexdigest(recorded_urls.fetch(id))] } }
       end
       # Reuse the count contract, including rejection of duplicate rows and
       # inconsistent aggregate counts. No valid count implies semantic parity.
