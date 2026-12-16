@@ -1220,6 +1220,61 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     assert_not_requested :get, "https://legacy.example/websites.json"
   end
 
+
+  test "summary HTTP codes report the two independent fresh publisher responses" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    cache.update!(http_response_code: 200)
+    native = fetch_result_for(cache: cache)
+    native.http_response_code = 201
+    endpoint = Distillator::WringerEndpoint::Result.new(legacy_lookup_base_url: "https://legacy.example")
+    Distillator::WringerEndpoint.stubs(:current).returns(endpoint)
+    Distillator::FreshWringerSnapshot.any_instance.stubs(:sleep)
+    stub_request(:get, "https://legacy.example/websites/wring.json")
+      .with(query: { uri: page.url, force_scrape: "true" })
+      .to_return(status: 200, body: { html: cache.html, http_code: 503 }.to_json)
+
+    result = Distillator::TransitionCheckRunner.call(website: website,
+      fetch_cache_store: FakeFetchCacheStore.new(page.url => native),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache),
+      export_service: FakeExportService.new(actual: '{}', expected: '{}'))
+    evidence = result.records.fetch(:fetch_parity)
+    row = evidence.details.fetch("representative_url_results").sole
+    assert_equal 503, row.dig("legacy_fetch", "upstream_http_code")
+    assert_equal 200, row.dig("legacy_fetch", "response_http_code")
+    assert_equal 201, row.fetch("http_response_code")
+    assert_equal [503, 201], [evidence.wringer_http_code, evidence.distillator_http_code]
+  end
+
+  test "Wringer service HTTP failure does not manufacture an upstream publisher response" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    cache.update!(http_response_code: 200)
+    native = fetch_result_for(cache: cache)
+    native.http_response_code = 200
+    endpoint = Distillator::WringerEndpoint::Result.new(legacy_lookup_base_url: "https://legacy.example")
+    Distillator::WringerEndpoint.stubs(:current).returns(endpoint)
+    Distillator::FreshWringerSnapshot.any_instance.stubs(:sleep)
+    stub_request(:get, "https://legacy.example/websites/wring.json")
+      .with(query: { uri: page.url, force_scrape: "true" })
+      .to_return(status: 503, body: "")
+
+    result = Distillator::TransitionCheckRunner.call(website: website,
+      fetch_cache_store: FakeFetchCacheStore.new(page.url => native),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache),
+      export_service: FakeExportService.new(actual: '{}', expected: '{}'))
+    evidence = result.records.fetch(:fetch_parity)
+    row = evidence.details.fetch("representative_url_results").sole
+    assert_equal 503, row.dig("legacy_fetch", "response_http_code")
+    assert_nil row.dig("legacy_fetch", "upstream_http_code")
+    assert_equal 200, evidence.distillator_http_code
+    assert_nil evidence.wringer_http_code, "Wringer endpoint HTTP status is not publisher HTTP status"
+  end
+
   test "runner cannot silently substitute a different scope for a recorded job" do
     website = build_website
     run = Distillator::TransitionRun.request!(website: website, options: { sample_mode: "all", strictness: "strict" }).run
