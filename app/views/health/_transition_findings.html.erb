@@ -1,0 +1,43 @@
+<section id="health-transition-findings">
+  <h2>Transition diagnostic findings</h2>
+  <p class="health-evidence">Retained paired diagnostic evidence, not current serving health or publication status. Potential exposure is current selected Source membership, not confirmed affected Events. Operational priorities are unchanged.</p>
+  <% if report[:state] == "unavailable" %>
+    <p>Findings unavailable. Existing saved Health evidence remains independent.</p>
+  <% elsif report[:findings].empty? %>
+    <p>No qualified findings in the inspected Transition evidence. This does not establish successful coverage or recovery.</p>
+  <% else %>
+    <p><%= report[:total_findings] %> recorded finding groups<% if report[:findings_truncated] %> · showing <%= report[:findings].size %> most recent groups<% end %>. Repeated observations from different runs are not additive impact counts.</p>
+    <% report[:findings].each do |finding| %>
+      <details class="health-evidence-details" data-transition-finding="<%= finding[:code] %>">
+        <summary><strong><%= finding[:code].delete_prefix("transition_").humanize %></strong>
+          · <%= finding[:phase].humanize %><% if finding[:source_id] %> · Source #<%= finding[:source_id] %><% end %>
+          <% if finding[:backend] %> · <%= finding[:backend] %><% end %> · Run #<%= finding[:run_id] %> (<%= finding[:run_status] %>)</summary>
+        <p><%= link_to "Run ##{finding[:run_id]}", distillator_transition_check_path(finding[:run_id]) %>
+          · <time datetime="<%= finding[:observed_at] %>"><%= finding[:observed_at] %></time>
+          <% if finding[:evidence_id] %> · Evidence #<%= finding[:evidence_id] %><% end %>
+          <% if finding[:property_id] %> · Property #<%= finding[:property_id] %><% end %></p>
+        <p>Observed Webpages: <strong data-observed-webpages><%= finding[:observed_webpages].nil? ? "Unknown" : finding[:observed_webpages] %></strong>
+          <% if finding[:selected_webpages] %> · Selected: <%= finding[:selected_webpages] %><% end %>
+          <% if finding[:compared_webpages] %> · Compared: <%= finding[:compared_webpages] %><% end %>
+          <% if finding[:recorded_observations] %> · Recorded observations: <%= finding[:recorded_observations] %><% end %>
+          · Affected RDF resources: <strong data-affected-rdf-resources><%= finding[:affected_rdf_resources].nil? ? "Unknown" : finding[:affected_rdf_resources] %></strong></p>
+        <% if finding.key?(:receipt_coverage_complete) %><p>Receipt coverage: <%= finding[:receipt_coverage_complete] ? "Complete within recorded scope" : "Incomplete or unverified" %>.</p><% end %>
+        <% if (exposure = finding[:potential_exposure]) %>
+          <p>Potential exposure: <strong data-potential-exposure><%= exposure[:current_event_identities] %></strong> current Event identities
+            · <%= exposure[:current_webpages] %> Webpages · <%= exposure[:unresolved_only_event_identities] %> unresolved-only identities.
+            Assessed <%= exposure[:assessed_webpages] %>/<%= exposure[:scope_webpages] %> saved Webpages (<%= exposure[:complete_scope] ? "complete saved scope" : "partial scope; not extrapolated" %>).</p>
+        <% end %>
+        <% if (overlap = finding[:operational_overlap]) %>
+          <p>Later operational receipts: <%= overlap[:later_failed_webpages] %> failed · <%= overlap[:later_saved_webpages] %> saved
+            · <%= overlap[:matched_selected_webpages] %>/<%= overlap[:example_webpages] %> examples matched selected automatic Statements.
+            Related evidence only; same cause and semantic recovery unverified.</p>
+        <% end %>
+        <% if finding[:phase] == "export" %>
+          <p>Graph triples added: <%= finding[:rdf_added_count].nil? ? "Unknown" : finding[:rdf_added_count] %> · removed: <%= finding[:rdf_removed_count].nil? ? "Unknown" : finding[:rdf_removed_count] %>. Delivery unverified.</p>
+        <% end %>
+        <% if finding[:migration_severity] %><p>Migration severity: <%= finding[:migration_severity] %> (not an operational priority).</p><% end %>
+        <p>Operational corroboration: <strong data-operational-corroboration><%= finding[:operational_corroboration].humanize %></strong> · Priority: <%= finding[:priority].nil? ? "Unassigned" : finding[:priority] %>.</p>
+      </details>
+    <% end %>
+  <% end %>
+</section>
