@@ -79,11 +79,26 @@ module Distillator
       end
       if row[:legacy_lookup_status].present? && row[:legacy_lookup_status] != "ok"
         metadata = row[:legacy_fetch].to_h.with_indifferent_access
-        code = metadata[:upstream_http_code].presence || metadata[:response_http_code]
+        code = metadata[:upstream_http_code].presence
+        service_code = metadata[:response_http_code].presence
         reason = row[:legacy_lookup_error].presence || "Wringer snapshot unavailable: #{row[:legacy_lookup_status].to_s.humanize.downcase}."
+        service_failed = code.nil? && service_code.to_i >= 400
+        issue_code = if code.to_i >= 400
+          "http_#{code}"
+        elsif service_failed
+          "wringer_endpoint_http_#{service_code}"
+        else
+          "wringer_#{row[:legacy_lookup_status]}"
+        end
+        action = if row[:legacy_lookup_status] == "missing_config"
+          "Configure the Wringer endpoint, then rerun the check."
+        elsif service_failed
+          "Inspect the Wringer service or endpoint before retrying the transition check."
+        else
+          action_for(code, reason)
+        end
         issues << { url: row[:url], backend: "Wringer", reason: reason, http_code: code,
-          code: code.to_i >= 400 ? "http_#{code}" : "wringer_#{row[:legacy_lookup_status]}",
-          action: row[:legacy_lookup_status] == "missing_config" ? "Configure the Wringer endpoint, then rerun the check." : action_for(code, reason) }
+          wringer_response_http_code: service_code, code: issue_code, action: action }
       end
       issues
     end

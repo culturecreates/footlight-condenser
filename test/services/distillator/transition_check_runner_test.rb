@@ -1275,6 +1275,29 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     assert_nil evidence.wringer_http_code, "Wringer endpoint HTTP status is not publisher HTTP status"
   end
 
+  test "unobserved Condenser HTTP code stays unknown despite retained cache metadata" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    cache.update!(http_response_code: 404)
+    native = fetch_result_for(cache: cache, transport_success: false, content_success: false)
+    native.http_response_code = nil
+    native.cache_hit = false
+    result = Distillator::TransitionCheckRunner.call(website: website,
+      fetch_cache_store: FakeFetchCacheStore.new(page.url => native),
+      cache_compare: fake_cache_compare_for(website),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache),
+      export_service: FakeExportService.new(actual: '{}', expected: '{}'))
+    evidence = result.records.fetch(:fetch_parity)
+    row = evidence.details.fetch("representative_url_results").sole
+    assert_nil row["http_response_code"]
+    assert_equal 404, row.fetch("cached_http_response_code")
+    assert_nil evidence.distillator_http_code
+    assert_nil evidence.wringer_http_code
+    assert_equal "first_primary_recorded_response_v1", evidence.details.fetch("http_code_basis")
+  end
+
   test "runner cannot silently substitute a different scope for a recorded job" do
     website = build_website
     run = Distillator::TransitionRun.request!(website: website, options: { sample_mode: "all", strictness: "strict" }).run
@@ -1416,7 +1439,8 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
       cache: cache,
       transport_success_value: transport_success,
       content_success_value: content_success,
-      blocking_issue_key: blocking_issue_key
+      blocking_issue_key: blocking_issue_key,
+      http_response_code: cache.http_response_code
     )
   end
 

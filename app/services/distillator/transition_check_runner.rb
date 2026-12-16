@@ -303,8 +303,13 @@ module Distillator
     end
 
     def record_fetch_check(transition_check, representative_url_results)
-      latest_cache = representative_url_results.first&.dig(:cache) || transition_check.cache
+      representative = representative_url_results.first
+      latest_cache = representative&.dig(:cache) || transition_check.cache
       status, details = fetch_check_payload(transition_check, representative_url_results)
+      # These scalar fields describe the same first primary URL as the receipt,
+      # not a site-wide HTTP status. A Wringer service response is not a
+      # publisher response, and an old cache is not a fresh observation.
+      details[:http_code_basis] = "first_primary_recorded_response_v1"
 
       Distillator::TransitionEvidenceRecorder.call(
         website: website,
@@ -313,8 +318,8 @@ module Distillator
         check_kind: :fetch_parity,
         status: status,
         primary_issue_key: latest_cache&.primary_issue_key,
-        wringer_http_code: latest_cache&.http_response_code,
-        distillator_http_code: latest_cache&.http_response_code,
+        wringer_http_code: representative&.dig(:legacy_fetch, :upstream_http_code),
+        distillator_http_code: representative&.dig(:http_response_code),
         details: details
       )
     end
@@ -745,7 +750,8 @@ module Distillator
         html_pair: (store_html_pair(comparison&.dig(:legacy_cache, :html), cache&.html) if fetch_status == "passed"),
         attempted_condenser_fetch: true,
         condenser_fetch_success: fetch_status == "passed",
-        http_response_code: fetch_result.http_response_code.presence || fetch_result.cache&.http_response_code,
+        http_response_code: (fetch_result.http_response_code unless fetch_result.cache_hit == true),
+        cached_http_response_code: cache&.http_response_code,
         cache_health_status: fetch_result.cache&.health_status,
         stored_html: fetch_result.cache&.html.present?,
         stored_body_bytes: fetch_result.cache&.body.to_s.bytesize,

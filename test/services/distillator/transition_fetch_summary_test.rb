@@ -30,6 +30,18 @@ class Distillator::TransitionFetchSummaryTest < ActiveSupport::TestCase
     assert_includes result.issues.first[:reason], "timed out"
   end
 
+  test "Wringer endpoint 404 does not become a source URL retirement recommendation" do
+    rows = successful_rows
+    rows[0].merge!(legacy_lookup_status: "unreachable", legacy_fetch: { response_http_code: 404 },
+      legacy_lookup_error: "Fresh Wringer request returned HTTP 404")
+    issue = summarize(rows).issues.sole
+    assert_nil issue[:http_code]
+    assert_equal 404, issue[:wringer_response_http_code]
+    assert_equal "wringer_endpoint_http_404", issue[:code]
+    assert_includes issue[:action], "Wringer service"
+    refute_includes issue[:action], "still valid"
+  end
+
   test "a missing snapshot is not counted as available even if a stale status says ok" do
     rows = successful_rows
     rows[0][:compare_missing] = { "legacy" => true }
