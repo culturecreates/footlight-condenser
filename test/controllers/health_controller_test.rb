@@ -859,7 +859,11 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
 
   def assert_health_action(label)
-    controls = css_select("#website-health form input[type=submit], #website-health form button")
+    # The priority-adjustment forms are independent of diagnostic dispatch.
+    # Require one diagnostic form and one enabled retry/recovery control.
+    selector = "#website-health form[action='#{website_health_path(@site)}']"
+    assert_select selector, count: 1
+    controls = css_select("#{selector} input[type=submit], #{selector} button")
     assert_equal 1, controls.size
     assert_equal label, (controls.first["value"] || controls.first.text).strip
     assert_nil controls.first["disabled"]
