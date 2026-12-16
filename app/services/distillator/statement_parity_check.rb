@@ -33,12 +33,16 @@ module Distillator
         required = required_event_fields&.fetch(page.id, nil) ||
           (event ? Webpage.publishable_required_property_labels.index_with { [] } : {})
         individual_source_ids = required.values.flatten
-        sources = source_lookup.call(page).select { |source| source.selected? || individual_source_ids.include?(source.id) }
+        # Candidate lookup may be shared by class/language, but effective selection
+        # is specific to this page. Manual values and pending counterpart evidence
+        # are not operational DSL obligations.
+        sources = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(page,
+          default_language: website.default_language, sources: source_lookup.call(page))
         interrupted = false
         comparison = begin
           comparator.new(website: website, webpage: page, legacy_html: legacy,
             condenser_html: condenser, sources: sources, refresh_helper: refresh_helper,
-            before_reconciliation: true, individual_source_ids: individual_source_ids, stop_requested: stop_requested).compare_statements
+            before_reconciliation: true, individual_source_ids: sources.map(&:id), stop_requested: stop_requested).compare_statements
         rescue MigrationComparator::BudgetExceeded => error
           interrupted = true
           MigrationComparator::StatementComparison.new(artifacts: Array(error.artifacts))

@@ -634,6 +634,7 @@ module Distillator
         event_resource_scope: !@required_event_fields.nil?,
         check_options: @check_options.to_h,
         dsl_contract_version: Dsl::Core::AlgorithmRunner::CONTRACT_VERSION,
+        source_selection_basis: "effective_operational_nonmanual_v1",
         fetch_basis: "fresh_both",
         active_path_verification: @verify_active_path,
         fetch_attempted_webpage_count: Array(@representative_url_results).count { |row| row[:attempted_condenser_fetch] },
@@ -659,7 +660,8 @@ module Distillator
     end
 
     def fetch_page_pair(webpage, comparison_policy)
-      render_js = applicable_sources_for(webpage).any?(&:render_js?)
+      render_js = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(webpage,
+        default_language: website.default_language, sources: applicable_sources_for(webpage)).any?(&:render_js?)
       if @verify_active_path
         resolution = FetchMode.rollout_resolution_object(website: website.reload)
         raise "Active serving path is not Condenser" unless website.distillator_mode == "active" && resolution.active_backend == :condenser
@@ -691,7 +693,7 @@ module Distillator
 
     def applicable_sources_for(webpage)
       language = website.default_language
-      key = [webpage.website_id, webpage.rdfs_class.name, webpage.language, language]
+      key = [webpage.website_id, webpage.rdfs_class.name, webpage.language, language, webpage.resource_list_identity_pending?]
       @applicable_sources[key] ||= Statements::RefreshWebpageStatementsService.sources_for_webpage(webpage,
         default_language: language)
     end
