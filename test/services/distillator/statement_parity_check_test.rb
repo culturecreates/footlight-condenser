@@ -105,6 +105,61 @@ class Distillator::StatementParityCheckTest < ActiveSupport::TestCase
     end
   end
 
+
+  # TR-01: Source defaults do not override an existing Statement's selection.
+  test "individually deselected optional statement does not hold paired comparison" do
+    source = @sources.fetch("Price")
+    statement = Statement.create!(webpage: @page, source: source, cache: "20", status: "ok", selected_individual: false)
+    source.update!(algorithm_value: "ruby=raise 'Deselected price must not gate comparison'")
+    before = statement.reload.attributes
+    operational = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(@page, default_language: "en")
+    assert_not_includes operational.map(&:id), source.id
+
+    [false, true].each do |strict|
+      result = compare(html, html, strict: strict)
+      assert_equal :checked, result.status
+      assert_empty result.critical_failures
+      assert_empty result.optional_failures
+      assert_not_includes result.artifacts.pluck(:source_id), source.id
+    end
+    assert_equal before, statement.reload.attributes
+  end
+
+  test "individually selected optional statement participates despite unselected source default" do
+    source = @sources.fetch("Price")
+    source.update!(selected: false)
+    statement = Statement.create!(webpage: @page, source: source, cache: "20", status: "ok", selected_individual: true)
+    before = statement.reload.attributes
+    operational = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(@page, default_language: "en")
+    assert_includes operational.map(&:id), source.id
+
+    result = compare(html, html(price: "30"))
+    assert_equal :warning, result.status
+    assert_equal [source.id], result.optional_failures.pluck(:source_id)
+    assert_empty result.critical_failures
+    strict_result = compare(html, html(price: "30"), strict: true)
+    assert_equal :failed, strict_result.status
+    assert_equal [source.id], strict_result.critical_failures.pluck(:source_id)
+    assert_equal before, statement.reload.attributes
+  end
+
+  test "manual optional statement is protected from a failing underlying algorithm in paired comparison" do
+    source = @sources.fetch("Price")
+    statement = Statement.create!(webpage: @page, source: source, cache: "20", status: "ok", selected_individual: true, manual: true)
+    source.update!(algorithm_value: "ruby=raise 'Manual price algorithm is not operational'")
+    before = statement.reload.attributes
+    operational = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(@page, default_language: "en")
+    assert_not_includes operational.map(&:id), source.id
+
+    [false, true].each do |strict|
+      result = compare(html, html, strict: strict)
+      assert_equal :checked, result.status
+      assert_empty result.critical_failures
+      assert_empty result.optional_failures
+    end
+    assert_equal before, statement.reload.attributes
+  end
+
   test "an unselected Dates source cannot satisfy required field coverage" do
     @sources["Dates"].update!(selected: false)
     result = compare(html, html, strict: true)

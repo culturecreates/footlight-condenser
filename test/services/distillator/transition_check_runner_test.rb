@@ -775,6 +775,60 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     assert_empty refresh_runner.calls
   end
 
+
+  # TR-02: an unused renderer must not contaminate the paired required fetch.
+  test "unselected rendered alternative does not change the paired fetch profile" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    dates = website.sources.joins(:property).find_by!(properties: { label: "Dates" })
+    alternative = website.sources.create!(property: dates.property, language: "en", selected: false,
+      render_js: true, algorithm_value: "ruby=raise 'Unselected rendered Dates must not execute'")
+    operational = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(page, default_language: "en")
+    assert_not_includes operational.map(&:id), alternative.id
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    fetcher = fake_fetch_cache_store_for(website, cache)
+    comparison = fake_cache_compare_for(website)
+
+    result = Distillator::TransitionCheckRunner.call(website: website, fetch_cache_store: fetcher, cache_compare: comparison,
+      export_service: FakeExportService.new(actual: '[{"@id":"event:1"}]', expected: '[{"@id":"event:1"}]'),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache))
+
+    assert_equal [false], fetcher.calls.pluck(:render_js)
+    assert_equal [false], comparison.calls.pluck(:render_js)
+    assert_equal "checked", result.records[:fetch_parity].status
+    assert_equal "checked", result.records[:statement_delta].status
+    assert_not_includes Array(result.records[:statement_delta].details["statement_artifacts"]).pluck("source_id"), alternative.id
+  end
+
+  test "individually deselected rendered alternative does not change the paired fetch profile" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    dates = website.sources.joins(:property).find_by!(properties: { label: "Dates" })
+    alternative = website.sources.create!(property: dates.property, language: "en", selected: true,
+      render_js: true, algorithm_value: "ruby=raise 'Individually deselected Dates must not execute'")
+    statement = page.statements.create!(source: alternative, cache: [1.month.from_now.iso8601].to_json,
+      status: "ok", selected_individual: false)
+    before = statement.reload.attributes
+    operational = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(page, default_language: "en")
+    assert_not_includes operational.map(&:id), alternative.id
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    fetcher = fake_fetch_cache_store_for(website, cache)
+    comparison = fake_cache_compare_for(website)
+
+    result = Distillator::TransitionCheckRunner.call(website: website, fetch_cache_store: fetcher, cache_compare: comparison,
+      export_service: FakeExportService.new(actual: '[{"@id":"event:1"}]', expected: '[{"@id":"event:1"}]'),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache))
+
+    assert_equal [false], fetcher.calls.pluck(:render_js)
+    assert_equal [false], comparison.calls.pluck(:render_js)
+    assert_equal "checked", result.records[:fetch_parity].status
+    assert_equal "checked", result.records[:statement_delta].status
+    assert_not_includes Array(result.records[:statement_delta].details["statement_artifacts"]).pluck("source_id"), alternative.id
+    assert_equal before, statement.reload.attributes
+  end
+
   test "one rendered source requests one rendered snapshot from each backend for all selected sources" do
     website = build_website
     create_selected_statement(website.webpages.first, status: "ok")
