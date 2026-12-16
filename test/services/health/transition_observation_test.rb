@@ -337,6 +337,75 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
     assert_nil graph[:rdf_removed_count]
   end
 
+  test "inventory growth does not invalidate recorded configuration and sampled page lineage" do
+    page = health_event(1)
+    run, evidence = completed_check([row(page).merge(webpage_id: page.id)])
+    evidence.update!(details: evidence.details.merge("representative_webpages" => [page.url],
+      "representative_webpage_ids" => [page.id], "receipt_identity_basis" => "webpage_id_and_url_v1",
+      "candidate_webpage_count" => 4, "sample_small" => true,
+      "dsl_contract_version" => Dsl::Core::AlgorithmRunner::CONTRACT_VERSION,
+      "validation_coverage" => { configuration: Distillator::TransitionFingerprint.configuration(@site),
+        pages: Distillator::TransitionFingerprint.event_pages([page]) }))
+    health_event(2)
+    observation = Health::TransitionObservation.call(website: @site)
+    assert_equal run.id, observation[:completed_run_id]
+    assert_equal false, observation[:run_scope_comparable], "Whole-inventory fingerprint remains the migration gate"
+    lineage = observation.fetch(:comparability, {})
+    assert_equal "matching", lineage[:recorded_configuration]
+    assert_equal "matching", lineage[:sampled_page_lineage]
+    assert_equal "matching", lineage[:dsl_contract]
+    assert_equal 1, lineage[:recorded_sample_size]
+    assert_equal 4, lineage[:recorded_candidate_count]
+    assert_equal "sample", lineage[:coverage_scope]
+    assert_equal "unverified", observation[:current_serving_health]
+  end
+
+  test "a changed sampled page is distinguishable from a changed source configuration" do
+    page = health_event(1)
+    _run, evidence = completed_check([row(page).merge(webpage_id: page.id)])
+    evidence.update!(details: evidence.details.merge("representative_webpages" => [page.url],
+      "representative_webpage_ids" => [page.id], "receipt_identity_basis" => "webpage_id_and_url_v1",
+      "validation_coverage" => { configuration: Distillator::TransitionFingerprint.configuration(@site),
+        pages: Distillator::TransitionFingerprint.event_pages([page]) }))
+    page.update_column(:rdf_uri, "#{page.rdf_uri}-changed")
+    lineage = Health::TransitionObservation.call(website: @site).fetch(:comparability, {})
+    assert_equal "matching", lineage[:recorded_configuration]
+    assert_equal "changed", lineage[:sampled_page_lineage]
+
+    @sources.fetch(@title_property).update!(algorithm_value: "manual=changed")
+    lineage = Health::TransitionObservation.call(website: @site).fetch(:comparability, {})
+    assert_equal "changed", lineage[:recorded_configuration]
+    assert_equal "changed", lineage[:sampled_page_lineage]
+  end
+
+  test "historical evidence retains age and unknown lineage even when the whole fingerprint matches" do
+    page = health_event(1)
+    run, evidence = completed_check([row(page)])
+    cutoff = Time.current
+    evidence.update!(checked_at: cutoff - 2.days)
+    run.update!(requested_at: cutoff - 2.days - 5.minutes, completed_at: cutoff - 2.days + 1.minute)
+    observation = Health::TransitionObservation.call(website: @site, as_of: cutoff)
+    assert_equal true, observation[:run_scope_comparable]
+    lineage = observation.fetch(:comparability, {})
+    assert_equal "unknown", lineage[:recorded_configuration]
+    assert_equal "unknown", lineage[:sampled_page_lineage]
+    assert_equal "unknown", lineage[:dsl_contract]
+    assert_equal 172800, lineage[:evidence_age_seconds]
+    assert_equal "unknown", lineage[:coverage_scope]
+    assert_equal "unverified", observation[:current_serving_health]
+  end
+
+  test "a receipt after completed run finalization cannot establish historical phase coverage" do
+    page = health_event(1)
+    run, evidence = completed_check([row(page)])
+    evidence.update!(checked_at: run.completed_at + 1.second)
+    observation = Health::TransitionObservation.call(website: @site)
+    assert_equal run.id, observation[:completed_run_id]
+    assert_equal "unverified", observation[:state]
+    assert_nil observation[:evidence_ref]
+    assert_nil observation[:paired_results_available]
+  end
+
   private
 
   def row(page, native: "passed", legacy: "ok")
