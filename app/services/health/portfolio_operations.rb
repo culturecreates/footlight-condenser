@@ -63,6 +63,11 @@ module Health
             observation[:cycle_updated_at], @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
           rows.last.merge!(affected_count: count, affected_unit: "webpage refresh tasks", cycle_id: observation[:cycle_id])
         end
+        if (issue = observation.dig(:discovery_failure_pattern, :issue))
+          add.call(issue[:priority], issue[:code], issue[:state], issue[:summary], issue[:observed_at],
+            @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
+          rows.last.merge!(issue.slice(:affected_count, :affected_unit), cycle_id: observation[:cycle_id])
+        end
         if observation[:issue]
           issue = observation.fetch(:issue)
           add.call(issue[:priority], issue[:code], issue[:state], issue[:summary], issue[:observed_at],
