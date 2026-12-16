@@ -74,7 +74,7 @@ module Distillator
     end
 
     def call
-      candidates = [recovery, refresh_attention, delivery_attention, running, *discovery, data_quality, comparison_attention, monitoring, staging_mode].compact
+      candidates = [recovery, refresh_attention, delivery_attention, widespread_discovery_attention, running, *discovery, data_quality, comparison_attention, monitoring, staging_mode].compact
       if candidates.none? { |item| item.priority.in?(%i[p0 p1]) || item.code == :staging_mode ||
           (item.category == :discovery && !item.evidence[:verified_discovery]) }
         candidates << progression
@@ -195,6 +195,16 @@ module Distillator
       action(issue.fetch(:code).to_sym, :operations, :p0, "Refresh #{issue[:code].delete_prefix('refresh_').humanize.downcase}",
         issue[:summary], "Current processing completion needs review.", :refresh_health,
         evidence: issue.merge(cycle_id: @refresh[:cycle_id]))
+    end
+
+    def widespread_discovery_attention
+      return unless Health::PortfolioScope.eligible?(@website)
+      issue = @refresh.dig(:discovery_failure_pattern, :issue)
+      return unless issue
+
+      action(issue.fetch(:code).to_sym, :discovery, :p2, "Investigate widespread calendar extraction failure",
+        issue[:summary], "Discovery coverage is unverified; unrelated processing continues.", :refresh_health,
+        evidence: issue.merge(cycle_id: @refresh[:cycle_id], verified_discovery: false))
     end
 
     def delivery_attention
