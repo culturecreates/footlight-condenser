@@ -1148,7 +1148,13 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     assert_equal [{ "webpage_id" => list.id, "warning" => "duplicate_discovery_class_declarations" }],
       result.records[:fetch_parity].details.dig("event_inventory", "warnings")
     assert_empty owner.webpages.event_pages
-    assert_equal [existing.url, new_url].sort, result.records[:fetch_parity].details["representative_webpages"].sort
+    details = result.records[:fetch_parity].details
+    assert_equal [existing.url, new_url].sort, details["representative_webpages"].sort
+    persisted_pages = website.webpages.where(id: details.fetch("representative_webpage_ids")).to_a
+    assert_equal 2, persisted_pages.size
+    assert_equal Distillator::TransitionFingerprint.event_pages(persisted_pages), details.dig("validation_coverage", "pages"),
+      "Discovery's persisted archive dates and page identities must be recorded, not stale instances"
+    assert_equal Distillator::TransitionFingerprint.configuration(website.reload), details.dig("validation_coverage", "configuration")
     assert_equal "confirmed_discovery", Distillator::WebsiteInventoryFreshness.for_websites([website.id]).dig(website.id, :status)
   end
 
