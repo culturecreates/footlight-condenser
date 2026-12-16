@@ -202,7 +202,13 @@ module Distillator
       issue = @refresh.dig(:discovery_failure_pattern, :issue)
       return unless issue
 
-      action(issue.fetch(:code).to_sym, :discovery, :p2, "Investigate widespread calendar extraction failure",
+      priority = issue.fetch(:priority) == 1 ? :p1 : :p2
+      title = case @refresh.dig(:discovery_failure_pattern, :state)
+      when "suspected_pagination_change" then "Investigate suspected pagination change"
+      when "pagination_coverage_attention" then "Review pagination coverage"
+      else "Investigate widespread calendar extraction failure"
+      end
+      action(issue.fetch(:code).to_sym, :discovery, priority, title,
         issue[:summary], "Discovery coverage is unverified; unrelated processing continues.", :refresh_health,
         evidence: issue.merge(cycle_id: @refresh[:cycle_id], verified_discovery: false))
     end
