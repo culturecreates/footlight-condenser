@@ -112,18 +112,18 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     assert_equal "completed_with_issues", task.status
     assert task.completed_at
     assert_equal "running", @cycle.reload.status
-    error = Struct.new(:message).new(task.error_message)
-    assert_includes error.message, "ResourceList webpage #{list.id}"
-    assert_includes error.message, "Property id #{property.id}"
-    assert_includes error.message, "Webpage URL List"
-    assert_match(/blank result/i, error.message)
-    assert_includes error.message, "Property id #{uri_property.id}"
-    assert_includes error.message, "URI List"
-    assert_includes error.message, "valid, unique URL array"
-    assert_includes error.message, "LinkedDataLookupError"
-    refute_includes error.message, "unclassified private extracted value"
-    refute_includes error.message, "confidential response body"
-    assert_operator error.message.length, :<=, 500
+    message = task.error_message
+    assert_includes message, "ResourceList webpage #{list.id}"
+    assert_includes message, "Property id #{property.id}"
+    assert_includes message, "Webpage URL List"
+    assert_match(/blank result/i, message)
+    assert_includes message, "Property id #{uri_property.id}"
+    assert_includes message, "URI List"
+    assert_includes message, "valid, unique URL array"
+    assert_includes message, "LinkedDataLookupError"
+    refute_includes message, "unclassified private extracted value"
+    refute_includes message, "confidential response body"
+    assert_operator message.length, :<=, 500
     assert_no_enqueued_jobs only: AddWebpagesJob
     assert_no_enqueued_jobs only: ExportToArtsdataJob
     Distillator::RefreshRunner.stubs(:call).returns([])
@@ -131,6 +131,15 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     assert_equal "succeeded", @cycle.tasks.find_by!(active_job_id: good_job.job_id).status
     assert_equal "ready", @cycle.reload.status
     assert_enqueued_with(job: ExportToArtsdataJob, args: [@site.seedurl, @cycle.root_url, @cycle.id])
+    Distillator::PublicationPolicy.stubs(:production_environment?).returns(true)
+    ResourcesController.any_instance.stubs(:other_entities).returns([])
+    ExportGraphToDatabus.expects(:save_on_s3).with do |**arguments|
+      body = arguments.fetch(:jsonld)
+      body.include?("publication-isolation-good") && !body.include?("publication-isolation-bad")
+    end.returns(true)
+    ExportGraphToDatabus.expects(:add_to_databus).returns(stub(code: "200"))
+    ExportToArtsdataJob.perform_now(@site.seedurl, @cycle.root_url, @cycle.id)
+    assert_equal "exported", @cycle.reload.status
     job.perform_now
     assert_equal "completed_with_issues", task.reload.status
   end
@@ -148,6 +157,15 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     bad_source = @site.sources.create!(property: url_property, language: "en", selected: true, algorithm_value: "manual=")
     saved = save_value(bad_list, bad_source, '["https://fixtures.example/last-good"]')
     saved_before = saved.attributes
+    uri_property = Property.create!(label: "URI List", uri: "urn:test:independent-list-uris", rdfs_class: list_class)
+    class_property = Property.create!(label: "RDF Class", uri: "urn:test:independent-list-class", rdfs_class: list_class)
+    uri_source = @site.sources.create!(property: uri_property, language: "en", selected: true, algorithm_value: "xpath=//li/@data-uri")
+    class_source = @site.sources.create!(property: class_property, language: "en", selected: true, algorithm_value: "manual=Event")
+    new_url = "https://fixtures.example/new-discovered-event"
+    new_uri = "footlight:independent-discovered-event"
+    save_value(good_list, class_source, "Event", manual: true)
+    save_value(good_list, uri_source, [new_uri].to_json)
+    save_value(good_list, bad_source, [new_url].to_json)
     jobs = [bad_list, good_list].map do |list|
       job = RefreshWebpageJob.new(list.id, "resource_list")
       job.refresh_cycle_id = @cycle.id
@@ -170,9 +188,17 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     assert_equal [good_list.id], child.job_payload.fetch("arguments")
     assert_equal "discovery", @cycle.reload.refresh_stage
     assert_no_enqueued_jobs only: RefreshOnlyWebpagesJob
-    # The independent discovery child must finish before the remaining stage.
-    AddWebpagesJob.any_instance.stubs(:perform).returns([])
+    # Exercise the real sibling import and account for its discovered Event.
     ActiveJob::Base.deserialize(child.job_payload).perform_now
+    discovered = @site.webpages.find_by!(url: new_url)
+    assert_equal new_uri, discovered.rdf_uri
+    refute @site.webpages.exists?(url: "https://fixtures.example/last-good")
+    descendant = @cycle.tasks.where(job_class: "RefreshWebpageJob", status: "queued").sole
+    assert_equal [discovered.id], descendant.job_payload.fetch("arguments")
+    assert_equal "discovery", @cycle.reload.refresh_stage
+    assert_no_enqueued_jobs only: RefreshOnlyWebpagesJob
+    Distillator::RefreshRunner.stubs(:call).returns([])
+    ActiveJob::Base.deserialize(descendant.job_payload).perform_now
     assert_equal "webpages", @cycle.reload.refresh_stage
     stage = @cycle.tasks.find_by!(job_class: "RefreshOnlyWebpagesJob")
     ActiveJob::Base.deserialize(stage.job_payload).perform_now
@@ -183,6 +209,19 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     assert_equal "completed_without_publication", @cycle.reload.status
     assert_equal "completed_with_issues", Health::RefreshObservation.call(website: @site)[:state]
     assert_no_enqueued_jobs only: ExportToArtsdataJob
+  end
+
+  test "standalone failed ResourceList refresh does not import or remove last-good data" do
+    list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
+    list = @site.webpages.create!(url: "https://fixtures.example/standalone-list", rdf_uri: "footlight:standalone-list",
+      language: "en", rdfs_class: list_class)
+    property = Property.create!(label: "Webpage URL List", uri: "urn:test:standalone-list-urls", rdfs_class: list_class)
+    Distillator::RefreshRunner.expects(:call).returns([{ "Property id #{property.id}" => ["DSL returned blank result (possible parsing failure)"] }])
+    Distillator::WebpageRemovalCandidate.expects(:call).never
+    assert_no_enqueued_jobs only: AddWebpagesJob do
+      RefreshWebpageJob.perform_now(list.id, "resource_list")
+    end
+    assert Webpage.exists?(list.id)
   end
 
   test "refresh failure summary preserves unknown scope and acknowledges omitted Property groups" do
