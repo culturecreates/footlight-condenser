@@ -2,7 +2,8 @@ module Distillator
   # Read only the completed run's recorded evidence, never current cache health.
   class TransitionFetchSummary
     Result = Struct.new(:selected, :attempted, :condenser_succeeded, :wringer_available,
-      :paired, :compared, :fresh, :issues, :wringer_retries, :coverage_complete, :coverage_basis, keyword_init: true)
+      :paired, :compared, :fresh, :issues, :wringer_retries, :coverage_complete, :coverage_basis,
+      :cache_comparison_issues, keyword_init: true)
 
     def self.call(fetch_details:, statement_details:)
       fetch = fetch_details.to_h.with_indifferent_access
@@ -58,7 +59,8 @@ module Distillator
       Result.new(selected: selected.to_i, attempted: attempts, condenser_succeeded: native,
         wringer_available: legacy, paired: paired, compared: compared,
         fresh: fresh, issues: issues, wringer_retries: primary_rows.filter_map { |row| wringer_retry(row) },
-        coverage_complete: coverage_complete, coverage_basis: coverage_basis)
+        coverage_complete: coverage_complete, coverage_basis: coverage_basis,
+        cache_comparison_issues: primary_rows.filter_map { |row| cache_comparison_issue(row) })
     end
 
     # Historical URL-only receipts remain usable at their recorded scope; never
@@ -158,6 +160,19 @@ module Distillator
       qualify_rows(scope, Array(statements[:representative_url_statement_results]), selected)
     end
 
+    # Cache comparison findings must use the same qualified primary receipts
+    # as fetch findings. Contradictory page outcomes are not authoritative.
+    def self.cache_comparison_issue(row)
+      status = row[:comparison_status]
+      return unless status.in?(%w[failed review unknown missing]) && row[:fetch_status] != "failed"
+      return if row[:legacy_lookup_status].present? && row[:legacy_lookup_status] != "ok"
+
+      summary = row[:compare_summary].to_h.with_indifferent_access
+      fields = summary.values_at(:blocking_regressions, :review_needed_diffs, :unknown_diffs, :operational_failures).flatten.compact.uniq
+      { code: "cache_comparison_#{status}", url: row[:url], status: status,
+        fields: fields.presence, reason: summary[:primary_reason] }
+    end
+
     def self.wringer_retry(row)
       fetch = row[:legacy_fetch].to_h.with_indifferent_access
       attempts = Array(fetch[:attempts])
@@ -239,6 +254,6 @@ module Distillator
       "Retry the transition check; both backends will fetch fresh results again."
     end
     private_class_method :issues_for, :shared_source_issue, :action_for, :wringer_retry, :qualify_rows,
-      :qualify_profile, :native_available, :legacy_available, :compared_count
+      :qualify_profile, :native_available, :legacy_available, :compared_count, :cache_comparison_issue
   end
 end
