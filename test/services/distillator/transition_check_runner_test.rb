@@ -829,6 +829,47 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     assert_equal before, statement.reload.attributes
   end
 
+
+  test "selected optional renderer outage retains required direct comparisons and records incomplete optional evidence" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    property = Property.create!(label: "Video Link", value_datatype: "MyString",
+      uri: "https://example.org/video", rdfs_class: page.rdfs_class)
+    optional = website.sources.create!(property: property, language: "en", selected: true,
+      render_js: true, algorithm_value: "xpath=//video/@src")
+    statement = page.statements.create!(source: optional, cache: "https://example.org/last-good-video",
+      status: "ok", selected_individual: true)
+    before = statement.reload.attributes
+    assert Statements::OperationalRequirement.optional?(page, optional)
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    successful = fetch_result_for(cache: cache)
+    failed = Distillator::FetchCacheStore::Result.new(cache: cache, cache_hit: false,
+      signals: { "transport_success" => false, "content_success" => false },
+      fetch_error: { error_type: "RendererUnavailable", error: "Renderer unavailable" })
+    fetcher = Object.new
+    profiles = []
+    fetcher.define_singleton_method(:fetch) do |uri:, **options|
+      profiles << options[:render_js]
+      options[:render_js] ? failed : successful
+    end
+
+    result = Distillator::TransitionCheckRunner.call(website: website, fetch_cache_store: fetcher,
+      cache_compare: fake_cache_compare_for(website),
+      export_service: FakeExportService.new(actual: '[{"@id":"event:1"}]', expected: '[{"@id":"event:1"}]'),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache))
+    details = result.records.fetch(:statement_delta).details
+    assert_includes profiles, false, "Required direct fetch must be attempted independently"
+    assert_includes profiles, true, "Selected optional renderer must be tested, not silently dropped"
+    assert_equal 3, details.fetch("statements_compared_count")
+    assert_equal 0, details.fetch("critical_statements_failed_count")
+    assert_equal "pending", result.records.fetch(:statement_delta).status, "Incomplete optional parity is not a complete migration pass"
+    artifact = Array(details["statement_artifacts"]).find { |entry| entry["source_id"] == optional.id }
+    assert artifact, "Retain Source-level acquisition failure evidence"
+    assert_equal "unverified", artifact["severity"]
+    assert_equal before, statement.reload.attributes
+  end
+
   test "one rendered source requests one rendered snapshot from each backend for all selected sources" do
     website = build_website
     create_selected_statement(website.webpages.first, status: "ok")
