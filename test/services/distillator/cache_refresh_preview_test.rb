@@ -47,13 +47,16 @@ class Distillator::CacheRefreshPreviewTest < ActiveSupport::TestCase
   end
 
   test "force_scrape_every_hrs zero returns refresh required" do
-    cache = create_cache(scrape_date: 1.minute.ago)
-    Distillator::FetchGuard.stubs(:check_url).returns(Distillator::FetchGuard::Result.new(allowed: true))
+    freeze_time do
+      cache = create_cache(scrape_date: Time.current)
+      Distillator::FetchGuard.stubs(:check_url).returns(Distillator::FetchGuard::Result.new(allowed: true))
+      Distillator::FetchService.expects(:fetch_result).never
 
-    preview = Distillator::CacheRefreshPreview.call(uri: cache.normalized_url, force_scrape_every_hrs: "0")
+      preview = Distillator::CacheRefreshPreview.call(uri: cache.normalized_url, force_scrape_every_hrs: "0")
 
-    assert_equal true, preview[:would_refresh]
-    assert_equal :stale_by_force_scrape_every_hrs, preview[:reason]
+      assert_equal true, preview[:would_refresh]
+      assert_equal :stale_by_force_scrape_every_hrs, preview[:reason]
+    end
   end
 
   test "fresh cache returns fresh_cache" do
