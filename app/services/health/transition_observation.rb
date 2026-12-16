@@ -12,15 +12,18 @@ module Health
         current_serving_health: "unverified", state: "unverified" }
       return result unless completed
 
-      records = completed.transition_evidences.where(website_id: website.id).index_by(&:check_kind)
+      phases = completed.transition_evidences.where(website_id: website.id).where("checked_at <= ?", as_of)
+        .order(:id).group_by(&:check_kind)
+      duplicates = phases.select { |_, records| records.length > 1 }
+      result[:ambiguous_phase_evidence_ids] = duplicates.transform_values { |records| records.map(&:id) } if duplicates.any?
+      records = phases.select { |_, entries| entries.one? }.transform_values(&:first)
       fetch = records["fetch_parity"]
-      return result unless fetch && fetch.checked_at <= as_of
+      return result unless fetch
 
       details = fetch.details.to_h
       summary = Distillator::TransitionFetchSummary.call(fetch_details: details,
         statement_details: records["statement_delta"]&.details)
-      rows = Array(details["representative_url_results"])
-      complete_rows = summary.selected.positive? && rows.size == summary.selected
+      complete_rows = summary.coverage_complete
       # A failed diagnostic may have skipped requests. Counts below are
       # available results out of selected webpages, not HTTP success rates.
       result.merge(state: complete_rows && summary.fresh && !summary.condenser_succeeded.nil? &&
@@ -28,6 +31,7 @@ module Health
         observed_at: fetch.checked_at.iso8601(6), evidence_ref: { kind: fetch.class.name, id: fetch.id },
         run_scope_comparable: completed.configuration_digest == Distillator::TransitionFingerprint.call(website),
         fresh_both: summary.fresh, selected_webpages: summary.selected,
+        receipt_coverage_complete: complete_rows, receipt_coverage_basis: summary.coverage_basis,
         condenser_attempted: summary.attempted,
         condenser_results_available: complete_rows ? summary.condenser_succeeded : nil,
         wringer_results_available: complete_rows ? summary.wringer_available : nil,
