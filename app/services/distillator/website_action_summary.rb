@@ -48,7 +48,7 @@ module Distillator
       eligible = eligible_ids.to_set
       staging = TransitionRuntime.staging?
       deliveries ||= Health::DeliveryExpectation.for_websites(websites)
-      refreshes ||= Health::RefreshObservation.for_websites(websites)
+      refreshes ||= Health::RefreshObservation.for_websites(websites, as_of: as_of)
 
       adjustments = Health::PriorityAdjustments.for_websites(websites, as_of: as_of)
       websites.to_h do |website|
