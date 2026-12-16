@@ -18,13 +18,13 @@ module Health
 
       fingerprint = Distillator::TransitionFingerprint.call(website)
       if failed
-        result[:latest_failed_attempt] = failed_attempt(failed, website.id, fingerprint, completed, latest, as_of)
+        result[:latest_failed_attempt] = failed_attempt(failed, website, fingerprint, completed, latest, as_of)
       end
       return result unless completed
 
-      records, ambiguous = phase_receipts(completed, website.id, as_of)
+      records, ambiguous = phase_receipts(completed, website.id, [as_of, completed.completed_at].min)
       result[:ambiguous_phase_evidence_ids] = ambiguous if ambiguous.any?
-      result.merge(fetch_observation(records, completed, fingerprint) || {})
+      result.merge(fetch_observation(records, completed, fingerprint, website, as_of) || {})
     end
 
     def self.phase_receipts(run, website_id, as_of)
@@ -34,8 +34,8 @@ module Health
       [phases.select { |_, entries| entries.one? }.transform_values(&:first), ambiguous]
     end
 
-    def self.failed_attempt(run, website_id, fingerprint, completed, latest, as_of)
-      records, ambiguous = phase_receipts(run, website_id, [as_of, run.completed_at].min)
+    def self.failed_attempt(run, website, fingerprint, completed, latest, as_of)
+      records, ambiguous = phase_receipts(run, website.id, [as_of, run.completed_at].min)
       progress = run.progress.to_h
       attempt = { run_id: run.id, status: "failed", phase: diagnostic_code(progress["phase"]),
         requested_at: run.requested_at.iso8601(6), failed_at: run.completed_at.iso8601(6),
@@ -63,7 +63,7 @@ module Health
         attempt[:discovery_blocked_resource_count] = resources.size if resources.any?
         attempt[:discovery_blocked_field_counts] = resources.values.flat_map(&:to_a).tally if resources.any?
       end
-      fetch = fetch_observation(records, run, fingerprint)
+      fetch = fetch_observation(records, run, fingerprint, website, as_of)
       attempt[:fetch_observation] = fetch if fetch
       statement = statement_observation(records)
       attempt[:statement_observation] = statement if statement
@@ -159,11 +159,65 @@ module Health
         webpage_export_verification: false, delivery_state: "unverified" }
     end
 
+    # Compare retained lineage to currently stored configuration, not a
+    # reconstructed historical database. Age is independent of compatibility.
+    # A matching sampled scope never establishes current serving health.
+    def self.comparability(evidence, website, as_of)
+      details = evidence.details.to_h.with_indifferent_access
+      coverage = details[:validation_coverage]
+      coverage = {} unless coverage.is_a?(Hash)
+      recorded_configuration = coverage[:configuration]
+      configuration = digest_present?(recorded_configuration) ?
+        (recorded_configuration == Distillator::TransitionFingerprint.configuration(website) ? "matching" : "changed") : "unknown"
+      selected = details[:representative_webpage_count]
+      selected = nil unless selected.is_a?(Integer) && selected >= 0
+      candidate = details[:candidate_webpage_count]
+      candidate = nil unless candidate.is_a?(Integer) && candidate >= 0
+      scope = if selected && candidate && selected <= candidate
+        if selected < candidate
+          "sample"
+        elsif details[:sample_small] != true
+          "recorded_candidate_scope"
+        else
+          "unknown"
+        end
+      else
+        "unknown"
+      end
+      contract = details[:dsl_contract_version]
+      { recorded_configuration: configuration,
+        sampled_page_lineage: sampled_page_lineage(coverage, details, website, selected),
+        dsl_contract: contract.present? ? (contract == Dsl::Core::AlgorithmRunner::CONTRACT_VERSION ? "matching" : "changed") : "unknown",
+        recorded_sample_size: selected, recorded_candidate_count: candidate, coverage_scope: scope,
+        evidence_age_seconds: (as_of - evidence.checked_at).round,
+        comparison_target: "current_stored_configuration" }
+    end
+
+    def self.sampled_page_lineage(coverage, details, website, selected)
+      recorded = coverage[:pages]
+      ids = details[:representative_webpage_ids]
+      urls = details[:representative_webpages]
+      return "unknown" unless selected&.positive? && recorded.is_a?(Hash) &&
+        ids.is_a?(Array) && urls.is_a?(Array) && ids.size == selected && urls.size == selected &&
+        ids.all? { |id| id.is_a?(Integer) && id.positive? } && ids.uniq.size == selected &&
+        urls.all? { |url| url.is_a?(String) && url.present? } && urls.uniq.size == selected &&
+        recorded.keys.sort == ids.map(&:to_s).sort && recorded.values.all? { |digest| digest_present?(digest) }
+
+      pages = website.webpages.where(id: ids).to_a
+      return "changed" unless pages.size == selected && pages.to_h { |page| [page.id, page.url] } == ids.zip(urls).to_h
+
+      Distillator::TransitionFingerprint.event_pages(pages) == recorded ? "matching" : "changed"
+    end
+
+    def self.digest_present?(value)
+      value.is_a?(String) && value.match?(/\A[0-9a-f]{64}\z/)
+    end
+
     def self.diagnostic_code(value)
       value if value.is_a?(String) && value.match?(/\A[a-z0-9_]{1,80}\z/)
     end
 
-    def self.fetch_observation(records, run, fingerprint)
+    def self.fetch_observation(records, run, fingerprint, website, as_of)
       fetch = records["fetch_parity"]
       return unless fetch
 
@@ -175,6 +229,7 @@ module Health
           !summary.wringer_available.nil? ? "observed" : "unverified",
         observed_at: fetch.checked_at.iso8601(6), evidence_ref: { kind: fetch.class.name, id: fetch.id },
         run_scope_comparable: run.configuration_digest == fingerprint,
+        comparability: comparability(fetch, website, as_of),
         fresh_both: summary.fresh, selected_webpages: summary.selected,
         receipt_coverage_complete: complete_rows, receipt_coverage_basis: summary.coverage_basis,
         condenser_attempted: summary.attempted,
@@ -186,6 +241,7 @@ module Health
         end }
     end
 
-    private_class_method :phase_receipts, :failed_attempt, :diagnostic_code, :fetch_observation, :statement_observation, :graph_observation
+    private_class_method :phase_receipts, :failed_attempt, :diagnostic_code, :fetch_observation, :statement_observation, :graph_observation,
+      :comparability, :sampled_page_lineage, :digest_present?
   end
 end
