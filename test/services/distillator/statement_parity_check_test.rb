@@ -160,6 +160,47 @@ class Distillator::StatementParityCheckTest < ActiveSupport::TestCase
     assert_equal before, statement.reload.attributes
   end
 
+
+  test "usable manual required field is accounted for without executing its underlying DSL" do
+    source = @sources.fetch("Title")
+    statement = Statement.create!(webpage: @page, source: source, cache: "Reviewed title",
+      status: "ok", selected_individual: true, manual: true)
+    statement.update_columns(status: "ok")
+    source.update!(algorithm_value: "ruby=raise 'Manual title must not execute'")
+    before = statement.reload.attributes
+    required = Events::ResourcePublishability.required_fields_by_page([@page])
+    assert_includes required.fetch(@page.id).fetch("Title"), source.id
+
+    [false, true].each do |strict|
+      result = compare(html, html, strict: strict, required_event_fields: required)
+      assert_equal :checked, result.status
+      assert_equal 3, result.comparison_count
+      assert_not_includes result.artifacts.pluck(:source_id), source.id
+      assert_empty result.critical_failures
+    end
+    assert_equal before, statement.reload.attributes
+  end
+
+  test "pending counterpart shared evidence does not become an operational comparison obligation" do
+    @page.update!(language: "fr", resource_list_identity_pending: true)
+    @sources.each_value { |source| source.update!(language: "fr") }
+    shared = @website.sources.create!(property: @sources.fetch("Price").property, language: "", selected: true,
+      render_js: true, algorithm_value: "ruby=raise 'Evidence-only shared Source must not gate comparison'")
+    statement = @page.statements.create!(source: shared, cache: "20", status: "ok", selected_individual: false)
+    before = statement.reload.attributes
+    resolver = Statements::RefreshWebpageStatementsService
+    assert_includes resolver.pending_evidence_sources_for_webpage(@page, default_language: "en").map(&:id), shared.id
+    assert_not_includes resolver.operational_sources_for_webpage(@page, default_language: "en").map(&:id), shared.id
+
+    [false, true].each do |strict|
+      result = compare(html, html, strict: strict)
+      assert_equal :checked, result.status
+      assert_equal @sources.values.map(&:id).sort, result.artifacts.pluck(:source_id).sort
+    end
+    assert_equal before, statement.reload.attributes
+    assert @page.reload.resource_list_identity_pending?, "Comparison must not authorize pairing"
+  end
+
   test "an unselected Dates source cannot satisfy required field coverage" do
     @sources["Dates"].update!(selected: false)
     result = compare(html, html, strict: true)
@@ -318,9 +359,9 @@ class Distillator::StatementParityCheckTest < ActiveSupport::TestCase
     "<html><head><title>#{title}</title></head><body><time>#{date}</time><div id='location'>Hall</div><span id='price'>#{price}</span></body></html>"
   end
 
-  def compare(legacy, candidate, strict: false, stop_requested: nil, compact_evidence: false)
+  def compare(legacy, candidate, strict: false, stop_requested: nil, compact_evidence: false, required_event_fields: nil)
     Distillator::StatementParityCheck.call(website: @website, webpages: [@page], refresh_helper: @helper,
       url_results: [{ url: @page.url, fetch_status: "passed", legacy_html: legacy, condenser_html: candidate }], strict: strict,
-      stop_requested: stop_requested, compact_evidence: compact_evidence)
+      stop_requested: stop_requested, compact_evidence: compact_evidence, required_event_fields: required_event_fields)
   end
 end
