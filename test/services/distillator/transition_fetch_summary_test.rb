@@ -146,6 +146,61 @@ class Distillator::TransitionFetchSummaryTest < ActiveSupport::TestCase
     assert_nil result.paired
   end
 
+  test "an unrecorded optional backend outcome is unknown rather than an observed failure" do
+    rows = successful_rows
+    rows.first[:optional_fetch] = { url: rows.first[:url], fetch_status: "passed",
+      attempted_condenser_fetch: true, render_js: true }
+    result = summarize(rows)
+    assert_equal 9, result.attempted
+    assert_equal 9, result.condenser_succeeded
+    assert_nil result.wringer_available
+    assert_nil result.paired
+  end
+
+  test "an explicitly unattempted receipt cannot claim successful retrieval or a paired snapshot" do
+    rows = successful_rows
+    rows.first[:attempted_condenser_fetch] = false
+    result = summarize(rows)
+    assert_equal 8, result.attempted
+    assert_nil result.condenser_succeeded
+    assert_nil result.paired
+    assert result.issues.any? { |issue| issue[:backend] == "Transition check" && issue[:url] == rows.first[:url] }
+    refute result.issues.any? { |issue| issue[:backend] == "Condenser" }
+  end
+
+  test "a mismatched optional profile receipt cannot verify the parent webpage pair" do
+    rows = successful_rows.each_with_index.map { |row, index| row.merge(webpage_id: index + 1) }
+    rows.first[:optional_fetch] = rows.second.merge(render_js: true, source_ids: [123])
+    result = Distillator::TransitionFetchSummary.call(fetch_details: { representative_webpage_count: 9,
+      fetch_basis: "fresh_both", receipt_identity_basis: "webpage_id_and_url_v1",
+      representative_webpages: rows.pluck(:url), representative_webpage_ids: rows.pluck(:webpage_id),
+      representative_url_results: rows }, statement_details: {})
+    assert_equal 9, result.attempted
+    assert_nil result.paired
+    assert result.issues.any? { |issue| issue[:backend] == "Transition check" &&
+      issue[:profile_role] == "optional_rendered" && issue[:url] == rows.first[:url] }
+  end
+
+  test "duplicated Statement page outcomes cannot certify a complete comparison count" do
+    rows = successful_rows.each_with_index.map { |row, index| row.merge(webpage_id: index + 1) }
+    scope = { representative_webpage_count: 9, receipt_identity_basis: "webpage_id_and_url_v1",
+      representative_webpages: rows.pluck(:url), representative_webpage_ids: rows.pluck(:webpage_id) }
+    fetch = scope.merge(fetch_basis: "fresh_both", representative_url_results: rows)
+    comparisons = rows.map { |row| row.slice(:webpage_id, :url).merge(status: "passed") }
+    details = scope.merge(compared_webpage_count: 9, representative_url_statement_results: comparisons)
+    assert_equal 9, Distillator::TransitionFetchSummary.call(fetch_details: fetch, statement_details: details).compared
+    comparisons[1] = comparisons.first.dup
+    result = Distillator::TransitionFetchSummary.call(fetch_details: fetch, statement_details: details)
+    assert_equal 9, result.paired, "Independent fetch evidence remains valid"
+    assert_nil result.compared
+  end
+
+  test "historical aggregate comparison count cannot exceed the selected sample" do
+    result = Distillator::TransitionFetchSummary.call(fetch_details: { representative_webpage_count: 9,
+      representative_url_results: successful_rows }, statement_details: { compared_webpage_count: 10 })
+    assert_nil result.compared
+  end
+
   private
 
   def successful_rows
