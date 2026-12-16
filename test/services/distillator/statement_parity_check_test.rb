@@ -23,6 +23,30 @@ class Distillator::StatementParityCheckTest < ActiveSupport::TestCase
     assert_equal fingerprint, Distillator::TransitionFingerprint.call(@website)
   end
 
+  test "paired evidence identifies the Webpage even when artifacts share a Source" do
+    second = @website.webpages.create!(url: "#{@page.url}/second", language: "en",
+      rdf_uri: "rdf:second", rdfs_class: @page.rdfs_class)
+    pages = [@page, second]
+    result = Distillator::StatementParityCheck.call(website: @website, webpages: pages, refresh_helper: @helper,
+      url_results: pages.map { |page| { url: page.url, webpage_id: page.id, fetch_status: "passed",
+        legacy_html: html, condenser_html: html(title: "Different") } }, strict: true, compact_evidence: true)
+    assert_equal :failed, result.status
+    assert_equal pages.map(&:id), result.url_results.pluck(:webpage_id)
+    assert_equal pages.map(&:id), result.critical_failures.pluck(:webpage_id)
+    assert_equal [@sources.fetch("Title").id], result.critical_failures.pluck(:source_id).uniq
+  end
+
+  test "fetch receipt with mismatched Webpage URL cannot establish paired coverage" do
+    result = Distillator::StatementParityCheck.call(website: @website, webpages: [@page], refresh_helper: @helper,
+      url_results: [{ url: "#{@page.url}/wrong", webpage_id: @page.id, fetch_status: "passed",
+        legacy_html: html, condenser_html: html }], strict: true)
+    assert_equal :pending, result.status
+    assert_equal 0, result.comparison_count
+    assert_empty result.artifacts
+    assert_equal @page.id, result.url_results.sole.fetch(:webpage_id)
+    assert_equal "fetch_evidence_identity_mismatch", result.url_results.sole.fetch(:reason)
+  end
+
   test "shared optional source errors hold activation without counting a confirmed regression in either mode" do
     @sources["Price"].update!(algorithm_value: "ruby=raise NoMethodError, 'drop is unavailable'")
     [false, true].each do |strict|

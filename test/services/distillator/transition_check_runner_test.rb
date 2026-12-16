@@ -606,7 +606,49 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
       },
       result.records[:export_diff].details["representative_url_export_results"].to_h { |row| [row["url"], row["status"]] }
     )
+    # Do not collapse duplicate rows into a URL-keyed hash before checking coverage.
+    [[:statement_delta, "representative_url_statement_results"], [:export_diff, "representative_url_export_results"]].each do |phase, key|
+      rows = result.records.fetch(phase).details.fetch(key)
+      assert_equal 3, rows.length, "#{phase} must contain exactly one outcome per selected Webpage"
+      assert_equal [first.id, second.id, third.id], rows.pluck("webpage_id")
+    end
     assert_equal "Transition check incomplete: fetch failed, statements inconclusive, export inconclusive", result.flash_message
+  end
+
+  test "a missing representative fetch receipt is not counted as acquired or export verified" do
+    website = build_website
+    first = website.webpages.sole
+    second = website.webpages.create!(url: "#{first.url}/missing", language: "en",
+      rdf_uri: "rdf:missing-receipt", rdfs_class: first.rdfs_class)
+    pages = [first, second]
+    pages.each { |page| mark_publishable(page) }
+    cache = Distillator::FetchCache.find_by!(normalized_url: first.url)
+    runner = Distillator::TransitionCheckRunner.new(website: website,
+      fetch_cache_store: fake_fetch_cache_store_for(website, cache),
+      cache_compare: fake_cache_compare_for(website),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache, representative_webpages: pages),
+      export_service: FakeExportService.new(actual: '[{"@id":"event:1"}]', expected: '[{"@id":"event:1"}]'))
+    collect = runner.method(:collect_representative_url_results)
+    # Simulate a lost receipt at the collection boundary, not a publisher failure.
+    result = runner.stub(:collect_representative_url_results, ->(selected, policy, **options) {
+      collect.call(selected.first(1), policy, **options)
+    }) { runner.call }
+
+    fetch = result.records.fetch(:fetch_parity)
+    assert_not_equal "checked", fetch.status
+    rows = fetch.details.fetch("representative_url_results")
+    assert_equal pages.map(&:id), rows.pluck("webpage_id")
+    assert_equal false, rows.last.fetch("attempted_condenser_fetch")
+    assert_equal "missing_fetch_evidence", rows.last.fetch("fetch_reason")
+    assert_nil rows.last["http_response_code"]
+    statements = result.records.fetch(:statement_delta)
+    assert_equal "pending", statements.status
+    assert_equal pages.map(&:id), statements.details.fetch("representative_url_statement_results").pluck("webpage_id")
+    export = result.records.fetch(:export_diff)
+    assert_equal "pending", export.status
+    assert_equal false, export.export_diff_checked
+    assert_equal pages.map(&:id), export.details.fetch("representative_url_export_results").pluck("webpage_id")
+    assert_equal "blocked_by_fetch", export.details.fetch("representative_url_export_results").last.fetch("status")
   end
 
   test "timeout budget records incomplete evidence and preserves partial representative rows" do
