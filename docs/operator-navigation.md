@@ -14,7 +14,8 @@ Rails API, POST action or record-level route.
   Health, Events and Operations group contextual destinations.
 - Existing page-level workflow actions remain on their scoped pages; the
   sitemap does not trigger refresh, export, pairing or destructive work.
-- Sidekiq and external Console retain their own application shells.
+- System opens the Condenser cache workspace. Its Job queue link opens Sidekiq in a separate browser tab; external Console retains its own application shell.
+- Monitoring and Transition settings belong to their respective workspaces. DSL trace, Connections and Appearance belong to Configuration. The existing Options URLs and form actions remain unchanged; the section tabs replace the former nested Options tabs.
 - The sidebar collapses to icons. The browser stores collapse preference, plus
   a separate color or local raster image per theme under Configuration /
   Appearance. No server upload or database change is involved.

@@ -2,8 +2,8 @@
 
 # One read-only navigation inventory for the sidebar, section tabs and sitemap.
 module NavigationHelper
-  def navigation_entry(label, path, controllers = [], active: nil, description: nil)
-    { label: label, path: path, active: active.nil? ? Array(controllers).include?(controller_path) : active, description: description }
+  def navigation_entry(label, path, controllers = [], active: nil, description: nil, new_tab: false)
+    { label: label, path: path, active: active.nil? ? Array(controllers).include?(controller_path) : active, description: description, new_tab: new_tab }
   end
 
   def navigation_sections
@@ -34,7 +34,8 @@ module NavigationHelper
           navigation_entry("Open incidents", monitoring_path(seedurl: "all", status: "open"), active: controller_path == "monitoring" && @status == "open"),
           navigation_entry("Resolved incidents", monitoring_path(seedurl: "all", status: "resolved"), active: controller_path == "monitoring" && @status == "resolved"),
           navigation_entry("All incidents", monitoring_path(seedurl: "all", status: "all"), active: controller_path == "monitoring" && @status == "all"),
-          navigation_entry("Weekly reports", reports_path, "reports")
+          navigation_entry("Weekly reports", reports_path, "reports"),
+          navigation_entry("Monitoring settings", options_path(option_scope.merge(tab: "monitoring")), active: options && @tab == "monitoring")
         ] },
         { key: "data", label: "Data", icon: "database", items: [
           navigation_entry("Webpages", webpages_path(seedurl: "all"), "webpages"),
@@ -46,11 +47,11 @@ module NavigationHelper
           navigation_entry("Transition report", distillator_shadow_report_path, %w[distillator/shadow_reports distillator/transition_checks distillator/site_transitions]),
           navigation_entry("Batches", distillator_transition_batches_path, "distillator/transition_batches"),
           navigation_entry("Capabilities", distillator_capabilities_path, "distillator/capabilities"),
-          navigation_entry("Transition settings", options_path(tab: "transition"), description: "Transition configuration and production preflight.")
+          navigation_entry("Transition settings", options_path(option_scope.merge(tab: "transition")), active: options && @tab == "transition", description: "Transition configuration and production preflight.")
         ] },
         { key: "system", label: "System", icon: "server", items: [
-          navigation_entry("Job queue", sidekiq_web_path, description: "Sidekiq's own administration interface."),
           navigation_entry("Cache", distillator_cache_index_path, "distillator/cache"),
+          navigation_entry("Job queue ↗", sidekiq_web_path, new_tab: true, description: "Sidekiq's own administration interface opens in a separate tab."),
           navigation_entry("Fetch pacing", distillator_fetch_pacing_index_path, "distillator/fetch_pacing"),
           navigation_entry("Databus", databus_index_path, "databus"),
           navigation_entry("Messages", messages_path(seedurl: "all"), "messages"),
@@ -63,7 +64,7 @@ module NavigationHelper
           navigation_entry("JSON-LD", jsonld_outputs_path, "jsonld_outputs"),
           navigation_entry("DSL Library", dsl_library_entries_path, "dsl_library_entries"),
           navigation_entry("Preprocessing", preprocessing_policies_path, "preprocessing_policies"),
-          *OptionsController::TABS.map { |tab, label| navigation_entry(label == "Monitoring" ? "Monitoring settings" : label == "Transition" ? "Transition settings" : label, options_path(option_scope.merge(tab: tab)), active: options && @tab == tab) }
+          *OptionsController::TABS.except("monitoring", "transition").map { |tab, label| navigation_entry(label, options_path(option_scope.merge(tab: tab)), active: options && @tab == tab) }
         ] },
         { key: "sitemap", label: "Sitemap", icon: "sitemap", items: [
           navigation_entry("Sitemap", sitemap_path, "sitemaps", description: "All navigation destinations and Website-context tools.")
@@ -141,6 +142,7 @@ module NavigationHelper
 
   def navigation_link(item, **options)
     options[:aria] = { current: "page" } if item[:active]
+    options.merge!(target: "_blank", rel: "noopener noreferrer", data: { turbo: false }) if item[:new_tab]
     link_to(item[:label], item[:path], options)
   end
 

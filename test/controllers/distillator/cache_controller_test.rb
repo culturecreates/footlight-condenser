@@ -416,6 +416,18 @@ class Distillator::CacheControllerTest < ActionDispatch::IntegrationTest
     assert_match "HTTP 200 returned HTML, but content was rejected before cache storage: Generic error text observed", text
   end
 
+  test "System opens the Condenser cache workspace and Sidekiq opens separately" do
+    get options_path(tab: "appearance")
+    assert_response :success
+    assert_select 'nav[aria-label="Condenser"] a[data-navigation-section="system"][href=?]', distillator_cache_index_path
+    get distillator_cache_index_path
+    follow_redirect! if response.redirect?
+    assert_response :success
+    assert_select 'nav[aria-label="Condenser"] a[data-navigation-section="system"][aria-current="true"]'
+    assert_select 'nav[data-section-tabs="system"] a[href=?][aria-current=page]', distillator_cache_index_path
+    assert_select 'nav[data-section-tabs="system"] a[href=?][target="_blank"][rel="noopener noreferrer"]', sidekiq_web_path
+  end
+
   test "pages without website context keep global navigation available" do
     cache = create_cache(uri: "https://example.org/no-context")
     assert_read_only_page_does_not_fetch

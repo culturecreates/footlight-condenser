@@ -1,4 +1,3 @@
-<h3>Monitoring</h3>
 <p><%= link_to "Preprocessing refresh policies", preprocessing_policies_path %> — explicit opt-in, separate from website schedules.</p>
 <p><%= link_to "Open monitoring", monitoring_path(seedurl: "all") %> for blocked source fetches, flagged DSL errors, and enrolled preprocessing problems.</p>
 <% if (website = transition_context_website) && !website.monitoring_excluded? %>
