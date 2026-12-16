@@ -17,7 +17,7 @@
               <% if rank && candidates.count { |item| item.issue[:code] == rank.issue[:code] } == 1 %><%= render "health/priority_adjustment", rank: rank, scope: "central" %><% end %>
               <% alternatives = candidates.reject { |item| rank && item.key == rank.key } %>
               <% if alternatives.any? %><details><summary>Other ranked recommendations (<%= alternatives.size %>)</summary>
-                <% alternatives.each do |item| %><p><%= ranking_hint(item) %> · <%= item.issue[:summary] %></p>
+                <% alternatives.each do |item| %><p><span title="<%= item.explanation %>"><%= item.label %></span> · <%= item.issue[:summary] %></p>
                   <% if candidates.count { |candidate| candidate.issue[:code] == item.issue[:code] } == 1 %><%= render "health/priority_adjustment", rank: item, scope: "central" %><% else %><small>Repeated finding code; adjustment unavailable.</small><% end %>
                 <% end %>
               </details><% end %>
