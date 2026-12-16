@@ -5,7 +5,7 @@ module Health
   # Assessment. Latest receipt per producer, not a verified current graph.
   class PortfolioOperations
     LEVELS = {
-      0 => "System disruption", 1 => "Artsdata delivery", 2 => "ResourceList discovery",
+      0 => "Infrastructure, acquisition and refresh", 1 => "Artsdata delivery", 2 => "ResourceList discovery",
       3 => "Event identity and lifecycle", 4 => "Publication-critical Statements",
       5 => "Other Statements", 6 => "Other operational findings"
     }.freeze
@@ -24,17 +24,25 @@ module Health
 
     def call
       collections = latest(ResourceListRefreshRun.all)
-      cycles = latest(Distillator::RefreshCycle.all,
+      publication_cycles = latest(Distillator::RefreshCycle.where(operation_kind: "publish"),
         Arel.sql("CASE WHEN error_message LIKE 'Export requires review%' THEN true ELSE false END"))
+      refresh = RefreshObservation.for_websites(@sites, as_of: @as_of)
+      deliveries = DeliveryExpectation.for_websites(@sites, as_of: @as_of)
       lifecycle = latest(EventLifecycleRun.where(mode: "apply"))
       callbacks = latest_delivery_callbacks
       blocked = MonitoringIssue.open_issues.where(seedurl: @sites.map(&:seedurl), kind: "blocked_fetch").group(:seedurl).count(:id)
+      adjustments = PriorityAdjustments.for_websites(@sites, as_of: @as_of)
       findings = @sites.flat_map do |site|
         rows = []
         client = Distillator::Cohorts::Matcher.match?(site, "client_sites")
         add = ->(priority, code, state, summary, at, path) do
           rows << { priority: priority, code: code, state: state, summary: summary, observed_at: at,
-            website_id: site.id, website_name: site.name, client: client, path: path }
+            website_id: site.id, website_name: site.name, client: client, business_importance: site.business_importance,
+            intervention_tier: OperationalOrder.tier(priority, client: client), path: path }
+        end
+        if (delivery = deliveries.fetch(site.id))[:state] == "overdue"
+          add.call(1, DeliveryExpectation::CODE, "danger", delivery[:summary], delivery[:deadline], @routes.messages_path(seedurl: site.seedurl))
+          rows.last.merge!(deadline: delivery[:deadline], scheduled_at: delivery[:scheduled_at], last_successful_import_at: delivery[:last_successful_import_at])
         end
         callbacks.fetch(site.seedurl, []).each do |id, at, evidence|
           stage, outcome = evidence.values_at(:stage, :outcome)
@@ -44,15 +52,22 @@ module Health
             "Latest import acceptance not confirmed (recorded callback)." : "Latest post-import callback reports failure.",
             at, @routes.message_path(id))
         end
-        if (cycle = cycles[site.id])
-          _website_id, _id, state, at, export_failure = cycle
-          if state == "failed" && export_failure
-            add.call(1, "scheduled_export_failed", "danger", "Latest scheduled export failed.", at,
-              @routes.website_path(site, anchor: "website-transition-workflow"))
-          elsif state.in?(%w[blocked failed])
-            add.call(6, "refresh_cycle_attention", "danger", "Latest refresh cycle is #{state}; failure scope needs inspection.", at,
-              @routes.website_path(site, anchor: "website-transition-workflow"))
-          end
+        if (publication = publication_cycles[site.id]) && publication[2] == "failed" && publication[4]
+          add.call(1, "scheduled_export_failed", "danger", "Latest scheduled export failed.", publication[3],
+            @routes.website_refresh_diagnostics_path(site, cycle_id: publication[1]))
+        end
+        observation = refresh.fetch(site.id)
+        if (count = observation[:task_counts].fetch("completed_with_issues", 0)).positive?
+          add.call(4, "event_extraction_completed_with_issues", "caution",
+            "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.",
+            observation[:cycle_updated_at], @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
+          rows.last.merge!(affected_count: count, affected_unit: "webpage refresh tasks", cycle_id: observation[:cycle_id])
+        end
+        if observation[:issue]
+          issue = observation.fetch(:issue)
+          add.call(issue[:priority], issue[:code], issue[:state], issue[:summary], issue[:observed_at],
+            @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
+          rows.last.merge!(issue.slice(:attention_rank, :affected_count, :affected_unit, :affected_webpages), cycle_id: observation[:cycle_id])
         end
         if (receipt = collections[site.id]) && receipt[2] == "failed"
           add.call(2, "collection_failed", "danger", "Latest ResourceList collection/reconciliation failed.", receipt[3],
@@ -65,16 +80,16 @@ module Health
         schedule = ScheduleObservation.call(website: site, as_of: @as_of)
         if schedule[:state] == "configuration_incomplete"
           add.call(6, "schedule_incomplete", "caution", "Refresh schedule prerequisites are incomplete.", site.updated_at, @routes.website_path(site))
-        elsif schedule[:scheduling_marker_overdue]
-          add.call(6, "schedule_overdue", "caution", "Refresh scheduling marker is overdue; completion is not established.", site.last_refresh, @routes.website_path(site))
         end
         if blocked.fetch(site.seedurl, 0).positive?
           add.call(6, "blocked_fetches", "caution", "#{blocked[site.seedurl]} open monitored fetch-block incidents; serving impact unverified.", nil,
             @routes.monitoring_path(seedurl: site.seedurl))
         end
-        rows
+        PriorityAdjustments.apply(site, "portfolio", rows, adjustments).map do |row|
+          row.merge(intervention_tier: OperationalOrder.tier(row.fetch(:effective_priority, row[:priority]), client: client))
+        end
       end
-      findings.sort_by! { |row| OperationalOrder.key(row, client: row[:client], name: row[:website_name], website_id: row[:website_id]) }
+      findings.sort_by! { |row| OperationalOrder.key(row, client: row[:client], importance: row[:business_importance], name: row[:website_name], website_id: row[:website_id]) }
       { basis: "latest_retained_scalar_receipts", as_of: @as_of, days: @days, delivery_from: @as_of - @days.days,
         websites: @sites.size, findings: findings, system_health: "unverified",
         publication_requirements: "not_assessed", statement_health: "not_assessed" }

@@ -6,11 +6,16 @@ class DatabusControllerTest < ActionDispatch::IntegrationTest
   #   assert_response(:success, message: "To load credentials >source .aws_keys")
   # end
 
-  test "should call artsdata databus api with missing params" do
-    VCR.use_cassette('DatabusController missing params') do
-      post databus_artsdata_url
-      assert_response(:success)
-    end
+  test "test environment must refuse manual Databus submission before external HTTP" do
+    HTTParty.expects(:post).never
+    post databus_artsdata_url
+    assert_response :forbidden
+  end
+
+  test "test environment must refuse manual S3 upload before constructing a client" do
+    Aws::S3::Client.expects(:new).never
+    post databus_create_url, params: { jsonld: "[]", artifact: websites(:one).seedurl, version: "2026-12-14", file: "one.json" }
+    assert_response :forbidden
   end
 
   # test "should call artsdata databus api with bad file" do

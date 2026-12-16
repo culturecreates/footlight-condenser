@@ -1,0 +1,61 @@
+<section class="website-show-section website-operational-workspace" id="website-operational-workspace" aria-label="Website operations">
+  <% refresh = assessment[:refresh_observation] || {} %>
+  <% delivery = assessment[:delivery_expectation] || {} %>
+  <% readiness = assessment.dig(:measurements, "events.saved_requirements") || {} %>
+  <% issues = Array(assessment[:operational_issues]) %>
+  <div class="website-operations-metrics">
+    <div><span>Recorded refresh</span><strong><%= refresh.fetch(:state, "unverified").humanize %></strong><small><%= refresh[:processing_completed_at]&.to_s || "Completion not established" %></small></div>
+    <div><span>Saved Event requirements</span><strong><%= readiness[:numerator].nil? ? "Unknown" : "#{readiness[:numerator]} / #{readiness[:denominator]}" %></strong><small>Assessed current identities; not live verification</small></div>
+    <div class="health-traffic--<%= delivery[:state] == "overdue" ? "danger" : "neutral" %>"><span>Artsdata acknowledgement<%= " (Staging check)" if delivery[:expectation_mode] == "staging_check" %></span><strong><%= delivery.fetch(:state, "unverified").humanize %></strong><small><%= delivery[:last_successful_import_at]&.to_s || delivery[:reason] || "No verified current acknowledgement" %></small></div>
+  </div>
+  <% if website.operational_status == "inactive" %><p>Autonomous processing suspended. Manual refresh and readiness review remain available.</p><% end %>
+  <nav class="website-operations-toolbar" aria-label="Routine Website actions">
+    <%= button_to "Refresh", refresh_upcoming_events_batch_jobs_path(seedurl: website.seedurl), method: :post, title: "Refresh upcoming Event webpages" %>
+    <%= button_to "Refresh all (no export)", refresh_only_batch_jobs_path(seedurl: website.seedurl), method: :post, title: "Tracked discovery and current webpage refresh, without publication" %>
+    <% if website.coordinated_resource_list_refresh? %>
+      <%= button_to "Refresh ResourceLists", refresh_resource_lists_website_path(website), method: :post %>
+    <% else %>
+      <%= button_to "Refresh ResourceLists", check_for_new_webpages_batch_jobs_path(seedurl: website.seedurl), method: :post %>
+    <% end %>
+    <%= link_to "Missing Statements", statements_path(seedurl: website.seedurl, status: "missing", selected_individual: true) %>
+    <%= link_to "Problem Statements", statements_path(seedurl: website.seedurl, status: "problem", selected_individual: true) %>
+    <%= link_to "Sources", sources_path(seedurl: website.seedurl) %>
+    <%= link_to "Guided Review", website_guided_review_path(website) %>
+    <%= link_to "Export / JSON-LD", graphs_website_path(seedurl: website.seedurl) %>
+    <%= link_to "Health map", website_health_map_path(website) %>
+    <%= link_to "Relationship map", relationships_website_path(website) %>
+  </nav>
+  <h2>What requires attention?</h2>
+  <% if issues.empty? %>
+    <p><%= assessment.dig(:confidence, :complete_sample) == false ? "Assessment incomplete; inspect detailed evidence." : "No prioritized operational issue recorded. Current source and delivery evidence may remain unverified." %></p>
+  <% else %>
+    <section class="health-operational-issues" aria-label="Operational issues by impact">
+    <ol class="website-priority-findings">
+      <% issues.first(5).each do |issue| %>
+        <%= render "health/workspace_issue", issue: issue, website: website %>
+      <% end %>
+    </ol>
+    <% if issues.size > 5 %>
+      <details><summary><%= issues.size - 5 %> additional findings</summary>
+        <ol start="6" class="website-priority-findings">
+          <% issues.drop(5).each do |issue| %>
+            <%= render "health/workspace_issue", issue: issue, website: website %>
+          <% end %>
+        </ol>
+      </details>
+    <% end %>
+    </section>
+  <% end %>
+  <% if Distillator::PublicationPolicy.allowed?(website) %>
+    <details class="website-workflow-collapse">
+      <summary>Request production Artsdata publication</summary>
+      <p>Publishes eligible saved Events; does not bypass an outstanding refresh cycle or environment restrictions.</p>
+      <%= form_with url: graphs_website_queue_path(seedurl: website.seedurl), method: :post, local: true do %>
+        <label><%= check_box_tag :confirm_publication, "1", false, required: true %> Confirm external production publication</label>
+        <%= submit_tag "Export Events to Artsdata", data: { confirm: "Publish this Website to production Artsdata?" } %>
+      <% end %>
+    </details>
+  <% elsif Distillator::PublicationPolicy.override_request_available?(website) %>
+    <p><%= link_to "Inspect export and request one inactive override", graphs_website_path(seedurl: website.seedurl) %></p>
+  <% end %>
+</section>

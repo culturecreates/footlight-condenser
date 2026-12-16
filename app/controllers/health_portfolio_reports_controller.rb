@@ -21,7 +21,7 @@ class HealthPortfolioReportsController < ApplicationController
   def show
     @report = HealthPortfolioReport.find(params[:id])
     # Polling must never read full diagnostic payloads.
-    @items = @report.items.select(:id, :website_id, :website_name, :client, :status, :started_at, :completed_at, :error_code, :summary)
+    @items = @report.items.select(:id, :website_id, :website_name, :client, :business_importance, :status, :started_at, :completed_at, :error_code, :summary)
       .order(client: :desc, website_name: :asc, id: :asc).to_a
     @previous = HealthPortfolioReport.where(cohort: @report.cohort, status: %w[completed completed_with_issues])
       .where("id < ?", @report.id).order(id: :desc).pick(:id)

@@ -29,12 +29,20 @@ class JsonldGenerator
     graphs.dump(:jsonld)
   end
 
-  def self.dump_events(events)
+  def self.dump_events(events, &on_event_issue)
     graphs = RDF::Graph.new
+    rejected = {}
+    report_issue = lambda do |uri, error|
+      unless rejected.key?(uri)
+        rejected[uri] = error
+        on_event_issue.call(uri, error)
+      end
+    end if on_event_issue
 
-    all_statements = load_all_statements(events)
-
+    all_statements = load_all_statements(events, &report_issue)
+    accepted = 0
     events.each do |uri|
+      next if rejected.key?(uri)
       statements = all_statements[uri] || []
 
       statements_hash = statements.map do |stat|
@@ -51,7 +59,17 @@ class JsonldGenerator
       graph = timed("event_series #{uri}") { make_event_series(graph, uri) }
 
       graphs << graph
+      accepted += 1
+    rescue EventSeriesConversionError => error
+      # Only isolate known Event-local data cardinality errors. A failed
+      # transformation implementation (with an underlying exception) can
+      # be systemic and still must stop the export.
+      raise unless report_issue && error.cause.nil?
+      report_issue.call(uri, error)
     end
+    # Never replace a graph by an empty one because every eligible Event
+    # failed conversion. Preserve the existing review requirement.
+    raise rejected.values.first if accepted.zero? && rejected.any?
 
     # ✅ global operations ONLY
     graphs = timed("add_triples_from_footlight") { add_triples_from_footlight(graphs) }
@@ -60,11 +78,11 @@ class JsonldGenerator
     graphs.dump(:jsonld)
   end
 
-  def self.load_all_statements(uris)
+  def self.load_all_statements(uris, &on_conflict)
     webpages = Webpage.resolved_identity.where(rdf_uri: uris)
 
     Statements::EffectiveSelection.apply(Statement
-      .where(webpage_id: webpages.select(:id), selected_individual: true), strict: true)
+      .where(webpage_id: webpages.select(:id), selected_individual: true), strict: true, &on_conflict)
       .includes(:webpage)
       .group_by { |s| s.webpage.rdf_uri }
   end
@@ -323,10 +341,11 @@ class JsonldGenerator
 
   # Returns an RDF graph from condenser statements hash
   def self.build_graph(statements, nesting_options = {})    
-    # map statements that have a datatype xsd:anyURI to a list of URIs
+    # Ignore semantic empty values before URI/datatype conversion; blank
+    # optional statements must not manufacture triples or break graph export.
+    statements.reject! { |s| Statements::EmptyValue.call(s[:value]) }
     statements.map { |s|  s[:value] = JsonUriWrapper.extract_uris_from_cache(s[:value]) if s[:datatype] == "xsd:anyURI" }
-    # remove any blank statements
-    statements.select! { |s| s[:value].present? && s[:value] != '[]' }
+    statements.reject! { |s| Statements::EmptyValue.call(s[:value]) }
     
     graph = RDF::Graph.new
 

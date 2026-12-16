@@ -20,7 +20,12 @@ module Events
     # Same publication value and selection rules, scoped to the supplied pages.
     # Do not infer a physical location from another Website or unresolved page.
     def usable_physical_location?
-      usable_field_groups(selected_fields.where(properties: { label: "Location" })).exists?
+      usable_location_alternative?("Location")
+    end
+
+    def usable_location_alternative?(label)
+      return false unless LOCATION_LABELS.include?(label)
+      usable_field_groups(selected_fields.where(properties: { label: label })).exists?
     end
 
     def title_counts_by_language
@@ -112,7 +117,10 @@ module Events
     def usable_value_sql
       <<~SQL.squish
         statements.status IN (?)
-        AND BTRIM(COALESCE(statements.cache, '')) NOT IN ('', '[]', 'null', '""')
+        AND BTRIM(COALESCE(statements.cache, '')) NOT IN ('', '[]', 'null', '""', '{}')
+        AND COALESCE(statements.cache, '') !~ '^[[:space:]]*$'
+        AND NOT ((LEFT(BTRIM(statements.cache), 1) IN ('[', '"', '{')) AND
+          regexp_replace(translate(statements.cache, '[]{},"', ''), '[[:space:]]|null', '', 'g') = '')
         AND (properties.label <> 'Dates' OR LENGTH(BTRIM(statements.cache)) > 3)
       SQL
     end

@@ -26,7 +26,7 @@ class HealthPortfolioReport < ApplicationRecord
       create!(cohort: cohort).tap do |report|
         sites.each do |site|
           report.items.create!(website_id: site.id, website_name: site.name.presence || site.seedurl,
-            seedurl: site.seedurl, client: Distillator::Cohorts::Matcher.match?(site, "client_sites"))
+            seedurl: site.seedurl, client: site.business_client?, business_importance: site.business_importance)
         end
       end
     end

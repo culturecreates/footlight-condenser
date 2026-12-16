@@ -22,6 +22,10 @@ module Preprocessing
         MonitoringIssue.open_issues.where(preprocessing_policy_id: policy.id, kind: KINDS).update_all(resolved_at: Time.current)
         return
       end
+      # Inactivity suspends autonomous freshness obligations, not the
+      # historical evidence. Do not resolve existing findings as corrected.
+      return unless Activity.scheduled_allowed?(policy)
+
       target = policy.target
       identity_error = policy.identity_error(target)
       failure = identity_error || policy.last_error.presence

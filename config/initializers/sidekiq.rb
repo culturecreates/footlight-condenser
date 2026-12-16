@@ -5,10 +5,20 @@ Sidekiq.configure_server do |config|
   # when the single worker is busy. A lost job becomes eligible again after
   # the reservation lease expires, including across process restarts.
   next_sweep_at = 0
+  next_ranking_audit_at = 0
   quiet = false
   config.on(:quiet) { quiet = true }
   config.on(:beat) do
     now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    if !quiet && Rails.application.config.active_job.queue_adapter == :sidekiq && now >= next_ranking_audit_at
+      begin
+        Rails.application.executor.wrap { Health::RankingAuditScheduler.enqueue_due! }
+        next_ranking_audit_at = now + 300
+      rescue StandardError => error
+        Rails.logger.warn(event: "health.ranking_audit_heartbeat_failed", error_class: error.class.name)
+        next_ranking_audit_at = now + 60
+      end
+    end
     if !quiet && Rails.application.config.active_job.queue_adapter == :sidekiq && now >= next_sweep_at
       begin
         Rails.application.executor.wrap do

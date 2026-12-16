@@ -1,0 +1,20 @@
+<% content_for :compact_operator_context, "true" %>
+<main class="operator-workspace">
+  <h1>Ranking audit #<%= @audit.id %> · <%= @audit.status.humanize %></h1>
+  <p><%= link_to "Audit history", health_ranking_audits_path %> · <%= link_to "JSON evidence", health_ranking_audit_path(@audit, format: :json) %></p>
+  <p><%= @audit.captured_at.iso8601 %> · <%= @audit.duration_ms %> ms · Revision <%= @audit.source_revision || "unknown" %> (boot/deployment metadata)</p>
+  <% data = @audit.payload %>
+  <% if @audit.status == "incomplete" %><p role="alert">Incomplete: <%= data["reason"] %> (<%= data["error_class"] %>). No successful audit established.</p>
+  <% else %>
+    <p><%= Array(data["websites"]).size %> Websites · <%= Array(data["findings"]).size %> ranked findings · <%= Array(data["violations"]).size %> violations · <%= Array(data["unranked_website_ids"]).size %> BI 0 (valid)</p>
+    <p>Scope: <%= data["scope"] %></p>
+    <h2>Violations</h2>
+    <% if Array(data["violations"]).empty? %><p>No violations in checked scope.</p><% else %><pre><%= JSON.pretty_generate(data["violations"]) %></pre><% end %>
+    <% if data["reconciliation"] %><h2>Central Action and shared receipt consistency</h2><p><%= Array(data["central_actions"]).size %> ranked Central recommendations · <%= data["reconciliation"]["comparisons"].size %> shared comparisons</p><pre><%= JSON.pretty_generate(data["reconciliation"]) %></pre><% end %>
+    <h2>Coverage and limitations</h2><pre><%= JSON.pretty_generate(data["coverage"]) %></pre>
+    <h2>Changes since previous successful capture</h2>
+    <% if data["previous_audit_id"] %><p><%= link_to "Previous audit", health_ranking_audit_path(data["previous_audit_id"]) %>. Changes are informational, including shifts caused by other findings entering or leaving the list.</p><pre><%= JSON.pretty_generate(data["changes"]) %></pre>
+    <% else %><p>No comparable previous successful capture.</p><% end %>
+    <details><summary>Complete ranking evidence</summary><pre><%= JSON.pretty_generate(data.slice("websites", "findings", "central_actions")) %></pre></details>
+  <% end %>
+</main>

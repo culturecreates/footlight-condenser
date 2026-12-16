@@ -7,7 +7,7 @@ module Statements
   class EffectiveSelection
     Conflict = Class.new(StandardError)
 
-    def self.apply(scope, strict: false)
+    def self.apply(scope, strict: false, &on_conflict)
       rows = scope.includes(source: :property, webpage: :website).to_a
       kept = rows.group_by { |row| [row.webpage.website_id, row.webpage.rdf_uri, row.source_id] }.flat_map do |_, group|
         next group unless group.size > 1 && group.first.source.language.blank? &&
@@ -16,7 +16,12 @@ module Statements
         candidates = manual.any? ? manual : group.select { |row| row.status.in?(%w[ok updated]) }
         candidates = group if candidates.empty?
         if manual.size > 1 || !equivalent?(candidates)
-          raise Conflict, "Conflicting selected language-neutral Source #{group.first.source_id}" if strict
+          if strict
+            error = Conflict.new("Conflicting selected language-neutral Source #{group.first.source_id}")
+            raise error unless on_conflict
+            on_conflict.call(group.first.webpage.rdf_uri, error)
+            next []
+          end
           next group
         end
         preferred = candidates.select { |row| row.webpage.language == row.webpage.website.default_language }

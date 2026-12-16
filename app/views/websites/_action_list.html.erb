@@ -1,3 +1,6 @@
+<% if HealthRankingAudit.table_exists? && (audit = HealthRankingAudit.where(status: %w[passed failed]).order(id: :desc).select(:id, :status).first) && audit.status == "failed" %>
+  <p role="alert" class="health-traffic--danger" data-ranking-integrity-failure><%= link_to "Ranking integrity violations detected — inspect audit", health_ranking_audit_path(audit) %></p>
+<% end %>
 <% unless @retry_transition_batch || @dashboard_selection_id %>
   <nav class="website-dashboard-action-filters" aria-label="Website action filters">
     <% Distillator::WebsiteActionSummary::FILTERS.each do |filter, label| %>
@@ -12,7 +15,8 @@
   <h2 class="website-index-list-heading" id="website-list-actions">Selected websites (<%= @action_rows.size %>)</h2>
   <%= render "index_table", websites: @action_rows, group: :actions %>
 <% else %>
-  <% group_labels = { progress: "In progress", intervention: "Needs intervention", p2: "Planned work",
+  <p class="muted">Intervention order: effective priority (including optional one-level adjustments), client SLA advantage of two levels; equal tiers use technical priority, business importance, then available impact evidence and deterministic tie-breakers.</p>
+  <% group_labels = { intervention: "Needs intervention", progress: "In progress",
       p3: "Migration opportunities", "no-action": "No action identified" } %>
   <% group_labels.each do |group, label| %>
     <% websites = @action_groups[group] %>

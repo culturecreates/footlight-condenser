@@ -38,6 +38,9 @@ module Health
         webpage_id: @evidence.webpage&.id, as_of: @evidence.as_of.iso8601(6), basis: "saved_evidence",
         configuration_digest: @evidence.configuration_digest, dimensions: @dimensions,
         schedule_observation: @evidence.schedule_observation,
+        operational_activity: site.operational_status,
+        refresh_observation: @evidence.webpage ? nil : refresh_observation,
+        delivery_expectation: @evidence.webpage ? nil : delivery_expectation,
         pipeline: source_to_event_pipeline,
         measurements: measurements,
         transition_observation: @evidence.webpage ? nil : TransitionObservation.call(website: site, as_of: @evidence.as_of),
@@ -62,7 +65,7 @@ module Health
         next_diagnostic: next_diagnostic,
         limitations: ["Saved values do not prove agreement with the live publisher.",
           "Past-only Dates without independent past-event evidence remain temporally unresolved.",
-          "No successful Artsdata delivery receipt is available to this assessment."] }
+          "Artifact-level Artsdata callbacks do not establish dataset lineage or current graph contents."] }
       report[:summary] = AssessmentSummary.call(report)
       report[:traffic_signals] = TrafficSignals.call(report)
       report
@@ -79,10 +82,25 @@ module Health
 
     # A separate site-impact triage queue. Keep five-dimensional evidence and
     # Risk findings unchanged: a missing receipt is not a confirmed failure.
+    def delivery_expectation
+      @delivery_expectation ||= DeliveryExpectation.call(website: site, as_of: @evidence.as_of)
+    end
+
+    def refresh_observation
+      @refresh_observation ||= RefreshObservation.call(website: site, as_of: @evidence.as_of)
+    end
+
     def operational_issues
       return [] if @evidence.webpage
+      @operational_issues ||= build_operational_issues
+    end
 
+    def build_operational_issues
       issues = []
+      if (issue = refresh_observation[:issue])
+        issues << issue.merge(path: routes.website_refresh_diagnostics_path(site, cycle_id: refresh_observation[:cycle_id]),
+          cycle_id: refresh_observation[:cycle_id])
+      end
       # Surface already-assessed collection failures in the primary queue.
       # Reuse the reliability evidence and its scoped investigation link.
       @findings.each do |finding|
@@ -118,11 +136,22 @@ module Health
           "A refresh interval is configured but scheduling prerequisites are incomplete or invalid.",
           routes.website_path(site))
       end
-      cycle = site.refresh_cycles.order(id: :desc).first
-      if cycle&.status == "failed" && cycle.error_message.to_s.start_with?("Export requires review")
+      delivery = delivery_expectation
+      if delivery[:state] == "overdue"
+        issues << operational_issue(DeliveryExpectation::CODE, 1, "danger", delivery[:summary],
+          routes.messages_path(seedurl: site.seedurl), observed_at: delivery[:deadline], deadline: delivery[:deadline], scheduled_at: delivery[:scheduled_at],
+          last_successful_import_at: delivery[:last_successful_import_at])
+      end
+      publication_cycle = site.refresh_cycles.where(operation_kind: "publish").order(id: :desc).first
+      if (count = refresh_observation[:task_counts].fetch("completed_with_issues", 0)).positive?
+        issues << operational_issue("event_extraction_completed_with_issues", 4, "caution",
+          "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.",
+          routes.website_refresh_diagnostics_path(site, cycle_id: refresh_observation[:cycle_id]), affected_count: count, affected_unit: "webpage refresh tasks")
+      end
+      if publication_cycle&.status == "failed" && publication_cycle.error_message.to_s.start_with?("Export requires review")
         issues << operational_issue("artsdata_export_failed", 1, "danger",
           "The latest scheduled Artsdata export failed; delivery needs investigation.",
-          routes.website_path(site, anchor: "website-transition-workflow"))
+          routes.website_refresh_diagnostics_path(site, cycle_id: publication_cycle.id))
       end
 
       # A ResourceList may be owned by another Website and target this one.
@@ -158,16 +187,6 @@ module Health
             population_path("current_requirements"), affected_count: requirements.size, affected_unit: "Event identities",
             affected_webpages: current_resolved.values.sum(&:size))
         end
-      end
-
-      if cycle&.status == "blocked"
-        issues << operational_issue("refresh_cycle_blocked", 6, "danger",
-          "The latest refresh cycle is blocked; inspect failed or suspended jobs.",
-          routes.website_path(site, anchor: "website-transition-workflow"))
-      elsif @evidence.schedule_observation[:scheduling_marker_overdue]
-        issues << operational_issue("refresh_overdue", 6, "caution",
-          "The last recorded refresh scheduling is overdue; this timestamp does not prove successful execution.",
-          routes.website_path(site))
       end
 
       if current_resolved.any?
@@ -219,7 +238,13 @@ module Health
           current_identities_missing_same_requirement: group[:current_identities_missing_same_requirement])
       end
 
-      issues.sort_by { |issue| OperationalOrder.key(issue) }
+      if site.operational_status == "inactive"
+        issues = issues.map do |issue|
+          issue.merge(observed_state: issue[:state], state: "caution", operational_obligation: "suspended")
+        end
+      end
+      adjustments = PriorityAdjustments.for_websites([site], as_of: @evidence.as_of)
+      PriorityAdjustments.apply(site, "health", issues, adjustments).sort_by { |issue| OperationalOrder.key(issue) }
     end
 
     def operational_issue(code, priority, state, summary, path, **exposure)
@@ -504,6 +529,12 @@ module Health
     end
 
     def reliability
+      delivery = @evidence.webpage ? nil : delivery_expectation
+      if delivery&.dig(:state) == "overdue"
+        add(DeliveryExpectation::CODE, "reliability", delivery[:summary], impact: 4, affected: 1, denominator: 1,
+          observed_at: delivery[:deadline], unit: "website delivery obligations", exposure_kind: "scheduled_acknowledgement_deadline",
+          links: [{ label: "Inspect Artsdata messages", path: routes.messages_path(seedurl: site.seedurl) }])
+      end
       attempt, success = @evidence.latest_attempt, @evidence.last_success
       if attempt&.status == "failed"
         add("latest_collection_failed", "reliability", "Latest collection/reconciliation attempt failed; last successful evidence is retained.",
@@ -530,10 +561,18 @@ module Health
           last_success_id: success&.id, last_success_at: success&.completed_at,
           latest_source_diagnostic_id: source_test&.id, latest_source_diagnostic_status: source_test&.status,
           latest_source_diagnostic_at: source_test&.completed_at || source_test&.created_at,
-          artsdata_delivery: @evidence.qa? ? "not_applicable" : "unverified" }, known: false)
+          artsdata_delivery: @evidence.qa? ? "not_applicable" : "unverified", delivery_expectation: delivery }, known: false)
     end
 
     def next_diagnostic
+      if !@evidence.webpage && site.operational_status == "inactive"
+        return { label: "Inspect reactivation readiness", path: routes.website_path(site),
+          reason: "Autonomous obligations are suspended. Retained findings remain available for manual refresh and readiness review." }
+      end
+      urgent = operational_issues.find { |issue| issue[:priority] <= 1 }
+      if urgent
+        return { label: "Inspect operational issue", path: urgent[:path], reason: urgent[:summary] }
+      end
       # Preserve the original domain-specific drill-downs: severity is a
       # headline/triage signal, not permission to link arbitrary first examples.
       # Integrity and reviewed pairing holds outrank collection diagnostics.

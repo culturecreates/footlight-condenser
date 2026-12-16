@@ -16,19 +16,27 @@ class GraphsController < ApplicationController
   #   end
   # end
 
-  # GET /graphs/website/[:seedurl]
-  # Queue website to publish to Artsdata 
+  # Old GET links now lead to read-only inspection. Only an explicit POST
+  # may create an identified publication obligation.
   def website_queue
-    @site = params[:seedurl]
-    url_for_messages =  'https://footlight-condenser.herokuapp.com'
-    result = ExportToArtsdataJob.perform_later(@site, url_for_messages)
-    flash[:info] = "Queued #{@site} for export to Artsdata. Check messages on #{url_for_messages}. Result: #{result}"
-    redirect_to root_url
+    website = Website.find_by!(seedurl: params[:seedurl])
+    return redirect_to graphs_website_path(seedurl: website.seedurl) if request.get?
+
+    override = params[:override_inactive] == "1"
+    actor = if override && ActionController::HttpAuthentication::Basic.has_basic_credentials?(request)
+      ActionController::HttpAuthentication::Basic.user_name_and_password(request).first
+    end
+    cycle = Distillator::RefreshCycle.request_publication!(website: website, root_url: 'https://footlight-condenser.herokuapp.com',
+      override_inactive: override, actor: actor, reason: params[:override_reason])
+    redirect_to website_path(website), notice: "Queued Artsdata publication #{cycle.id} for #{website.seedurl}."
+  rescue Distillator::PublicationPolicy::Denied => error
+    render plain: error.message, status: :forbidden
   end
 
   # Load the website dump and manually go step by step to publish to Artsdata
   def website
     @site = params[:seedurl]
+    @publication_website = Website.find_by(seedurl: @site)
     event_controller = EventsController.new
     @publishable = event_controller.publishable_events(@site)
     if ENV["EXPORT_DEBUG"].present?

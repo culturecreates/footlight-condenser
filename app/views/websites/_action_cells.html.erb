@@ -1,5 +1,6 @@
 <% if action %>
-  <td><span class="website-action-priority website-action-priority--<%= action.priority %>"><%= action.priority == :progress ? "In progress" : action.priority.to_s.upcase %></span></td>
+  <td><span class="website-action-priority website-action-priority--<%= action.priority %>"><%= action.priority == :progress ? "In progress" : action.priority.to_s.upcase %></span>
+    <% if (ranking = Health::RankingProjection.for_action(website, action)) %><%= ranking_hint(ranking, label: "#{ranking.priority_label + ' · ' unless ranking.adjustment.zero?}T#{ranking.tier}", css: "muted") %><% end %></td>
   <td class="website-action-issue" data-action-code="<%= action.code %>">
     <strong><%= action.title %></strong>
     <% if (count = action.evidence[:event_count]) %>

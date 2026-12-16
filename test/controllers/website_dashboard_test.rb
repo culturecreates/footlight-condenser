@@ -1,6 +1,91 @@
 require "test_helper"
 
 class WebsiteDashboardTest < ActionDispatch::IntegrationTest
+  setup do
+    @previous_delivery_scope = ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY]
+    ENV.delete(Health::DeliveryExpectation::STAGING_SCOPE_KEY)
+  end
+
+  teardown do
+    ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY] = @previous_delivery_scope
+  end
+
+  test "both dashboards show blocked refresh and independently scoped Staging acknowledgement" do
+    site = websites(:one)
+    site.update_columns(schedule_every_days: 1, schedule_time: Time.current.utc - 4.hours,
+      last_refresh: 3.days.ago, created_at: 10.days.ago, distillator_mode: "active")
+    Distillator::TransitionRuntime.stubs(:staging?).returns(true)
+    Distillator::PublicationPolicy.stubs(:production_environment?).returns(false)
+    ENV[Health::DeliveryExpectation::STAGING_SCOPE_KEY] = site.seedurl
+    observed_at = 1.hour.ago.change(usec: 0)
+    cycle = Distillator::RefreshCycle.create!(website: site, root_url: "https://example.org", status: "blocked",
+      created_at: observed_at, updated_at: observed_at, queue_completed_at: observed_at)
+    cycle.tasks.create!(active_job_id: SecureRandom.uuid, job_class: "RefreshWebpageJob", status: "failed")
+    Message.where(artifact: site.seedurl).delete_all
+    assert_equal "refresh_cycle_blocked", Health::RefreshObservation.call(website: site.reload).dig(:issue, :code)
+
+    assert_no_difference ["Distillator::RefreshCycle.count", "MonitoringIssue.count", "Message.count", "Statement.count"] do
+      %w[action information].each do |view|
+        get websites_path, params: { dashboard: view, q: site.name }
+        assert_response :success
+        row = "tr[data-website-id='#{site.id}']"
+        assert_select "#{row} [data-delivery-expectation=overdue][data-expectation-mode=staging_check]", text: /P1.*Staging check/
+        if view == "action"
+          assert_select "#{row} [data-action-code=refresh_cycle_blocked]"
+          assert_select "#{row} a[href=?]", website_refresh_diagnostics_path(site, cycle_id: cycle.id), text: "Inspect refresh"
+          assert_select "#{row} .website-action-priority--p0", text: "P0"
+        else
+          assert_select "#{row} [data-refresh-issue=refresh_cycle_blocked] a[href=?]", website_refresh_diagnostics_path(site, cycle_id: cycle.id)
+        end
+      end
+      get website_path(site)
+      assert_response :success
+      assert_select "#website-operational-workspace [data-health-issue=refresh_cycle_blocked] a[href=?]", website_refresh_diagnostics_path(site, cycle_id: cycle.id), text: "Inspect"
+      assert_select "#website-operational-workspace [data-health-issue=artsdata_acknowledgement_overdue]"
+    end
+    assert_not Distillator::PublicationPolicy.allowed?(site)
+  end
+
+  test "Central Action resolves equal BI by affected Event identities and exposes exact keys" do
+    small = Website.create!(name: "Rank example A", seedurl: "rank-example-a", business_importance: 70)
+    large = Website.create!(name: "Rank example Z", seedurl: "rank-example-z", business_importance: 70)
+    actions = [[small, 10], [large, 15]].to_h do |site, count|
+      [site.id, [Distillator::WebsiteActionSummary::Action.new(code: :missing_event_fields, category: :data_quality,
+        priority: :p1, title: "Missing Dates", explanation: "Saved requirements", operation: :details,
+        evidence: { event_count: count })]]
+    end
+    Distillator::WebsiteActionSummary.expects(:for_websites).returns(actions)
+    get websites_path, params: { dashboard: "action", q: "rank-example-*" }
+    assert_response :success
+    assert_select "#website-list-intervention tr.website-index-row" do |rows|
+      assert_equal [large.id, small.id], rows.map { |row| row["data-website-id"].to_i }
+    end
+    assert_select "tr[data-website-id='#{large.id}'] [data-ranking-key][data-affected-count='15'][data-intervention-tier='3']" do |nodes|
+      assert_equal [3, 1, -70, 0, 0, -15], JSON.parse(nodes.sole["data-ranking-key"]).first(6)
+      assert_equal "0", nodes.sole["tabindex"]
+    end
+  end
+
+  test "business settings change only ranking and reject invalid values" do
+    site = websites(:one)
+    before = site.attributes.except("business_importance")
+    Distillator::RolloutTransition.expects(:call).never
+    get edit_website_path(site)
+    assert_response :success
+    assert_select "#website-business-importance form[action=?]", business_importance_website_path(site)
+    patch business_importance_website_path(site), params: { business_importance: "70" }
+    assert_redirected_to edit_website_path(site, anchor: "website-business-importance")
+    assert_equal 70, site.reload.business_importance
+    assert_equal before, site.attributes.except("business_importance")
+    %w[-1 100 1.5 junk].each do |value|
+      patch business_importance_website_path(site), params: { business_importance: value }
+      assert_response :unprocessable_entity
+      assert_equal 70, site.reload.business_importance
+    end
+    patch business_importance_website_path(site), params: { business_importance: "0" }
+    assert_equal 0, site.reload.business_importance
+  end
+
   test "a wildcard Accept header renders the dashboard as HTML" do
     get websites_path, params: { dashboard: "action" }, headers: { "Accept" => "*/*" }
     assert_response :success

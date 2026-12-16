@@ -11,7 +11,9 @@
     <% end %>
     <div class="health-traffic-item"><strong>Distinct referenced nodes</strong><span><%= accounting[:distinct_referenced_nodes_site_local_sum] %> (site-local sum, not current Event exposure)</span></div>
   </div>
-  <% observed, empty = accounting[:rows].partition { |row| row[:messages].positive? } %>
+  <% overdue = accounting[:rows].select { |row| Array(row[:delivery_expectations]).any? { |delivery| delivery[:state] == "overdue" } } %>
+  <% if overdue.any? %><p class="health-traffic--danger"><strong><%= pluralize(overdue.size, "artifact") %> with overdue Artsdata acknowledgement.</strong> Includes artifacts without any Messages.</p><% end %>
+  <% observed, empty = accounting[:rows].partition { |row| row[:messages].positive? || overdue.include?(row) } %>
   <% if observed.any? %>
     <%= render "health/artsdata_accounting_table", rows: observed, accounting: accounting, cohort: local_assigns[:cohort] %>
   <% else %>
@@ -20,7 +22,7 @@
   <% if empty.any? %>
     <details id="health-artsdata-no-messages">
       <summary><%= pluralize(empty.size, "artifact") %> without retained Messages in period</summary>
-      <p>Missing receipts do not establish failed delivery or a publication obligation.</p>
+      <p>Absence alone does not prove failed delivery. The configured schedule determines whether an acknowledgement is overdue.</p>
       <%= render "health/artsdata_accounting_table", rows: empty, accounting: accounting, cohort: local_assigns[:cohort] %>
     </details>
   <% end %>

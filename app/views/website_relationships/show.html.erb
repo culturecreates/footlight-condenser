@@ -1,0 +1,34 @@
+<% content_for :compact_operator_context, "true" %>
+<main class="website-index operator-workspace website-relationship-map">
+  <header class="operator-editor__header">
+    <div><h1>Relationship map</h1><p>Experimental · saved relationships · read-only</p></div>
+    <nav class="website-operations-toolbar">
+      <%= link_to "Website workspace", website_path(@website) %>
+      <%= link_to "Recenter on Website", relationships_website_path(@website) %>
+    </nav>
+  </header>
+  <div class="website-map-center">
+    <small><%= @map[:type] %></small>
+    <h2><%= @map[:title] %></h2>
+    <p><%= @map[:detail] %></p>
+    <%= link_to "Inspect / actions", @map[:inspect_path] %>
+  </div>
+  <div class="website-map-branches">
+    <% @map[:groups].each do |group| %>
+      <details class="website-map-branch">
+        <summary><%= group[:label] %> · <%= group[:count] %></summary>
+        <% if group[:children].empty? %><p>No saved related objects.</p><% end %>
+        <% group[:children].each do |child| %>
+          <div class="website-map-node">
+            <strong><%= child[:label] %></strong>
+            <div>
+              <% if child[:focus_path] %><%= link_to "Recenter", child[:focus_path] %> · <% end %>
+              <%= link_to "Inspect / actions", child[:inspect_path] %>
+            </div>
+          </div>
+        <% end %>
+        <% if group[:all_path] %><p><%= link_to(group[:count] > group[:children].size ? "View full collection (showing #{group[:children].size})" : "View collection", group[:all_path]) %></p><% end %>
+      </details>
+    <% end %>
+  </div>
+</main>

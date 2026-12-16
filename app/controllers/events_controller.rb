@@ -132,13 +132,10 @@ class EventsController < ApplicationController
 
   def event_publishable? data  
     # puts "data.dig('Dates',:status): #{data.dig('Dates',:status)}"
-    publishable_states = ['ok','updated']
-    return false unless publishable_states.include?(data.dig('dates',:status))
-    return false unless publishable_states.include?(data.dig('location',:status)) ||
-                        publishable_states.include?(data.dig('virtuallocation',:status))
-    return false unless publishable_states.include?(data.dig('title_en',:status)) || 
-                        publishable_states.include?(data.dig('title_fr',:status)) ||
-                        publishable_states.include?(data.dig('title',:status))
+    usable = ->(key) { %w[ok updated].include?(data.dig(key, :status)) && !Statements::EmptyValue.call(data.dig(key, :cache)) }
+    return false unless usable.call("dates")
+    return false unless %w[location virtuallocation].any?(&usable)
+    return false unless %w[title_en title_fr title].any?(&usable)
 
     true
   end

@@ -1,0 +1,23 @@
+<% if node[:parent] == "refresh" %>
+  <% if @open_cycle %>
+    <small>Outstanding cycle: inspect before requesting new work.</small>
+  <% else %>
+    <details><summary>Refresh all (no export)</summary>
+      <p>Request tracked discovery and current webpage refresh. No external publication.</p>
+      <%= button_to "Start refresh-only", refresh_only_batch_jobs_path(seedurl: @website.seedurl), method: :post %>
+    </details>
+  <% end %>
+<% elsif node[:parent] == "artsdata" %>
+  <%= link_to "Messages", messages_path(seedurl: @website.seedurl), class: "operator-editor__button" %>
+  <%= link_to "Export preview", graphs_website_path(seedurl: @website.seedurl), class: "operator-editor__button" %>
+<% elsif node[:parent] == "discovery" %>
+  <%= link_to "ResourceLists", webpages_path(seedurl: @website.seedurl, rdfs_class: "ResourceList", scope: "all"), class: "operator-editor__button" %>
+  <%= link_to "Sources", sources_path(seedurl: @website.seedurl), class: "operator-editor__button" %>
+<% elsif %w[events identity].include?(node[:parent]) %>
+  <%= link_to "Guided Review", website_guided_review_path(@website), class: "operator-editor__button" %>
+  <%= link_to "Event webpages", webpages_path(seedurl: @website.seedurl, rdfs_class: "Event", scope: "all"), class: "operator-editor__button" %>
+<% elsif node[:parent] == "statements" %>
+  <%= link_to "Missing", statements_path(seedurl: @website.seedurl, selected_individual: true, status: "missing"), class: "operator-editor__button" %>
+  <%= link_to "Problems", statements_path(seedurl: @website.seedurl, selected_individual: true, status: "problem"), class: "operator-editor__button" %>
+  <%= link_to "Sources", sources_path(seedurl: @website.seedurl), class: "operator-editor__button" %>
+<% end %>

@@ -8,13 +8,23 @@
   <% traffic = health_traffic_state(assessment) %>
   <% traffic_label = {"good" => "No material problem detected in inspected saved data",
     "neutral" => "Overall Health not established",
-    "caution" => (assessment.dig(:schedule_observation, :state).in?(%w[inactive qa configuration_incomplete]) ? "Saved evidence or configuration needs review" : "Refresh or review recommended"),
+    "caution" => (assessment.dig(:schedule_observation, :state).in?(%w[inactive suspended qa configuration_incomplete]) ? "Saved evidence or configuration needs review" : "Refresh or review recommended"),
     "danger" => "Recorded serious problems need attention"}.fetch(traffic) %>
   <p class="health-traffic-headline health-traffic--<%= traffic %>" role="status">
     <strong><%= health_metric_hint(traffic_label, "Combined saved-evidence attention, not live publisher certification. Inspect acquisition, required fields, freshness, consistency and export separately; unknown evidence is not a failure.") %></strong>
     <% unless compact_detail %><span>Existence, validity and freshness are assessed separately. This does not certify the live publisher or Artsdata delivery.</span><% end %>
   </p>
   <% if webpage %><p>This Event and its known language representations; not a site-wide verdict.</p><% end %>
+  <% if !webpage && (refresh = assessment[:refresh_observation]) %>
+    <p class="health-evidence" data-refresh-observation="<%= refresh[:state] %>"><strong>Recorded refresh:</strong> <%= refresh[:state].humanize %>
+      <% if refresh[:cycle_id] %> · cycle #<%= refresh[:cycle_id] %><% end %>
+      <% if refresh[:processing_completed_at] %> · processing completed <%= refresh[:processing_completed_at] %><% end %>
+      · processing currency <%= refresh[:processing_currency].humanize.downcase %>; source currency not certified.
+    </p>
+  <% end %>
+  <% if assessment[:operational_activity] == "inactive" %>
+    <p class="health-evidence">Readiness evidence only — autonomous operational obligations suspended. Detailed findings are retained.</p>
+  <% end %>
   <% unless compact_detail %>
   <div class="health-traffic-items" aria-label="Independent existence, validity and freshness checks">
     <% health_traffic_items(assessment).each do |item| %>
@@ -25,19 +35,21 @@
     <% end %>
   </div>
   <% end %>
-  <% if Array(assessment[:operational_issues]).any? %>
+  <% if !local_assigns[:workspace_detail] && Array(assessment[:operational_issues]).any? %>
     <section class="health-operational-issues" aria-label="Operational issues by impact">
       <h3>Operational attention — highest site impact first</h3>
       <ol>
         <% assessment[:operational_issues].each do |issue| %>
           <li class="health-operational-issue health-traffic--<%= issue[:state] %>" data-health-issue="<%= issue[:code] %>">
-            <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
+            <% rank = Health::RankingProjection.for_website(website, issue) %>
+            <%= ranking_hint(rank) %> <strong><%= issue[:state] == "danger" ? "Problem" : "Review" %>:</strong>
             <%= health_operational_issue_text(issue) %>
             <%# The detail page already links to its next diagnostic below the summary. %>
             <% unless detail_view && !compact_detail && issue[:path] == assessment.dig(:next_diagnostic, :path) %>
               <%= link_to "Inspect", issue[:path] %>
             <% end %>
             <% if (review_path = health_content_review_path(website, webpage, issue[:path])) %><%= link_to 'Review Events', review_path %><% end %>
+            <% if detail_view && !webpage && assessment[:operational_issues].count { |row| row[:code] == issue[:code] } == 1 %><%= render "health/priority_adjustment", rank: rank, scope: "health" %><% end %>
           </li>
         <% end %>
       </ol>
@@ -92,8 +104,11 @@
     Assessment calculated <time datetime="<%= assessment[:as_of] %>"><%= assessment[:as_of] %></time>.
     These are saved webpage counts, not a source catalogue completeness percentage.</p>
   <% unless detail_view %>
-    <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %> ·
-      <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %></p>
+    <p><%= link_to "Inspect health evidence and affected records", health_path_for(website, webpage) %>
+      <% unless local_assigns[:workspace_detail] && (assessment[:next_diagnostic][:path] == health_path_for(website, webpage) ||
+          Array(assessment[:operational_issues]).any? { |issue| issue[:path] == assessment[:next_diagnostic][:path] }) %>
+        · <%= link_to assessment[:next_diagnostic][:label], assessment[:next_diagnostic][:path] %>
+      <% end %></p>
   <% end %>
   <% action_label = latest&.status == "running" ? "Check worker and retry if interrupted" : latest&.status == "queued" ? "Retry queued diagnostic" : "Run saved-evidence diagnostic" %>
   <%= button_to action_label, health_path_for(website, webpage), method: :post %>

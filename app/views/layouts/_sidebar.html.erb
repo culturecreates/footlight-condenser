@@ -1,0 +1,13 @@
+<% selected = navigation_current_section(transition_context_website) %>
+<aside id="condenser-sidebar" class="condenser-sidebar" aria-label="Global navigation">
+  <nav aria-label="Condenser" class="condenser-sidebar__links">
+    <% navigation_sections.each do |section| %>
+      <% current = selected[:key] == section[:key] %>
+      <%= link_to section[:items].first[:path], class: "condenser-sidebar__link", title: section[:label],
+            aria: { label: section[:label], current: ("true" if current) }, data: { navigation_section: section[:key] } do %>
+        <%= navigation_icon(section[:icon]) %>
+        <span class="condenser-sidebar__label"><%= section[:label] %></span>
+      <% end %>
+    <% end %>
+  </nav>
+</aside>

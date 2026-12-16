@@ -22,3 +22,5 @@ import "./event_reviews";
 import "./transition_workflows";
 import "./wringer_reachability";
 import "./navigation/header";
+
+import "./health_map";

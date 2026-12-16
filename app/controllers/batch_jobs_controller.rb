@@ -11,6 +11,21 @@ class BatchJobsController < ApplicationController
     end
   end
 
+  # POST only: an explicit internal refresh, including on inactive Websites.
+  def refresh_only
+    website = Website.find_by!(seedurl: params[:seedurl])
+    cycle = Distillator::RefreshCycle.request_refresh_only!(website: website, root_url: root_url)
+    respond_to do |format|
+      format.html { redirect_to website_path(website), notice: "Refresh-only cycle ##{cycle.id} started; no publication authorized." }
+      format.json { render json: { cycle_id: cycle.id, status: cycle.reload.status, operation_kind: cycle.operation_kind }, status: :accepted }
+    end
+  rescue ArgumentError, Distillator::RefreshCycle::RefreshFailed => error
+    respond_to do |format|
+      format.html { redirect_to website_path(website), alert: error.message }
+      format.json { render json: { error: error.message }, status: :conflict }
+    end
+  end
+
   # GET /batch_jobs/add_webpages?rdf_uri=
   # GET /batch_jobs/add_webpages.json?rdf_uri=
   def add_webpages

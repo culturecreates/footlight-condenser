@@ -36,7 +36,7 @@ class PreprocessingPoliciesController < ApplicationController
 
   def run
     run = Preprocessing::Dispatcher.dispatch(@policy, force: true)
-    redirect_to edit_preprocessing_policy_path(@policy), notice: run ? "Refresh queued as run ##{run.id}." : "Policy is disabled or a refresh is already queued/running."
+    redirect_to edit_preprocessing_policy_path(@policy), notice: run ? "Refresh queued as run ##{run.id}." : "Policy is disabled, no longer has a valid Website, or a refresh is already queued/running."
   rescue StandardError => error
     Preprocessing::Monitor.evaluate(@policy.reload)
     Rails.logger.error("[Preprocessing] Operator enqueue failed policy=#{@policy.id} #{error.class}")

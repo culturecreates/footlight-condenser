@@ -2,24 +2,40 @@
 class ExportToArtsdataJob < ApplicationJob
   queue_as :default
   def perform(seedurl, root_url, cycle_id = nil)
-    cycle = Distillator::RefreshCycle.find(cycle_id) if cycle_id
-    if cycle
-      raise ArgumentError, "Export context changed" unless cycle.website.seedurl == seedurl && cycle.root_url == root_url
-      return unless cycle.claim_export!
-    elsif (pending = Distillator::RefreshCycle.joins(:website).where(websites: { seedurl: seedurl }, status: Distillator::RefreshCycle::OPEN).first)
-      pending.reconcile!
+    # Old two-argument deliveries have no durable operation identity and
+    # cannot be distinguished from stale retries after reactivation.
+    unless cycle_id
+      Rails.logger.warn(event: "publication.unscoped_job_refused", seedurl: seedurl, job_id: job_id)
       return
     end
-    result = ExportGraphToDatabus.export_events(seedurl, root_url)
+    cycle = Distillator::RefreshCycle.find(cycle_id)
+    raise ArgumentError, "Export context changed" unless cycle.website.seedurl == seedurl && cycle.root_url == root_url
+    claimed = cycle.claim_export!(job_id: job_id)
+    return unless claimed
+    authorization = cycle.inactive_override? ? { publication_cycle_id: cycle.id, publication_job_id: job_id } : {}
+    exclusions = []
+    result = ExportGraphToDatabus.export_events(seedurl, root_url, **authorization) { |receipt| exclusions << receipt }
     if cycle
       unless result.respond_to?(:code) && result.code.to_i.between?(200, 299)
         raise Distillator::RefreshCycle::RefreshFailed, "Export was not confirmed successful"
       end
-      cycle.update!(status: "exported", completed_at: Time.current)
+      receipt = if exclusions.any?
+        "Export completed with Event exclusions: #{exclusions.to_json}"
+      end
+      cycle.update!(status: "exported", completed_at: Time.current, error_message: receipt)
     end
     Rails.logger.info("Artsdata Export #{seedurl} Result: #{result.inspect}")
+  rescue Distillator::PublicationPolicy::Denied => error
+    if claimed && cycle&.status == "exporting" && error.reason == :environment
+      cycle.update!(status: "completed_without_publication", completed_at: Time.current, error_message: error.message)
+    elsif claimed && cycle&.status == "exporting"
+      cycle.update!(status: "failed", error_message: "Export requires review (#{error.reason})")
+      raise
+    else
+      raise
+    end
   rescue StandardError => error
-    cycle&.update!(status: "failed", error_message: "Export requires review (#{error.class})") if cycle&.status == "exporting"
+    cycle&.update!(status: "failed", error_message: "Export requires review (#{error.class})") if claimed && cycle&.status == "exporting"
     raise
   end
 end

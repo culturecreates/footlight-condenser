@@ -379,8 +379,18 @@ module StatementsHelper
 
     # A successful empty-to-empty optional Event check is non-destructive.
     # It records an observation, not proof that the publisher has no value.
-    if data.blank? && !stat.new_record?
-      if record_empty_optional_event_check(stat, data, observation)
+    optional_operation = settings[:optional_operational] && Statements::OperationalRequirement.optional?(stat.webpage, stat.source)
+    semantic_empty = optional_operation && Statements::EmptyValue.call(data)
+    if semantic_empty && stat.new_record?
+      # Never reconcile a blank Event Status into EventScheduled or try to
+      # parse a blank date/URI. Unknown/failed acquisition is not an empty check.
+      unless !data.nil? && empty_optional_observation?(stat, observation)
+        stat.errors.add(:base, "DSL returned blank result without verified acquisition or explicit empty literal")
+        return build_result.call
+      end
+      formatted = []
+    elsif (data.blank? || semantic_empty) && !stat.new_record?
+      if record_empty_optional_event_check(stat, data, observation, optional_operation: optional_operation)
         saved = true
         return build_result.call
       end
@@ -399,7 +409,11 @@ module StatementsHelper
     end
 
     # Format the result according to the property's datatype
-    formatted = format_datatype(data, stat.source.property, stat.webpage)
+    formatted = format_datatype(data, stat.source.property, stat.webpage) unless semantic_empty && stat.new_record?
+    if optional_operation && !stat.new_record? && Statements::EmptyValue.call(formatted)
+      stat.errors.add(:base, "DSL returned blank formatted result (last-good value retained)")
+      return build_result.call
+    end
     # Keep the original ResourceList DSL portable: only its Event URI List
     # output is namespaced when writing a QA-copy Statement cache.
     if stat.source.property.label == "URI List" && stat.webpage.rdfs_class.name == "ResourceList" &&
@@ -435,15 +449,24 @@ module StatementsHelper
 
       stat.cache           = formatted
       stat.cache_refreshed = Time.zone.now
-      proof = observation.snapshot(result: (data.present? ? "saved" : "empty"), recorded_at: stat.cache_refreshed)
+      proof = observation.snapshot(result: (semantic_empty || data.blank? ? "empty" : "saved"), recorded_at: stat.cache_refreshed)
       provenance = { "saved" => proof, "attempt" => proof }
       if raw_url_order_capture
         raw_order = ResourceLists::ObservedUrlOrder.capture(raw: raw_url_order_capture, webpage: stat.webpage)
         provenance["raw_url_order"] = raw_order if raw_order
       end
       stat.fetch_provenance = provenance
-      saved = stat.save
-      Monitoring::Recorder.success(stat) if saved
+      begin
+        # Isolate invalid source data rejected by PostgreSQL, including a
+        # Date callback, without swallowing connection or transaction faults.
+        event_operation = settings[:event_operational] && stat.webpage.rdfs_class.name == "Event"
+        isolate_data_error = optional_operation || event_operation
+        saved = isolate_data_error ? Statement.transaction(requires_new: true) { stat.save } : stat.save
+      rescue ActiveRecord::StatementInvalid => error
+        raise unless isolate_data_error && error.cause.is_a?(PG::DataException)
+        stat.errors.add(:base, "Event value rejected by database (#{error.cause.class.name})")
+      end
+      Monitoring::Recorder.success(stat) if saved && !(optional_operation && semantic_empty)
     end
 
     # ActiveRecord save can clear in-memory errors; keep explicit abort context for callers/tests.
@@ -465,17 +488,16 @@ module StatementsHelper
     "Contact name", "VirtualLocation name", "Event Status"
   ].freeze
 
-  def record_empty_optional_event_check(stat, data, observation)
-    return false unless data == [] && !stat.manual? && stat.status != "problem" &&
-      stat.webpage.rdfs_class.name == "Event" &&
-      (stat.cache.nil? || stat.cache == "" || stat.cache == "[]")
+  def record_empty_optional_event_check(stat, data, observation, optional_operation: false)
+    explicit_empty = optional_operation ? !data.nil? && Statements::EmptyValue.call(data) : data == []
+    stored_empty = optional_operation ? Statements::EmptyValue.call(stat.cache) : (stat.cache.nil? || stat.cache == "" || stat.cache == "[]")
+    return false unless explicit_empty && !stat.manual? && stat.status != "problem" &&
+      stat.webpage.rdfs_class.name == "Event" && stored_empty
 
     checked_at = Time.current
     proof = observation.snapshot(result: "empty", recorded_at: checked_at).with_indifferent_access
     primary = proof[:primary]
-    return false unless primary && primary[:result] == "ok" &&
-      primary[:http_status].to_i.between?(200, 299) && primary[:fingerprint].present?
-    return false if proof[:dependencies].any? { |dependency| dependency[:result] != "ok" }
+    return false unless empty_optional_observation?(stat, observation, allow_literal: optional_operation)
 
     label = stat.source.property.label
     # Location is an alternative requirement. Only accept an absent virtual
@@ -485,12 +507,12 @@ module StatementsHelper
     declared_absence = !proof[:assertions_incomplete] && Array(proof[:assertions]).any? do |assertion|
       assertion[:instruction] == "absent_if_xpath" && assertion[:outcome] == "declared_absent" &&
         assertion[:source_id] == stat.source_id && assertion[:document_fingerprint].present? &&
-        ([primary] + proof[:dependencies]).any? do |document|
+        ([primary] + proof[:dependencies]).compact.any? do |document|
           document[:result] == "ok" && document[:http_status].to_i.between?(200, 299) &&
             document[:fingerprint] == assertion[:document_fingerprint]
         end
     end
-    return false unless declared_absence || EMPTY_EVENT_CHECK_LABELS.any? { |known| known.casecmp?(label.to_s) } ||
+    return false unless optional_operation || declared_absence || EMPTY_EVENT_CHECK_LABELS.any? { |known| known.casecmp?(label.to_s) } ||
       (label == "VirtualLocation" &&
         Events::ResourcePublishability.new(Webpage.event_pages.where(id: stat.webpage_id)).usable_physical_location?)
 
@@ -508,6 +530,17 @@ module StatementsHelper
     true
   end
   private :record_empty_optional_event_check
+
+  def empty_optional_observation?(stat, observation, allow_literal: true)
+    proof = observation.snapshot(result: "empty", recorded_at: Time.current).with_indifferent_access
+    primary = proof[:primary]
+    algorithm = stat.source.algorithm_value.to_s.strip
+    literal = allow_literal && primary.nil? && algorithm.start_with?("manual=") && !algorithm.include?(";") &&
+      Statements::EmptyValue.call(algorithm.delete_prefix("manual="))
+    verified = primary && primary[:result] == "ok" && primary[:http_status].to_i.between?(200, 299) && primary[:fingerprint].present?
+    (literal || verified) && proof[:dependencies].all? { |dependency| dependency[:result] == "ok" }
+  end
+  private :empty_optional_observation?
 
   def record_failed_statement_attempt(stat, observation)
     return unless stat.persisted?

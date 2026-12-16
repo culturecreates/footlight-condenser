@@ -4,6 +4,7 @@
 <tr>
   <th scope="row">
     <%= website ? link_to(site_name, website_path(website)) : site_name %>
+    <% if website %><div class="operator-editor__muted"><%= ranking_business_hint(website) %> · Incident log (not an intervention rank)</div><% end %>
     <% if site_name != issue.seedurl %><div class="operator-editor__muted"><%= issue.seedurl %></div><% end %>
   </th>
   <td>
@@ -35,8 +36,8 @@
   <td class="monitoring-table__time"><%= time_tag issue.last_seen_at, format: "%b %-d, %Y %H:%M:%S %Z" %></td>
   <td class="monitoring-table__count"><%= number_with_delimiter(issue.occurrences) %></td>
   <td>
-    <span class="operator-status operator-status--<%= issue.resolved_at? ? "passed" : "review" %>">
-      <%= issue.resolved_at? ? "Resolved" : "Open" %>
+    <span class="operator-status operator-status--<%= issue.resolved_at? ? "passed" : "review" %> <%= "health-traffic--danger" if issue.kind == Health::DeliveryExpectation::CODE && !issue.resolved_at? %>">
+      <%= issue.resolved_at? ? (issue.evidence["closure_reason"] == "obligation_suspended" ? "Suspended" : "Resolved") : "Open" %>
     </span>
   </td>
   <td>

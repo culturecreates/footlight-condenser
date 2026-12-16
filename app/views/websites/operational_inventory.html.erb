@@ -1,0 +1,50 @@
+<% content_for :compact_operator_context, "true" %>
+<main class="website-index operator-workspace">
+  <header class="website-index-header operator-editor__header">
+    <div>
+      <h1>Operational Website inventory</h1>
+      <p class="operator-editor__context"><%= @inventory[:total] %> Websites · <%= @inventory[:environment] %> · <%= @inventory[:as_of].iso8601 %></p>
+    </div>
+    <div class="operator-editor__actions">
+      <%= link_to "Websites", websites_path, class: "operator-editor__button" %>
+      <%= link_to "Refresh operational population…", population_refresh_path, class: "operator-editor__button" %>
+      <%= link_to "CSV", operational_inventory_websites_path(format: :csv), class: "operator-editor__button" %>
+      <%= link_to "JSON", operational_inventory_websites_path(format: :json), class: "operator-editor__button" %>
+    </div>
+  </header>
+  <p><%= @inventory[:activity_counts].map { |state, count| "#{count} #{state}" }.join(" · ") %>. Complete saved inventory, including QA, templates and unscheduled sites. No designations are inferred or changed.</p>
+  <details>
+    <summary>Evidence and terminology</summary>
+    <p>Activity is stored independently of rollout mode, schedule, monitoring and cohort. The display category is not an activity designation. Scheduler eligibility reflects current code admission and schedule prerequisites; it does not prove a job ran. A scheduling marker is not completion. The latest cycle is a retained operation receipt, not proof of current acquisition. Import timestamps are retained successful artifact callbacks, not verified dataset lineage. QA copies have no import timestamp here. Rows are ordered by Website name and ID.</p>
+  </details>
+  <div class="harmonized-table-shell">
+    <div class="operator-table-scroll" tabindex="0" role="region" aria-label="Complete Website inventory">
+      <table class="cache-table website-index-table" data-table-density-key="operational-inventory">
+        <thead><tr>
+          <th scope="col">Website</th><th scope="col">Activity / category</th><th scope="col">Schedule / admission</th>
+          <th scope="col">Transition</th><th scope="col">Monitoring</th><th scope="col">Cohorts / business</th>
+          <th scope="col">Latest cycle</th><th scope="col">Last import acknowledgement</th>
+        </tr></thead>
+        <tbody>
+          <% @inventory[:rows].each do |row| %>
+            <tr data-website-id="<%= row[:website_id] %>">
+              <th scope="row"><%= link_to row[:name].presence || row[:seedurl], website_path(row[:website_id]) %><br><small><%= row[:seedurl] %> · #<%= row[:website_id] %></small></th>
+              <td><strong><%= row[:operational_status].humanize %></strong><br><small><%= row[:display_category].humanize %><%= " · QA copy of ##{row[:qa_copy_of_id]}" if row[:qa_copy_of_id] %></small></td>
+              <td><%= row[:schedule_configuration].humanize %><% if row[:interval_days] %> · <%= row[:interval_days] %> d<% end %><% if row[:clock_utc] %> · <%= row[:clock_utc] %> UTC<% end %>
+                <br><small><%= row[:scheduler_eligible] ? "Eligible" : "Not eligible" %> · Last scheduled: <%= row[:last_scheduled_at]&.iso8601 || "Unknown" %></small></td>
+              <td><%= row[:transition_mode].humanize %></td>
+              <td><%= row[:monitoring_configured].nil? ? "Unset" : row[:monitoring_configured] ? "Configured" : "Off" %></td>
+              <td><%= row[:cohort_keys].map(&:humanize).join(", ").presence || "None recorded" %><br><small><%= row[:portfolio_eligible] ? "In operational portfolio" : "Outside operational portfolio" %></small><br><small><%= row[:client] ? "Client" : "Non-client" %> · <%= row[:business_importance].zero? ? "Unranked" : row[:business_importance] %></small></td>
+              <td><% if row[:latest_cycle_id] %>
+                #<%= row[:latest_cycle_id] %> · <%= row[:latest_cycle_kind].humanize %> · <strong><%= row[:latest_cycle_status].humanize %></strong>
+                <br><small><%= row[:latest_cycle_updated_at]&.iso8601 %></small>
+                <br><small><%= row[:latest_cycle_task_counts].map { |status, count| "#{count} #{status.humanize.downcase}" }.join(", ") %></small>
+              <% else %>No retained cycle<% end %></td>
+              <td><%= row[:last_successful_import_at]&.iso8601 || "No recorded success" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>

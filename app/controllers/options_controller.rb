@@ -1,7 +1,7 @@
 # app/controllers/options_controller.rb
 class OptionsController < ApplicationController
   TABS = { "monitoring" => "Monitoring", "transition" => "Transition", "trace" => "DSL trace",
-    "connections" => "Connections" }.freeze
+    "connections" => "Connections", "appearance" => "Appearance" }.freeze
   INSPECTION_URLS = { console_inspection_url: "Console", wringer_inspection_url: "Wringer" }.freeze
 
   def index

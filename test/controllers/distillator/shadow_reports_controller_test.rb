@@ -83,11 +83,12 @@ class Distillator::ShadowReportsControllerTest < ActionDispatch::IntegrationTest
     assert_no_cohort_source_requests
   end
 
-  test "shadow report is the current link in the Operations menu" do
+  test "shadow report is the current link in the Transition workspace" do
     get distillator_shadow_report_path
 
     assert_response :success
-    assert_select 'nav[aria-label="Condenser"] details a[href=?][aria-current=page]', distillator_shadow_report_path,
+    assert_select 'nav[aria-label="Condenser"] a[data-navigation-section="transition"][aria-current="true"]'
+    assert_select 'nav[data-section-tabs="transition"] a[href=?][aria-current=page]', distillator_shadow_report_path,
       text: "Transition report"
   end
 
@@ -1555,7 +1556,7 @@ class Distillator::ShadowReportsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match "Priority sites", @response.body
-    assert_match options_path, @response.body
+    assert_select 'nav[data-section-tabs="transition"] a[href=?]', options_path(tab: "transition"), text: "Transition settings"
     assert_match "Latest report", @response.body
     assert_no_match "Compare Condenser vs Wringer", @response.body
     assert_no_match "Open active cache", @response.body

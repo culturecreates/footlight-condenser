@@ -94,12 +94,10 @@ class ExportArtsdataService
   end
 
   def event_publishable?(data)
-    return false unless PUBLISHABLE_STATES.include?(data.dig("dates", :status))
-    return false unless PUBLISHABLE_STATES.include?(data.dig("location", :status)) ||
-                        PUBLISHABLE_STATES.include?(data.dig("virtuallocation", :status))
-    return false unless PUBLISHABLE_STATES.include?(data.dig("title_en", :status)) ||
-                        PUBLISHABLE_STATES.include?(data.dig("title_fr", :status)) ||
-                        PUBLISHABLE_STATES.include?(data.dig("title", :status))
+    usable = ->(key) { PUBLISHABLE_STATES.include?(data.dig(key, :status)) && !Statements::EmptyValue.call(data.dig(key, :cache)) }
+    return false unless usable.call("dates")
+    return false unless %w[location virtuallocation].any?(&usable)
+    return false unless %w[title_en title_fr title].any?(&usable)
 
     true
   end

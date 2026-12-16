@@ -9,24 +9,18 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "navigation groups operational and configuration links and preserves global lists" do
-    get options_path
+    get options_path(tab: "appearance")
 
     assert_response :success
-    assert_select 'nav[aria-label="Condenser"]' do
-      assert_select 'details' do |menus|
-        assert_equal %w[Operations Configuration], menus.map { |menu| menu.at_css("summary").text }
-        operations_paths = [
-          health_dashboard_path, monitoring_path(seedurl: "all"), reports_path, distillator_shadow_report_path, distillator_cache_index_path,
-          distillator_fetch_pacing_index_path,
-          sidekiq_web_path, databus_index_path, messages_path, test_api_websites_path,
-          webpages_path(seedurl: "all"), sources_path(seedurl: "all"), statements_path(seedurl: "all")
-        ]
-        assert_equal operations_paths, menus.first.css("a").map { |link| link["href"] }.take(operations_paths.length)
-        assert_equal [properties_path, rdfs_classes_path, search_exceptions_path, jsonld_outputs_path],
-          menus.last.css("a").map { |link| link["href"] }
+    assert_select 'nav[aria-label="Condenser"] a[data-navigation-section]' do |links|
+      assert_equal %w[websites health monitoring data transition system configuration sitemap], links.map { |link| link["data-navigation-section"] }
+    end
+    assert_select 'nav[aria-label="Condenser"] a[data-navigation-section="configuration"][aria-current="true"]'
+    assert_select 'nav[data-section-tabs="configuration"]' do
+      [properties_path, rdfs_classes_path, search_exceptions_path, jsonld_outputs_path, dsl_library_entries_path,
+        preprocessing_policies_path, options_path(tab: "trace"), options_path(tab: "connections"), options_path(tab: "appearance")].each do |path|
+        assert_select 'a[href=?]', path
       end
-      assert_select '> a[href=?]', dsl_library_entries_path, text: "DSL Library"
-      assert_select '> a[href=?][aria-current=page]', options_path, text: "Options"
     end
     assert_select 'nav[aria-label="Current website"]', count: 0
     assert_select '[data-condenser-header] a', text: "Trace on", count: 0
@@ -34,6 +28,25 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
     get set_dsl_trace_options_path(state: "true")
     follow_redirect!
     assert_select '[data-condenser-header] a[href=?]', options_path(tab: "trace"), text: "Trace on"
+  end
+
+  test "settings stay in their owning workspace with a single set of tabs" do
+    { "monitoring" => ["monitoring", "Monitoring settings"], "transition" => ["transition", "Transition settings"],
+      "trace" => ["configuration", "DSL trace"], "connections" => ["configuration", "Connections"],
+      "appearance" => ["configuration", "Appearance"] }.each do |tab, (section, title)|
+      get options_path(tab: tab)
+      assert_response :success
+      assert_select "nav[aria-label='Condenser'] a[data-navigation-section='#{section}'][aria-current='true']", count: 1
+      assert_select "nav[aria-label='Section navigation']", count: 1
+      assert_select "nav[data-section-tabs='#{section}'] a[aria-current=page]", text: title, count: 1
+      assert_select "nav[aria-label='Options subjects']", count: 0
+      assert_select "h1", text: title
+      assert_select "#options-#{tab}", count: 1
+    end
+
+    get options_path
+    assert_response :success
+    assert_select "nav[data-section-tabs='monitoring'] a[aria-current=page]", text: "Monitoring settings"
   end
 
   test "navigation links to the configured Wringer without probing on page render" do
@@ -243,10 +256,11 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
     Distillator::ProductionPreflight.expects(:call).never
     get options_path(tab: "trace")
 
-    assert_select "nav[aria-label='Options subjects'] a", count: 4
-    assert_select "nav a[aria-current=page]", text: "DSL trace"
+    assert_select "nav[aria-label='Options subjects']", count: 0
+    assert_select "nav[data-section-tabs='configuration'] a[aria-current=page]", text: "DSL trace", count: 1
+    assert_select "h1", text: "DSL trace"
     assert_select "#options-trace details summary", text: "Advanced display settings"
-    assert_select "#options-monitoring, #options-transition, #options-connections", count: 0
+    assert_select "#options-monitoring, #options-transition, #options-connections, #options-appearance", count: 0
     post options_path, params: { trace_code_tooltip_length: 180 }
     assert_redirected_to options_path(tab: "trace")
     assert_equal "180", cookies[:trace_code_tooltip_length]
@@ -331,6 +345,21 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
     get options_path
     assert_select "input[type=checkbox][name='monitoring_setting[weekly_pulse_enabled]'][checked]"
     assert_select "input[name='monitoring_setting[maintenance_threshold]'][value='12']"
+  end
+
+  test "appearance offers browser-only wallpaper choices without operational forms" do
+    Distillator::ProductionPreflight.expects(:call).never
+    get options_path(tab: "appearance")
+    assert_response :success
+    assert_select "nav[data-section-tabs='configuration'] a[aria-current=page]", text: "Appearance", count: 1
+    assert_select "nav[aria-label='Options subjects']", count: 0
+    assert_select "#options-appearance [data-wallpaper-choice=default]"
+    assert_select "#options-appearance [data-wallpaper-choice=plain]"
+    assert_select "#options-appearance input[type=file][data-wallpaper-file]"
+    assert_select "#options-appearance [data-sidebar-choice=default]"
+    assert_select "#options-appearance input[type=color][data-sidebar-color]"
+    assert_select "#options-appearance input[type=file][data-sidebar-file]"
+    assert_select "#options-appearance form", count: 0
   end
 
   private

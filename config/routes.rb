@@ -10,7 +10,9 @@ Rails.application.routes.draw do
 
   get "websites/wring", to: "wringer_compatibility#show", as: :wring_websites
 
+  get "sitemap", to: "sitemaps#index", as: :sitemap
   get "health", to: "health_dashboard#index", as: :health_dashboard
+  resources :health_ranking_audits, only: %i[index show create]
   get 'websites/:website_id/guided_review', to: 'guided_reviews#index', as: :website_guided_review
   scope 'websites/:website_id', as: :website do
     resources :event_reviews, only: [:index, :create] do
@@ -33,14 +35,18 @@ Rails.application.routes.draw do
   get "websites/:website_id/entity_linking/places", to: "entity_linking#places", as: :places_website_entity_linking
   get "websites/:website_id/entity_linking/search", to: "entity_linking#search", as: :search_website_entity_linking
   get "websites/:website_id/entity_linking", to: "entity_linking#index", as: :website_entity_linking
+  get "websites/:website_id/health_map", to: "health_maps#show", as: :website_health_map
+  get "websites/:website_id/refresh_diagnostics", to: "refresh_diagnostics#show", as: :website_refresh_diagnostics
   get "websites/:website_id/health", to: "health#show", as: :website_health
   post "websites/:website_id/health", to: "health#create"
+  post "websites/:website_id/priority_adjustment", to: "health_priority_adjustments#update", as: :website_priority_adjustment
   get "webpages/:webpage_id/health", to: "health#show", as: :webpage_health
   post "webpages/:webpage_id/health", to: "health#create"
 
   resources :websites do
     # API: get /websites 
     member do
+      get :relationships, to: "website_relationships#show"
       post :copy_for_qa
       post :run_event_lifecycle
       post :resume_event_lifecycle
@@ -56,11 +62,13 @@ Rails.application.routes.draw do
       post :verify_pairing_date
       post :review_pairing
       patch :preference
+      patch :business_importance
       post :activate_after_review
       post :confirm_cutover
       post :activate_anyway
     end
     collection do
+      get :operational_inventory
       patch :default_view
       patch :default_dashboard
       get 'events'         # Internal Webpages Only
@@ -242,12 +250,15 @@ Rails.application.routes.draw do
 
   resources :jsonld_outputs
 
+  resource :population_refresh, only: [:show, :create]
+
   resources :batch_jobs do
     collection do
       get 'add_webpages'
       get 'refresh_webpages'
-      get 'refresh_upcoming_events'
-      get 'check_for_new_webpages'
+      match 'refresh_upcoming_events', via: [:get, :post]
+      match 'check_for_new_webpages', via: [:get, :post]
+      post 'refresh_only'
     end
   end
 
@@ -291,8 +302,8 @@ Rails.application.routes.draw do
     to: 'graphs#website',
     as: :graphs_website
 
-  get 'graphs/website_queue/:seedurl',
-    to: 'graphs#website_queue',
+  match 'graphs/website_queue/:seedurl',
+    to: 'graphs#website_queue', via: [:get, :post],
     as: :graphs_website_queue
 
   get 'graphs/webpage/event-artsdata',

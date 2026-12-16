@@ -1,6 +1,6 @@
 .options-form {
   max-width: 58rem;
-  margin: 1.5rem auto;
+  margin: .75rem 0;
   padding: 1.5rem;
   background: var(--operator-surface-muted);
   border: 1px solid var(--operator-line);
@@ -59,28 +59,8 @@
   color: var(--operator-success);
 }
 
-.options-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .25rem .5rem;
-  border-bottom: 1px solid var(--operator-line);
-}
-
-.options-tabs a {
-  padding: .6rem .85rem;
-  border-bottom: 3px solid transparent;
-  text-decoration: none;
-}
-
-.options-tabs a[aria-current="page"] {
-  border-bottom-color: var(--operator-focus);
-  color: var(--operator-primary);
-  background: var(--operator-tint);
-  font-weight: 700;
-}
-
 .options-panel {
-  padding: .75rem 0;
+  padding: 0;
 }
 
 .options-form h3 {

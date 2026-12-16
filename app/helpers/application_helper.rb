@@ -1,6 +1,39 @@
 module ApplicationHelper
   include AdminTableHelper
 
+  def development_build_label
+    return unless Rails.env.development?
+
+    build = Rails.application.config.x.development_build_identity
+    return "Development · build unknown" unless build.is_a?(Hash)
+
+    "Development · #{File.basename(build[:worktree])} · #{build[:short_revision] || 'unknown'}#{' *' if build[:tracked_changes] == 'modified'}"
+  end
+
+  def development_build_details
+    return unless Rails.env.development?
+
+    build = Rails.application.config.x.development_build_identity
+    return "Boot checkout unavailable" unless build.is_a?(Hash)
+
+    db = ActiveRecord::Base.connection_pool.with_connection do |connection|
+      raw = connection.raw_connection
+      { database: raw.db, host: raw.host, port: raw.port }
+    end
+    [
+      "Worktree: #{build[:worktree]}",
+      "Branch: #{build[:branch]}",
+      "Boot revision: #{build[:revision] || 'unknown'}",
+      "Tracked changes at boot: #{build[:tracked_changes]}",
+      "Booted: #{build[:booted_at]}",
+      "Connected database: #{db[:database]}",
+      "PostgreSQL: #{db[:host].presence || 'unknown host'}:#{db[:port].presence || 'unknown port'}",
+      "Development reloads may change code after boot; restart to confirm the checkout."
+    ].join("\n")
+  rescue ActiveRecord::ConnectionNotEstablished, PG::Error
+    "Worktree: #{build[:worktree]}\nBoot revision: #{build[:revision] || 'unknown'}\nDatabase connection unavailable"
+  end
+
   def webpage_url_link(url, label: nil, **options)
     text = label || url.to_s
     return ERB::Util.html_escape(text) unless external_http_url?(url)
@@ -166,7 +199,7 @@ module ApplicationHelper
   end
 
   def transition_context_website
-    return nil if %w[health_dashboard health_portfolio_reports].include?(controller_path)
+    return nil if %w[health_dashboard health_portfolio_reports health_ranking_audits sitemaps].include?(controller_path)
     # A cache URL can belong to another site than the last navigation cookie.
     # Unknown or ambiguous ownership must not inherit that unrelated context.
     return current_transition_website if controller_path == "distillator/cache"

@@ -11,8 +11,12 @@ module Preprocessing
       policy = PreprocessingPolicy.find(policy_id)
       run = policy.runs.find(run_id)
       started = false
-      policy.with_lock do
-        return unless policy.active_run_id == run.id && run.status == "queued"
+      Activity.with_policy(policy) do |website|
+        return unless policy.active_run_id == run.id && run.reload.status == "queued"
+        unless Activity.run_allowed?(policy, run, website)
+          Activity.retire_run!(policy, run, "Website activity no longer authorizes preprocessing")
+          return
+        end
         unless policy.enabled? && run.configuration_digest == policy.configuration_digest
           run.update!(status: "skipped", error: "Policy disabled or configuration changed", finished_at: Time.current)
           policy.update!(active_run_id: nil, lease_expires_at: nil, last_result: "skipped")
@@ -42,7 +46,8 @@ module Preprocessing
             statement.reload
             raise RefreshFailed, "Stored refresh timestamp was not advanced to this attempt" unless statement.cache_refreshed && statement.cache_refreshed >= run.started_at
             policy.with_lock do
-              raise LeaseLost unless policy.active_run_id == run.id && policy.enabled? && policy.configuration_digest == run.configuration_digest
+              raise LeaseLost unless policy.active_run_id == run.id && policy.enabled? && policy.configuration_digest == run.configuration_digest &&
+                Activity.run_allowed?(policy, run, Website.find_by(id: Activity.website_id(policy)))
               now = Time.current
               run.update!(status: "succeeded", finished_at: now, output_refreshed_at: statement.cache_refreshed)
               policy.update!(active_run_id: nil, lease_expires_at: nil, last_result: "succeeded", last_error: nil,

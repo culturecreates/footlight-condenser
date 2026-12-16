@@ -1,0 +1,56 @@
+<section id="health-ranks">
+  <h2>Intervention ranks — saved operational receipts</h2>
+  <% if HealthRankingAudit.table_exists? %>
+    <% audit = HealthRankingAudit.order(id: :desc).select(:id, :status, :captured_at).first %>
+    <p><%= link_to "Ranking integrity audit history", health_ranking_audits_path %> ·
+      <% if audit %><%= link_to "Last audit: #{audit.status} · #{audit.captured_at.iso8601}", health_ranking_audit_path(audit) %>
+      <% else %>No audit recorded<% end %></p>
+  <% end %>
+  <p><%= pluralize(sites.size, "Website") %> · <%= pluralize(report[:findings].size, "ranked finding") %>. As of <%= report[:as_of].iso8601 %>. Default order is the complete intervention key. Select column headings to inspect alternate orders; reload to restore rank order.</p>
+  <p>This is the lightweight global Operational risk population, not the Central Action recommendation population or a full Event/Statement assessment. No finding is not proof of health. Counts may have different units.</p>
+  <div class="operator-table-scroll" role="region" aria-label="Ranked operational findings" tabindex="0">
+    <table class="cache-table cache-table-compact" data-health-sortable>
+      <thead><tr>
+        <%= health_sort_header "Rank", type: "number", descending: false %>
+        <%= health_sort_header "Website" %><%= health_sort_header "Finding" %>
+        <%= health_sort_header "P", type: "number", descending: false %><%= health_sort_header "C/NC" %>
+        <%= health_sort_header "BI", type: "number" %><%= health_sort_header "T", type: "number", descending: false %>
+        <%= health_sort_header "Score", type: "number" %><%= health_sort_header "Attention", type: "number", descending: false %>
+        <%= health_sort_header "Affected", type: "number" %><%= health_sort_header "Webpages", type: "number" %><th>Evidence / key</th>
+      </tr></thead>
+      <tbody>
+        <% report[:findings].each_with_index do |row, index| %>
+          <% rank = Health::RankingProjection.for_portfolio(row) %>
+          <tr data-rank-position="<%= index + 1 %>">
+            <td data-sort-value="<%= index + 1 %>"><%= index + 1 %></td>
+            <td><%= link_to row[:website_name].presence || row[:website_id], website_health_path(row[:website_id]) %></td>
+            <td><%= row[:summary] %></td>
+            <td data-sort-value="<%= rank.priority %>"><%= rank.priority_label %></td>
+            <td><%= rank.client ? "C" : "NC" %></td>
+            <td data-sort-value="<%= rank.importance %>"><%= rank.importance %></td>
+            <td data-sort-value="<%= rank.tier %>"><%= ranking_hint(rank, label: "T#{rank.tier}") %></td>
+            <td data-sort-value="<%= rank.score %>"><%= rank.score %></td>
+            <td data-sort-value="<%= row[:attention_rank].to_i %>"><%= row[:attention_rank] || "— (0)" %></td>
+            <td data-sort-value="<%= row[:affected_count] %>"><%= row[:affected_count] || "Unknown" %> <%= row[:affected_unit] %></td>
+            <td data-sort-value="<%= row[:affected_webpages] %>"><%= row[:affected_webpages] || "Unknown" %></td>
+            <td><%= link_to "Inspect", row[:path] %><details><summary>Key</summary><code><%= rank.key.to_json %></code></details><%= render "health/priority_adjustment", rank: rank, scope: "portfolio" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <% ranked_ids = report[:findings].map { |row| row[:website_id] }.to_set %>
+  <details><summary>Website inventory (<%= sites.size %>; <%= sites.count { |site| site.business_importance.zero? } %> unranked BI)</summary>
+    <table class="cache-table cache-table-compact" data-health-sortable>
+      <thead><tr><%= health_sort_header "Website" %><%= health_sort_header "C/NC" %><%= health_sort_header "BI", type: "number" %><th>Recorded findings</th></tr></thead>
+      <tbody><% sites.sort_by { |site| [site.name.to_s.downcase, site.id] }.each do |site| %>
+        <tr data-rank-inventory-website-id="<%= site.id %>">
+          <td><%= link_to site.name.presence || site.seedurl, website_path(site) %></td>
+          <td><%= site.business_client? ? "C" : "NC" %></td>
+          <td data-sort-value="<%= site.business_importance %>"><%= ranking_business_link(site) %></td>
+          <td><%= ranked_ids.include?(site.id) ? "Recorded" : "No ranked finding in this scope" %></td>
+        </tr>
+      <% end %></tbody>
+    </table>
+  </details>
+</section>

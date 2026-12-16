@@ -1,0 +1,45 @@
+/* Experimental page wallpaper; theme selection already lives on <html>.
+   Keep the underlying palette as a fallback when the image is unavailable.
+   Only the canvas changes; existing editor, table and status surfaces keep
+   their theme colors. The wash maintains contrast on transparent surfaces. */
+:root {
+  --operator-wallpaper: url("https://action3r.com/Light_bg.jpg");
+  --operator-wallpaper-wash: rgba(255, 255, 255, .72);
+  background-color: var(--operator-page);
+  background-image: linear-gradient(var(--operator-wallpaper-wash), var(--operator-wallpaper-wash)), var(--operator-wallpaper);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  min-height: 100%;
+}
+:root:is([data-theme="dark"], [data-theme="kolada"]) {
+  --operator-wallpaper: url("https://action3r.com/Dark_bg.jpg");
+  --operator-wallpaper-wash: rgba(18, 23, 34, .64);
+}
+:root[data-theme="kolada"] {
+  --operator-wallpaper-wash: rgba(16, 17, 22, .64);
+}
+html body { background-color: transparent; }
+@media print {
+  :root { background-image: none; }
+  html body { background-color: var(--operator-page); }
+}
+
+:root[data-wallpaper="plain"] { background-image: none; }
+.wallpaper-choices { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.wallpaper-choices button[aria-pressed="true"] { border-color: var(--operator-focus); background: var(--operator-selection); color: var(--operator-ink); }
+.wallpaper-options [data-wallpaper-status] { min-height: 1.25em; }
+
+.wallpaper-preview {
+  width: 100%;
+  max-width: 40rem;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--operator-line);
+  border-radius: .5rem;
+  background-color: var(--operator-page);
+  background-image: linear-gradient(var(--operator-wallpaper-wash), var(--operator-wallpaper-wash)), var(--operator-wallpaper);
+  background-position: center;
+  background-size: cover;
+}
+:root[data-wallpaper="plain"] .wallpaper-preview { background-image: none; }

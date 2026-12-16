@@ -1,6 +1,11 @@
 # test/test_helper.rb
 require 'simplecov'
 SimpleCov.start do
+  if ENV['CONDENSER_PARTITION_COVERAGE_DIR'] && ENV['CONDENSER_PARTITION_PHASE']
+    coverage_dir ENV.fetch('CONDENSER_PARTITION_COVERAGE_DIR')
+    command_name "Then-rest #{ENV.fetch('CONDENSER_PARTITION_PHASE')}"
+    merge_timeout 86_400
+  end
   enable_coverage_for_eval
   enable_coverage :branch
   add_filter %r{^/test/}

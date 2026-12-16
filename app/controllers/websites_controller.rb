@@ -7,7 +7,7 @@ class WebsitesController < ApplicationController
   DASHBOARDS = %w[action information].freeze
   INDEX_VIEWS = %w[all preferred].freeze
 
-  before_action :set_website, only: [:run_event_lifecycle, :resume_event_lifecycle, :event_lifecycle_report, :retry_resource_list_dates, :refresh_resource_lists, :retry_resource_list_exclusion, :run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference]
+  before_action :set_website, only: [:run_event_lifecycle, :resume_event_lifecycle, :event_lifecycle_report, :retry_resource_list_dates, :refresh_resource_lists, :retry_resource_list_exclusion, :run_resource_list_test, :resource_list_test, :copy_for_qa, :preview_multilingual_pairing, :check_pairing, :run_strict_pairing, :verify_pairing_date, :review_pairing, :show, :edit, :update, :destroy, :delete_all_statements, :activate_after_review, :activate_anyway, :confirm_cutover, :preference, :business_importance]
 
   def run_event_lifecycle
     readiness = EventLifecycle::Readiness.call(@website)
@@ -318,6 +318,37 @@ class WebsitesController < ApplicationController
 
   # GET /websites
   # GET /websites.json
+  # Complete operator reconciliation inventory, independent of display filters.
+  # No refresh, job enqueue, configuration changes or publication.
+  def operational_inventory
+    @inventory = Distillator::OperationalWebsiteInventory.call
+    response.headers["Cache-Control"] = "no-store"
+    respond_to do |format|
+      format.html
+      format.json { render json: @inventory }
+      format.csv do
+        require "csv"
+        columns = %i[website_id name seedurl operational_status display_category qa_copy_of_id preferred transition_mode
+          monitoring_configured client business_importance business_weight lavitrine cohort_keys portfolio_eligible schedule_configuration interval_days clock_utc
+          scheduler_eligible last_scheduled_at latest_cycle_id latest_cycle_kind latest_cycle_status latest_cycle_updated_at
+          latest_cycle_completed_at latest_cycle_task_counts open_cycle last_successful_import_at delivery_lineage]
+        body = CSV.generate do |csv|
+          csv << %i[as_of environment calendar_timezone] + columns
+          @inventory[:rows].each do |row|
+            values = [@inventory[:as_of], @inventory[:environment], @inventory[:calendar_timezone]] + row.values_at(*columns)
+            csv << values.map do |value|
+              value = value.to_json if value.is_a?(Hash) || value.is_a?(Array)
+              value = value.iso8601(6) if value.respond_to?(:iso8601)
+              # Prevent spreadsheet formula interpretation of saved text.
+              value.is_a?(String) && value.match?(/\A[[:space:]]*[=+@-]/) ? "'#{value}" : value
+            end
+          end
+        end
+        send_data body, type: "text/csv", filename: "website-operational-inventory-#{Time.current.strftime('%Y%m%d-%H%M%S')}.csv"
+      end
+    end
+  end
+
   def index
     return render json: Distillator::FetchCacheStore.lookup_by_term(params[:term]) if wringer_lookup_request?
 
@@ -480,6 +511,8 @@ class WebsitesController < ApplicationController
     end
 
     if html_dashboard
+      @dashboard_deliveries = Health::DeliveryExpectation.for_websites(@websites.to_a)
+      @dashboard_refreshes = Health::RefreshObservation.for_websites(@websites.to_a)
       @dashboard_running = Distillator::WebsiteActionSummary.running_for(website_ids)
       if @dashboard == "action"
         prepare_action_dashboard
@@ -496,6 +529,16 @@ class WebsitesController < ApplicationController
     # A display preference must not run scheduling, rollout or monitorable callbacks.
     @website.update_columns(preferred: Distillator::BooleanParam.parse(value))
     redirect_to safe_return_to_param || websites_path, status: :see_other
+  end
+
+  # A ranking edit is not a Website configuration or rollout operation.
+  # Only the dedicated column changes; no schedule, monitoring, or mode callbacks.
+  def business_importance
+    value = params[:business_importance]
+    return head :unprocessable_entity unless value.to_s.match?(/\A(?:0|[1-9][0-9]?)\z/)
+    @website.update_columns(business_importance: value.to_i)
+    redirect_to edit_website_path(@website, anchor: "website-business-importance"), status: :see_other,
+      notice: "Business importance saved."
   end
 
   def website_search_pattern(value)
@@ -734,20 +777,18 @@ class WebsitesController < ApplicationController
   def prepare_action_dashboard
     @dashboard_actions = Distillator::WebsiteActionSummary.for_websites(@websites.to_a,
       inventories: @inventory_freshness, validations: @validation_summaries, eligible_ids: @transition_eligible_ids,
-      running: @dashboard_running)
+      running: @dashboard_running, deliveries: @dashboard_deliveries, refreshes: @dashboard_refreshes)
     @action_filter = @filters[:action_filter] unless @retry_transition_batch || @dashboard_selection_id
     @action_filter ||= "all"
-    @primary_actions = @dashboard_actions.transform_values do |actions|
-      match = actions.find { |action| action.matches?(@action_filter) }
-      actions.first.takes_precedence? ? actions.first : match if match
-    end
+    @primary_actions = Health::CentralActionRanks.primary_actions(@dashboard_actions, @action_filter)
     @websites = @websites.select { |site| @primary_actions[site.id] } if @action_filter != "all"
     @transition_eligible_ids &= @websites.map(&:id)
-    # The existing explicit table sort breaks ties within a priority.
-    @action_rows = @websites.each_with_index.sort_by { |site, index| [@primary_actions[site.id]&.rank || 5, index] }.map(&:first)
+    # Workflow progress and migration opportunities are not SLA incidents.
+    # A single intervention group preserves cross-class ordering across P0–P2.
+    @action_rows = Health::CentralActionRanks.ordered_sites(@websites, @primary_actions)
     @action_groups = @action_rows.group_by do |site|
       priority = @primary_actions[site.id]&.priority
-      priority.in?(%i[p0 p1]) ? :intervention : priority || :"no-action"
+      priority.in?(%i[p0 p1 p2]) ? :intervention : priority || :"no-action"
     end
   end
 

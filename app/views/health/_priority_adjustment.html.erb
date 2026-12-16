@@ -1,0 +1,19 @@
+<details class="health-priority-adjustment">
+  <summary>Adjust priority<%= " · #{rank.priority_label}" unless rank.adjustment.zero? %></summary>
+  <% if Health::RankingReconciliation::CODES.include?(rank.issue[:code].to_s) %>
+    <small>Shared refresh/delivery finding — applies to both global queues and Website Health.</small>
+  <% else %>
+    <small><%= { "health" => "Website Health only", "central" => "Central Action and global map", "portfolio" => "Portfolio Operational risk only" }.fetch(scope) %> — other populations are not assumed equivalent.</small>
+  <% end %>
+  <% unless rank.adjustment.zero? %>
+    <p>Active adjustment: <%= rank.priority_label %> · <%= rank.issue[:priority_adjustment_expires_at] || "until reset" %><%= " · #{rank.issue[:priority_adjustment_reason]}" if rank.issue[:priority_adjustment_reason].present? %></p>
+  <% end %>
+  <%= form_with url: website_priority_adjustment_path(rank.website_id), method: :post, local: true do |form| %>
+    <%= hidden_field_tag :finding_scope, scope, id: nil %>
+    <%= hidden_field_tag :finding_code, rank.issue[:code], id: nil %>
+    <label>Urgency <%= select_tag :adjustment, options_for_select([["Raise one level", "-1"], ["Default / reset", "0"], ["Lower one level", "1"]], rank.adjustment.to_s), id: nil %></label>
+    <label>Until <%= select_tag :duration, options_for_select([["24 hours", "day"], ["7 days", "week"], ["Manually reset", "manual"]]), id: nil %></label>
+    <label>Reason (optional) <%= text_field_tag :reason, rank.issue[:priority_adjustment_reason], maxlength: 255, id: nil %></label>
+    <%= form.submit "Apply" %>
+  <% end %>
+</details>

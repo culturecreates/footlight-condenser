@@ -42,6 +42,11 @@ class EventSeriesExportSafetyTest < ActiveSupport::TestCase
   end
 
   test "invalid EventSeries stops Databus publication before S3 upload or registration" do
+    # Exercise the conversion guard after real Website authorization, without
+    # changing Rails.env or allowing any external delivery in the test.
+    website = Website.create!(name: "EventSeries export safety fixture", seedurl: "culturemauricie_lepointdevente-com",
+      graph_name: "https://fixtures.example/event-series-export-safety", default_language: "en", operational_status: "active")
+    Distillator::PublicationPolicy.stubs(:production_environment?).returns(true)
     graph = event_graph(locations: 15)
     EventsController.any_instance.stubs(:publishable_events).returns([EVENT_URI])
     JsonldGenerator.stubs(:load_all_statements).returns(EVENT_URI => [])
@@ -50,7 +55,42 @@ class EventSeriesExportSafetyTest < ActiveSupport::TestCase
     ExportGraphToDatabus.expects(:add_to_databus).never
 
     assert_raises(JsonldGenerator::EventSeriesConversionError) do
-      ExportGraphToDatabus.export_events("culturemauricie_lepointdevente-com", "https://fixtures.example")
+      ExportGraphToDatabus.export_events(website.seedurl, "https://fixtures.example")
+    end
+  end
+
+  test "one invalid EventSeries cannot stop another Event from reaching the delivery boundary" do
+    website = Website.create!(name: "Mixed EventSeries fixture", seedurl: "event-series-mixed-export",
+      default_language: "en", operational_status: "active")
+    Distillator::PublicationPolicy.stubs(:production_environment?).returns(true)
+    good_uri = "http://kg.footlight.io/resource/event-series-good"
+    good = RDF::Graph.new
+    good << [RDF::URI(good_uri), RDF.type, RDF::URI("http://schema.org/Event")]
+    good << [RDF::URI(good_uri), RDF::URI("http://schema.org/name"), RDF::Literal("Good Event")]
+    bad = event_graph(locations: 15)
+    EventsController.any_instance.stubs(:publishable_events).returns([EVENT_URI, good_uri])
+    ResourcesController.any_instance.stubs(:other_entities).returns([])
+    JsonldGenerator.stubs(:load_all_statements).returns(EVENT_URI => [], good_uri => [])
+    JsonldGenerator.stubs(:build_graph).returns(bad, good)
+    ExportGraphToDatabus.expects(:save_on_s3).with do |**arguments|
+      body = arguments.fetch(:jsonld)
+      body.include?(good_uri) && !body.include?(EVENT_URI)
+    end.returns(true)
+    ExportGraphToDatabus.expects(:add_to_databus).returns(stub(code: "200"))
+    exclusions = []
+    result = ExportGraphToDatabus.export_events(website.seedurl, "https://fixtures.example") { |receipt| exclusions << receipt }
+    assert_equal "200", result.code
+    assert_equal [EVENT_URI], exclusions.map { |receipt| receipt.fetch(:rdf_uri) }
+    assert_includes exclusions.sole.fetch(:reason), "15 location values"
+  end
+
+  test "a systemic EventSeries transformation error is not a local exclusion" do
+    graph = event_graph(locations: 1)
+    JsonldGenerator.stubs(:load_all_statements).returns(EVENT_URI => [])
+    JsonldGenerator.stubs(:build_graph).returns(graph)
+    RdfLoader.stubs(:load_sparql).returns("not a SPARQL update")
+    assert_raises(JsonldGenerator::EventSeriesConversionError) do
+      JsonldGenerator.dump_events([EVENT_URI]) { |*| flunk "Systemic error must not be classified as an Event exclusion" }
     end
   end
 

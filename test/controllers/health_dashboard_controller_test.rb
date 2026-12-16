@@ -17,6 +17,36 @@ class HealthDashboardControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Ranks exposes receipt ordering and unranked inventory without full assessments" do
+    client = Website.create!(name: "Co-motion Laval", seedurl: "co-motion-ca", business_importance: 70)
+    other = Website.create!(name: "Other", seedurl: "other-rank-site")
+    client.resource_list_refresh_runs.create!(status: "failed")
+    Health::Assessment.expects(:routine).never
+    Health::Assessment.expects(:call).never
+    get health_dashboard_path(tab: "ranks", cohort: "all")
+    assert_response :success
+    assert_select "#health-ranks [data-ranking-website-id='#{client.id}'][data-technical-priority='2'][data-business-client='true'][data-business-importance='70'][data-intervention-tier='2'][data-intervention-score='7000']", count: 1
+    assert_select "#health-ranks [data-rank-inventory-website-id='#{other.id}']", text: /No ranked finding/
+    get health_dashboard_path(tab: "ranks", cohort: "all", website_id: client.id)
+    assert_response :success
+    assert_select "[data-rank-inventory-website-id='#{other.id}']", count: 0
+  end
+
+  test "global map includes each scoped Website exactly once and shares Central ranks without full assessments" do
+    client = Website.create!(name: "Co-motion Laval", seedurl: "co-motion-ca", default_language: "fr", business_importance: 70)
+    other = Website.create!(name: "Other Map", seedurl: "other-map-site", default_language: "fr")
+    inactive = Website.create!(name: "Inactive Map", seedurl: "inactive-map-site", default_language: "fr", operational_status: "inactive")
+    Health::Assessment.expects(:routine).never
+    Health::Assessment.expects(:call).never
+    get health_dashboard_path(tab: "map", cohort: "all")
+    assert_response :success
+    assert_select "[data-portfolio-zone]", count: 4
+    assert_select "[data-portfolio-website-id='#{client.id}']", count: 1
+    assert_select "[data-portfolio-website-id='#{other.id}']", count: 1
+    assert_select "[data-portfolio-website-id='#{inactive.id}']", count: 0
+    assert_select "a[href='#{website_health_map_path(client)}']", count: 1
+  end
+
   test "reporting period is carried into Website drill-down and back" do
     site = Website.create!(name: "Co-motion Laval", seedurl: "co-motion-ca", default_language: "fr")
     Message.create!(artifact: site.seedurl, message: "Artsdata import result: {:code=>422}", created_at: 40.days.ago)

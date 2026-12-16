@@ -16,6 +16,29 @@ module Distillator
     end
 
     def restart!
+      # Cycle first, then deferred row: same ordering as cycle retirement.
+      task = RefreshTask.find_by(active_job_id: active_job_id)
+      if task
+        task.cycle.with_lock do
+          raise ArgumentError, "Scheduled refresh is no longer authorized" unless task.cycle.scheduled_work_allowed? &&
+            task.cycle.status.in?(%w[building running blocked])
+          restart_authorized!
+        end
+      elsif job_class == "RefreshPreprocessingStatementJob"
+        admitted = false
+        Preprocessing::Activity.with_queued_run(*job_payload.fetch("arguments")) do
+          restart_authorized!
+          admitted = true
+        end
+        raise ArgumentError, "Preprocessing run is no longer authorized" unless admitted
+      else
+        restart_authorized!
+      end
+    end
+
+    private
+
+    def restart_authorized!
       job = with_lock do
         raise ArgumentError, "Job is not suspended" unless status == "suspended"
         FetchPacingReceipt.where(active_job_id: active_job_id).delete_all

@@ -14,6 +14,43 @@ class ApplicationHelperTest < ActionView::TestCase
     @distillator_config.allow_localhost_compatibility = @old_allow_localhost
   end
 
+  test "development identity labels the boot checkout and effective database connection" do
+    Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("development"))
+    Rails.application.config.x.stubs(:development_build_identity).returns({
+      worktree: "/local/condenser-phase2", branch: "qa/operational-phase2", revision: "1234567890abcdef",
+      short_revision: "12345678", tracked_changes: "modified", booted_at: "2026-12-15T06:00:00Z"
+    })
+    config = stub(configuration_hash: { database: "footlight_qa", password: "must-not-render" })
+    ActiveRecord::Base.stubs(:connection_db_config).returns(config)
+    raw = stub(db: "footlight_qa", host: "/var/run/postgresql", port: 5433)
+    connection = stub(raw_connection: raw)
+    pool = Object.new
+    # Rails returns the block result; Mocha's yields alone returns nil.
+    pool.define_singleton_method(:with_connection) { |&block| block.call(connection) }
+    ActiveRecord::Base.stubs(:connection_pool).returns(pool)
+    assert_equal "Development · condenser-phase2 · 12345678 *", development_build_label
+    assert_includes development_build_details, "Branch: qa/operational-phase2"
+    assert_includes development_build_details, "Connected database: footlight_qa"
+    assert_includes development_build_details, "/var/run/postgresql:5433"
+    refute_includes development_build_details, "must-not-render"
+  end
+
+  test "development identity reports unavailable connection without inventing a port" do
+    Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("development"))
+    Rails.application.config.x.stubs(:development_build_identity).returns({worktree: "/local/condenser", revision: "12345678"})
+    ActiveRecord::Base.stubs(:connection_pool).raises(ActiveRecord::ConnectionNotEstablished)
+    assert_includes development_build_details, "Database connection unavailable"
+    refute_includes development_build_details, "5432"
+  end
+
+  test "development identity is not exposed or inspected in other environments" do
+    %w[test staging production].each do |environment|
+      Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new(environment))
+      assert_nil development_build_label
+      assert_nil development_build_details
+    end
+  end
+
   test "current wringer status text shows missing staging config explicitly" do
     Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("staging"))
     @distillator_config.compatibility_base_url = nil

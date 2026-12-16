@@ -27,6 +27,21 @@ class DashboardMetricsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "inactive monitored websites retain metrics without an overdue scheduled obligation" do
+    travel_to Time.zone.local(2026, 11, 24, 10) do
+      inactive = website("metrics-inactive")
+      inactive.update!(operational_status: "inactive")
+      resource_list(inactive, completed_at: 1.week.ago)
+      Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+
+      get "/dashboard_metrics"
+      assert_response :success
+      metrics = response.parsed_body.fetch(inactive.seedurl)
+      assert_equal inactive.id, metrics.fetch("website_id")
+      assert_nil metrics.fetch("days_overdue")
+    end
+  end
+
   test "horizon uses Event pages and cached metrics retain their original timestamp" do
     travel_to Time.zone.local(2026, 11, 24, 10) do
       past = website("metrics-past")

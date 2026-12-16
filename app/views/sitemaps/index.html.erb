@@ -1,0 +1,33 @@
+<% content_for :compact_operator_context, "true" %>
+<main class="operator-workspace condenser-sitemap">
+  <h1>Condenser sitemap</h1>
+  <p>Global workspaces and Website-specific destinations. These links navigate to existing pages; they do not run operations.</p>
+  <div class="condenser-sitemap__grid">
+    <% navigation_sections.reject { |section| section[:key] == "sitemap" }.each do |section| %>
+      <section class="condenser-sitemap__group">
+        <h2><%= section[:label] %></h2>
+        <% section[:items].each do |item| %>
+          <div><%= navigation_link(item) %><% if item[:description] %><p><%= item[:description] %></p><% end %></div>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+  <h2>Website workspace</h2>
+  <%= form_with url: sitemap_path, method: :get, local: true, class: "harmonized-table-filters" do %>
+    <%= label_tag :seedurl, "Website" %>
+    <%= select_tag :seedurl, options_for_select([["Select a Website", "all"]] + @websites.map { |site| [site.name, site.seedurl] }, @website&.seedurl || "all") %>
+    <%= submit_tag "Show destinations", name: nil %>
+  <% end %>
+  <% if @website %>
+    <div class="condenser-sitemap__grid">
+      <% navigation_site_sections(@website).each do |section| %>
+        <section class="condenser-sitemap__group">
+          <h3><%= section[:label] %></h3>
+          <% section[:items].each do |item| %><div><%= navigation_link(item) %></div><% end %>
+        </section>
+      <% end %>
+    </div>
+  <% else %>
+    <p>Select a Website to see Health, discovery, Event review, extraction, operations and settings links.</p>
+  <% end %>
+</main>

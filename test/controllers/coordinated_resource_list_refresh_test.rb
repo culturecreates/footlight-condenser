@@ -208,7 +208,10 @@ class CoordinatedResourceListRefreshControllerTest < ActionDispatch::Integration
     assert_select "#website-transition-workflow:not([open])", count: 1
     assert_select "#website-maintenance:not([open])", count: 1
     assert_select "#website-maintenance a[href='#{check_for_new_webpages_batch_jobs_path(seedurl: @website.seedurl)}']", count: 0
-    assert_select "a[href='#{check_pairing_website_path(@website)}']", count: 0
+    # The general Events navigation is discoverable before discovery runs.
+    # It must not be mistaken for a contextual recommendation to inspect holds.
+    assert_select 'nav[aria-label="Current website"] a[href=?]', check_pairing_website_path(@website), text: "Bilingual pairing", count: 1
+    assert_select "a[href='#{check_pairing_website_path(@website)}']", count: 1
 
     @website.resource_list_refresh_runs.create!(status: "imported_with_issues", completed_at: Time.current,
       details: { "snapshot" => { "configuration_digest" => "previous", "candidates" => [] },
