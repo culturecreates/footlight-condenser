@@ -54,6 +54,11 @@ module Distillator
 
     def self.issues_for(row)
       issues = []
+      if %w[missing_fetch_evidence duplicate_fetch_evidence fetch_evidence_identity_mismatch invalid_fetch_evidence].include?(row[:fetch_reason])
+        return [{ url: row[:url], webpage_id: row[:webpage_id], backend: "Transition check",
+          reason: row[:fetch_reason].humanize, code: row[:fetch_reason], kind: "evidence_incomplete",
+          action: "Rerun the check and verify receipt coverage; publisher availability is unknown.", http_code: nil }]
+      end
       if row[:fetch_reason] == "transition_check_timeout_budget_exceeded"
         reason = row[:attempted_condenser_fetch] == false ? "Runtime budget reached before this URL was fetched." : "Runtime budget reached without a completed fetch result for this URL."
         return [{ url: row[:url], backend: "Transition check", reason: reason,

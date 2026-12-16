@@ -16,19 +16,26 @@ module Distillator
       artifacts = []
       timings = {}
       comparison_count = 0
-      inputs = url_results.each_with_object({}) { |row, by_key| by_key[row[:webpage_id] || row[:url]] ||= row }
+      inputs = url_results.group_by { |row| row[:webpage_id] || row[:url] }
       rows = webpages.each_with_index.map do |page, index|
         progress&.call(index, webpages.length, timings)
         if stop_requested&.call
-          next { url: page.url, status: "inconclusive", reason: "transition_check_timeout_budget_exceeded" }
+          next { webpage_id: page.id, url: page.url, status: "inconclusive", reason: "transition_check_timeout_budget_exceeded" }
         end
-        input = inputs[page.id] || inputs.fetch(page.url, {})
+        candidates = inputs.fetch(page.id, []) + inputs.fetch(page.url, [])
+        if candidates.length > 1
+          next { webpage_id: page.id, url: page.url, status: "inconclusive", reason: "duplicate_fetch_evidence" }
+        end
+        input = candidates.first || {}
+        if input.present? && input[:url] != page.url
+          next { webpage_id: page.id, url: page.url, status: "inconclusive", reason: "fetch_evidence_identity_mismatch" }
+        end
         if input[:fetch_status] != "passed"
-          next { url: page.url, status: "blocked_by_fetch", reason: input[:fetch_reason] || "paired_snapshot_missing" }
+          next { webpage_id: page.id, url: page.url, status: "blocked_by_fetch", reason: input[:fetch_reason] || "paired_snapshot_missing" }
         end
         legacy, condenser = snapshot_reader ? snapshot_reader.call(input) : input.values_at(:legacy_html, :condenser_html)
         if legacy.blank? || condenser.blank?
-          next { url: page.url, status: "inconclusive", reason: "paired_snapshot_missing" }
+          next { webpage_id: page.id, url: page.url, status: "inconclusive", reason: "paired_snapshot_missing" }
         end
         event = page.rdfs_class.name == "Event"
         required = required_event_fields&.fetch(page.id, nil) ||
@@ -56,7 +63,7 @@ module Distillator
           else
             unavailable = optional_sources.map do |source|
               { source_id: source.id, property_id: source.property_id, property_label: source.property.label,
-                language: source.language, webpage_url: page.url, source: source.property.label,
+                language: source.language, webpage_id: page.id, webpage_url: page.url, source: source.property.label,
                 core_field: event && Events::ResourcePublishability::REQUIRED_LABELS.include?(source.property.label),
                 severity: "unverified", verdict: ACQUISITION_UNVERIFIED, acquisition_profile: "optional_rendered",
                 acquisition_reason: secondary[:fetch_reason] == "ok" ? "paired_snapshot_missing" : secondary[:fetch_reason] }
@@ -87,7 +94,7 @@ module Distillator
             artifact[:verdict]
           end
           unverified = MigrationComparator.shared_extraction_failure?(artifact) || MigrationComparator.reconciliation_failure?(artifact)
-          artifact.merge(verdict: verdict, webpage_url: page.url, source: artifact[:property_label],
+          artifact.merge(verdict: verdict, webpage_id: page.id, webpage_url: page.url, source: artifact[:property_label],
             core_field: critical, severity: unverified ? "unverified" : ((critical || strict) ? "blocker" : "warning"))
         end
         comparison_count += entries.length
@@ -122,6 +129,7 @@ module Distillator
         end
         # Protected saved coverage is not an executed comparison. Never add it
         # to the parity artifacts or increment the comparison denominator.
+        outcome[:webpage_id] = page.id
         outcome[:protected_manual_fields] = protected_fields if protected_fields.any?
         if secondary
           outcome[:compared_source_count] = entries.length
