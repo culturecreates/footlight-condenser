@@ -10,6 +10,7 @@ Rails.application.routes.draw do
 
   get "websites/wring", to: "wringer_compatibility#show", as: :wring_websites
 
+  get "sitemap", to: "sitemaps#index", as: :sitemap
   get "health", to: "health_dashboard#index", as: :health_dashboard
   resources :health_ranking_audits, only: %i[index show create]
   get 'websites/:website_id/guided_review', to: 'guided_reviews#index', as: :website_guided_review

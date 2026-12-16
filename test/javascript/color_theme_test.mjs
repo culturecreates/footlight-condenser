@@ -10,6 +10,9 @@ function loadPage(preferences = new Map(), blockedStorage = false) {
   const styles = new Map();
   const root = { dataset: {}, style: { setProperty: (key, value) => styles.set(key, value), removeProperty: key => styles.delete(key) } };
   const status = { textContent: "" };
+  const sidebarStatus = { textContent: "" };
+  const sidebarColor = { matches: selector => selector === "[data-sidebar-color]", value: "#e2e8f0", disabled: true };
+  const sidebarFile = { matches: selector => selector === "[data-sidebar-file]", value: "", disabled: true };
   const fileInput = { matches: selector => selector === "[data-wallpaper-file]", value: "", disabled: true };
   const select = {
     hidden: true,
@@ -19,7 +22,7 @@ function loadPage(preferences = new Map(), blockedStorage = false) {
   const listeners = new Map();
   const document = {
     documentElement: root,
-    querySelector: selector => ({ "[data-theme-select]": select, "[data-wallpaper-status]": status, "[data-wallpaper-file]": fileInput }[selector] || null),
+    querySelector: selector => ({ "[data-theme-select]": select, "[data-wallpaper-status]": status, "[data-wallpaper-file]": fileInput, "[data-sidebar-status]": sidebarStatus, "[data-sidebar-color]": sidebarColor, "[data-sidebar-file]": sidebarFile }[selector] || null),
     querySelectorAll: () => [],
     createElement: () => ({ getContext: () => ({ fillRect() {}, drawImage() {} }), toDataURL: () => "data:image/jpeg;base64,AAAA" }),
     addEventListener: (name, callback) => listeners.set(name, callback)
@@ -44,6 +47,12 @@ function loadPage(preferences = new Map(), blockedStorage = false) {
     status,
     fileInput,
     select,
+    sidebarStatus,
+    sidebarColor,
+    sidebarFile,
+    chooseSidebarColor: value => { sidebarColor.value = value; return listeners.get("change")({target:sidebarColor}); },
+    chooseSidebarDefault: () => listeners.get("click")({target:{closest:selector=>selector === "[data-sidebar-choice]" ? {dataset:{sidebarChoice:"default"}} : null}}),
+    uploadSidebar: file => { sidebarFile.files = [file]; return listeners.get("change")({target:sidebarFile}); },
     chooseWallpaper: choice => listeners.get("click")({target:{closest:()=>({dataset:{wallpaperChoice:choice}})}}),
     upload: file => { fileInput.files = [file]; return listeners.get("change")({target:fileInput}); },
     ready: () => listeners.get("DOMContentLoaded")(),
@@ -143,4 +152,44 @@ test("appearance controls announce readiness when the current JavaScript initial
   page.ready();
   assert.equal(page.fileInput.disabled, false);
   assert.match(page.status.textContent, /Ready/);
+});
+
+test("sidebar backgrounds are independent of page wallpaper and persist per theme", async () => {
+  const preferences = new Map();
+  const page = loadPage(preferences);
+  page.ready();
+  assert.equal(page.sidebarColor.disabled, false);
+  assert.equal(page.sidebarFile.disabled, false);
+  page.chooseWallpaper("plain");
+  page.chooseSidebarColor("#334455");
+  assert.equal(page.root.dataset.sidebarBackground, "color");
+  assert.equal(page.styles.get("--operator-sidebar-color"), "#334455");
+  assert.equal(page.root.dataset.wallpaper, "plain");
+  page.chooseTheme("dark");
+  assert.equal(page.root.dataset.sidebarBackground, "default");
+  await page.uploadSidebar({type:"image/png",size:500});
+  assert.equal(page.root.dataset.sidebarBackground, "image");
+  assert.equal(page.root.dataset.wallpaper, "default");
+  assert.equal(page.styles.get("--operator-sidebar-image"), 'url("data:image/jpeg;base64,AAAA")');
+  const next = loadPage(preferences);
+  assert.equal(next.root.dataset.sidebarBackground, "image");
+  next.chooseTheme("light");
+  assert.equal(next.styles.get("--operator-sidebar-color"), "#334455");
+  assert.equal(next.root.dataset.wallpaper, "plain");
+  next.chooseSidebarDefault();
+  assert.equal(next.root.dataset.sidebarBackground, "default");
+  assert.equal(next.root.dataset.wallpaper, "plain");
+  assert.equal(preferences.has("condenser.sidebarBackground.light"), false);
+});
+
+test("sidebar rejects untrusted saved URLs and reports unavailable storage", async () => {
+  const page = loadPage(new Map([["condenser.sidebarBackground.light", "https://example.com/unsafe.jpg"]]));
+  assert.equal(page.root.dataset.sidebarBackground, "default");
+  await page.uploadSidebar({type:"image/svg+xml",size:100});
+  assert.match(page.sidebarStatus.textContent, /Unable to use/);
+  assert.equal(page.root.dataset.sidebarBackground, "default");
+  const blocked = loadPage(new Map(), true);
+  blocked.chooseSidebarColor("#123456");
+  assert.equal(blocked.root.dataset.sidebarBackground, "color");
+  assert.match(blocked.sidebarStatus.textContent, /this page only/);
 });

@@ -12,21 +12,15 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
     get options_path
 
     assert_response :success
-    assert_select 'nav[aria-label="Condenser"]' do
-      assert_select 'details' do |menus|
-        assert_equal %w[Operations Configuration], menus.map { |menu| menu.at_css("summary").text }
-        operations_paths = [
-          health_dashboard_path, monitoring_path(seedurl: "all"), reports_path, distillator_shadow_report_path, distillator_cache_index_path,
-          distillator_fetch_pacing_index_path,
-          sidekiq_web_path, databus_index_path, messages_path, test_api_websites_path,
-          webpages_path(seedurl: "all"), sources_path(seedurl: "all"), statements_path(seedurl: "all")
-        ]
-        assert_equal operations_paths, menus.first.css("a").map { |link| link["href"] }.take(operations_paths.length)
-        assert_equal [properties_path, rdfs_classes_path, search_exceptions_path, jsonld_outputs_path],
-          menus.last.css("a").map { |link| link["href"] }
+    assert_select 'nav[aria-label="Condenser"] a[data-navigation-section]' do |links|
+      assert_equal %w[websites health monitoring data transition system configuration sitemap], links.map { |link| link["data-navigation-section"] }
+    end
+    assert_select 'nav[aria-label="Condenser"] a[data-navigation-section="configuration"][aria-current="true"]'
+    assert_select 'nav[data-section-tabs="configuration"]' do
+      [properties_path, rdfs_classes_path, search_exceptions_path, jsonld_outputs_path, dsl_library_entries_path,
+        preprocessing_policies_path, options_path(tab: "monitoring"), options_path(tab: "appearance")].each do |path|
+        assert_select 'a[href=?]', path
       end
-      assert_select '> a[href=?]', dsl_library_entries_path, text: "DSL Library"
-      assert_select '> a[href=?][aria-current=page]', options_path, text: "Options"
     end
     assert_select 'nav[aria-label="Current website"]', count: 0
     assert_select '[data-condenser-header] a', text: "Trace on", count: 0
@@ -341,6 +335,9 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#options-appearance [data-wallpaper-choice=default]"
     assert_select "#options-appearance [data-wallpaper-choice=plain]"
     assert_select "#options-appearance input[type=file][data-wallpaper-file]"
+    assert_select "#options-appearance [data-sidebar-choice=default]"
+    assert_select "#options-appearance input[type=color][data-sidebar-color]"
+    assert_select "#options-appearance input[type=file][data-sidebar-file]"
     assert_select "#options-appearance form", count: 0
   end
 

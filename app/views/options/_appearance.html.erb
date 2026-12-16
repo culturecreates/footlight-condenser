@@ -14,3 +14,20 @@
   <p class="options-help">Preview of the background with its theme contrast wash.</p>
 </div>
 <noscript>JavaScript is required for personal backgrounds. Theme defaults remain available.</noscript>
+
+<h3>Sidebar background</h3>
+<p class="options-help">Independent of the page background. Each theme remembers its own sidebar color or image in this browser. Navigation labels retain readable theme-colored surfaces.</p>
+<div class="wallpaper-options">
+  <div class="wallpaper-choices">
+    <button type="button" data-sidebar-choice="default" disabled>Theme default</button>
+  </div>
+  <label for="sidebar-background-color">Solid color</label>
+  <input type="color" id="sidebar-background-color" data-sidebar-color value="#e2e8f0" disabled>
+  <label for="sidebar-background-file">Custom image</label>
+  <input type="file" id="sidebar-background-file" accept="image/jpeg,image/png,image/webp" data-sidebar-file disabled>
+  <p class="options-help">JPEG, PNG or WebP up to 12 MB. The image is resized locally and never uploaded.</p>
+  <p data-sidebar-status role="status" aria-live="polite">Sidebar background controls not initialized.</p>
+  <div class="sidebar-background-preview" role="img" aria-label="Preview of sidebar background">
+    <span>Health</span><span>Monitoring</span><span>Data</span>
+  </div>
+</div>

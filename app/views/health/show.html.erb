@@ -4,15 +4,6 @@
 </p>
 <% unless @health_webpage %>
   <%= render "health/schedule_observation", schedule: @schedule_observation %>
-  <nav class="health-perspective-tabs" aria-label="Website Health perspectives">
-    <% { "condenser" => "Condenser operations", "artsdata" => "Artsdata validation", "journal" => "Journal" }.each do |tab, label| %>
-      <% if @health_tab == tab %>
-        <span class="health-perspective-tab is-active" aria-current="page"><%= label %></span>
-      <% else %>
-        <%= link_to label, website_health_path(@health_website, **(tab == "condenser" ? {} : { tab: tab })), class: "health-perspective-tab" %>
-      <% end %>
-    <% end %>
-  </nav>
 <% end %>
 <% if @initial_baseline %>
   <p class="health-evidence" data-initial-health-baseline>
