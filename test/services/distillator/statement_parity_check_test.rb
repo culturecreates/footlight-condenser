@@ -201,6 +201,34 @@ class Distillator::StatementParityCheckTest < ActiveSupport::TestCase
     assert @page.reload.resource_list_identity_pending?, "Comparison must not authorize pairing"
   end
 
+  test "required mismatch remains blocking when optional rendered snapshots are unavailable" do
+    optional = @sources.fetch("Price")
+    optional.update!(render_js: true)
+    result = Distillator::StatementParityCheck.call(website: @website, webpages: [@page], refresh_helper: @helper,
+      url_results: [{ url: @page.url, webpage_id: @page.id, fetch_status: "passed", legacy_html: html,
+        condenser_html: html(date: "2027-02-02"), optional_fetch: { source_ids: [optional.id],
+          fetch_status: "failed", fetch_reason: "renderer_unavailable" } }], strict: true)
+    assert_equal :failed, result.status
+    assert_equal [@sources.fetch("Dates").id], result.critical_failures.pluck(:source_id)
+    assert_equal 3, result.comparison_count
+    assert_empty result.optional_failures
+    assert_equal "ACQUISITION_UNVERIFIED", result.artifacts.find { |entry| entry[:source_id] == optional.id }[:verdict]
+  end
+
+  test "required direct and optional rendered comparisons use their own snapshots" do
+    optional = @sources.fetch("Price")
+    optional.update!(render_js: true)
+    result = Distillator::StatementParityCheck.call(website: @website, webpages: [@page], refresh_helper: @helper,
+      url_results: [{ url: @page.url, webpage_id: @page.id, fetch_status: "passed", legacy_html: html(price: "1"),
+        condenser_html: html(price: "2"), optional_fetch: { source_ids: [optional.id], fetch_status: "passed",
+          legacy_html: html(title: "Rendered left", price: "30"), condenser_html: html(title: "Rendered right", price: "30") } }], strict: true)
+    assert_equal :checked, result.status
+    assert_equal 4, result.comparison_count
+    assert_empty result.critical_failures
+    assert_equal "30", result.artifacts.find { |entry| entry[:source_id] == optional.id }[:condenser]
+    assert_equal "Shared", result.artifacts.find { |entry| entry[:source_id] == @sources.fetch("Title").id }[:condenser]
+  end
+
   test "an unselected Dates source cannot satisfy required field coverage" do
     @sources["Dates"].update!(selected: false)
     result = compare(html, html, strict: true)

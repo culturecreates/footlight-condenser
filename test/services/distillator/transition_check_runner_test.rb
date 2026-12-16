@@ -867,6 +867,25 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     artifact = Array(details["statement_artifacts"]).find { |entry| entry["source_id"] == optional.id }
     assert artifact, "Retain Source-level acquisition failure evidence"
     assert_equal "unverified", artifact["severity"]
+    assert_equal "ACQUISITION_UNVERIFIED", artifact["verdict"]
+    fetch = result.records.fetch(:fetch_parity)
+    row = fetch.details.fetch("representative_url_results").sole
+    assert_equal "passed", row.fetch("fetch_status")
+    assert_equal false, row.fetch("render_js")
+    extra = row.fetch("optional_fetch")
+    assert_equal "failed", extra.fetch("fetch_status")
+    assert_equal [optional.id], extra.fetch("source_ids")
+    assert_equal "optional_acquisition_inconclusive", fetch.details.fetch("reason")
+    refute_includes extra.keys, "html_pair"
+    refute_includes extra.keys, "cache"
+    assert_equal 1, details.fetch("partially_compared_webpage_count")
+    assert_equal 0, details.fetch("compared_webpage_count")
+    summary = Distillator::TransitionFetchSummary.call(fetch_details: fetch.details, statement_details: details)
+    assert_equal 0, summary.paired
+    assert summary.issues.any? { |issue| issue[:profile_role] == "optional_rendered" && issue[:source_ids] == [optional.id] }
+    readiness = Distillator::TransitionStatus.for_completed_run(website: website, run: website.latest_transition_run)
+    assert_equal :inconclusive, readiness.statements
+    refute_equal :ready, readiness.status
     assert_equal before, statement.reload.attributes
   end
 
