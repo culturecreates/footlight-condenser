@@ -45,6 +45,7 @@
     <p><%= link_to "Entity linking", website_entity_linking_path(@health_website) %> · Review unresolved saved entity names and ambiguous Place links.</p>
     <%= render "summary", assessment: @assessment, website: @health_website, webpage: nil, detail_view: true, compact_detail: true %>
     <%= render "pipeline", assessment: @assessment, website: @health_website, inventory: @type_inventory %>
+    <% if @assessment[:transition_findings] %><%= render "health/transition_findings", report: @assessment[:transition_findings] %><% end %>
   <% end %>
   <% if @health_webpage %>
     <%= render "summary", assessment: @assessment, website: @health_website, webpage: @health_webpage, detail_view: true %>
