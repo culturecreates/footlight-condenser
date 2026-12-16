@@ -406,6 +406,40 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
     assert_nil observation[:paired_results_available]
   end
 
+  test "incomplete recorded page lineage cannot certify the entire sample" do
+    first = health_event(1)
+    second = health_event(2)
+    _run, evidence = completed_check([row(first).merge(webpage_id: first.id), row(second).merge(webpage_id: second.id)])
+    evidence.update!(details: evidence.details.merge("representative_webpages" => [first.url, second.url],
+      "representative_webpage_ids" => [first.id, second.id], "receipt_identity_basis" => "webpage_id_and_url_v1",
+      "validation_coverage" => { configuration: Distillator::TransitionFingerprint.configuration(@site),
+        pages: Distillator::TransitionFingerprint.event_pages([first]) }))
+    observation = Health::TransitionObservation.call(website: @site)
+    assert_equal 2, observation[:paired_results_available]
+    assert_equal "matching", observation.dig(:comparability, :recorded_configuration)
+    assert_equal "unknown", observation.dig(:comparability, :sampled_page_lineage)
+  end
+
+  test "failed fetch observation retains its own age and recorded lineage rather than the completed run's" do
+    page = health_event(1)
+    old, = completed_check([row(page)])
+    cutoff = Time.current
+    run = @site.transition_runs.create!(requested_at: cutoff - 30.seconds, completed_at: cutoff - 5.seconds,
+      status: "failed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "fetch_parity", status: "failed",
+      checked_at: cutoff - 20.seconds, details: { fetch_basis: "fresh_both", representative_webpage_count: 1,
+        representative_webpages: [page.url], representative_webpage_ids: [page.id], receipt_identity_basis: "webpage_id_and_url_v1",
+        representative_url_results: [row(page, native: "failed", legacy: "ok").merge(webpage_id: page.id)],
+        validation_coverage: { configuration: Distillator::TransitionFingerprint.configuration(@site),
+          pages: Distillator::TransitionFingerprint.event_pages([page]) } })
+    observation = Health::TransitionObservation.call(website: @site, as_of: cutoff)
+    assert_equal old.id, observation[:completed_run_id]
+    assert_equal "unknown", observation.dig(:comparability, :recorded_configuration)
+    failed = observation.dig(:latest_failed_attempt, :fetch_observation, :comparability)
+    assert_equal ["matching", "matching", 20], failed.values_at(:recorded_configuration, :sampled_page_lineage, :evidence_age_seconds)
+    assert_equal "unverified", observation[:current_serving_health]
+  end
+
   private
 
   def row(page, native: "passed", legacy: "ok")
@@ -417,7 +451,7 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
     run = @site.transition_runs.create!(requested_at: 5.minutes.ago, completed_at: 1.minute.ago,
       status: "completed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
     evidence = run.transition_evidences.create!(website: @site, url: rows.first.fetch(:url), check_kind: "fetch_parity",
-      status: "checked", checked_at: 1.minute.ago, details: { fetch_basis: basis, representative_webpage_count: rows.size,
+      status: "checked", checked_at: run.completed_at, details: { fetch_basis: basis, representative_webpage_count: rows.size,
         representative_url_results: rows })
     [run, evidence]
   end
