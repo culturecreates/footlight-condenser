@@ -21,9 +21,27 @@ module Distillator
       app_names.any? { |name| STAGING_APP_NAMES.include?(name.to_s) }
     end
 
+    # Use the operational portfolio, not every stored Website. Active supporting
+    # ResourceLists and entity Websites remain eligible regardless of schedule.
+    def self.staging_rollout_inventory(scope = Website.all)
+      sites = scope.order(:id).to_a
+      inspected = Health::PortfolioScope.select(sites)
+      excluded = sites - inspected
+      reasons = excluded.group_by do |site|
+        if site.operational_status != "active"
+          "Inactive"
+        elsif site.seedurl.blank?
+          "Missing seedurl"
+        else
+          WebsiteIndexGroups::LABELS.fetch(WebsiteIndexGroups.category(site))
+        end
+      end.transform_values(&:size)
+      { inspected: inspected, invalid: inspected.select { |site| staging_rollout_mode_invalid?(site.distillator_mode) },
+        excluded_counts: reasons }
+    end
+
     def self.staging_invalid_rollout_mode_scope(scope = Website.all)
-      scope.where.not(distillator_mode: STAGING_ALLOWED_ROLLOUT_MODES)
-           .or(scope.where(distillator_mode: [nil, ""]))
+      scope.where(id: staging_rollout_inventory(scope).fetch(:invalid).map(&:id))
     end
 
     def self.staging_rollout_mode_invalid?(mode)

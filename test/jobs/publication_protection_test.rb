@@ -43,6 +43,37 @@ class PublicationProtectionTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs
   end
 
+  test "recognized staging denies publication even with Rails production mode" do
+    Rails.env.stubs(:production?).returns(true)
+    Distillator::TransitionRuntime.stubs(:staging?).returns(true)
+    refute Distillator::PublicationPolicy.production_environment?
+    Aws::S3::Client.expects(:new).never
+    HTTParty.expects(:post).never
+    JsonldGenerator.expects(:dump_events).never
+    assert_raises(Distillator::PublicationPolicy::Denied) do
+      ExportGraphToDatabus.save_on_s3(jsonld: "[]", artifact: @site.seedurl, version: "2026-12-14", file: "one.json")
+    end
+    assert_raises(Distillator::PublicationPolicy::Denied) do
+      ExportGraphToDatabus.add_to_databus(group: "footlight", artifact: @site.seedurl, version: "2026-12-14",
+        download_url: "https://data.culturecreates.com/databus/culture-creates/footlight/one/2026-12-14/one.json",
+        download_file: "one.json", report_callback_url: "https://condenser.example")
+    end
+    cycle = ready_cycle
+    ExportToArtsdataJob.perform_now(@site.seedurl, cycle.root_url, cycle.id)
+    assert_equal "completed_without_publication", cycle.reload.status
+    @site.update!(operational_status: "inactive")
+    assert_raises(Distillator::PublicationPolicy::Denied) do
+      Distillator::RefreshCycle.request_publication!(website: @site, root_url: cycle.root_url,
+        override_inactive: true, actor: "test", reason: "No staging override")
+    end
+  end
+
+  test "production environment remains allowed when not a staging runtime" do
+    Rails.env.stubs(:production?).returns(true)
+    Distillator::TransitionRuntime.stubs(:staging?).returns(false)
+    assert Distillator::PublicationPolicy.production_environment?
+  end
+
   test "inactive QA and unknown Websites cannot be authorized even in Production" do
     Distillator::PublicationPolicy.stubs(:production_environment?).returns(true)
     Aws::S3::Client.expects(:new).never

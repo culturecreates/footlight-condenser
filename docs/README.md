@@ -1,5 +1,7 @@
 # Documentation map for targeted agent work
 
+For the operational efficiency phase, read [Phase III baseline and work packages](operational-efficiency-phase3.md).
+
 For the frozen branch/PR inventory, tested rehearsal and policy decisions,
 read [the December 2 consolidation audit](branch-consolidation-audit-2026-12-02.md).
 

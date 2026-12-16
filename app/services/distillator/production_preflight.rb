@@ -15,7 +15,7 @@ module Distillator
     end
 
     REQUIRED_ROLLOUT_MODES = %w[legacy shadow active].freeze
-    STAGING_ROLLOUT_POLICY_MESSAGE = "Staging requires every website to be Shadow or Active.".freeze
+    STAGING_ROLLOUT_POLICY_MESSAGE = "Staging requires operational Websites to be Shadow or Active.".freeze
 
     def self.call
       new.call
@@ -81,22 +81,14 @@ module Distillator
     def staging_rollout_modes_entry
       return unless Distillator::TransitionRuntime.staging?
 
-      invalid_scope = Distillator::TransitionRuntime.staging_invalid_rollout_mode_scope
-      invalid_count = invalid_scope.count
-
-      if invalid_count.zero?
-        Entry.new(
-          label: "Staging rollout modes",
-          value: "#{STAGING_ROLLOUT_POLICY_MESSAGE} OK",
-          ok: true
-        )
-      else
-        Entry.new(
-          label: "Staging rollout modes",
-          value: "#{STAGING_ROLLOUT_POLICY_MESSAGE} FAILED (#{invalid_count} invalid websites)",
-          ok: false
-        )
-      end
+      inventory = Distillator::TransitionRuntime.staging_rollout_inventory
+      inspected_count = inventory.fetch(:inspected).size
+      invalid_count = inventory.fetch(:invalid).size
+      excluded_count = inventory.fetch(:excluded_counts).values.sum
+      status = invalid_count.zero? ? "OK" : "FAILED"
+      Entry.new(label: "Staging rollout modes",
+        value: "#{STAGING_ROLLOUT_POLICY_MESSAGE} #{status} (#{inspected_count} inspected; #{inspected_count - invalid_count} compliant; #{invalid_count} invalid websites; #{excluded_count} excluded)",
+        ok: invalid_count.zero?)
     end
 
     def cache_table_entry
