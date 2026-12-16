@@ -161,6 +161,62 @@ class Health::TransitionFindingsTest < ActiveSupport::TestCase
     assert_nil finding[:affected_rdf_resources]
   end
 
+  test "potential exposure counts current Event identities using effective selected nonmanual membership" do
+    first = health_event(1).reload
+    health_event(2, rdf_uri: first.rdf_uri, language: "en")
+    health_event(3)
+    unselected = health_event(4)
+    manual = health_event(5)
+    health_event(6, pending: true)
+    health_event(7, dates: false)
+    source = @sources.fetch(@title_property)
+    source.update!(selected: false)
+    unselected.statements.find_by!(source: source).update_columns(selected_individual: false)
+    manual.statements.find_by!(source: source).update_columns(manual: true)
+    recorded_run(first.reload, source, status: "completed", age: 5.minutes)
+    evidence = Health::Evidence.new(website: @site)
+
+    finding = Health::TransitionFindings.call(website: @site, evidence: evidence).fetch(:findings).sole
+    exposure = finding.fetch(:potential_exposure)
+    assert_equal "current_stored_selected_nonmanual_membership", exposure[:basis]
+    assert_equal true, exposure[:complete_scope]
+    assert_equal 7, exposure[:assessed_webpages]
+    assert_equal 2, exposure[:current_event_identities]
+    assert_equal 3, exposure[:current_webpages]
+    assert_equal 1, exposure[:unresolved_only_event_identities]
+    assert_equal 1, finding[:observed_webpages]
+    assert_nil finding[:affected_rdf_resources]
+    assert_nil finding[:priority]
+    assert_equal "unverified", finding[:operational_corroboration]
+  end
+
+  test "sampled Health scope reports only observed source membership and never extrapolates" do
+    first = health_event(1).reload
+    health_event(2)
+    source = @sources.fetch(@title_property)
+    recorded_run(first, source, status: "completed", age: 5.minutes)
+    evidence = Health::Evidence.new(website: @site, limit: 1)
+    finding = Health::TransitionFindings.call(website: @site, evidence: evidence).fetch(:findings).sole
+    exposure = finding.fetch(:potential_exposure)
+    assert_equal [1, 2, false], exposure.values_at(:assessed_webpages, :scope_webpages, :complete_scope)
+    assert_equal 1, exposure[:current_event_identities]
+    assert_nil exposure[:website_current_event_identities]
+    assert_nil finding[:affected_rdf_resources]
+  end
+
+  test "changed Source Property does not establish exposure to the recorded Source Property finding" do
+    page = health_event(1).reload
+    source = @sources.fetch(@title_property)
+    recorded_run(page, source, status: "completed", age: 5.minutes)
+    replacement = Property.create!(rdfs_class: @event_class, label: "Other title", uri: "urn:other-title")
+    source.update_column(:property_id, replacement.id)
+    evidence = Health::Evidence.new(website: @site)
+    finding = Health::TransitionFindings.call(website: @site, evidence: evidence).fetch(:findings).sole
+    assert_nil finding[:potential_exposure]
+    assert_nil finding[:priority]
+    assert_nil finding[:affected_rdf_resources]
+  end
+
   private
 
   def record_attempt(statement, result:, at:, primary:)
