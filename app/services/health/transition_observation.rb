@@ -65,7 +65,98 @@ module Health
       end
       fetch = fetch_observation(records, run, fingerprint)
       attempt[:fetch_observation] = fetch if fetch
+      statement = statement_observation(records)
+      attempt[:statement_observation] = statement if statement
+      graph = graph_observation(records["export_diff"])
+      attempt[:graph_observation] = graph if graph
       attempt
+    end
+
+    # Only mine artifacts whose page identity is independently established by
+    # the Statement phase. Inconclusive rows may retain actual comparisons.
+    # Never infer current RDF identities or Source membership from today's DB.
+    def self.statement_observation(records)
+      evidence = records["statement_delta"]
+      return unless evidence
+
+      details = evidence.details.to_h.with_indifferent_access
+      fetch = records["fetch_parity"]&.details.to_h.with_indifferent_access
+      selected = details[:representative_webpage_count] || fetch[:representative_webpage_count]
+      rows, complete, basis = Distillator::TransitionFetchSummary.statement_receipt_coverage(
+        fetch_details: fetch, statement_details: details, selected: selected)
+      page_rows = rows.select { |row| %w[passed warning failed unverified inconclusive].include?(row[:status]) }
+        .index_by { |row| row[:url] }
+      groups = {}
+      comparator = Distillator::MigrationComparator
+      verdicts = comparator::STATEMENT_VERDICT_PRECEDENCE + [Distillator::StatementParityCheck::ACQUISITION_UNVERIFIED]
+      Array(details[:statement_artifacts]).each do |raw|
+        next unless raw.is_a?(Hash)
+
+        artifact = raw.with_indifferent_access
+        page = page_rows[artifact[:webpage_url]]
+        next unless page && page[:webpage_id] == artifact[:webpage_id]
+        next unless artifact[:source_id].is_a?(Integer) && artifact[:source_id].positive?
+        next unless verdicts.include?(artifact[:verdict])
+        next unless %w[blocker warning unverified].include?(artifact[:severity])
+
+        property_id = artifact[:property_id]
+        property_id = nil unless property_id.is_a?(Integer) && property_id.positive?
+        profile = %w[primary optional_rendered].include?(artifact[:acquisition_profile]) ? artifact[:acquisition_profile] : nil
+        verdict = artifact[:verdict]
+        error_types = artifact.values_at(:legacy_error, :condenser_error).filter_map do |error|
+          error.with_indifferent_access[:error_type] if error.is_a?(Hash)
+        end
+        # Reuse the comparator's shared-error and reconciliation classifiers;
+        # unsupported acquisition and lookup errors are not value differences.
+        category = if verdict == Distillator::StatementParityCheck::ACQUISITION_UNVERIFIED
+          "acquisition_unverified"
+        elsif error_types.any? { |type| type.to_s.match?(/FetchUnsupported|MissingComparisonHtml/) }
+          "acquisition_unverified"
+        elsif comparator.reconciliation_failure?(artifact)
+          "reconciliation_unverified"
+        elsif verdict == comparator::SHARED_EXTRACTION_ERROR || comparator.shared_extraction_failure?(artifact)
+          "shared_extraction_failure"
+        elsif verdict == comparator::PARSE_ERROR
+          "extraction_failure"
+        else
+          "value_discrepancy"
+        end
+        key = [artifact[:source_id], property_id, verdict, artifact[:severity], profile, category]
+        (groups[key] ||= Set.new) << (page[:webpage_id] || page[:url])
+      end
+      issue_groups = groups.map do |(source_id, property_id, verdict, severity, profile, category), pages|
+        { source_id: source_id, property_id: property_id, verdict: verdict, migration_severity: severity,
+          acquisition_profile: profile, category: category, value_discrepancy_observed: category == "value_discrepancy",
+          observed_webpages: pages.size }
+      end
+      # Reuse the count contract, including rejection of duplicate rows and
+      # inconsistent aggregate counts. No valid count implies semantic parity.
+      summary = Distillator::TransitionFetchSummary.call(fetch_details: fetch, statement_details: details)
+      { evidence_ref: { kind: evidence.class.name, id: evidence.id }, observed_at: evidence.checked_at.iso8601(6),
+        status: evidence.status, comparison_basis: diagnostic_code(details[:comparison_basis]),
+        value_stage: diagnostic_code(details[:value_stage]), selected_webpages: selected,
+        receipt_coverage_complete: complete, receipt_coverage_basis: basis,
+        compared_webpages: complete ? summary.compared : nil, issue_groups: issue_groups,
+        affected_rdf_resources: nil }
+    end
+
+    # Graph comparison receipts refer to a Website graph, never delivery.
+    # Absence of a performed diff cannot establish zero graph differences.
+    def self.graph_observation(evidence)
+      return unless evidence
+
+      details = evidence.details.to_h.with_indifferent_access
+      performed = details[:graph_diff_performed]
+      performed = false if performed.nil? && details[:reason] == "export_generation_failed"
+      performed = true if performed.nil? && details[:export_compared] == true
+      performed = nil unless [true, false].include?(performed)
+      scope = details[:graph_diff_scope] == "website" || performed == true ? "website" : nil
+      { evidence_ref: { kind: evidence.class.name, id: evidence.id }, observed_at: evidence.checked_at.iso8601(6),
+        status: evidence.status, reason: diagnostic_code(details[:reason]), scope: scope,
+        graph_diff_performed: performed, comparison_complete: performed == true && details[:export_compared] == true,
+        rdf_added_count: performed == true ? evidence.rdf_added_count : nil,
+        rdf_removed_count: performed == true ? evidence.rdf_removed_count : nil,
+        webpage_export_verification: false, delivery_state: "unverified" }
     end
 
     def self.diagnostic_code(value)
@@ -95,6 +186,6 @@ module Health
         end }
     end
 
-    private_class_method :phase_receipts, :failed_attempt, :diagnostic_code, :fetch_observation
+    private_class_method :phase_receipts, :failed_attempt, :diagnostic_code, :fetch_observation, :statement_observation, :graph_observation
   end
 end
