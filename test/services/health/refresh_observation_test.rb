@@ -46,6 +46,56 @@ class Health::RefreshObservationTest < ActiveSupport::TestCase
     assert report[:operational_issues].any? { |issue| issue[:code] == "event_extraction_completed_with_issues" }
   end
 
+  def list_task(operation, page_id, status)
+    operation.tasks.create!(active_job_id: SecureRandom.uuid, job_class: "RefreshWebpageJob", status: status,
+      job_payload: { "arguments" => [page_id, "resource_list"] },
+      error_message: ("ResourceList extraction failed" if status == "completed_with_issues"),
+      completed_at: (Time.current if Distillator::RefreshTask::COMPLETED.include?(status)))
+  end
+
+  test "repeated ResourceList failures raise a shared danger finding before the refresh cycle completes" do
+    operation = cycle("running", operation_kind: "refresh_only", refresh_stage: "discovery", queue_completed_at: Time.current)
+    list_task(operation, 101, "completed_with_issues")
+    list_task(operation, 102, "completed_with_issues")
+    pending = list_task(operation, 103, "queued")
+    observation = Health::RefreshObservation.call(website: @site)
+    pattern = observation.fetch(:discovery_failure_pattern)
+    assert_equal ["suspected_widespread_failure", 3, 2, 0, 1],
+      pattern.values_at(:state, :registered_lists, :failed_lists, :completed_lists, :unresolved_lists)
+    assert_equal "in_progress", observation[:state]
+    assert_nil observation[:issue]
+    code = Health::DiscoveryFailurePattern::CODE
+    report = Health::Assessment.call(website: @site)
+    health_issue = report[:operational_issues].find { |i| i[:code] == code }
+    assert_equal [2, "danger", 2], health_issue.values_at(:priority, :state, :affected_count)
+    portfolio = Health::PortfolioOperations.call(websites: [@site])
+    assert_equal [2, "danger", 2], portfolio[:findings].find { |i| i[:code] == code }.values_at(:priority, :state, :affected_count)
+    actions = Health::CentralActionRanks.capture([@site])[:actions].fetch(@site.id)
+    action = actions.find { |a| a.code == code.to_sym }
+    assert_equal :p2, action.priority
+    assert_equal "danger", action.evidence[:state]
+    assert_equal "running", operation.reload.status
+    pending.update!(status: "completed_with_issues", error_message: "ResourceList extraction failed", completed_at: Time.current)
+    pattern = Health::RefreshObservation.call(website: @site)[:discovery_failure_pattern]
+    assert_equal ["all_registered_lists_failed", 3, 3, 0, 0],
+      pattern.values_at(:state, :registered_lists, :failed_lists, :completed_lists, :unresolved_lists)
+    assert_equal "unverified", pattern[:common_cause]
+    assert_equal "unverified", pattern[:publisher_inventory]
+  end
+
+  test "isolated spare page and duplicate or ambiguous list receipts do not imply widespread failure" do
+    operation = cycle("running", operation_kind: "refresh_only", refresh_stage: "discovery", queue_completed_at: Time.current)
+    list_task(operation, 101, "completed_with_issues")
+    list_task(operation, 101, "completed_with_issues")
+    list_task(operation, 102, "succeeded")
+    list_task(operation, "https://example.org/legacy-list", "completed_with_issues")
+    task(operation, "completed_with_issues") # not a ResourceList root
+    pattern = Health::RefreshObservation.call(website: @site)[:discovery_failure_pattern]
+    assert_equal ["partial_failure", 2, 1, 1, false],
+      pattern.values_at(:state, :registered_lists, :failed_lists, :completed_lists, :registered_scope_complete)
+    assert_nil pattern[:issue]
+  end
+
   test "stale tracked completion is not hidden by a more recent scheduling marker" do
     operation = cycle("completed_without_publication", operation_kind: "refresh_only", refresh_stage: "webpages",
       queue_completed_at: 3.days.ago, completed_at: 3.days.ago)
