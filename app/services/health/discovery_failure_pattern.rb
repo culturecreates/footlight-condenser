@@ -10,7 +10,7 @@ module Health
     def self.for_cycles(cycles, as_of:)
       rows = Distillator::RefreshTask.where(cycle_id: cycles.map(&:id), job_class: "RefreshWebpageJob", created_at: ..as_of)
         .where("job_payload #>> '{arguments,1}' = 'resource_list'")
-        .pluck(:cycle_id, Arel.sql("job_payload #>> '{arguments,0}'"), :status, :updated_at)
+        .pluck(:cycle_id, Arel.sql("CASE WHEN jsonb_typeof(job_payload #> '{arguments,0}') = 'number' THEN job_payload #>> '{arguments,0}' END"), :status, :updated_at)
         .group_by(&:first)
       cycles.to_h do |cycle|
         entries = rows.fetch(cycle.id, [])
@@ -31,7 +31,7 @@ module Health
         failed = outcomes.count(:extraction_failed)
         completed = outcomes.count(:completed)
         total = identified.size
-        scope_complete = cycle.queue_completed_at.present? && cycle.queue_completed_at <= as_of && groups.size == total
+        scope_complete = cycle.queue_completed_at.present? && cycle.queue_completed_at <= as_of && entries.all? { |row| row[1].to_s.match?(/\A[1-9]\d*\z/) }
         all_failed = scope_complete && total.positive? && failed == total
         suspected = failed >= 2 && completed.zero? && !all_failed
         state = if cycle.status == "cancelled"
