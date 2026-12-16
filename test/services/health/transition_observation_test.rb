@@ -520,6 +520,37 @@ class Health::TransitionObservationTest < ActiveSupport::TestCase
     assert_nil statement[:affected_rdf_resources]
   end
 
+  test "historical URL-only Statement observations do not invent current Webpage identities" do
+    page = health_event(1)
+    source = @sources.fetch(@title_property)
+    run, = completed_check([row(page)])
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "statement_delta",
+      status: "warning", checked_at: run.completed_at, details: {
+        comparison_basis: "paired_dsl", value_stage: "before_reconciliation", representative_webpage_count: 1,
+        representative_webpages: [page.url], compared_webpage_count: 1,
+        representative_url_statement_results: [{ url: page.url, status: "warning" }],
+        statement_artifacts: [{ webpage_url: page.url, source_id: source.id, property_id: source.property_id,
+          severity: "warning", verdict: "DIFFERENT_VALUE" }] })
+    statement = Health::TransitionObservation.call(website: @site).fetch(:statement_observation)
+    group = statement.fetch(:issue_groups).sole
+    assert_equal 1, group[:observed_webpages]
+    assert_equal 0, group[:recorded_webpage_ids_available]
+    assert_empty group[:example_webpage_ids]
+    assert_equal false, group[:identity_examples_truncated]
+    assert_nil statement[:affected_rdf_resources]
+  end
+
+  test "inconsistent eligible population does not certify eligible tier coverage" do
+    page = health_event(1)
+    _run, fetch = completed_check([row(page)])
+    fetch.update!(details: fetch.details.merge("candidate_webpage_count" => 4,
+      "selected_candidate_tier_count" => 5, "sample_small" => false))
+    lineage = Health::TransitionObservation.call(website: @site).fetch(:comparability)
+    assert_equal 4, lineage[:recorded_candidate_count]
+    assert_nil lineage[:recorded_eligible_candidate_count]
+    assert_equal "unknown", lineage[:eligible_coverage_scope]
+  end
+
   private
 
   def row(page, native: "passed", legacy: "ok")
