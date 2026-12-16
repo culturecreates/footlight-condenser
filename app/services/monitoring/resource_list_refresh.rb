@@ -71,6 +71,19 @@ module Monitoring
       enqueue_probe(probe_args) if probe_args
     end
 
+    # A completed extraction attempt with local defects is not a verified
+    # refresh, even if some saved Statements are recent. Do not inspect those
+    # values to certify this attempt or advance its monitoring timestamps.
+    def self.extraction_unverified(page, scheduled_at:)
+      with_current_attempt(page, scheduled_at) do |state, _website|
+        next if state.verified_at && state.verified_at >= scheduled_at
+
+        record(REFRESH_ISSUE, state, at: scheduled_at,
+          message: "Scheduled ResourceList refresh could not be verified (extraction reported issues).",
+          evidence: { extraction_outcome: "completed_with_issues" })
+      end
+    end
+
     def self.failed(page, scheduled_at:, phase:, error:)
       with_current_attempt(page, scheduled_at) do |state, _website|
         if phase == :refresh
