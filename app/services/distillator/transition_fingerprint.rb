@@ -113,7 +113,7 @@ module Distillator
       settings = website.attributes.slice("seedurl", "default_language", "graph_name")
       discovery = website.attributes.slice("resource_list_refresh_plan", "auto_pair_events", "exclude_past_events")
       settings.merge!(discovery) if discovery.values.any?(&:present?)
-      inputs = [["dsl_contract", Dsl::Core::AlgorithmRunner::CONTRACT_VERSION], ["selection_contract", "effective_operational_nonmanual_v1"], settings,
+      inputs = [["dsl_contract", Dsl::Core::AlgorithmRunner::CONTRACT_VERSION], ["selection_contract", "effective_operational_nonmanual_v1"], ["acquisition_contract", "required_first_optional_rendered_v1"], settings,
         website.sources.order(:id).pluck(*Source.column_names),
         Property.where(id: website.sources.select(:property_id)).order(:id).pluck(*Property.column_names),
         RdfsClass.order(:id).pluck(:id, :name)]

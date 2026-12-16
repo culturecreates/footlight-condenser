@@ -4,6 +4,7 @@ module Distillator
   class StatementParityCheck
     DIAGNOSTIC_BYTES = 1024
     VALUE_STAGE = "before_reconciliation".freeze
+    ACQUISITION_UNVERIFIED = "ACQUISITION_UNVERIFIED".freeze
     Result = Struct.new(:status, :reason, :artifacts, :url_results, :critical_failures, :optional_failures,
       :comparison_count, :slowest_sources, :timings, keyword_init: true)
 
@@ -15,13 +16,13 @@ module Distillator
       artifacts = []
       timings = {}
       comparison_count = 0
-      inputs = url_results.each_with_object({}) { |row, by_url| by_url[row[:url]] ||= row }
+      inputs = url_results.each_with_object({}) { |row, by_key| by_key[row[:webpage_id] || row[:url]] ||= row }
       rows = webpages.each_with_index.map do |page, index|
         progress&.call(index, webpages.length, timings)
         if stop_requested&.call
           next { url: page.url, status: "inconclusive", reason: "transition_check_timeout_budget_exceeded" }
         end
-        input = inputs.fetch(page.url, {})
+        input = inputs[page.id] || inputs.fetch(page.url, {})
         if input[:fetch_status] != "passed"
           next { url: page.url, status: "blocked_by_fetch", reason: input[:fetch_reason] || "paired_snapshot_missing" }
         end
@@ -42,15 +43,41 @@ module Distillator
         protected_fields = event ? protected_manual_fields(page, candidates) : {}
         protected_ids = protected_fields.values.flatten
         interrupted = false
-        comparison = begin
-          comparator.new(website: website, webpage: page, legacy_html: legacy,
-            condenser_html: condenser, sources: sources, refresh_helper: refresh_helper,
-            before_reconciliation: true, individual_source_ids: sources.map(&:id), stop_requested: stop_requested).compare_statements
-        rescue MigrationComparator::BudgetExceeded => error
-          interrupted = true
-          MigrationComparator::StatementComparison.new(artifacts: Array(error.artifacts))
+        unavailable = []
+        secondary = input[:optional_fetch]
+        primary_sources, optional_sources = sources.partition { |source| !secondary || !Array(secondary[:source_ids]).include?(source.id) }
+        groups = [[primary_sources, legacy, condenser, "primary"]]
+        if optional_sources.any?
+          pair = if secondary[:fetch_status] == "passed"
+            snapshot_reader ? snapshot_reader.call(secondary) : secondary.values_at(:legacy_html, :condenser_html)
+          end
+          if pair && pair.all?(&:present?)
+            groups << [optional_sources, *pair, "optional_rendered"]
+          else
+            unavailable = optional_sources.map do |source|
+              { source_id: source.id, property_id: source.property_id, property_label: source.property.label,
+                language: source.language, webpage_url: page.url, source: source.property.label,
+                core_field: event && Events::ResourcePublishability::REQUIRED_LABELS.include?(source.property.label),
+                severity: "unverified", verdict: ACQUISITION_UNVERIFIED, acquisition_profile: "optional_rendered",
+                acquisition_reason: secondary[:fetch_reason] == "ok" ? "paired_snapshot_missing" : secondary[:fetch_reason] }
+            end
+          end
         end
-        entries = comparison.artifacts.map do |artifact|
+        compared = []
+        groups.each do |group, left, right, role|
+          next if group.empty?
+          begin
+            result = comparator.new(website: website, webpage: page, legacy_html: left,
+              condenser_html: right, sources: group, refresh_helper: refresh_helper,
+              before_reconciliation: true, individual_source_ids: group.map(&:id), stop_requested: stop_requested).compare_statements
+            compared.concat(result.artifacts.map { |entry| entry.merge(acquisition_profile: role) })
+          rescue MigrationComparator::BudgetExceeded => error
+            interrupted = true
+            compared.concat(Array(error.artifacts).map { |entry| entry.merge(acquisition_profile: role) })
+            break
+          end
+        end
+        entries = compared.map do |artifact|
           required_sources = required[artifact[:property_label]]
           required_on_page = required_sources && (required_sources.empty? || required_sources.include?(artifact[:source_id]))
           critical = event && Events::ResourcePublishability::REQUIRED_LABELS.include?(artifact[:property_label])
@@ -72,6 +99,7 @@ module Distillator
             artifacts << entry
           end
         end
+        artifacts.concat(unavailable)
         uncovered = (required.keys - (entries.pluck(:property_label) | protected_fields.keys)).any? ||
           (individual_source_ids - (entries.pluck(:source_id) | protected_ids)).any?
         unsupported = entries.any? { |entry| unsupported_fetch?(entry) }
@@ -79,6 +107,8 @@ module Distillator
           { url: page.url, status: "inconclusive", reason: "transition_check_timeout_budget_exceeded" }
         elsif entries.any? { |entry| MigrationComparator.reconciliation_failure?(entry) }
           { url: page.url, status: "inconclusive", reason: "reconciliation_inconclusive" }
+        elsif unavailable.any?
+          { url: page.url, status: "inconclusive", reason: "optional_acquisition_inconclusive" }
         elsif entries.empty? || uncovered || unsupported
           { url: page.url, status: "inconclusive", reason: "paired_extraction_inconclusive" }
         elsif entries.any? { |entry| entry[:severity] == "blocker" && entry[:verdict] != MigrationComparator::MATCH }
@@ -93,6 +123,10 @@ module Distillator
         # Protected saved coverage is not an executed comparison. Never add it
         # to the parity artifacts or increment the comparison denominator.
         outcome[:protected_manual_fields] = protected_fields if protected_fields.any?
+        if secondary
+          outcome[:compared_source_count] = entries.length
+          outcome[:unverified_acquisition_source_ids] = unavailable.pluck(:source_id) if unavailable.any?
+        end
         outcome
       end
       progress&.call(webpages.length, webpages.length, timings)
@@ -101,7 +135,7 @@ module Distillator
 
     def self.summarize(rows:, artifacts:, comparison_count:, timings:, strict:)
       critical, optional = artifacts.reject do |entry|
-        entry[:verdict] == MigrationComparator::MATCH || MigrationComparator.shared_extraction_failure?(entry) ||
+        entry[:verdict].in?([MigrationComparator::MATCH, ACQUISITION_UNVERIFIED]) || MigrationComparator.shared_extraction_failure?(entry) ||
           unsupported_fetch?(entry) || MigrationComparator.reconciliation_failure?(entry)
       end
         .partition { |entry| entry[:severity] == "blocker" }
@@ -113,6 +147,8 @@ module Distillator
         [:pending, "transition_check_timeout_budget_exceeded"]
       elsif rows.any? { |row| row[:reason] == "reconciliation_inconclusive" }
         [:pending, "reconciliation_inconclusive"]
+      elsif rows.any? { |row| row[:reason] == "optional_acquisition_inconclusive" }
+        [:pending, "optional_acquisition_inconclusive"]
       elsif rows.empty? || rows.any? { |row| row[:status] == "inconclusive" }
         [:pending, "paired_extraction_inconclusive"]
       elsif rows.any? { |row| row[:status] == "unverified" }

@@ -35,6 +35,7 @@ module Distillator
           partial_fetch_failed_before_statement_refresh
           partial_fetch_failed_before_export_comparison
           transition_check_timeout_budget_exceeded
+          optional_acquisition_inconclusive
         ].include?(reason)
 
         case record.status.to_s
@@ -343,6 +344,7 @@ module Distillator
           statements_compared_count: parity.comparison_count, statements_refreshed_count: 0,
           slowest_sources: parity.slowest_sources,
           compared_webpage_count: parity.url_results.count { |row| row[:status].in?(%w[passed warning failed unverified]) },
+          partially_compared_webpage_count: parity.url_results.count { |row| row[:status] == "inconclusive" && row[:compared_source_count].to_i.positive? },
           shared_extraction_failure_count: parity.artifacts.count { |entry| MigrationComparator.shared_extraction_failure?(entry) },
           statements_failed_count: critical.length + optional.length, failing_statements: critical + optional,
           critical_statements_failed_count: critical.length,
@@ -542,6 +544,14 @@ module Distillator
           return [:checked, details.merge(reason: "legacy_lookup_#{lookup_status}", comparison_performed: false)]
         end
       end
+      # Primary acquisition succeeded, but complete migration parity requires
+      # every selected profile. Preserve the localized optional failure rather
+      # than relabel the primary row as a failed publisher fetch.
+      optional_rows = representative_url_results.filter_map { |row| row[:optional_fetch] }
+      if optional_rows.any? { |row| row[:fetch_status] != "passed" || !%w[passed metadata_only].include?(row[:comparison_status]) }
+        return [:pending, details.merge(reason: "optional_acquisition_inconclusive", failed_layer: "optional_acquisition",
+          affected_url_count: optional_rows.count { |row| row[:fetch_status] != "passed" || !%w[passed metadata_only].include?(row[:comparison_status]) })]
+      end
       if representative_url_results.any? { |result| result[:comparison_status] == "review" }
         return [:checked, details.merge(reason: "review_needed_difference")]
       end
@@ -635,6 +645,7 @@ module Distillator
         check_options: @check_options.to_h,
         dsl_contract_version: Dsl::Core::AlgorithmRunner::CONTRACT_VERSION,
         source_selection_basis: "effective_operational_nonmanual_v1",
+        acquisition_profile_basis: "required_first_optional_rendered_v1",
         fetch_basis: "fresh_both",
         active_path_verification: @verify_active_path,
         fetch_attempted_webpage_count: Array(@representative_url_results).count { |row| row[:attempted_condenser_fetch] },
@@ -649,19 +660,43 @@ module Distillator
     end
 
     def representative_url_result_for(webpage, comparison_policy)
-      cached = @representative_result_cache[webpage.url]
-      return cached.merge(url: webpage.url, webpage_id: webpage.id) if cached.present?
+      sources = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(webpage,
+        default_language: website.default_language, sources: applicable_sources_for(webpage))
+      required = Statements::RefreshWebpageStatementsService.required_sources_for_webpage(webpage, sources)
+      optional = sources - required
+      separate = required.any? && required.none?(&:render_js?) && optional.any?(&:render_js?)
+      primary = separate ? required : sources
+      secondary = separate ? optional : []
+      # Reuse only equivalent acquisition/selection scopes, not merely the URL.
+      key = [webpage.url, primary.map(&:id), secondary.map(&:id), primary.any?(&:render_js?)]
+      cached = @representative_result_cache[key]
+      if cached
+        result = cached.merge(url: webpage.url, webpage_id: webpage.id)
+        result[:optional_fetch] = cached[:optional_fetch].merge(webpage_id: webpage.id) if cached[:optional_fetch]
+        return result
+      end
 
       result = TransitionFetchSlot.call(uri: webpage.url, wait_allowed: -> { !comparison_stop_requested? }) do |wait_ms|
-        fetch_page_pair(webpage, comparison_policy).merge(source_fetch_wait_ms: wait_ms)
+        first = fetch_page_pair(webpage, comparison_policy, render_js: primary.any?(&:render_js?))
+          .merge(source_fetch_wait_ms: wait_ms, source_ids: primary.map(&:id), profile_role: "primary")
+        if secondary.any?
+          # Store the primary snapshots before making the second request: it
+          # may replace cache state. Respect cancellation and the runtime budget.
+          extra = if first[:fetch_status] == "passed" && !comparison_stop_requested?
+            fetch_page_pair(webpage, comparison_policy, render_js: true)
+          else
+            timed_out_representative_url_result(webpage).merge(fetch_reason: first[:fetch_status] == "failed" ?
+              "primary_fetch_prevented_optional_fetch" : "transition_check_timeout_budget_exceeded")
+          end
+          first[:optional_fetch] = extra.merge(source_ids: secondary.map(&:id), profile_role: "optional_rendered", render_js: true)
+        end
+        first
       end
-      @representative_result_cache[webpage.url] = result if result
+      @representative_result_cache[key] = result if result
       result || timed_out_representative_url_result(webpage)
     end
 
-    def fetch_page_pair(webpage, comparison_policy)
-      render_js = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(webpage,
-        default_language: website.default_language, sources: applicable_sources_for(webpage)).any?(&:render_js?)
+    def fetch_page_pair(webpage, comparison_policy, render_js:)
       if @verify_active_path
         resolution = FetchMode.rollout_resolution_object(website: website.reload)
         raise "Active serving path is not Condenser" unless website.distillator_mode == "active" && resolution.active_backend == :condenser
@@ -688,7 +723,7 @@ module Distillator
         legacy_retry_budget: method(:remaining_fetch_budget)
       )
 
-      build_representative_url_result(webpage, fetch_result, comparison)
+      build_representative_url_result(webpage, fetch_result, comparison).merge(render_js: render_js)
     end
 
     def applicable_sources_for(webpage)
@@ -793,7 +828,9 @@ module Distillator
     end
 
     def serializable_representative_url_result(result)
-      result.except(:cache, :html_pair)
+      row = result.except(:cache, :html_pair)
+      row[:optional_fetch] = serializable_representative_url_result(result[:optional_fetch]) if result[:optional_fetch]
+      row
     end
 
     def representative_failed_layer(results)

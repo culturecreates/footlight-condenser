@@ -10,16 +10,26 @@ module Distillator
       rows = Array(fetch[:representative_url_results]).map { |row| row.to_h.with_indifferent_access }
       selected = fetch[:representative_webpage_count] || statements[:representative_webpage_count] || rows.length
       count = ->(field, &predicate) { rows.any? && rows.all? { |row| row[field].present? } ? rows.count(&predicate) : nil }
-      native = count.call(:fetch_status) { |row| row[:fetch_status] == "passed" }
-      legacy = count.call(:legacy_lookup_status) { |row| row[:legacy_lookup_status] == "ok" && !row[:compare_missing].to_h.with_indifferent_access[:legacy] }
+      profiles = ->(row) { [row, row[:optional_fetch]].compact }
+      native = count.call(:fetch_status) { |row| profiles.call(row).all? { |profile| profile[:fetch_status] == "passed" } }
+      legacy = count.call(:legacy_lookup_status) do |row|
+        profiles.call(row).all? { |profile| profile[:legacy_lookup_status] == "ok" && !profile[:compare_missing].to_h.with_indifferent_access[:legacy] }
+      end
       paired = if !native.nil? && !legacy.nil?
-        rows.count { |row| row[:fetch_status] == "passed" && row[:legacy_lookup_status] == "ok" && !row[:compare_missing].to_h.values.any? }
+        rows.count { |row| profiles.call(row).all? { |profile| profile[:fetch_status] == "passed" && profile[:legacy_lookup_status] == "ok" && !profile[:compare_missing].to_h.values.any? } }
       end
       attempts = fetch[:fetch_attempted_webpage_count]
       attempts ||= rows.count { |row| row[:attempted_condenser_fetch] } if rows.any? && rows.all? { |row| row.key?(:attempted_condenser_fetch) }
       fresh = fetch[:fetch_basis] == "fresh_both"
       shared_missing, other = rows.partition { |row| fresh && TransitionExclusionReview.shared_source_missing?(row) }
       issues = other.flat_map { |row| issues_for(row) } + shared_missing.map { |row| shared_source_issue(row) }
+      rows.each do |row|
+        optional = row[:optional_fetch]
+        next unless optional
+        next if optional[:fetch_reason] == "primary_fetch_prevented_optional_fetch"
+
+        issues.concat(issues_for(optional).map { |issue| issue.merge(profile_role: "optional_rendered", source_ids: optional[:source_ids]) })
+      end
       Result.new(selected: selected.to_i, attempted: attempts, condenser_succeeded: native,
         wringer_available: legacy, paired: paired, compared: statements[:compared_webpage_count],
         fresh: fresh, issues: issues, wringer_retries: rows.filter_map { |row| wringer_retry(row) })
