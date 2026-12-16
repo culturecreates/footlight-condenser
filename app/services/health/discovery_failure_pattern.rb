@@ -9,7 +9,7 @@ module Health
   # Never feed this diagnostic into processing or publication admission.
   module DiscoveryFailurePattern
     CODE = "discovery_extraction_widespread_failure".freeze
-    PATH_PAGE = %r{\A(.*?)/(?:page/|Page-)(\d+)/?\z}i
+    PATH_PAGE = %r{\A(.*?)/(page/|Page-)(\d+)/?\z}i
     LABELS = ["URI List", "Webpage URL List"].freeze
 
     def self.for_cycles(cycles, as_of:)
@@ -100,6 +100,7 @@ module Health
 
     def self.family_patterns(outcomes, scope_complete:)
       entries = outcomes.filter_map do |row|
+        next unless row[:membership].any? { |_, label| label == "Webpage URL List" }
         signature = row[:page] && signature_for(row[:page], row[:membership])
         [signature, row] if signature
       end
@@ -158,7 +159,7 @@ module Health
       return if page_params.size > 1 || (match && page_params.any?)
       return if page_params.any? && !page_params.first.last.match?(/\A\d+\z/)
       explicit = match.present? || page_params.any?
-      number = match ? match[2].to_i : page_params.first&.last&.to_i
+      number = match ? match[3].to_i : page_params.first&.last&.to_i
       # Normalize only the established page grammar and retain every filter.
       # Distinct pagination parameters/grammars cannot be merged into one
       # family when more than one exists (rejected by family_patterns).
@@ -166,7 +167,7 @@ module Health
       filters = (params - page_params).sort
       key = [page.website_id, page.discovery_target_website_id, page.language,
         uri.scheme, uri.host.downcase, uri.port, base, filters, membership]
-      [key, number, explicit, match ? (path.include?("/page/") ? "path:page/" : "path:Page-") : page_params.first&.first]
+      [key, number, explicit, match ? "path:#{match[2].downcase}" : page_params.first&.first]
     rescue URI::InvalidURIError, ArgumentError, TypeError
       nil
     end
