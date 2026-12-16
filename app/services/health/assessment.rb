@@ -164,7 +164,7 @@ module Health
       publication_cycle = site.refresh_cycles.where(operation_kind: "publish").order(id: :desc).first
       if (count = refresh_observation[:task_counts].fetch("completed_with_issues", 0)).positive?
         issues << operational_issue("event_extraction_completed_with_issues", 4, "caution",
-          "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.",
+          "#{count} Webpage refresh tasks completed with extraction issues; unrelated processing and eligible publication may proceed. Review the affected pages; failed discovery is not verified inventory.",
           routes.website_refresh_diagnostics_path(site, cycle_id: refresh_observation[:cycle_id]), affected_count: count, affected_unit: "webpage refresh tasks")
       end
       if publication_cycle&.status == "failed" && publication_cycle.error_message.to_s.start_with?("Export requires review")
