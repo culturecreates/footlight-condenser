@@ -10,14 +10,22 @@ module Distillator
       raw_rows = Array(fetch[:representative_url_results])
       selected = fetch[:representative_webpage_count] || statements[:representative_webpage_count] || raw_rows.length
       rows, coverage_complete, coverage_basis = qualify_rows(fetch, raw_rows, selected.to_i)
-      count = ->(field, &predicate) { coverage_complete && rows.all? { |row| row[field].present? } ? rows.count(&predicate) : nil }
-      profiles = ->(row) { [row, row[:optional_fetch]].compact }
-      native = count.call(:fetch_status) { |row| profiles.call(row).all? { |profile| profile[:fetch_status] == "passed" } }
-      legacy = count.call(:legacy_lookup_status) do |row|
-        profiles.call(row).all? { |profile| profile[:legacy_lookup_status] == "ok" && !profile[:compare_missing].to_h.with_indifferent_access[:legacy] }
+      profile_issues = []
+      profiles = rows.map do |row|
+        primary = qualify_profile(row, row, optional: false, issues: profile_issues)
+        row[:optional_fetch].nil? ? [primary] :
+          [primary, qualify_profile(row, row[:optional_fetch], optional: true, issues: profile_issues)]
       end
+      count = ->(&predicate) do
+        outcomes = profiles.map { |group| group.map(&predicate) }
+        coverage_complete && outcomes.flatten.none?(&:nil?) ? outcomes.count { |group| group.all? } : nil
+      end
+      native = count.call { |profile| native_available(profile) }
+      legacy = count.call { |profile| legacy_available(profile) }
       paired = if !native.nil? && !legacy.nil?
-        rows.count { |row| profiles.call(row).all? { |profile| profile[:fetch_status] == "passed" && profile[:legacy_lookup_status] == "ok" && !profile[:compare_missing].to_h.values.any? } }
+        count.call do |profile|
+          native_available(profile) && legacy_available(profile) && !profile[:compare_missing].to_h.values.any?
+        end
       end
       attempts = if coverage_complete
         if rows.all? { |row| [true, false].include?(row[:attempted_condenser_fetch]) }
@@ -30,23 +38,26 @@ module Distillator
         fetch[:fetch_attempted_webpage_count]
       end
       fresh = fetch[:fetch_basis] == "fresh_both"
-      shared_missing, other = rows.partition { |row| fresh && TransitionExclusionReview.shared_source_missing?(row) }
+      primary_rows = profiles.filter_map(&:first)
+      shared_missing, other = primary_rows.partition { |row| fresh && TransitionExclusionReview.shared_source_missing?(row) }
       issues = other.flat_map { |row| issues_for(row) } + shared_missing.map { |row| shared_source_issue(row) }
-      rows.each do |row|
-        optional = row[:optional_fetch]
+      profiles.each do |group|
+        optional = group[1]
         next unless optional
         next if optional[:fetch_reason] == "primary_fetch_prevented_optional_fetch"
 
         issues.concat(issues_for(optional).map { |issue| issue.merge(profile_role: "optional_rendered", source_ids: optional[:source_ids]) })
       end
+      issues.concat(profile_issues)
+      compared = compared_count(fetch, statements, selected.to_i)
       if raw_rows.any? && !coverage_complete
         issues << { backend: "Transition check", code: "receipt_coverage_unverified", kind: "evidence_incomplete",
           reason: "Recorded receipts do not establish complete unique selected Webpage coverage.",
           action: "Inspect the recorded scope and receipts; do not infer publisher failure." }
       end
       Result.new(selected: selected.to_i, attempted: attempts, condenser_succeeded: native,
-        wringer_available: legacy, paired: paired, compared: statements[:compared_webpage_count],
-        fresh: fresh, issues: issues, wringer_retries: rows.filter_map { |row| wringer_retry(row) },
+        wringer_available: legacy, paired: paired, compared: compared,
+        fresh: fresh, issues: issues, wringer_retries: primary_rows.filter_map { |row| wringer_retry(row) },
         coverage_complete: coverage_complete, coverage_basis: coverage_basis)
     end
 
@@ -80,6 +91,58 @@ module Distillator
           (!modern || expected[id] == url)
       end
       [qualified, selected.positive? && raw_rows.length == selected && qualified.length == selected, basis]
+    end
+
+    # Keep attempt accounting separate from outcome qualification. A malformed
+    # optional receipt must not erase the parent's valid attempt or issue.
+    def self.qualify_profile(parent, profile, optional:, issues:)
+      valid = profile.is_a?(Hash) && profile[:url] == parent[:url] &&
+        (!optional || profile[:webpage_id] == parent[:webpage_id])
+      contradictory = valid && profile[:attempted_condenser_fetch] == false &&
+        (profile[:fetch_status] == "passed" || profile[:legacy_lookup_status] == "ok")
+      return profile if valid && !contradictory
+
+      issues << { url: parent[:url], webpage_id: parent[:webpage_id], backend: "Transition check",
+        profile_role: optional ? "optional_rendered" : "primary",
+        code: contradictory ? "contradictory_fetch_attempt" : "fetch_profile_identity_unverified",
+        kind: "evidence_incomplete", reason: "Recorded acquisition profile is inconsistent.",
+        action: "Inspect the recorded acquisition receipts; publisher availability is unknown." }
+      nil
+    end
+
+    def self.native_available(profile)
+      return nil unless profile && %w[passed failed].include?(profile[:fetch_status])
+
+      profile[:fetch_status] == "passed"
+    end
+
+    def self.legacy_available(profile)
+      return nil unless profile && profile[:legacy_lookup_status].present?
+
+      profile[:legacy_lookup_status] == "ok" && !profile[:compare_missing].to_h.with_indifferent_access[:legacy]
+    end
+
+    # Statement phase accounting is independent of fetch availability. A valid
+    # count describes completed page comparisons, not verified semantic values.
+    def self.compared_count(fetch, statements, selected)
+      count = statements[:compared_webpage_count]
+      return nil unless count.is_a?(Integer) && count.between?(0, selected)
+      return nil if statements[:representative_webpage_count] && statements[:representative_webpage_count].to_i != selected
+
+      if statements.key?(:representative_url_statement_results)
+        scope = fetch.slice(:representative_webpages, :representative_webpage_ids, :receipt_identity_basis)
+        scope = scope.merge(statements.slice(:representative_webpages, :representative_webpage_ids, :receipt_identity_basis)) do |_, left, right|
+          return nil if left != right
+          left
+        end
+        rows, complete, = qualify_rows(scope, Array(statements[:representative_url_statement_results]), selected)
+        return nil unless complete
+        return nil unless rows.all? { |row| %w[passed warning failed unverified inconclusive blocked_by_fetch].include?(row[:status]) }
+        return nil unless rows.count { |row| row[:status].in?(%w[passed warning failed unverified]) } == count
+      elsif statements[:receipt_identity_basis] == "webpage_id_and_url_v1"
+        return nil
+      end
+      count
     end
 
     def self.wringer_retry(row)
@@ -162,6 +225,7 @@ module Distillator
 
       "Retry the transition check; both backends will fetch fresh results again."
     end
-    private_class_method :issues_for, :shared_source_issue, :action_for, :wringer_retry, :qualify_rows
+    private_class_method :issues_for, :shared_source_issue, :action_for, :wringer_retry, :qualify_rows,
+      :qualify_profile, :native_available, :legacy_available, :compared_count
   end
 end
