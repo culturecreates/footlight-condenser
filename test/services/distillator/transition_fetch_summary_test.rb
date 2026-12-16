@@ -201,6 +201,36 @@ class Distillator::TransitionFetchSummaryTest < ActiveSupport::TestCase
     assert_nil result.compared
   end
 
+  test "contradictory profile evidence does not hide an independently observed fetch failure" do
+    rows = successful_rows
+    rows.first[:attempted_condenser_fetch] = false
+    rows[2].merge!(fetch_status: "failed", fetch_reason: "network_failure", http_response_code: 503)
+    result = summarize(rows)
+    assert_nil result.paired
+    assert_equal 8, result.attempted
+    issue = result.issues.find { |entry| entry[:backend] == "Condenser" }
+    assert_equal rows[2][:url], issue.fetch(:url)
+    assert_equal 503, issue.fetch(:http_code)
+    assert_includes result.issues.pluck(:code), "contradictory_fetch_attempt"
+  end
+
+  test "independent statement coverage distinguishes compared pages from inconclusive pages" do
+    rows = successful_rows.each_with_index.map { |row, index| row.merge(webpage_id: index + 1) }
+    scope = { representative_webpage_count: 9, receipt_identity_basis: "webpage_id_and_url_v1",
+      representative_webpages: rows.pluck(:url), representative_webpage_ids: rows.pluck(:webpage_id) }
+    fetch = scope.merge(fetch_basis: "fresh_both", representative_url_results: rows)
+    comparisons = rows.map { |row| row.slice(:webpage_id, :url).merge(status: "passed") }
+    comparisons.last[:status] = "inconclusive"
+    statements = scope.merge(compared_webpage_count: 8, representative_url_statement_results: comparisons)
+    result = Distillator::TransitionFetchSummary.call(fetch_details: fetch, statement_details: statements)
+    assert_equal 9, result.paired
+    assert_equal 8, result.compared
+
+    result = Distillator::TransitionFetchSummary.call(fetch_details: fetch, statement_details: statements.merge(compared_webpage_count: 9))
+    assert_equal 9, result.paired
+    assert_nil result.compared
+  end
+
   private
 
   def successful_rows
