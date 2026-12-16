@@ -26,8 +26,9 @@
         <% @map.nodes.each do |node| %>
           <a href="#health-map-detail-<%= node[:id] %>" class="health-map-node health-map--<%= node[:state] %>" data-map-node="<%= node[:id] %>"
             <% if @map.focus == "health" %>data-map-expand="<%= website_health_map_path(@website, focus: node[:id]) %>"<% end %>
-            aria-label="<%= [node[:label], node[:value], node[:priority] && "P#{node[:priority]}", node[:state]].compact.join(', ') %>">
-            <title><%= node[:label] %> · <%= node[:value] %> · <%= node[:detail] %></title>
+            <% if node[:priority] %>data-map-technical-priority="<%= node[:priority] %>" data-map-effective-priority="<%= node[:effective_priority] %>"<% end %>
+            aria-label="<%= [node[:label], node[:value], node[:priority_label], node[:state]].compact.join(', ') %>">
+            <title><%= [node[:label], node[:value], node[:priority_label], node[:detail]].compact.join(" · ") %></title>
             <circle class="health-map-halo" cx="<%= node[:x] %>" cy="<%= node[:y] %>" r="<%= node[:radius] + 5 %>"/>
             <% x, y, r = node.values_at(:x, :y, :radius) %>
             <% sides = { "artsdata" => 6, "discovery" => 5, "statements" => 8, "identity" => 6, "other" => 8 }[node[:parent]] %>
@@ -42,7 +43,9 @@
             <% value = truncate(node[:value], length: 15); label = truncate(node[:label], length: 14) %>
             <% value_size = [20, (1.38 * r / [value.length * 0.61, 1].max).floor].min.clamp(8, 20) %>
             <% label_size = [13, (1.4 * r / [label.length * 0.55, 1].max).floor].min.clamp(8, 13) %>
-            <text class="health-map-node-priority" x="<%= x %>" y="<%= y - r * 0.39 %>"><%= node[:priority] ? "P#{node[:priority]}" : { "good" => "✓", "neutral" => (value == "?" ? "" : "·"), "caution" => "!", "danger" => "!" }.fetch(node[:state]) %></text>
+            <% priority_text = node[:priority_label] || { "good" => "✓", "neutral" => (value == "?" ? "" : "·"), "caution" => "!", "danger" => "!" }.fetch(node[:state]) %>
+            <% priority_size = [12, (1.25 * r / [priority_text.length * 0.6, 1].max).floor].min.clamp(8, 12) %>
+            <text class="health-map-node-priority" x="<%= x %>" y="<%= y - r * 0.39 %>" style="font-size:<%= priority_size %>px"><%= priority_text %></text>
             <text class="health-map-node-value" x="<%= x %>" y="<%= y + 4 %>" style="font-size:<%= value_size %>px"><%= value %></text>
             <text class="health-map-node-label" x="<%= x %>" y="<%= y + r * 0.43 %>" style="font-size:<%= label_size %>px"><%= label %></text>
           </a>
@@ -56,9 +59,13 @@
     </div>
     <aside class="health-map-inspector" aria-label="Selected node evidence and actions">
       <p class="health-map-hint">Select a node · double-click to expand · <%= ranking_business_hint(@website) %></p>
+      <p class="health-map-hint">Technical → effective priority. Positions, sizes, colors and hub counts remain technical. Domain labels show the highest urgency in each priority population.</p>
       <% @map.nodes.each do |node| %>
         <section id="health-map-detail-<%= node[:id] %>" data-map-detail="<%= node[:id] %>" class="health-map-detail" data-map-default="<%= node[:id] == @map.default_id %>">
-          <h2><%= node[:label] %> <small><%= "P#{node[:priority]}" if node[:priority] %></small></h2>
+          <h2><%= node[:label] %> <small><%= node[:priority_label] %></small></h2>
+          <% if node[:issues].any? { |issue| issue[:priority_adjustment].to_i != 0 } %>
+            <p class="health-map-hint">Operator priority adjustment active. Expand findings for the exact priority, reason and expiry.</p>
+          <% end %>
           <strong class="health-map-detail-value health-traffic--<%= node[:state] %>"><%= node[:value] %></strong>
           <nav class="health-map-actions" aria-label="Node actions">
             <%= link_to "Inspect evidence", node[:path], class: "operator-editor__button health-map-primary-action" if node[:path].present? %>
@@ -75,13 +82,13 @@
           <% end %>
         </section>
       <% end %>
-      <% if @map.focus != "health" && @map.center[:issues].any? %><details><summary>Parent findings</summary><ul><% @map.center[:issues].each do |issue| %><li><%= ranking_hint(Health::RankingProjection.for_website(@website, issue)) %> <%= link_to issue[:summary], issue[:path] %></li><% end %></ul></details><% end %>
+      <% if @map.focus != "health" && @map.center[:issues].any? %><details><summary>Parent findings<%= " · #{@map.center[:priority_label]}" if @map.center[:priority_label] %></summary><ul><% @map.center[:issues].each do |issue| %><li><%= ranking_hint(Health::RankingProjection.for_website(@website, issue)) %> <%= link_to issue[:summary], issue[:path] %></li><% end %></ul></details><% end %>
       <% if @map.overflow.any? %><details><summary><%= @map.overflow.size %> more findings</summary><ul><% @map.overflow.each do |node| %><li><%= link_to node[:label], node[:path] %> · <%= node[:detail] %></li><% end %></ul></details><% end %>
     </aside>
   </div>
   <details class="health-map-legend">
     <summary>Legend and evidence limits</summary>
-    <p>Position: P0/P1 and serious findings are urgent; P0–P4 and important domain evidence are important. Localized P5 missing/problem findings affecting current Events can be quick work. Inactive obligations are not urgent. Healthy observations are informational. Statement age exposure of at least 50% is important. This is a provisional visual heuristic, not a new SLA.</p>
+    <p>Position: technical P0/P1 and serious findings are urgent; technical P0–P4 and important domain evidence are important. Operator priority adjustments change labels, not diagnostic geometry or technical hub counts. Localized P5 missing/problem findings affecting current Events can be quick work. Inactive obligations are not urgent. Healthy observations are informational. Statement age exposure of at least 50% is important. This is a provisional visual heuristic, not a new SLA.</p>
     <p>Color: red = danger, amber = caution, green = observed good, slate = unknown/neutral. Size combines priority emphasis and the affected fraction within the node's own population where known. Crowded sectors reduce node sizes to prevent overlap. Shape identifies domain; straight independent spokes show membership, not proven causation. Counts are not comparable across units.</p>
     <p>Selection and expansion are read-only. Explicit action buttons use existing scoped pages and protected operations. No direct external publication or job retirement is offered here.</p>
   </details>

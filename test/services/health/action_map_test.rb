@@ -22,6 +22,27 @@ class Health::ActionMapTest < ActiveSupport::TestCase
     assert_not Health::ActionMap.new(**options).nodes.any? { |n| n[:zone] == :now }
   end
 
+  test "adjusted domain and finding labels preserve technical geometry and aggregate priorities independently" do
+    site = websites(:one)
+    issues = [{ code: "refresh_overdue", priority: 0, state: "caution", path: "/health", summary: "Overdue" },
+      { code: "other_problem_example", priority: 5, state: "caution", path: "/health", summary: "Problem" },
+      { code: "other_missing_example", priority: 6, state: "caution", path: "/health", summary: "Missing" }]
+    options = { website: site, routes: Rails.application.routes.url_helpers }
+    before = Health::ActionMap.new(**options, assessment: { operational_issues: issues })
+    adjusted = [issues[0].merge(effective_priority: 1, priority_adjustment: 1),
+      issues[1].merge(effective_priority: 6, priority_adjustment: 1),
+      issues[2].merge(effective_priority: 5, priority_adjustment: -1)]
+    after = Health::ActionMap.new(**options, assessment: { operational_issues: adjusted })
+    assert_equal before.nodes.map { |n| n.slice(:id, :priority, :state, :zone, :x, :y, :radius) },
+      after.nodes.map { |n| n.slice(:id, :priority, :state, :zone, :x, :y, :radius) }
+    assert_equal before.center[:priority_counts], after.center[:priority_counts]
+    nodes = after.nodes.index_by { |n| n[:id] }
+    assert_equal [0, 1, "P0 → P1"], nodes["refresh"].values_at(:priority, :effective_priority, :priority_label)
+    assert_equal [5, 5, "P5"], nodes["statements"].values_at(:priority, :effective_priority, :priority_label)
+    branch = Health::ActionMap.new(**options, assessment: { operational_issues: adjusted }, focus: "statements")
+    assert_equal ["P5 → P6", "P6 → P5"], branch.nodes.pluck(:priority_label)
+  end
+
   test "crowded branches retain overflow and independent non-overlapping spokes" do
     site = websites(:one)
     issues = 9.times.map { |i| { code: "other_problem_#{i}", priority: 4, state: "danger", path: "/health", summary: "Finding #{i}" } }

@@ -75,6 +75,10 @@ module Health
     def node(id, label, value, sign, detail, path, important: false, exposure: nil, issues: nil, priority: nil, parent: id)
       issues ||= @issues.fetch(id, [])
       priority ||= issues.filter_map { |issue| issue[:priority] }.min
+      effective_priority = issues.filter_map { |issue| issue[:effective_priority] || issue[:priority] }.min || priority
+      priority_label = if priority
+        effective_priority == priority ? "P#{priority}" : "P#{priority} → P#{effective_priority}"
+      end
       sign = ([severity(sign)] + issues.map { |issue| severity(issue[:state]) }).max_by { |s| STATES.fetch(s) }
       suspended = @site.operational_status == "inactive"
       # Explicit provisional triage rule, not a new SLA. Localized current
@@ -84,7 +88,7 @@ module Health
       important = important || (priority && priority <= 4)
       zone = urgent ? (important ? :now : :quick) : (important ? :plan : :observe)
       zone = :observe if sign == "good" && issues.empty?
-      { id: id, parent: parent, label: label, value: value.to_s, state: sign, priority: priority, zone: zone,
+      { id: id, parent: parent, label: label, value: value.to_s, state: sign, priority: priority, effective_priority: effective_priority, priority_label: priority_label, zone: zone,
         radius: visual_radius(sign, priority, exposure, suspended), exposure: exposure, detail: detail.to_s, path: path, issues: issues }
     end
 
