@@ -4,7 +4,7 @@ module Health
   # Only explicitly shared observation identities are equivalent. Never match
   # generic discovery, monitoring, or Event findings by title or count.
   module RankingReconciliation
-    CODES = %w[refresh_cycle_blocked refresh_cycle_delayed refresh_completion_stale refresh_overdue artsdata_acknowledgement_overdue].freeze
+    CODES = %w[refresh_cycle_blocked refresh_cycle_delayed refresh_completion_stale refresh_overdue artsdata_acknowledgement_overdue discovery_extraction_widespread_failure].freeze
     INPUTS = (%i[priority attention_rank affected_count affected_unit affected_webpages state observed_at] + PriorityAdjustments::FIELDS).freeze
 
     def self.call(sites:, central:, report:)
