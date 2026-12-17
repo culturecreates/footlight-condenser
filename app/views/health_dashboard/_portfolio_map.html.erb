@@ -18,6 +18,7 @@
             <details class="portfolio-map-node" data-portfolio-website-id="<%= site.id %>" data-portfolio-position="<%= positions[site.id] if rank %>" data-portfolio-state="<%= state %>">
               <summary><span class="portfolio-map-disc health-traffic--<%= state %>" style="--portfolio-disc-size:<%= 38 + site.business_importance * 0.4 %>px; border-style:<%= site.business_client? ? 'double' : 'solid' %>"><%= rank ? "##{positions[site.id]}" : "?" %></span><span><%= site.name %><small><%= rank ? rank.label : "Unranked · BI #{site.business_importance}" %></small></span></summary>
               <p><%= action&.title || "No recommendation recorded" %> · <%= pluralize(findings.fetch(site.id, []).size, "saved Health finding") %></p>
+              <%= render "health/resource_list_observation", observation: report.dig(:resource_lists, site.id) %>
               <% if rank %><%= ranking_hint(rank) %><details><summary>Ranking evidence</summary><pre><%= rank.explanation %></pre></details><% end %>
               <p><%= link_to "Website Health map", website_health_map_path(site) %> · <%= link_to "Health evidence", website_health_path(site) %> · <%= link_to "Ranks", health_dashboard_path(tab: "ranks", cohort: @cohort, days: @days, website_id: site.id) %></p>
             </details>

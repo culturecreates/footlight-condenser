@@ -22,6 +22,11 @@ snapshot = ActiveRecord::Base.transaction(isolation: :repeatable_read) do
   lists_by_target = lists.group_by { |p| p.discovery_target_website_id || p.website_id }
   inventories = Distillator::WebsiteInventoryFreshness.for_websites(ids, as_of: now, diagnostics: true)
   refreshes = Health::RefreshObservation.for_websites(sites, as_of: now)
+  observations = if defined?(Health::ResourceListObservation)
+    Health::ResourceListObservation.for_websites(sites, as_of: now, inventories: inventories, refreshes: refreshes)
+  else
+    {}
+  end
   cycles = Distillator::RefreshCycle.where(website_id: ids).where("created_at <= ?", now)
   open_cycles = cycles.where(status: Distillator::RefreshCycle::OPEN).order(:id).to_a.group_by(&:website_id)
   latest_refresh = cycles.where(operation_kind: "refresh_only").select(Arel.sql("DISTINCT ON (website_id) distillator_refresh_cycles.*"))
@@ -125,6 +130,7 @@ snapshot = ActiveRecord::Base.transaction(isolation: :repeatable_read) do
       observed_distinct_event_urls: observed_event_urls.uniq.size,
       observed_url_count_basis: "verified retained list evidence only; partial coverage possible",
       refresh: refreshes.fetch(site.id),
+      resource_list_observation: observations[site.id],
       open_cycles: open_cycles.fetch(site.id, []).map { |c| { id: c.id, kind: c.operation_kind, status: c.status, stage: c.refresh_stage, updated_at: c.updated_at } },
       latest_refresh_only: cycle && { id: cycle.id, status: cycle.status, stage: cycle.refresh_stage, created_at: cycle.created_at,
         completed_at: cycle.completed_at, task_counts: tasks.group_by(&:status).transform_values(&:size),

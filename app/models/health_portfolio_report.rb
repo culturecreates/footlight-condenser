@@ -1,5 +1,6 @@
 class HealthPortfolioReport < ApplicationRecord
   ACTIVE = %w[queued running].freeze
+  OPERATIONAL_COHORT = "all_operational".freeze
   has_many :items, class_name: "HealthPortfolioReportItem", dependent: :delete_all
   validates :cohort, presence: true
   validates :status, inclusion: { in: ACTIVE + %w[completed completed_with_issues] }
@@ -8,7 +9,7 @@ class HealthPortfolioReport < ApplicationRecord
   def terminal? = !status.in?(ACTIVE)
 
   def self.valid_cohort?(value)
-    value.is_a?(String) && (value == "all" || Distillator::Cohorts::Registry.keys.include?(value))
+    value.is_a?(String) && (value.in?(["all", OPERATIONAL_COHORT]) || Distillator::Cohorts::Registry.keys.include?(value))
   end
 
   def self.request!(cohort:)
@@ -17,10 +18,12 @@ class HealthPortfolioReport < ApplicationRecord
     return existing if existing
 
     sites = Health::PortfolioScope.select(Website.where(operational_status: "active").order(:id).to_a)
-    sites.select! { |site| Distillator::Cohorts::Matcher.match?(site, cohort) } unless cohort == "all"
-    eligible = Distillator::EventSiteSelection.event_content_ids(sites.map(&:id))
-    sites.select! { |site| eligible.include?(site.id) }
-    raise ArgumentError, "No Event Websites in this cohort" if sites.empty?
+    unless cohort == OPERATIONAL_COHORT
+      sites.select! { |site| Distillator::Cohorts::Matcher.match?(site, cohort) } unless cohort == "all"
+      eligible = Distillator::EventSiteSelection.event_content_ids(sites.map(&:id))
+      sites.select! { |site| eligible.include?(site.id) }
+    end
+    raise ArgumentError, (cohort == OPERATIONAL_COHORT ? "No active operational Websites" : "No Event Websites in this cohort") if sites.empty?
 
     transaction do
       create!(cohort: cohort).tap do |report|

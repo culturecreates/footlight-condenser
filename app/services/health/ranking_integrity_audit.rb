@@ -4,7 +4,7 @@ module Health
   # Independent policy assertions over a single saved-receipt snapshot.
   # Not an assessment of publisher content or a browser/UI audit.
   class RankingIntegrityAudit
-    VERSION = 3
+    VERSION = 4
 
     def self.capture(as_of: Time.current)
       sites = PortfolioScope.select(Website.order(:id).to_a)
@@ -55,6 +55,19 @@ module Health
             position: position + 1, tier: projection.tier, score: projection.score, key: projection.key)
       end.compact
       reconciliation = RankingReconciliation.call(sites: sites, central: central, report: report) if central
+      resource_list_comparisons = nil
+      if central && report[:resource_lists] && central[:resource_lists]
+        resource_list_comparisons = sites.map do |site|
+          left, right = central[:resource_lists][site.id], report[:resource_lists][site.id]
+          differences = if left && right
+            (left.keys | right.keys).reject { |key| left[key] == right[key] }
+          else
+            [:missing_counterpart]
+          end
+          flag.call("resource_list_evidence_discrepancy", website_id: site.id, fields: differences) if differences.any?
+          { website_id: site.id, status: differences.empty? ? "consistent" : "discrepancy", fields: differences }
+        end
+      end
       central_rows = []
       if central
         reconciliation[:violations].each { |row| flag.call(row[:status], row.except(:status)) }
@@ -78,10 +91,12 @@ module Health
         coverage: { portfolio_order: "checked", presentation_key: "checked",
           central_action_projection: central ? "checked" : "not_assessed",
           shared_refresh_and_delivery: central ? "checked" : "not_assessed",
+          shared_resource_list_observations: resource_list_comparisons ? "checked" : "not_assessed",
           central_action_browser: "not_assessed", website_health_browser: "not_assessed",
           monitoring_browser: "not_assessed", map_browser: "not_assessed",
           technical_severity_source: "not_independently_reclassified" },
         websites: inventory.values, findings: findings, central_actions: central_rows, reconciliation: reconciliation, violations: violations,
+        resource_lists: report[:resource_lists]&.values, resource_list_comparisons: resource_list_comparisons,
         unranked_website_ids: inventory.values.select { |site| site[:business_importance] == 0 }.pluck(:id) }
     end
 

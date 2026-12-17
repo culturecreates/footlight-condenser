@@ -10,15 +10,16 @@ module Health
       5 => "Other Statements", 6 => "Other operational findings"
     }.freeze
 
-    def self.call(websites:, days: 30, as_of: Time.current)
-      new(websites, days, as_of).call
+    def self.call(websites:, days: 30, as_of: Time.current, resource_lists: nil)
+      new(websites, days, as_of, resource_lists).call
     end
 
-    def initialize(websites, days, as_of)
+    def initialize(websites, days, as_of, resource_lists = nil)
       raise ArgumentError, "Unsupported reporting window" unless ArtsdataAccounting::DAYS.include?(days)
       @sites = PortfolioScope.select(websites)
       @ids = @sites.map(&:id)
       @days, @as_of = days, as_of
+      @resource_lists = resource_lists
       @routes = Rails.application.routes.url_helpers
     end
 
@@ -27,6 +28,8 @@ module Health
       publication_cycles = latest(Distillator::RefreshCycle.where(operation_kind: "publish"),
         Arel.sql("CASE WHEN error_message LIKE 'Export requires review%' THEN true ELSE false END"))
       refresh = RefreshObservation.for_websites(@sites, as_of: @as_of)
+      resource_lists = @resource_lists || ResourceListObservation.for_websites(@sites, as_of: @as_of, refreshes: refresh)
+        .transform_values { |row| ResourceListObservation.compact(row) }
       deliveries = DeliveryExpectation.for_websites(@sites, as_of: @as_of)
       lifecycle = latest(EventLifecycleRun.where(mode: "apply"))
       callbacks = latest_delivery_callbacks
@@ -63,7 +66,7 @@ module Health
             observation[:cycle_updated_at], @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
           rows.last.merge!(affected_count: count, affected_unit: "webpage refresh tasks", cycle_id: observation[:cycle_id])
         end
-        if (issue = observation.dig(:discovery_failure_pattern, :issue))
+        if (issue = resource_lists.fetch(site.id)[:issue])
           add.call(issue[:priority], issue[:code], issue[:state], issue[:summary], issue[:observed_at],
             @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
           rows.last.merge!(issue.slice(:affected_count, :affected_unit), cycle_id: observation[:cycle_id])
@@ -96,7 +99,7 @@ module Health
       end
       findings.sort_by! { |row| OperationalOrder.key(row, client: row[:client], importance: row[:business_importance], name: row[:website_name], website_id: row[:website_id]) }
       { basis: "latest_retained_scalar_receipts", as_of: @as_of, days: @days, delivery_from: @as_of - @days.days,
-        websites: @sites.size, findings: findings, system_health: "unverified",
+        websites: @sites.size, findings: findings, resource_lists: resource_lists, system_health: "unverified",
         publication_requirements: "not_assessed", statement_health: "not_assessed" }
     end
 

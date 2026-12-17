@@ -43,6 +43,20 @@ class Health::ActionMapTest < ActiveSupport::TestCase
     assert_equal ["P5 → P6", "P6 → P5"], branch.nodes.pluck(:priority_label)
   end
 
+  test "widespread RL extraction finding belongs to Discovery, not Other" do
+    site = websites(:one)
+    code = Health::DiscoveryFailurePattern::CODE
+    report = { resource_list_observation: { configured_list_count: 8, event_list_count: 8,
+      verified_event_list_count: 1, failed_list_count: 7 },
+      operational_issues: [{ code: code, priority: 1, state: "danger", summary: "Pagination", path: "/health" }] }
+    map = Health::ActionMap.new(website: site, assessment: report, routes: Rails.application.routes.url_helpers)
+    nodes = (map.nodes + map.overflow).index_by { |node| node[:id] }
+    assert_equal ["danger", 1], nodes.fetch("discovery").values_at(:state, :priority)
+    assert_equal "1/8 RL verified", nodes.fetch("discovery")[:value]
+    assert_equal [code], nodes.fetch("discovery")[:issues].pluck(:code)
+    refute nodes.key?("other")
+  end
+
   test "crowded branches retain overflow and independent non-overlapping spokes" do
     site = websites(:one)
     issues = 9.times.map { |i| { code: "other_problem_#{i}", priority: 4, state: "danger", path: "/health", summary: "Finding #{i}" } }

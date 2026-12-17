@@ -70,7 +70,11 @@ class Health::RefreshObservationTest < ActiveSupport::TestCase
     assert_equal [1, "danger", 2], health_issue.values_at(:priority, :state, :affected_count)
     portfolio = Health::PortfolioOperations.call(websites: [@site])
     assert_equal [1, "danger", 2], portfolio[:findings].find { |i| i[:code] == code }.values_at(:priority, :state, :affected_count)
-    actions = Health::CentralActionRanks.capture([@site])[:actions].fetch(@site.id)
+    central = Health::CentralActionRanks.capture([@site])
+    actions = central[:actions].fetch(@site.id)
+    projection = Health::ResourceListObservation.compact(report.fetch(:resource_list_observation))
+    assert_equal projection, portfolio[:resource_lists].fetch(@site.id)
+    assert_equal projection, central[:resource_lists].fetch(@site.id)
     action = actions.find { |a| a.code == code.to_sym }
     assert_equal :p1, action.priority
     assert_equal "danger", action.evidence[:state]

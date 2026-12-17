@@ -3,6 +3,7 @@
     <% if (ranking = Health::RankingProjection.for_action(website, action)) %><%= ranking_hint(ranking, label: "#{ranking.priority_label + ' · ' unless ranking.adjustment.zero?}T#{ranking.tier}", css: "muted") %><% end %></td>
   <td class="website-action-issue" data-action-code="<%= action.code %>">
     <strong><%= action.title %></strong>
+    <%= render "health/resource_list_observation", observation: @dashboard_resource_lists&.dig(website.id) %>
     <% if (count = action.evidence[:event_count]) %>
       <small class="muted"> · <%= pluralize(count, "event") %></small>
     <% end %>
@@ -18,6 +19,6 @@
   </td>
 <% else %>
   <td>—</td>
-  <td>No action identified</td>
+  <td>No action identified<%= render "health/resource_list_observation", observation: @dashboard_resource_lists&.dig(website.id) %></td>
   <td>—</td>
 <% end %>

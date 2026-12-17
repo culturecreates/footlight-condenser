@@ -73,6 +73,25 @@ class MonitoringControllerTest < ActionDispatch::IntegrationTest
     assert_select ".monitoring-table dt", text: "Last verified ResourceList refresh"
   end
 
+  test "manual RL cycle findings appear independently of scheduled incident receipts" do
+    site = Website.create!(name: "RL publisher", seedurl: "rl-monitor-publisher")
+    cycle = site.refresh_cycles.create!(root_url: "https://example.org", status: "running", operation_kind: "refresh_only",
+      refresh_stage: "discovery", queue_completed_at: Time.current)
+    cycle.tasks.create!(active_job_id: SecureRandom.uuid, job_class: "RefreshWebpageJob", status: "completed_with_issues",
+      job_payload: { "arguments" => [123456, "resource_list"] }, completed_at: Time.current)
+    assert_no_difference("MonitoringIssue.count") do
+      get monitoring_path, params: { seedurl: site.seedurl }
+      assert_response :success
+      assert_select "[data-resource-list-website-id='#{site.id}'] [data-resource-list-pattern='#{Health::DiscoveryFailurePattern::CODE}']", text: /P1/
+      get monitoring_path(format: :json), params: { seedurl: site.seedurl }
+      assert_response :success
+      row = response.parsed_body.fetch("resource_lists").sole
+      assert_equal site.id, row["website_id"]
+      assert_equal 1, row.dig("ordinary_roots", "failed_lists")
+      assert_empty response.parsed_body["issues"]
+    end
+  end
+
   test "occurrence sort ranks the full filtered population before pagination" do
     first = MonitoringIssue.first
     first.update!(occurrences: 2)

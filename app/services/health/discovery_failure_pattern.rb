@@ -72,7 +72,7 @@ module Health
           failed_lists: failed, completed_lists: completed, unresolved_lists: total - failed - completed,
           registered_scope_complete: scope_complete, publisher_inventory: "unverified", common_cause: "unverified",
           family_basis: "current_stored_url_language_and_selected_source_membership", execution_lineage: "unverified",
-          families: families }
+          families: families, root_outcomes: outcomes.map { |row| { webpage_id: row[:id], state: row[:state].to_s, observed_at: row[:at] } } }
         if state.in?(%w[all_registered_lists_failed suspected_widespread_failure suspected_pagination_change pagination_coverage_attention])
           priority = state == "pagination_coverage_attention" ? 2 : 1
           affected = if all_failed || (suspected && severe.empty?)

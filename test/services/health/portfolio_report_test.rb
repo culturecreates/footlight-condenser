@@ -21,6 +21,8 @@ class Health::PortfolioReportTest < ActiveSupport::TestCase
     assert_equal "website_changed_or_removed", removed.reload.error_code
     assert_equal 1, item.summary.dig("confidence", "inspected_webpages")
     assert_equal @site.id, item.result["website_id"]
+    assert_equal @site.id, item.summary.dig("resource_list_observation", "website_id")
+    refute item.summary["resource_list_observation"].key?("lists")
     assert_not item.update(result: {})
     Health::Assessment.expects(:call).never
     HealthPortfolioReportJob.perform_now(report.id)
@@ -45,6 +47,18 @@ class Health::PortfolioReportTest < ActiveSupport::TestCase
     assert_empty report.items.pluck(:website_id) & excluded.map(&:id)
     @site.update!(operational_status: "inactive")
     assert_includes report.items.reload.pluck(:website_id), @site.id
+  end
+
+  test "all active operational reports include supporting and no-list sites without changing Event reports" do
+    support = Website.create!(name: "Supporting publisher", seedurl: "supporting-publisher", default_language: "fr")
+    inactive = Website.create!(name: "Inactive publisher", seedurl: "inactive-publisher", operational_status: "inactive")
+    refute_includes Distillator::EventSiteSelection.event_content_ids([support.id]), support.id
+    report = HealthPortfolioReport.request!(cohort: HealthPortfolioReport::OPERATIONAL_COHORT)
+    assert_includes report.items.pluck(:website_id), @site.id
+    assert_includes report.items.pluck(:website_id), support.id
+    refute_includes report.items.pluck(:website_id), inactive.id
+    event_report = HealthPortfolioReport.request!(cohort: "all")
+    refute_includes event_report.items.pluck(:website_id), support.id
   end
 
   test "selection is frozen and active cohort requests reuse the report" do
