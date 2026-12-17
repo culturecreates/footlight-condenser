@@ -57,6 +57,7 @@
             </div>
             <% if action_view %>
               <div class="muted" data-business-importance="<%= website.business_importance %>" data-business-client="<%= website.business_client? %>"><%= ranking_business_link(website) %></div>
+              <%= render "health/resource_list_observation", observation: @dashboard_resource_lists&.dig(website.id) %>
             <% end %>
             <% refresh_issue = @dashboard_refreshes&.dig(website.id, :issue) %>
             <% if refresh_issue && Health::PortfolioScope.eligible?(website) && (!action_view || @primary_actions[website.id]&.code != refresh_issue[:code].to_sym) %>
