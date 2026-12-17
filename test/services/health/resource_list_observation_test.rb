@@ -21,7 +21,7 @@ class Health::ResourceListObservationTest < ActiveSupport::TestCase
     page.statements.create!(source: @rl_sources.fetch("RDF Class"), selected_individual: true, status: "ok", cache: "Event", cache_refreshed: Time.current)
     { "Webpage URL List" => urls, "URI List" => urls.map { |url| "urn:health-event:#{url}" } }.each do |label, values|
       page.statements.create!(source: @rl_sources.fetch(label), selected_individual: true, manual: false,
-        status: status, cache: JSON.generate(values), cache_refreshed: Time.current,
+        status: status, status_origin: "condenser_refresh", cache: JSON.generate(values), cache_refreshed: Time.current,
         fetch_provenance: { saved: { result: "saved", recorded_at: stamp },
           attempt: { result: failed ? "failed" : "saved", recorded_at: stamp, primary: { result: "ok" } } })
     end
@@ -33,6 +33,8 @@ class Health::ResourceListObservationTest < ActiveSupport::TestCase
     unreviewed = resource_list(2, status: "initial", urls: ["https://example.org/event-two"])
     failed = resource_list(3, failed: true, urls: ["https://example.org/event-three"])
     empty = resource_list(4)
+    # The usual refresh callback must preserve the operator's initial review state.
+    assert_equal ["initial", "initial"], unreviewed.statements.where(source_id: @rl_sources.values_at("Webpage URL List", "URI List").map(&:id)).pluck(:status)
     operation = @site.refresh_cycles.create!(root_url: "https://example.org", operation_kind: "refresh_only",
       status: "running", refresh_stage: "webpages", queue_completed_at: Time.current)
     [verified, unreviewed, failed, empty].each do |page|

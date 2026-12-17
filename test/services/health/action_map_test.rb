@@ -57,6 +57,18 @@ class Health::ActionMapTest < ActiveSupport::TestCase
     refute nodes.key?("other")
   end
 
+  test "Discovery branch preserves the worse of shared RL attention and existing traffic evidence" do
+    site = websites(:one)
+    options = { website: site, routes: Rails.application.routes.url_helpers }
+    lists = { configured_list_count: 2, event_list_count: 2, verified_event_list_count: 1, failed_list_count: 0,
+      attention_state: "caution" }
+    { "good" => "caution", "danger" => "danger" }.each do |existence, expected|
+      map = Health::ActionMap.new(**options, assessment: { traffic_signals: { existence: existence }, resource_list_observation: lists })
+      discovery = (map.nodes + map.overflow).find { |node| node[:id] == "discovery" }
+      assert_equal [expected, "1/2 RL verified"], discovery.values_at(:state, :value)
+    end
+  end
+
   test "crowded branches retain overflow and independent non-overlapping spokes" do
     site = websites(:one)
     issues = 9.times.map { |i| { code: "other_problem_#{i}", priority: 4, state: "danger", path: "/health", summary: "Finding #{i}" } }

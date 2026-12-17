@@ -117,6 +117,7 @@ module Health
       age = metric("extraction.outside_age_target")
       age_share = fraction(age[:numerator], age[:denominator])
       coverage_share = fraction(coverage[:numerator], coverage[:denominator])
+      signals = @report[:traffic_signals] || {}
       lists = @report[:resource_list_observation]
       discovery_value = if lists
         lists[:event_list_count].positive? ? "#{lists[:verified_event_list_count]}/#{lists[:event_list_count]} RL verified" : "No Event RLs"
@@ -132,7 +133,6 @@ module Health
         discovery_detail = "#{lists[:configured_list_count]} configured RLs; #{lists[:failed_list_count]} recorded extraction failures. " + discovery_detail
       end
       event_share = fraction(events[:numerator], events[:denominator])
-      signals = @report[:traffic_signals] || {}
       pending = @report.dig(:cohorts, :pending_identity_pages)
       unresolved = @report.dig(:cohorts, :temporally_unresolved_resources)
       refresh_value = failed.positive? ? "#{failed} failed" : r.fetch(:state, "unverified").humanize
