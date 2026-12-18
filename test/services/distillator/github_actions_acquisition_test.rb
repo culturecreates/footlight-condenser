@@ -9,6 +9,7 @@ class Distillator::GithubActionsAcquisitionTest < ActiveSupport::TestCase
   ADAPTER = Distillator::GithubActionsAcquisition
 
   setup do
+    WebMock.reset!
     @site = Website.create!(name: "External acquisition", seedurl: "external-acquisition", default_language: "fr")
     @cycle = Distillator::RefreshCycle.create!(website: @site, root_url: "https://condenser.example", operation_kind: "refresh_only")
     @adapter = ADAPTER.new(repository: "example/maskinonge", workflow_id: 99, ref: "main", token: "test-token")
@@ -20,6 +21,10 @@ class Distillator::GithubActionsAcquisitionTest < ActiveSupport::TestCase
       inventory: { received: 62, converted: 61, excluded: 1, unresolved: 0, complete: true },
       payload: { format: "turtle", file: "events.ttl", sha256: Digest::SHA256.hexdigest(@bytes), byte_size: @bytes.bytesize } }
     @artifact = { id: 55, name: "distillator-result-123-1", expired: false, size_in_bytes: 500 }
+  end
+
+  teardown do
+    WebMock.reset!
   end
 
   def dispatch

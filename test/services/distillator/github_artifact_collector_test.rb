@@ -11,8 +11,13 @@ class Distillator::GithubArtifactCollectorTest < ActiveSupport::TestCase
   STORE = "https://example.blob.core.windows.net/artifacts/file.zip?signature=test"
 
   setup do
+    WebMock.reset!
     @collector = COLLECTOR.new(repository: "example/maskinonge", token: "test-token")
     @bytes = archive([["result.json", "{}"], ["events.ttl", "example"]])
+  end
+
+  teardown do
+    WebMock.reset!
   end
 
   def archive(entries)
@@ -69,7 +74,12 @@ class Distillator::GithubArtifactCollectorTest < ActiveSupport::TestCase
 
   test "duplicate archive entries cannot hide conflicting evidence" do
     stub_redirect
-    bytes = archive([["result.json", "{}"], ["result.json", "{\"other\":true}"]])
+    # rubyzip may collapse duplicate names when writing. Create two distinct
+    # equal-length names, then patch both local and central directory headers.
+    bytes = archive([["result.json", "{}"], ["second.json", "{\"other\":true}"]])
+    assert_equal 2, bytes.scan("second.json").size
+    bytes = bytes.gsub("second.json", "result.json")
+    assert_equal 4, bytes.scan("result.json").size
     stub_storage(bytes)
     assert_raises(COLLECTOR::Error) { @collector.call(artifact(bytes)) }
   end
