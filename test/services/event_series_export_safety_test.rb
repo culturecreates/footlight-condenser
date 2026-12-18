@@ -74,7 +74,13 @@ class EventSeriesExportSafetyTest < ActiveSupport::TestCase
     JsonldGenerator.stubs(:build_graph).returns(bad, good)
     ExportGraphToDatabus.expects(:save_on_s3).with do |**arguments|
       body = arguments.fetch(:jsonld)
-      body.include?(good_uri) && !body.include?(EVENT_URI)
+      arguments.fetch(:file) != Distillator::Publication::MANIFEST_FILE && body.include?(good_uri) && !body.include?(EVENT_URI)
+    end.returns(true)
+    manifest = nil
+    ExportGraphToDatabus.expects(:save_on_s3).with do |**arguments|
+      next false unless arguments.fetch(:file) == Distillator::Publication::MANIFEST_FILE
+      manifest = JSON.parse(arguments.fetch(:jsonld))
+      true
     end.returns(true)
     ExportGraphToDatabus.expects(:add_to_databus).returns(stub(code: "200"))
     exclusions = []
@@ -82,6 +88,12 @@ class EventSeriesExportSafetyTest < ActiveSupport::TestCase
     assert_equal "200", result.code
     assert_equal [EVENT_URI], exclusions.map { |receipt| receipt.fetch(:rdf_uri) }
     assert_includes exclusions.sole.fetch(:reason), "15 location values"
+    assert_equal [good_uri], manifest.fetch("emitted_event_rdf_ids")
+    assert_equal 1, manifest.fetch("conversion_exclusion_count")
+    publication = Distillator::Publication.find_by!(website: website)
+    assert_equal [EVENT_URI], publication.local_outcomes.fetch("conversion_exclusions").map { |row| row.fetch("rdf_uri") }
+    assert_not_includes manifest.to_json, EVENT_URI
+    assert_equal 1, publication.conversion_exclusion_count
   end
 
   test "a systemic EventSeries transformation error is not a local exclusion" do

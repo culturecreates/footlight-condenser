@@ -81,11 +81,25 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     ResourcesController.any_instance.stubs(:other_entities).returns([])
     ExportGraphToDatabus.expects(:save_on_s3).with do |**arguments|
       body = arguments.fetch(:jsonld)
-      body.include?("publication-isolation-good") && !body.include?("publication-isolation-bad")
+      arguments.fetch(:file) != Distillator::Publication::MANIFEST_FILE &&
+        body.include?("publication-isolation-good") && !body.include?("publication-isolation-bad")
+    end.returns(true)
+    manifest = nil
+    ExportGraphToDatabus.expects(:save_on_s3).with do |**arguments|
+      next false unless arguments.fetch(:file) == Distillator::Publication::MANIFEST_FILE
+      manifest = JSON.parse(arguments.fetch(:jsonld))
+      true
     end.returns(true)
     ExportGraphToDatabus.expects(:add_to_databus).returns(stub(code: "200"))
     ExportToArtsdataJob.perform_now(@site.seedurl, @cycle.root_url, @cycle.id)
     assert_equal "exported", @cycle.reload.status
+    publication = Distillator::Publication.find_by!(refresh_cycle_id: @cycle.id)
+    assert_equal 1, manifest.fetch("eligible_root_count")
+    assert_equal 1, manifest.fetch("ineligible_root_count")
+    assert_equal [@bad.rdf_uri], publication.local_outcomes.fetch("ineligible_root_rdf_ids")
+    assert_not_includes manifest.to_json, @bad.rdf_uri
+    assert_equal publication.dataset_uri, manifest.fetch("dataset_uri")
+    assert publication.manifest_stored_at
     # Stale Redis delivery cannot reopen or retry a completed Event.
     bad_job.perform_now
     assert_equal "completed_with_issues", task.reload.status
@@ -133,13 +147,31 @@ class EventExtractionPublicationIsolationTest < ActiveSupport::TestCase
     assert_enqueued_with(job: ExportToArtsdataJob, args: [@site.seedurl, @cycle.root_url, @cycle.id])
     Distillator::PublicationPolicy.stubs(:production_environment?).returns(true)
     ResourcesController.any_instance.stubs(:other_entities).returns([])
+    payload = nil
     ExportGraphToDatabus.expects(:save_on_s3).with do |**arguments|
-      body = arguments.fetch(:jsonld)
-      body.include?("publication-isolation-good") && !body.include?("publication-isolation-bad")
+      next false if arguments.fetch(:file) == Distillator::Publication::MANIFEST_FILE
+      payload = arguments.fetch(:jsonld)
+      payload.include?("publication-isolation-good") && !payload.include?("publication-isolation-bad")
+    end.returns(true)
+    manifest = nil
+    manifest_version = nil
+    ExportGraphToDatabus.expects(:save_on_s3).with do |**arguments|
+      next false unless arguments.fetch(:file) == Distillator::Publication::MANIFEST_FILE
+      manifest = JSON.parse(arguments.fetch(:jsonld))
+      manifest_version = arguments.fetch(:version)
+      true
     end.returns(true)
     ExportGraphToDatabus.expects(:add_to_databus).returns(stub(code: "200"))
     ExportToArtsdataJob.perform_now(@site.seedurl, @cycle.root_url, @cycle.id)
     assert_equal "exported", @cycle.reload.status
+    publication = Distillator::Publication.find_by!(refresh_cycle_id: @cycle.id)
+    assert_equal publication.version, manifest_version
+    assert_equal publication.dataset_uri, manifest.fetch("dataset_uri")
+    assert_equal Digest::SHA256.hexdigest(payload), manifest.fetch("sha256")
+    assert_includes manifest.fetch("emitted_event_rdf_ids"), JsonldGenerator.full_uri(@good.rdf_uri)
+    refute_includes manifest.to_json, "unclassified private extracted value"
+    refute_includes manifest.to_json, "confidential response body"
+    assert publication.manifest_stored_at
     job.perform_now
     assert_equal "completed_with_issues", task.reload.status
   end

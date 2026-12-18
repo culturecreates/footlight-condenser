@@ -50,6 +50,14 @@ class MessagesController < ApplicationController
     @message = Message.new
     @message.message = params[:message]
     @message.artifact = params[:artifact]
+    if params.key?(:publication_token)
+      publication = Distillator::Publication.callback_publication(params[:publication_token], params[:artifact])
+      return head :forbidden unless publication
+      if @message.message.to_s.start_with?("DataID created:")
+        return head :unprocessable_entity unless @message.message.delete_prefix("DataID created:").strip == publication.data_id
+      end
+      @message.publication = publication
+    end
     respond_to do |format|
       if @message.save
         format.html { redirect_to @message, notice: 'Message was successfully created.' }
@@ -84,6 +92,7 @@ class MessagesController < ApplicationController
   # PATCH/PUT /messages/1
   # PATCH/PUT /messages/1.json
   def update
+    return head :forbidden if @message.publication_id?
     respond_to do |format|
       if @message.update(message_params)
         format.html { redirect_to @message, notice: 'Message was successfully updated.' }
@@ -98,6 +107,7 @@ class MessagesController < ApplicationController
   # DELETE /messages/1
   # DELETE /messages/1.json
   def destroy
+    return head :forbidden if @message.publication_id?
     @message.destroy
     respond_to do |format|
       format.html { redirect_to messages_url, notice: 'Message was successfully destroyed.' }

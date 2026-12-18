@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_15_060000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_18_010000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -169,6 +169,36 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_15_060000) do
     t.datetime "created_at", null: false
     t.index ["website_id", "validated_at", "validation_run_id"], name: "distillator_migration_baseline_history"
     t.index ["website_id", "validation_run_id"], name: "unique_distillator_migration_validation", unique: true
+  end
+
+  create_table "distillator_publications", force: :cascade do |t|
+    t.bigint "website_id"
+    t.bigint "refresh_cycle_id"
+    t.string "artifact", null: false
+    t.string "version", null: false
+    t.string "dataset_uri", null: false
+    t.string "download_url", null: false
+    t.string "sha256", null: false
+    t.bigint "byte_size", null: false
+    t.integer "eligible_event_count", null: false
+    t.integer "conversion_exclusion_count", null: false
+    t.integer "emitted_event_node_count", null: false
+    t.jsonb "local_outcomes", default: {}, null: false
+    t.datetime "stored_at"
+    t.datetime "submission_attempted_at"
+    t.datetime "submission_accepted_at"
+    t.integer "submission_http_code"
+    t.datetime "registration_confirmed_at"
+    t.datetime "manifest_stored_at"
+    t.string "manifest_error"
+    t.string "failure_stage"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["artifact", "version"], name: "index_distillator_publications_on_artifact_and_version", unique: true
+    t.index ["dataset_uri"], name: "index_distillator_publications_on_dataset_uri", unique: true
+    t.index ["refresh_cycle_id"], name: "index_distillator_publications_on_refresh_cycle_id"
+    t.index ["website_id"], name: "index_distillator_publications_on_website_id"
+    t.index ["website_id", "created_at", "id"], name: "publication_website_history"
   end
 
   create_table "distillator_refresh_cycles", force: :cascade do |t|
@@ -557,6 +587,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_15_060000) do
     t.string "artifact"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.bigint "publication_id"
+    t.index ["publication_id"], name: "index_messages_on_publication_id"
   end
 
   create_table "monitoring_issues", force: :cascade do |t|
@@ -886,6 +918,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_15_060000) do
   add_foreign_key "distillator_fetch_host_sites", "distillator_fetch_host_profiles", column: "profile_id"
   add_foreign_key "distillator_fetch_host_sites", "websites"
   add_foreign_key "distillator_migration_baselines", "websites", on_delete: :cascade
+  add_foreign_key "distillator_publications", "distillator_refresh_cycles", column: "refresh_cycle_id", on_delete: :nullify
+  add_foreign_key "distillator_publications", "websites", on_delete: :nullify
   add_foreign_key "distillator_refresh_cycles", "websites"
   add_foreign_key "distillator_refresh_tasks", "distillator_refresh_cycles", column: "cycle_id"
   add_foreign_key "distillator_rollout_events", "websites"
@@ -913,6 +947,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_15_060000) do
   add_foreign_key "health_portfolio_report_items", "health_portfolio_reports", on_delete: :cascade
   add_foreign_key "health_priority_adjustments", "websites", on_delete: :cascade
   add_foreign_key "health_source_checkpoints", "websites", on_delete: :cascade
+  add_foreign_key "messages", "distillator_publications", column: "publication_id"
   add_foreign_key "pairing_review_decisions", "websites"
   add_foreign_key "pairing_verification_runs", "websites"
   add_foreign_key "preprocessing_runs", "preprocessing_policies"

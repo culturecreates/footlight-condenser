@@ -1,16 +1,28 @@
 <section id="health-artsdata-report" class="health-artsdata-report" aria-label="Artsdata validation and import evidence">
   <h2>Artsdata validation and import</h2>
   <p>Read-only evidence from Artsdata webhook Messages for this website. SHACL conformance, import acceptance and post-import processing are independent outcomes. This does not independently certify the final knowledge graph.</p>
-  <% if report[:data_id].blank? %>
+  <% if (publication = report[:publication]) %>
+    <div class="health-export-stage health-traffic--<%= publication[:failure_stage].present? ? "danger" : "neutral" %>">
+      <strong>Publication version <%= publication[:version] %></strong>
+      <p><code><%= publication[:dataset_uri] %></code></p>
+      <p><%= publication[:eligible_event_count] %> eligible root Events · <%= publication[:ineligible_root_count] %> ineligible from selected inventory · <%= publication[:conversion_exclusion_count] %> conversion exclusions · <%= publication[:emitted_event_node_count] %> emitted Event/Series nodes (including performances)</p>
+      <p>Payload <%= publication[:stored_at] ? "stored" : "not confirmed stored" %> · Databus submission <%= publication[:submission_accepted_at] ? "accepted" : publication[:submission_attempted_at] ? "attempted, not confirmed" : "not attempted" %>
+        <% if publication[:failure_stage] %> · Failure: <%= publication[:failure_stage].humanize %><% end %></p>
+      <% if publication[:manifest_url] %><p><%= link_to "Publication manifest", publication[:manifest_url] %></p>
+      <% elsif publication[:manifest_error] %><p>Manifest unavailable (<%= publication[:manifest_error] %>).</p><% end %>
+      <p>Callbacks are scoped to this publication. Graph contents, Aggregator and CMS delivery remain independently unverified.</p>
+    </div>
+  <% end %>
+  <% if report[:data_id].blank? && !report[:publication] %>
     <div class="health-export-stage health-traffic--neutral">
       <strong>No export attempt with a recorded DataID</strong>
       <p>Artsdata validation and delivery are unverified. Absence of messages alone does not establish a failed export. See the scheduled acknowledgement deadline in Website Health.</p>
     </div>
   <% else %>
     <div class="health-export-stage health-traffic--<%= report[:status] == "good" ? "good" : report[:status] == "danger" ? "danger" : report[:status] == "caution" ? "caution" : "neutral" %>">
-      <strong>Latest recorded dataset registration · <%= report[:registered_at] %></strong>
-      <p><span class="health-pipeline-label">DataID:</span> <code><%= report[:data_id] %></code>
-        · <%= link_to "Registration message", message_path(report[:registration_message_id]) %></p>
+      <strong><%= report[:registered_at] ? "Latest recorded dataset registration · #{report[:registered_at]}" : "Dataset registration not confirmed" %></strong>
+      <% if report[:data_id] %><p><span class="health-pipeline-label">DataID:</span> <code><%= report[:data_id] %></code>
+        <% if report[:registration_message_id] %> · <%= link_to "Registration message", message_path(report[:registration_message_id]) %><% end %></p><% end %>
       <% if report[:truncated] %><p class="health-hazard">Only the first 200 messages after dataset registration were inspected. Later outcomes may be missing; do not treat this as a completed validation.</p><% end %>
     </div>
     <div class="health-export-currency health-traffic--neutral" data-export-currency="<%= report[:evidence_relation] %>">

@@ -208,7 +208,7 @@ module Statements
       assert_equal "ready", cycle.reload.status
       assert_equal "Selected title", @page.statements.find_by!(source: @title).cache
       assert_equal before, row.reload.attributes
-      ExportGraphToDatabus.expects(:export_events).with(@site.seedurl, cycle.root_url).returns(stub(code: "200"))
+      ExportGraphToDatabus.expects(:export_events).with(@site.seedurl, cycle.root_url, refresh_cycle_id: cycle.id).returns(stub(code: "200"))
       ExportToArtsdataJob.perform_now(@site.seedurl, cycle.root_url, cycle.id)
       assert_equal "exported", cycle.reload.status
     end

@@ -145,7 +145,11 @@ class EventsController < ApplicationController
 
     publishable = []
     all_events.each do |e|
-      publishable << e[0] if event_publishable?(e[1])
+      if event_publishable?(e[1])
+        publishable << e[0]
+      elsif block_given?
+        yield e[0]
+      end
     end
     publishable
   end

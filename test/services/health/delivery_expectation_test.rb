@@ -49,6 +49,41 @@ class Health::DeliveryExpectationTest < ActiveSupport::TestCase
     assert result[:late]
   end
 
+  test "late older publication and unscoped callbacks do not clear the current schedule" do
+    older = tracked_publication("old", @slot - 1.day)
+    current = tracked_publication("new", @slot + 1.minute)
+    Message.create!(publication: older, artifact: @site.seedurl, created_at: @deadline - 1.minute,
+      message: "Artsdata import result: {:code=>204}")
+    callback(@deadline - 1.minute)
+    result = observe(@deadline)
+    assert_equal "overdue", result[:state]
+    assert_equal current.dataset_uri, result.dig(:latest_publication, :dataset_uri)
+    assert_equal false, result[:latest_publication_import_acknowledged]
+
+    Message.create!(publication: current, artifact: @site.seedurl, created_at: @deadline + 1.minute,
+      message: "Artsdata import result: {:code=>422, :message=>\"nested code=>204\"}")
+    assert_equal "overdue", observe(@deadline + 2.minutes)[:state]
+    Message.create!(publication: current, artifact: @site.seedurl, created_at: @deadline + 3.minutes,
+      message: "Artsdata import result: {:code=>204}")
+    result = observe(@deadline + 4.minutes)
+    assert_equal "acknowledged", result[:state]
+    assert_equal "publication_scoped_callback", result[:dataset_lineage]
+    assert_equal current.dataset_uri, result[:successful_import_dataset_uri]
+    assert_equal true, result[:latest_publication_import_acknowledged]
+
+    # Re-delivery of an older callback cannot supersede the more recent dataset.
+    Message.create!(publication: older, artifact: @site.seedurl, created_at: @deadline + 5.minutes,
+      message: "Artsdata import result: {:code=>204}")
+    assert_equal current.dataset_uri, observe(@deadline + 6.minutes)[:successful_import_dataset_uri]
+  end
+
+  def tracked_publication(version, at)
+    Distillator::Publication.create!(website: @site, artifact: @site.seedurl, version: version,
+      dataset_uri: "http://kg.artsdata.ca/databus/culture-creates/footlight/#{@site.seedurl}/#{version}#Dataset",
+      download_url: "https://example.org/#{version}.json", sha256: "a" * 64, byte_size: 2, eligible_event_count: 0,
+      conversion_exclusion_count: 0, emitted_event_node_count: 0, submission_attempted_at: at, created_at: at)
+  end
+
   test "silence is detected even if scheduler never ran and after refresh-only success" do
     @site.update_columns(last_refresh: @slot - 10.days)
     Distillator::RefreshCycle.create!(website: @site, root_url: "https://example.org", status: "completed_without_publication",

@@ -65,7 +65,7 @@ module Statements
       assert_equal before, value.cache_changed
       assert_equal "empty", value.fetch_provenance.dig("attempt", "result")
       assert_equal "Title", title.reload.cache
-      ExportGraphToDatabus.expects(:export_events).with(@site.seedurl, cycle.root_url).returns(stub(code: "200"))
+      ExportGraphToDatabus.expects(:export_events).with(@site.seedurl, cycle.root_url, refresh_cycle_id: cycle.id).returns(stub(code: "200"))
       ExportToArtsdataJob.perform_now(@site.seedurl, cycle.root_url, cycle.id)
       assert_equal "exported", cycle.reload.status
     end

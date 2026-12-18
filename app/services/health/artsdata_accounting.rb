@@ -14,16 +14,19 @@ module Health
       sites = websites.reject { |site| site.test_copy_of_website_id.present? || site.seedurl.blank? }
       by_artifact = sites.group_by(&:seedurl)
       expectations = DeliveryExpectation.for_websites(sites, as_of: as_of)
+      publications = Distillator::Publication.latest_for_websites(sites, as_of: as_of)
+      current = publications.values.group_by(&:artifact).transform_values { |rows| rows.max_by { |row| [row.created_at, row.id] } }
       from = as_of - days.days
       rows = by_artifact.transform_values do |owners|
         { website_ids: owners.map(&:id).sort, name: owners.map(&:name).sort.join(" / "),
           client: owners.any? { |site| Distillator::Cohorts::Matcher.match?(site, "client_sites") },
           delivery_expectations: owners.map { |site| expectations.fetch(site.id).merge(website_id: site.id) },
+          publication: current[owners.first.seedurl]&.evidence,
           messages: 0, counts: Hash.new(0), outcomes: Hash.new(0), latest: {},
           violations: 0, unknown_violation_counts: 0, nodes: Set.new, shapes: Hash.new(0),
           invalid_signatures: Set.new, incomplete_triple_messages: 0 }
       end
-      Message.where(artifact: rows.keys, created_at: from..as_of).select(:id, :artifact, :created_at, :message).find_each do |message|
+      Message.where(artifact: rows.keys, created_at: from..as_of).select(:id, :artifact, :created_at, :message, :publication_id).find_each do |message|
         row = rows.fetch(message.artifact)
         evidence = ArtsdataMessage.classify(message.message)
         stage, outcome = evidence.values_at(:stage, :outcome)
@@ -31,7 +34,10 @@ module Health
         row[:counts][stage] += 1
         row[:outcomes]["#{stage}:#{outcome}"] += 1
         previous = row[:latest][stage]
-        if !previous || ([message.created_at, message.id] <=> [previous[:at], previous[:id]]) > 0
+        # Window totals retain all history, but latest stage evidence must
+        # describe the latest publication, not the last callback to arrive.
+        if message.publication_id == current[message.artifact]&.id &&
+            (!previous || ([message.created_at, message.id] <=> [previous[:at], previous[:id]]) > 0)
           row[:latest][stage] = evidence.except(:nodes, :shapes, :signatures).merge(id: message.id, at: message.created_at)
           row[:latest][stage][:referenced_nodes] = evidence[:nodes].size if stage == "shacl_callback"
         end

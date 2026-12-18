@@ -116,7 +116,11 @@ module Health
       # within the selected reporting window. The classifier interprets it.
       # SQL prefixes restrict candidates; no payload is included in results.
       stage = "CASE WHEN message ILIKE 'Artsdata import result:%' THEN 1 ELSE 2 END"
-      Message.where(artifact: @sites.map(&:seedurl), created_at: (@as_of - @days.days)..@as_of)
+      publications = Distillator::Publication.latest_for_websites(@sites, as_of: @as_of)
+      legacy_artifacts = @sites.reject { |site| publications.key?(site.id) }.map(&:seedurl)
+      current_messages = Message.where(publication_id: publications.values.map(&:id))
+        .or(Message.where(publication_id: nil, artifact: legacy_artifacts))
+      current_messages.where(created_at: (@as_of - @days.days)..@as_of)
         .where("message ILIKE ? OR message ILIKE ?", "Artsdata import result:%", "Artsdata post import SPARQLs result:%")
         .order(Arel.sql("artifact, #{stage}, created_at DESC, id DESC"))
         .pluck(Arel.sql("DISTINCT ON (artifact, #{stage}) artifact"), :id, :created_at, :message)
