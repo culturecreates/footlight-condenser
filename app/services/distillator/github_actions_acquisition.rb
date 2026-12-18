@@ -71,8 +71,8 @@ module Distillator
 
     # The collector must supply a Hash of filename => bytes from the exact
     # authenticated artifact selected above, not files supplied by a browser.
-    # Archive download/extraction is intentionally a separate boundary.
-    def collect!(cycle:, handle:, collector:)
+    # Default collector authenticates the archive download and verifies its digest.
+    def collect!(cycle:, handle:, collector: nil)
       ensure_cycle!(cycle)
       check_handle!(handle)
       raise Error, "Cycle identity mismatch" unless handle.cycle_id == cycle.id
@@ -80,6 +80,7 @@ module Distillator
       raise Error, "Workflow is not complete" unless run[:status] == "completed"
       raise Error, "Workflow did not succeed" unless run[:conclusion] == "success"
       artifact = artifact!(handle, attempt: run[:attempt])
+      collector ||= GithubArtifactCollector.new(repository: @repository, token: @token)
       files = collector.call(artifact)
       unless files.is_a?(Hash) && files.size <= 10 && files.values.all? { |value| value.is_a?(String) } &&
           files.values.sum(&:bytesize) <= MAX_PAYLOAD

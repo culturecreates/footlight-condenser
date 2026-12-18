@@ -667,6 +667,7 @@ DEPENDENCIES
   rubocop-minitest (~> 0.38.1)
   rubocop-performance
   rubocop-rails
+  rubyzip (~> 2.4)
   sassc-rails
   scout_apm (~> 5.7.1)
   selenium-webdriver (>= 4.0)

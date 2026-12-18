@@ -21,14 +21,14 @@ inventory and payload checksum/size. Completeness and validation remain
 unverified. Missing/failed workflow or artifacts never produce successful
 acquisition evidence. Failed-run diagnostics remain future work.
 
-Collection accepts an injected trusted artifact collector (artifact ID to
-filename/bytes map). It does not yet implement real ZIP retrieval or extraction.
-The collector must authenticate the artifact download, verify archive identity,
-bound compressed/decompressed sizes, reject duplicate/unsafe archive entries,
-and never forward the GitHub token to a redirected storage host. The adapter
+Collection defaults to GithubArtifactCollector, which authenticates the GitHub
+artifact request, accepts only HTTPS GitHub Actions/Azure Blob storage redirects,
+requires the API SHA-256 digest, bounds compressed and decompressed sizes,
+rejects duplicate/unsafe archive names and never forwards the token to storage.
+Tests may inject a trusted in-memory collector. No archive files are written to disk. The adapter
 checks result and payload bounds, byte identity and current run attempt before
 persisting the existing AcquisitionReceipt. No raw RDF bytes are persisted.
 
-The Maskinonge worker was inaccessible during implementation. Adapt and
-verify its workflow separately before any live run. No new dependencies or
-migration in this increment.
+The Maskinonge worker is now accessible. Verify the adapted workflow separately
+before any live run. rubyzip is promoted from the existing locked development
+transitive dependency to a runtime dependency. No migration in this increment.

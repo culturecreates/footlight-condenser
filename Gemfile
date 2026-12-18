@@ -16,6 +16,7 @@ gem 'jsbundling-rails'  # Replaces Uglifier (uses esbuild, rollup, or webpack)
 
 # HTTP / Parsing / RDF
 gem 'httparty'
+gem 'rubyzip', '~> 2.4'
 gem 'mechanize'
 gem 'linkeddata', '~> 3.2.0'
 gem 'sparql', '3.2.0'
