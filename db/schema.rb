@@ -33,7 +33,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_18_070100) do
     t.bigint "acquisition_receipt_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["acquisition_receipt_id"], name: "index_distillator_acquisition_executions_on_acquisition_receipt_id"
+    t.index ["acquisition_receipt_id"], name: "acquisition_execution_receipt_idx"
     t.index ["original_cycle_id"], name: "unique_acquisition_cycle_dispatch", unique: true
     t.index ["refresh_cycle_id"], name: "index_distillator_acquisition_executions_on_refresh_cycle_id"
     t.index ["repository", "run_id"], name: "unique_acquisition_remote_run", unique: true
