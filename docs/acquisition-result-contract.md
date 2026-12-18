@@ -32,3 +32,17 @@ the existing refresh cycle; per-record outcomes and stable identity mapping;
 independent RDF/SHACL verification; shared Health projection. No acquisition
 receipt authorizes graph replacement, removal, overwriting manual Statements,
 or Databus submission. Preserve existing operational and publication guards.
+
+## Durable receipts
+
+`Distillator::AcquisitionReceipt.record!` accepts the expected cycle, provider
+and execution ID plus a result document and optional downloaded payload bytes.
+A database uniqueness constraint and cycle lock serialize duplicate delivery.
+Identical evidence reuses the same receipt; conflicting evidence for the same
+cycle/provider/execution is rejected. Each run attempt is distinct. The
+original cycle identity survives cycle deletion; the foreign key is nullified.
+Only known metadata fields are retained, never RDF payload bytes. Byte
+verification may be added once, but it cannot establish inventory or RDF
+validity. The receipt does not update the refresh cycle or grant publication
+authority. Future adapters must authenticate repository/workflow/run identity
+before calling this service; the uniqueness scope here is local to a cycle.

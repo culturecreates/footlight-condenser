@@ -10,12 +10,25 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_18_010000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_18_050100) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "heroku_ext.pg_stat_statements"
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "distillator_acquisition_receipts", force: :cascade do |t|
+    t.bigint "refresh_cycle_id"
+    t.bigint "original_cycle_id", null: false
+    t.string "provider", null: false
+    t.string "execution_id", null: false
+    t.jsonb "result_evidence", null: false
+    t.datetime "payload_verified_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["original_cycle_id", "provider", "execution_id"], name: "unique_acquisition_execution", unique: true
+    t.index ["refresh_cycle_id"], name: "index_distillator_acquisition_receipts_on_refresh_cycle_id"
+  end
 
   create_table "distillator_fetch_attempts", force: :cascade do |t|
     t.bigint "profile_id", null: false
@@ -914,6 +927,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_18_010000) do
     t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying::text, 'strict'::character varying::text])", name: "website_pairing_verification_mode_allowed"
   end
 
+  add_foreign_key "distillator_acquisition_receipts", "distillator_refresh_cycles", column: "refresh_cycle_id", on_delete: :nullify
   add_foreign_key "distillator_fetch_attempts", "distillator_fetch_host_profiles", column: "profile_id"
   add_foreign_key "distillator_fetch_host_sites", "distillator_fetch_host_profiles", column: "profile_id"
   add_foreign_key "distillator_fetch_host_sites", "websites"
