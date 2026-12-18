@@ -32,3 +32,16 @@ persisting the existing AcquisitionReceipt. No raw RDF bytes are persisted.
 The Maskinonge worker is now accessible. Verify the adapted workflow separately
 before any live run. rubyzip is promoted from the existing locked development
 transitive dependency to a runtime dependency. No migration in this increment.
+
+## Durable execution reservation
+
+Use GithubAcquisitionExecution for explicit experimental dispatch. The service
+requires an open unqueued refresh-only cycle and no surrounding transaction.
+A unique cycle reservation commits before the HTTP POST. A confirmed run ID
+allows reconstruction after a restart; a dispatching or dispatch_uncertain
+record without a run ID prohibits another dispatch. No automatic adoption of
+a guessed remote run or redispatch is implemented. Operator reconciliation of
+an uncertain run remains future work. Polling records remote attempt/status
+separately from verified receipt collection. A newer attempt clears the current
+receipt link but retains historical receipts. No cycle completion, scheduler
+integration, remote cancellation or publication is authorized by this service.

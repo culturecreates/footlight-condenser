@@ -10,12 +10,34 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_18_050100) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_18_070100) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "heroku_ext.pg_stat_statements"
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "distillator_acquisition_executions", force: :cascade do |t|
+    t.bigint "refresh_cycle_id"
+    t.bigint "original_cycle_id", null: false
+    t.string "repository", null: false
+    t.bigint "workflow_id", null: false
+    t.string "ref", null: false
+    t.string "status", null: false
+    t.bigint "run_id"
+    t.integer "run_attempt"
+    t.string "remote_status"
+    t.string "remote_conclusion"
+    t.string "head_sha"
+    t.datetime "observed_at"
+    t.bigint "acquisition_receipt_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["acquisition_receipt_id"], name: "index_distillator_acquisition_executions_on_acquisition_receipt_id"
+    t.index ["original_cycle_id"], name: "unique_acquisition_cycle_dispatch", unique: true
+    t.index ["refresh_cycle_id"], name: "index_distillator_acquisition_executions_on_refresh_cycle_id"
+    t.index ["repository", "run_id"], name: "unique_acquisition_remote_run", unique: true
+  end
 
   create_table "distillator_acquisition_receipts", force: :cascade do |t|
     t.bigint "refresh_cycle_id"
@@ -927,6 +949,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_18_050100) do
     t.check_constraint "pairing_verification_mode::text = ANY (ARRAY['fast'::character varying::text, 'strict'::character varying::text])", name: "website_pairing_verification_mode_allowed"
   end
 
+  add_foreign_key "distillator_acquisition_executions", "distillator_acquisition_receipts", column: "acquisition_receipt_id", on_delete: :nullify
+  add_foreign_key "distillator_acquisition_executions", "distillator_refresh_cycles", column: "refresh_cycle_id", on_delete: :nullify
   add_foreign_key "distillator_acquisition_receipts", "distillator_refresh_cycles", column: "refresh_cycle_id", on_delete: :nullify
   add_foreign_key "distillator_fetch_attempts", "distillator_fetch_host_profiles", column: "profile_id"
   add_foreign_key "distillator_fetch_host_sites", "distillator_fetch_host_profiles", column: "profile_id"
