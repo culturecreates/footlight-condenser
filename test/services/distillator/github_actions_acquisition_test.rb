@@ -3,6 +3,7 @@
 require "test_helper"
 
 class Distillator::GithubActionsAcquisitionTest < ActiveSupport::TestCase
+  include WebMock::API
   self.fixture_table_names = []
   ROOT = "https://api.github.com/repos/example/maskinonge"
   ADAPTER = Distillator::GithubActionsAcquisition
