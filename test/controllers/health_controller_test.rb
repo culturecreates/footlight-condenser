@@ -13,6 +13,51 @@ class HealthControllerTest < ActionDispatch::IntegrationTest
   end
   teardown { ActiveJob::Base.queue_adapter = @adapter }
 
+  test "Website Health displays supplemental Transition findings with separate evidence and exposure" do
+    health_event(2)
+    page = @page.reload
+    source = @sources.fetch(@title_property)
+    run = @site.transition_runs.create!(requested_at: 5.minutes.ago, completed_at: 3.minutes.ago,
+      status: "completed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "statement_delta", status: "failed",
+      checked_at: run.completed_at, details: { comparison_basis: "paired_dsl", value_stage: "before_reconciliation",
+        representative_webpage_count: 1, representative_webpage_ids: [page.id], representative_webpages: [page.url],
+        receipt_identity_basis: "webpage_id_and_url_v1", compared_webpage_count: 1,
+        representative_url_statement_results: [{ webpage_id: page.id, url: page.url, status: "failed" }],
+        statement_artifacts: [{ webpage_id: page.id, webpage_url: page.url, source_id: source.id,
+          property_id: source.property_id, severity: "blocker", verdict: "DIFFERENT_VALUE", legacy: "private comparison value" }] })
+
+    assert_no_difference ["Distillator::TransitionRun.count", "Distillator::TransitionEvidence.count", "Statement.count"] do
+      get website_health_path(@site)
+    end
+    assert_response :success
+    assert_select "#health-transition-findings", count: 1 do
+      assert_select "[data-transition-finding='transition_statement_value_discrepancy']", count: 1 do
+        assert_select "[data-observed-webpages]", text: "1"
+        assert_select "[data-potential-exposure]", text: "2"
+        assert_select "[data-operational-corroboration]", text: "Unverified"
+        assert_select "[data-affected-rdf-resources]", text: "Unknown"
+        assert_select "a[href='#{distillator_transition_check_path(run)}']", text: /Run/
+      end
+    end
+    refute_includes response.body, "private comparison value"
+    assert_select "#website-operational-workspace [data-health-issue='transition_statement_value_discrepancy']", count: 0
+    get webpage_health_path(page)
+    assert_response :success
+    assert_select "#health-transition-findings", count: 0
+  end
+
+  test "Website Health distinguishes unavailable Transition findings from no recorded findings" do
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-transition-findings", text: /No qualified findings in the inspected Transition evidence/
+    Health::TransitionFindings.expects(:call).once.raises(StandardError, "private diagnostic detail")
+    get website_health_path(@site)
+    assert_response :success
+    assert_select "#health-transition-findings", text: /Findings unavailable/
+    refute_includes response.body, "private diagnostic detail"
+  end
+
   test "PdA Health shows the next historical action without requiring repeated ResourceList refreshes" do
     @site.update_columns(seedurl: "placedesarts-com", exclude_past_events: true)
     get website_path(@site)

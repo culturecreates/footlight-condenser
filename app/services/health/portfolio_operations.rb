@@ -10,15 +10,16 @@ module Health
       5 => "Other Statements", 6 => "Other operational findings"
     }.freeze
 
-    def self.call(websites:, days: 30, as_of: Time.current)
-      new(websites, days, as_of).call
+    def self.call(websites:, days: 30, as_of: Time.current, resource_lists: nil)
+      new(websites, days, as_of, resource_lists).call
     end
 
-    def initialize(websites, days, as_of)
+    def initialize(websites, days, as_of, resource_lists = nil)
       raise ArgumentError, "Unsupported reporting window" unless ArtsdataAccounting::DAYS.include?(days)
       @sites = PortfolioScope.select(websites)
       @ids = @sites.map(&:id)
       @days, @as_of = days, as_of
+      @resource_lists = resource_lists
       @routes = Rails.application.routes.url_helpers
     end
 
@@ -27,6 +28,8 @@ module Health
       publication_cycles = latest(Distillator::RefreshCycle.where(operation_kind: "publish"),
         Arel.sql("CASE WHEN error_message LIKE 'Export requires review%' THEN true ELSE false END"))
       refresh = RefreshObservation.for_websites(@sites, as_of: @as_of)
+      resource_lists = @resource_lists || ResourceListObservation.for_websites(@sites, as_of: @as_of, refreshes: refresh)
+        .transform_values { |row| ResourceListObservation.compact(row) }
       deliveries = DeliveryExpectation.for_websites(@sites, as_of: @as_of)
       lifecycle = latest(EventLifecycleRun.where(mode: "apply"))
       callbacks = latest_delivery_callbacks
@@ -59,9 +62,14 @@ module Health
         observation = refresh.fetch(site.id)
         if (count = observation[:task_counts].fetch("completed_with_issues", 0)).positive?
           add.call(4, "event_extraction_completed_with_issues", "caution",
-            "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.",
+            "#{count} Webpage refresh tasks completed with extraction issues; unrelated processing and eligible publication may proceed. Review the affected pages; failed discovery is not verified inventory.",
             observation[:cycle_updated_at], @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
           rows.last.merge!(affected_count: count, affected_unit: "webpage refresh tasks", cycle_id: observation[:cycle_id])
+        end
+        if (issue = resource_lists.fetch(site.id)[:issue])
+          add.call(issue[:priority], issue[:code], issue[:state], issue[:summary], issue[:observed_at],
+            @routes.website_refresh_diagnostics_path(site, cycle_id: observation[:cycle_id]))
+          rows.last.merge!(issue.slice(:affected_count, :affected_unit), cycle_id: observation[:cycle_id])
         end
         if observation[:issue]
           issue = observation.fetch(:issue)
@@ -91,7 +99,7 @@ module Health
       end
       findings.sort_by! { |row| OperationalOrder.key(row, client: row[:client], importance: row[:business_importance], name: row[:website_name], website_id: row[:website_id]) }
       { basis: "latest_retained_scalar_receipts", as_of: @as_of, days: @days, delivery_from: @as_of - @days.days,
-        websites: @sites.size, findings: findings, system_health: "unverified",
+        websites: @sites.size, findings: findings, resource_lists: resource_lists, system_health: "unverified",
         publication_requirements: "not_assessed", statement_health: "not_assessed" }
     end
 
@@ -108,7 +116,11 @@ module Health
       # within the selected reporting window. The classifier interprets it.
       # SQL prefixes restrict candidates; no payload is included in results.
       stage = "CASE WHEN message ILIKE 'Artsdata import result:%' THEN 1 ELSE 2 END"
-      Message.where(artifact: @sites.map(&:seedurl), created_at: (@as_of - @days.days)..@as_of)
+      publications = Distillator::Publication.latest_for_websites(@sites, as_of: @as_of)
+      legacy_artifacts = @sites.reject { |site| publications.key?(site.id) }.map(&:seedurl)
+      current_messages = Message.where(publication_id: publications.values.map(&:id))
+        .or(Message.where(publication_id: nil, artifact: legacy_artifacts))
+      current_messages.where(created_at: (@as_of - @days.days)..@as_of)
         .where("message ILIKE ? OR message ILIKE ?", "Artsdata import result:%", "Artsdata post import SPARQLs result:%")
         .order(Arel.sql("artifact, #{stage}, created_at DESC, id DESC"))
         .pluck(Arel.sql("DISTINCT ON (artifact, #{stage}) artifact"), :id, :created_at, :message)

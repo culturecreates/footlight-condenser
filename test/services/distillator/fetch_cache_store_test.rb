@@ -265,6 +265,26 @@ class Distillator::FetchCacheStoreTest < ActiveSupport::TestCase
     assert_equal result.uri_key, cache.uri_key
   end
 
+  test "zero threshold bypasses equal or future timestamps without changing positive threshold semantics" do
+    freeze_time do
+      cache = create_cache(scrape_date: Time.current, successful_refresh: Time.current)
+      [Time.current, 1.minute.from_now].each do |scrape_date|
+        cache.scrape_date = scrape_date
+        [0, "0"].each do |threshold|
+          assert_equal({ refresh: true, reason: :stale_by_force_scrape_every_hrs },
+            Distillator::FetchCacheStore.refresh_decision(cache: cache, force_scrape: false, force_scrape_every_hrs: threshold))
+        end
+        [nil, "", "1"].each do |threshold|
+          assert_equal({ refresh: false, reason: :fresh_cache },
+            Distillator::FetchCacheStore.refresh_decision(cache: cache, force_scrape: false, force_scrape_every_hrs: threshold))
+        end
+      end
+      cache.scrape_date = 1.hour.ago
+      assert_equal({ refresh: false, reason: :fresh_cache },
+        Distillator::FetchCacheStore.refresh_decision(cache: cache, force_scrape: false, force_scrape_every_hrs: "1"))
+    end
+  end
+
   test "old cache refreshes when older than threshold" do
     cache = create_cache(scrape_date: 3.hours.ago, successful_refresh: 3.hours.ago)
     Distillator::FetchService.expects(:fetch_result).returns(success_result(body: "<html>stale refresh</html>"))

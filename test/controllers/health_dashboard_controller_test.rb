@@ -13,6 +13,7 @@ class HealthDashboardControllerTest < ActionDispatch::IntegrationTest
       get health_dashboard_path(tab: "operations", cohort: "all", days: 90)
       assert_response :success
       assert_select "#health-portfolio-operations [data-portfolio-finding='collection_failed'][data-risk-priority='2']", count: 1
+      assert_select "#resource-list-health-portfolio [data-resource-list-website-id='#{site.id}']", count: 1
       assert_select "#health-artsdata-accounting", count: 0
     end
   end
@@ -27,6 +28,7 @@ class HealthDashboardControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#health-ranks [data-ranking-website-id='#{client.id}'][data-technical-priority='2'][data-business-client='true'][data-business-importance='70'][data-intervention-tier='2'][data-intervention-score='7000']", count: 1
     assert_select "#health-ranks [data-rank-inventory-website-id='#{other.id}']", text: /No ranked finding/
+    assert_select "#health-central-ranks [data-resource-list-website-id='#{other.id}']", count: 1
     get health_dashboard_path(tab: "ranks", cohort: "all", website_id: client.id)
     assert_response :success
     assert_select "[data-rank-inventory-website-id='#{other.id}']", count: 0
@@ -43,6 +45,7 @@ class HealthDashboardControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-portfolio-zone]", count: 4
     assert_select "[data-portfolio-website-id='#{client.id}']", count: 1
     assert_select "[data-portfolio-website-id='#{other.id}']", count: 1
+    assert_select "[data-portfolio-website-id='#{other.id}'] [data-resource-list-website-id='#{other.id}']", count: 1
     assert_select "[data-portfolio-website-id='#{inactive.id}']", count: 0
     assert_select "a[href='#{website_health_map_path(client)}']", count: 1
   end

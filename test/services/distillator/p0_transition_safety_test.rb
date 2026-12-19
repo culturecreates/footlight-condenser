@@ -168,11 +168,11 @@ class Distillator::P0TransitionSafetyTest < ActiveSupport::TestCase
   end
 
   def aggregate(statuses, lookup: "ok")
-    pages = statuses.each_index.map { |id| Struct.new(:url).new("https://example.org/#{id}") }
+    pages = statuses.each_index.map { |index| Struct.new(:id, :url).new(index + 1, "https://example.org/#{index}") }
     check = Struct.new(:cache, :representative_webpages, :comparison_policy, :publishable_event_page_count,
       :candidate_webpage_count, :selected_candidate_tier_count, :selection_rule).new(cache_for("native"), pages, :operator, 2, 2, 2, "all")
     rows = statuses.each_with_index.map do |status, id|
-      { url: pages[id].url, fetch_status: "passed", comparison_status: status,
+      { webpage_id: pages[id].id, url: pages[id].url, fetch_status: "passed", comparison_status: status,
         legacy_lookup_status: id.zero? ? lookup : "ok", cache: check.cache }
     end
     Distillator::TransitionCheckRunner.allocate.send(:fetch_check_payload, check, rows)

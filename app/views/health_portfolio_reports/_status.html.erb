@@ -7,12 +7,13 @@
   <%= button_to "Resume if interrupted", health_portfolio_report_path(@report), method: :patch %>
 <% end %>
 <div class="operator-table-scroll" data-workflow-scroll tabindex="0" role="region" aria-label="Website report progress">
-<table class="cache-table cache-table-compact" data-health-sortable data-health-sort-key="portfolio-progress"><thead><tr><%= health_sort_header "Website" %><%= health_sort_header "State" %><%= health_sort_header "Assessment time", type: "date", descending: true %><%= health_sort_header "Event webpages inspected", type: "number", descending: true %><th>Recorded evidence</th></tr></thead><tbody>
+<table class="cache-table cache-table-compact" data-health-sortable data-health-sort-key="portfolio-progress"><thead><tr><%= health_sort_header "Website" %><%= health_sort_header "State" %><%= health_sort_header "Assessment time", type: "date", descending: true %><%= health_sort_header "Event webpages inspected", type: "number", descending: true %><th>ResourceList evidence</th><th>Recorded evidence</th></tr></thead><tbody>
   <% @items.sort_by { |item| [item.status == "failed" ? 0 : item.status == "running" ? 1 : item.status == "queued" ? 2 : 3, -item.summary.dig("confidence", "inspected_webpages").to_i, item.website_name.to_s.downcase, item.id] }.each do |item| %>
     <tr data-portfolio-item="<%= item.id %>" data-workflow-result="<%= item.status %>">
       <td><%= item.website_name %><br><small><%= item.client ? "Client" : "Non-client" %> · <%= item.business_importance.nil? ? "Importance not recorded" : item.business_importance.zero? ? "Unranked" : item.business_importance %></small></td><td><%= item.status.humanize %><% if item.error_code %> · <%= item.error_code.humanize %><% end %></td>
       <td data-sort-value="<%= item.summary["as_of"] %>"><%= item.summary["as_of"] || "—" %></td>
       <td data-sort-value="<%= item.summary.dig("confidence", "inspected_webpages") %>"><% if item.status == "completed" %><%= item.summary.dig("confidence", "inspected_webpages") %>/<%= item.summary.dig("confidence", "scope_webpages") %><% unless item.summary.dig("confidence", "complete_sample") %> · Partial scope<% end %><% else %>—<% end %></td>
+      <td><% if item.summary["resource_list_observation"] %><%= render "health/resource_list_observation", observation: item.summary["resource_list_observation"] %><% else %>Not recorded<% end %></td>
       <td><% if item.status == "completed" %><%= link_to "Saved assessment (JSON)", evidence_health_portfolio_report_path(@report, item_id: item.id) %> · <%= link_to "Current Website Health", website_health_path(item.website_id) %><% end %></td>
     </tr>
   <% end %>

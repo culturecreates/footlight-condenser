@@ -23,6 +23,30 @@ class Distillator::StatementParityCheckTest < ActiveSupport::TestCase
     assert_equal fingerprint, Distillator::TransitionFingerprint.call(@website)
   end
 
+  test "paired evidence identifies the Webpage even when artifacts share a Source" do
+    second = @website.webpages.create!(url: "#{@page.url}/second", language: "en",
+      rdf_uri: "rdf:second", rdfs_class: @page.rdfs_class)
+    pages = [@page, second]
+    result = Distillator::StatementParityCheck.call(website: @website, webpages: pages, refresh_helper: @helper,
+      url_results: pages.map { |page| { url: page.url, webpage_id: page.id, fetch_status: "passed",
+        legacy_html: html, condenser_html: html(title: "Different") } }, strict: true, compact_evidence: true)
+    assert_equal :failed, result.status
+    assert_equal pages.map(&:id), result.url_results.pluck(:webpage_id)
+    assert_equal pages.map(&:id), result.critical_failures.pluck(:webpage_id)
+    assert_equal [@sources.fetch("Title").id], result.critical_failures.pluck(:source_id).uniq
+  end
+
+  test "fetch receipt with mismatched Webpage URL cannot establish paired coverage" do
+    result = Distillator::StatementParityCheck.call(website: @website, webpages: [@page], refresh_helper: @helper,
+      url_results: [{ url: "#{@page.url}/wrong", webpage_id: @page.id, fetch_status: "passed",
+        legacy_html: html, condenser_html: html }], strict: true)
+    assert_equal :pending, result.status
+    assert_equal 0, result.comparison_count
+    assert_empty result.artifacts
+    assert_equal @page.id, result.url_results.sole.fetch(:webpage_id)
+    assert_equal "fetch_evidence_identity_mismatch", result.url_results.sole.fetch(:reason)
+  end
+
   test "shared optional source errors hold activation without counting a confirmed regression in either mode" do
     @sources["Price"].update!(algorithm_value: "ruby=raise NoMethodError, 'drop is unavailable'")
     [false, true].each do |strict|
@@ -103,6 +127,130 @@ class Distillator::StatementParityCheckTest < ActiveSupport::TestCase
       assert_equal 1, result.artifacts.count { |row| row[:property_label] == "Dates" }
       assert_empty result.critical_failures
     end
+  end
+
+
+  # TR-01: Source defaults do not override an existing Statement's selection.
+  test "individually deselected optional statement does not hold paired comparison" do
+    source = @sources.fetch("Price")
+    statement = Statement.create!(webpage: @page, source: source, cache: "20", status: "ok", selected_individual: false)
+    source.update!(algorithm_value: "ruby=raise 'Deselected price must not gate comparison'")
+    before = statement.reload.attributes
+    operational = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(@page, default_language: "en")
+    assert_not_includes operational.map(&:id), source.id
+
+    [false, true].each do |strict|
+      result = compare(html, html, strict: strict)
+      assert_equal :checked, result.status
+      assert_empty result.critical_failures
+      assert_empty result.optional_failures
+      assert_not_includes result.artifacts.pluck(:source_id), source.id
+    end
+    assert_equal before, statement.reload.attributes
+  end
+
+  test "individually selected optional statement participates despite unselected source default" do
+    source = @sources.fetch("Price")
+    source.update!(selected: false)
+    statement = Statement.create!(webpage: @page, source: source, cache: "20", status: "ok", selected_individual: true)
+    before = statement.reload.attributes
+    operational = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(@page, default_language: "en")
+    assert_includes operational.map(&:id), source.id
+
+    result = compare(html, html(price: "30"))
+    assert_equal :warning, result.status
+    assert_equal [source.id], result.optional_failures.pluck(:source_id)
+    assert_empty result.critical_failures
+    strict_result = compare(html, html(price: "30"), strict: true)
+    assert_equal :failed, strict_result.status
+    assert_equal [source.id], strict_result.critical_failures.pluck(:source_id)
+    assert_equal before, statement.reload.attributes
+  end
+
+  test "manual optional statement is protected from a failing underlying algorithm in paired comparison" do
+    source = @sources.fetch("Price")
+    statement = Statement.create!(webpage: @page, source: source, cache: "20", status: "ok", selected_individual: true, manual: true)
+    source.update!(algorithm_value: "ruby=raise 'Manual price algorithm is not operational'")
+    before = statement.reload.attributes
+    operational = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(@page, default_language: "en")
+    assert_not_includes operational.map(&:id), source.id
+
+    [false, true].each do |strict|
+      result = compare(html, html, strict: strict)
+      assert_equal :checked, result.status
+      assert_empty result.critical_failures
+      assert_empty result.optional_failures
+    end
+    assert_equal before, statement.reload.attributes
+  end
+
+
+  test "usable manual required field is accounted for without executing its underlying DSL" do
+    source = @sources.fetch("Title")
+    statement = Statement.create!(webpage: @page, source: source, cache: "Reviewed title",
+      status: "ok", selected_individual: true, manual: true)
+    statement.update_columns(status: "ok")
+    source.update!(algorithm_value: "ruby=raise 'Manual title must not execute'")
+    before = statement.reload.attributes
+    required = Events::ResourcePublishability.required_fields_by_page([@page])
+    assert_includes required.fetch(@page.id).fetch("Title"), source.id
+
+    [false, true].each do |strict|
+      result = compare(html, html, strict: strict, required_event_fields: required)
+      assert_equal :checked, result.status
+      assert_equal 3, result.comparison_count
+      assert_not_includes result.artifacts.pluck(:source_id), source.id
+      assert_empty result.critical_failures
+    end
+    assert_equal before, statement.reload.attributes
+  end
+
+  test "pending counterpart shared evidence does not become an operational comparison obligation" do
+    @page.update!(language: "fr", resource_list_identity_pending: true)
+    @sources.each_value { |source| source.update!(language: "fr") }
+    shared = @website.sources.create!(property: @sources.fetch("Price").property, language: "", selected: true,
+      render_js: true, algorithm_value: "ruby=raise 'Evidence-only shared Source must not gate comparison'")
+    statement = @page.statements.create!(source: shared, cache: "20", status: "ok", selected_individual: false)
+    before = statement.reload.attributes
+    resolver = Statements::RefreshWebpageStatementsService
+    assert_includes resolver.pending_evidence_sources_for_webpage(@page, default_language: "en").map(&:id), shared.id
+    assert_not_includes resolver.operational_sources_for_webpage(@page, default_language: "en").map(&:id), shared.id
+
+    [false, true].each do |strict|
+      result = compare(html, html, strict: strict)
+      assert_equal :checked, result.status
+      assert_equal @sources.values.map(&:id).sort, result.artifacts.pluck(:source_id).sort
+    end
+    assert_equal before, statement.reload.attributes
+    assert @page.reload.resource_list_identity_pending?, "Comparison must not authorize pairing"
+  end
+
+  test "required mismatch remains blocking when optional rendered snapshots are unavailable" do
+    optional = @sources.fetch("Price")
+    optional.update!(render_js: true)
+    result = Distillator::StatementParityCheck.call(website: @website, webpages: [@page], refresh_helper: @helper,
+      url_results: [{ url: @page.url, webpage_id: @page.id, fetch_status: "passed", legacy_html: html,
+        condenser_html: html(date: "2027-02-02"), optional_fetch: { source_ids: [optional.id],
+          fetch_status: "failed", fetch_reason: "renderer_unavailable" } }], strict: true)
+    assert_equal :failed, result.status
+    assert_equal [@sources.fetch("Dates").id], result.critical_failures.pluck(:source_id)
+    assert_equal 3, result.comparison_count
+    assert_empty result.optional_failures
+    assert_equal "ACQUISITION_UNVERIFIED", result.artifacts.find { |entry| entry[:source_id] == optional.id }[:verdict]
+  end
+
+  test "required direct and optional rendered comparisons use their own snapshots" do
+    optional = @sources.fetch("Price")
+    optional.update!(render_js: true)
+    result = Distillator::StatementParityCheck.call(website: @website, webpages: [@page], refresh_helper: @helper,
+      url_results: [{ url: @page.url, webpage_id: @page.id, fetch_status: "passed", legacy_html: html(price: "1"),
+        condenser_html: html(price: "2"), optional_fetch: { source_ids: [optional.id], fetch_status: "passed",
+          legacy_html: html(title: "Rendered left", price: "30"), condenser_html: html(title: "Rendered right", price: "30") } }], strict: true)
+    assert_equal :checked, result.status
+    assert_equal 4, result.comparison_count
+    assert_empty result.critical_failures
+    assert_equal "30", result.artifacts.find { |entry| entry[:source_id] == optional.id }[:condenser]
+    assert_equal "Shared", result.artifacts.find { |entry| entry[:source_id] == @sources.fetch("Title").id }[:condenser]
   end
 
   test "an unselected Dates source cannot satisfy required field coverage" do
@@ -263,9 +411,9 @@ class Distillator::StatementParityCheckTest < ActiveSupport::TestCase
     "<html><head><title>#{title}</title></head><body><time>#{date}</time><div id='location'>Hall</div><span id='price'>#{price}</span></body></html>"
   end
 
-  def compare(legacy, candidate, strict: false, stop_requested: nil, compact_evidence: false)
+  def compare(legacy, candidate, strict: false, stop_requested: nil, compact_evidence: false, required_event_fields: nil)
     Distillator::StatementParityCheck.call(website: @website, webpages: [@page], refresh_helper: @helper,
       url_results: [{ url: @page.url, fetch_status: "passed", legacy_html: legacy, condenser_html: candidate }], strict: strict,
-      stop_requested: stop_requested, compact_evidence: compact_evidence)
+      stop_requested: stop_requested, compact_evidence: compact_evidence, required_event_fields: required_event_fields)
   end
 end

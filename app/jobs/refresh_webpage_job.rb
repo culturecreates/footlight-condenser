@@ -5,7 +5,7 @@ class RefreshWebpageJob < ApplicationJob
   AmbiguousWebpageUrlError = Class.new(ArgumentError)
 
   after_perform do |job|
-    if job.arguments[1] == "resource_list" && !@coordinated_refresh
+    if job.arguments[1] == "resource_list" && !@coordinated_refresh && !@webpage_extraction_issue
       identifier = job.arguments.first
       page = if identifier.is_a?(Integer)
         Webpage.includes(:website).find_by(id: identifier)
@@ -39,6 +39,9 @@ class RefreshWebpageJob < ApplicationJob
   end
 
   def perform(webpage_id_or_url, options = nil, schedule_stamp = nil)
+    @webpage_extraction_issue = nil
+    @coordinated_refresh = false
+    @resource_list_observation = nil
     scope = Webpage.includes(:website)
     # A URL may belong to the original website and one or more QA copies.
     # Refuse unscoped ambiguous refreshes rather than refreshing every match.
@@ -84,17 +87,17 @@ class RefreshWebpageJob < ApplicationJob
         scrape_options: extract_scrape_options(options)
       )
       raise Distillator::Pacing::Context.current.deferral if Distillator::Pacing::Context.current&.deferral
-      if refresh_cycle_id && errors.present?
-        unless webpage.rdfs_class.name == "Event"
-          raise Distillator::RefreshCycle::RefreshFailed, "Webpage refresh reported extraction errors"
-        end
-        # This Event's extraction is finished with defects, not a successful
-        # refresh. Publication eligibility remains an independent RDF-identity
-        # decision over saved, reviewed values. Other Events may proceed.
-        self.refresh_task_issue = Distillator::RefreshCycle::RefreshFailed.new(
-          "Event webpage #{webpage.id}: #{errors.to_json}".first(500))
-        Rails.logger.warn(event: "event.extraction_completed_with_issues", webpage_id: webpage.id,
-          website_id: webpage.website_id, cycle_id: refresh_cycle_id, errors: errors)
+      if errors.present?
+        # Ordinary Webpage extraction is independent, including ResourceLists.
+        # Account for this attempt without retrying it forever or blocking
+        # unrelated pages. Never import a failed list as a fresh discovery
+        # result. Exceptions and operation-level failures still propagate.
+        @webpage_extraction_issue = Distillator::RefreshCycle::RefreshFailed.new(
+          Distillator::RefreshFailureMessage.call(webpage: webpage, errors: errors))
+        self.refresh_task_issue = @webpage_extraction_issue if refresh_cycle_id
+        Rails.logger.warn(event: webpage.rdfs_class.name == "Event" ? "event.extraction_completed_with_issues" : "webpage.extraction_completed_with_issues",
+          webpage_id: webpage.id, website_id: webpage.website_id, cycle_id: refresh_cycle_id, summary: @webpage_extraction_issue.message)
+        Monitoring::ResourceListRefresh.extraction_unverified(webpage, scheduled_at: scheduled_at) if scheduled_at
         if webpage.resource_list_refresh_requested_at
           webpage.update!(resource_list_refreshed_at: nil)
           run = webpage.website.resource_list_refresh_runs.order(id: :desc).first

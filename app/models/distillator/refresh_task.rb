@@ -33,7 +33,7 @@ module Distillator
 
     def finish!(value, error: nil, retry_at: nil)
       if value == "completed_with_issues" && (job_class != "RefreshWebpageJob" || error.nil?)
-        raise ArgumentError, "Only an identified Event extraction issue can complete with issues"
+        raise ArgumentError, "Only an identified Webpage extraction issue can complete with issues"
       end
       cycle.with_lock do
         return unless cycle.scheduled_work_allowed?

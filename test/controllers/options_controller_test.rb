@@ -168,7 +168,7 @@ class OptionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes @response.body, "Status:</strong>"
     assert_includes @response.body, "FAIL"
-    assert_includes @response.body, "Staging requires every website to be Shadow or Active."
+    assert_includes @response.body, "Staging requires operational Websites to be Shadow or Active."
   ensure
     ENV["DISTILLATOR_RUNTIME"] = nil
   end

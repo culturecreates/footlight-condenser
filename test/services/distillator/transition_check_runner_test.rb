@@ -606,7 +606,202 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
       },
       result.records[:export_diff].details["representative_url_export_results"].to_h { |row| [row["url"], row["status"]] }
     )
+    # Do not collapse duplicate rows into a URL-keyed hash before checking coverage.
+    [[:statement_delta, "representative_url_statement_results"], [:export_diff, "representative_url_export_results"]].each do |phase, key|
+      rows = result.records.fetch(phase).details.fetch(key)
+      assert_equal 3, rows.length, "#{phase} must contain exactly one outcome per selected Webpage"
+      assert_equal [first.id, second.id, third.id], rows.pluck("webpage_id")
+    end
     assert_equal "Transition check incomplete: fetch failed, statements inconclusive, export inconclusive", result.flash_message
+  end
+
+  test "a missing representative fetch receipt is not counted as acquired or export verified" do
+    website = build_website
+    first = website.webpages.sole
+    second = website.webpages.create!(url: "#{first.url}/missing", language: "en",
+      rdf_uri: "rdf:missing-receipt", rdfs_class: first.rdfs_class)
+    pages = [first, second]
+    pages.each { |page| mark_publishable(page) }
+    cache = Distillator::FetchCache.find_by!(normalized_url: first.url)
+    runner = Distillator::TransitionCheckRunner.new(website: website,
+      fetch_cache_store: fake_fetch_cache_store_for(website, cache),
+      cache_compare: fake_cache_compare_for(website),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache, representative_webpages: pages),
+      export_service: FakeExportService.new(actual: '[{"@id":"event:1"}]', expected: '[{"@id":"event:1"}]'))
+    collect = runner.method(:collect_representative_url_results)
+    # Simulate a lost receipt at the collection boundary, not a publisher failure.
+    result = runner.stub(:collect_representative_url_results, ->(selected, policy, **options) {
+      collect.call(selected.first(1), policy, **options)
+    }) { runner.call }
+
+    fetch = result.records.fetch(:fetch_parity)
+    assert_not_equal "checked", fetch.status
+    rows = fetch.details.fetch("representative_url_results")
+    assert_equal pages.map(&:id), rows.pluck("webpage_id")
+    assert_equal false, rows.last.fetch("attempted_condenser_fetch")
+    assert_equal "missing_fetch_evidence", rows.last.fetch("fetch_reason")
+    assert_nil rows.last["http_response_code"]
+    statements = result.records.fetch(:statement_delta)
+    assert_equal "pending", statements.status
+    assert_equal pages.map(&:id), statements.details.fetch("representative_url_statement_results").pluck("webpage_id")
+    export = result.records.fetch(:export_diff)
+    assert_equal "pending", export.status
+    assert_equal false, export.export_diff_checked
+    assert_equal pages.map(&:id), export.details.fetch("representative_url_export_results").pluck("webpage_id")
+    assert_equal "blocked_by_fetch", export.details.fetch("representative_url_export_results").last.fetch("status")
+  end
+
+  test "duplicate mismatched and invalid fetch receipts cannot establish coverage" do
+    page_class = Struct.new(:id, :url)
+    pages = [page_class.new(1, "https://example.org/one"), page_class.new(2, "https://example.org/two")]
+    good = { webpage_id: 1, url: pages.first.url, fetch_status: "passed", attempted_condenser_fetch: true, http_response_code: 200 }
+    other = good.merge(webpage_id: 2, url: pages.last.url)
+    runner = Distillator::TransitionCheckRunner.allocate
+    cases = {
+      "duplicate_fetch_evidence" => [other, other.merge(fetch_status: "failed")],
+      "fetch_evidence_identity_mismatch" => [other.merge(url: pages.first.url)],
+      "invalid_fetch_evidence" => [other.merge(fetch_status: "unknown")]
+    }
+    cases.each do |reason, bad_rows|
+      rows = runner.send(:account_fetch_receipts, pages, bad_rows + [good])
+      assert_equal pages.map(&:id), rows.pluck(:webpage_id), reason
+      assert_equal good, rows.first, reason
+      assert_equal pages.last.url, rows.last[:url], reason
+      assert_equal reason, rows.last[:fetch_reason]
+      assert_equal "failed", rows.last[:fetch_status]
+      assert_equal false, rows.last[:attempted_condenser_fetch]
+      assert_equal false, rows.last[:comparison_performed]
+      assert_nil rows.last[:http_response_code]
+      assert_nil rows.last[:html_pair]
+      fetched, failed = runner.send(:partition_representative_webpages, pages, rows)
+      assert_equal [pages.first], fetched
+      assert_equal [2], failed.pluck(:webpage_id)
+    end
+    assert_raises(Distillator::TransitionRun::ConfigurationChanged) do
+      runner.send(:account_fetch_receipts, pages, [good, other.merge(webpage_id: 3)])
+    end
+    assert_raises(Distillator::TransitionRun::ConfigurationChanged) do
+      runner.send(:account_fetch_receipts, [pages.first, pages.first], [good])
+    end
+  end
+
+  test "a corrupted checkpoint Statement identity prevents final evidence and export" do
+    website = build_website
+    first = website.webpages.sole
+    pages = [first] + 10.times.map do |index|
+      website.webpages.create!(url: "#{first.url}/#{index}", language: first.language,
+        rdf_uri: "rdf:checkpoint-corrupt:#{index}", rdfs_class: first.rdfs_class)
+    end
+    create_selected_statement(first, status: "ok")
+    cache = Distillator::FetchCache.find_by!(normalized_url: first.url)
+    fetcher = fake_fetch_cache_store_for(website, cache)
+    check = fake_transition_check_service(website: website, cache: cache, representative_webpages: pages)
+    export = FakeExportService.new(actual: '{"@id":"https://example.org/event"}', expected: '{"@id":"https://example.org/event"}')
+    export.expects(:call).never
+    export.expects(:production_equivalent).never
+    run = Distillator::TransitionRun.request!(website: website, options: { sample_mode: "all", strictness: "strict" }).run
+    perform = -> do
+      reloaded = Distillator::TransitionRun.find(run.id)
+      reloaded.execute(resumable: true) do
+        Distillator::TransitionCheckRunner.call(website: website, transition_run: reloaded, fetch_cache_store: fetcher,
+          transition_check_service: check, cache_compare: fake_cache_compare_for(website), export_service: export)
+      end
+    end
+    2.times { assert_equal Distillator::TransitionRun::CONTINUE, perform.call }
+    checkpoint = run.transition_checkpoints.find_by!(offset: 0)
+    payload = checkpoint.payload.deep_dup
+    assert_equal first.id, payload.fetch("rows").first.fetch("webpage_id")
+    payload.fetch("rows").first["webpage_id"] = pages.second.id
+    checkpoint.update!(payload: payload)
+
+    error = assert_raises(Distillator::TransitionRun::ConfigurationChanged) { perform.call }
+    assert_match(/Checkpoint coverage could not be verified/, error.message)
+    assert_equal "failed", run.reload.status
+    assert_empty run.transition_evidences
+    assert_equal pages.map(&:url), fetcher.calls.map { |call| call[:uri] }
+  end
+
+  test "graph generation failure retains distinct representative outcomes and partial fetch evidence" do
+    website = build_website
+    first = website.webpages.sole
+    second = website.webpages.create!(url: "#{first.url}/unavailable", language: first.language,
+      rdf_uri: "rdf:graph-unavailable", rdfs_class: first.rdfs_class)
+    pages = [first, second]
+    pages.each { |page| mark_publishable(page) }
+    cache = Distillator::FetchCache.find_by!(normalized_url: first.url)
+    export = FakeExportService.new(actual: "[]", expected: "[]")
+    export.expects(:call).once.raises(RuntimeError, "Graph generation failed")
+    export.expects(:production_equivalent).never
+    result = Distillator::TransitionCheckRunner.call(website: website,
+      fetch_cache_store: FakeFetchCacheStore.new(first.url => fetch_result_for(cache: cache),
+        second.url => fetch_result_for(cache: cache, transport_success: false, content_success: false, blocking_issue_key: "cache_health_failed")),
+      cache_compare: fake_cache_compare_for(website), export_service: export,
+      transition_check_service: fake_transition_check_service(website: website, cache: cache, representative_webpages: pages))
+
+    assert_equal "failed", result.records.fetch(:fetch_parity).status
+    statements = result.records.fetch(:statement_delta)
+    assert_equal "pending", statements.status
+    assert_equal %w[passed blocked_by_fetch], statements.details.fetch("representative_url_statement_results").pluck("status")
+    evidence = result.records.fetch(:export_diff)
+    assert_equal "failed", evidence.status
+    assert_equal false, evidence.details.fetch("export_compared")
+    assert_equal "export_generation_failed", evidence.details.fetch("reason")
+    rows = evidence.details.fetch("representative_url_export_results")
+    assert_equal pages.map(&:id), rows.pluck("webpage_id")
+    assert_equal pages.map(&:url), rows.pluck("url")
+    assert_equal %w[inconclusive blocked_by_fetch], rows.pluck("status")
+    assert_equal %w[export_generation_failed cache_health_failed], rows.pluck("reason")
+  end
+
+  test "successful split acquisition compares required direct and optional rendered snapshots independently" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    property = Property.create!(label: "Video Link", value_datatype: "MyString",
+      uri: "https://example.org/video", rdfs_class: page.rdfs_class)
+    optional = website.sources.create!(property: property, language: "en", selected: true,
+      render_js: true, algorithm_value: "xpath=//video/@src")
+    statement = page.statements.create!(source: optional, cache: "https://example.org/last-good-video",
+      status: "ok", selected_individual: true)
+    before = statement.reload.attributes
+    assert Statements::OperationalRequirement.optional?(page, optional)
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    rendered = cache.dup
+    rendered.html = rendered.body = '<html><video src="https://example.org/video.mp4"></video></html>'
+    direct = fetch_result_for(cache: cache)
+    extra = fetch_result_for(cache: rendered)
+    fetcher = Object.new
+    profiles = []
+    fetcher.define_singleton_method(:fetch) do |uri:, **options|
+      profiles << options[:render_js]
+      options[:render_js] ? extra : direct
+    end
+    compare = fake_cache_compare_for(website)
+    compare_call = compare.method(:call)
+    result = compare.stub(:call, ->(uri:, **options) {
+      comparison = compare_call.call(uri: uri, **options)
+      options[:render_js] ? comparison.merge(legacy_cache: { html: rendered.html }) : comparison
+    }) do
+      Distillator::TransitionCheckRunner.call(website: website, fetch_cache_store: fetcher, cache_compare: compare,
+        export_service: FakeExportService.new(actual: '[{"@id":"event:1"}]', expected: '[{"@id":"event:1"}]'),
+        transition_check_service: fake_transition_check_service(website: website, cache: cache))
+    end
+    assert_equal [false, true], profiles
+    assert_equal [false, true], compare.calls.map { |call| call[:render_js] }
+    fetch = result.records.fetch(:fetch_parity)
+    assert_equal "checked", fetch.status
+    row = fetch.details.fetch("representative_url_results").sole
+    assert_equal "passed", row.fetch("fetch_status")
+    assert_equal "passed", row.fetch("optional_fetch").fetch("fetch_status")
+    assert_equal [optional.id], row.fetch("optional_fetch").fetch("source_ids")
+    statements = result.records.fetch(:statement_delta)
+    assert_equal "checked", statements.status
+    assert_equal 4, statements.details.fetch("statements_compared_count")
+    assert_equal 1, statements.details.fetch("compared_webpage_count")
+    assert_equal 0, statements.details.fetch("critical_statements_failed_count")
+    assert_equal 0, statements.details.fetch("optional_statements_failed_count")
+    assert_equal 1, Distillator::TransitionFetchSummary.call(fetch_details: fetch.details, statement_details: statements.details).paired
+    assert_equal before, statement.reload.attributes
   end
 
   test "timeout budget records incomplete evidence and preserves partial representative rows" do
@@ -775,6 +970,120 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     assert_empty refresh_runner.calls
   end
 
+
+  # TR-02: an unused renderer must not contaminate the paired required fetch.
+  test "unselected rendered alternative does not change the paired fetch profile" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    dates = website.sources.joins(:property).find_by!(properties: { label: "Dates" })
+    alternative = website.sources.create!(property: dates.property, language: "en", selected: false,
+      render_js: true, algorithm_value: "ruby=raise 'Unselected rendered Dates must not execute'")
+    operational = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(page, default_language: "en")
+    assert_not_includes operational.map(&:id), alternative.id
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    fetcher = fake_fetch_cache_store_for(website, cache)
+    comparison = fake_cache_compare_for(website)
+
+    result = Distillator::TransitionCheckRunner.call(website: website, fetch_cache_store: fetcher, cache_compare: comparison,
+      export_service: FakeExportService.new(actual: '[{"@id":"event:1"}]', expected: '[{"@id":"event:1"}]'),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache))
+
+    assert_equal [false], fetcher.calls.pluck(:render_js)
+    assert_equal [false], comparison.calls.pluck(:render_js)
+    assert_equal "checked", result.records[:fetch_parity].status
+    assert_equal "checked", result.records[:statement_delta].status
+    assert_not_includes Array(result.records[:statement_delta].details["statement_artifacts"]).pluck("source_id"), alternative.id
+  end
+
+  test "individually deselected rendered alternative does not change the paired fetch profile" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    dates = website.sources.joins(:property).find_by!(properties: { label: "Dates" })
+    alternative = website.sources.create!(property: dates.property, language: "en", selected: true,
+      render_js: true, algorithm_value: "ruby=raise 'Individually deselected Dates must not execute'")
+    statement = page.statements.create!(source: alternative, cache: [1.month.from_now.iso8601].to_json,
+      status: "ok", selected_individual: false)
+    before = statement.reload.attributes
+    operational = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(page, default_language: "en")
+    assert_not_includes operational.map(&:id), alternative.id
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    fetcher = fake_fetch_cache_store_for(website, cache)
+    comparison = fake_cache_compare_for(website)
+
+    result = Distillator::TransitionCheckRunner.call(website: website, fetch_cache_store: fetcher, cache_compare: comparison,
+      export_service: FakeExportService.new(actual: '[{"@id":"event:1"}]', expected: '[{"@id":"event:1"}]'),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache))
+
+    assert_equal [false], fetcher.calls.pluck(:render_js)
+    assert_equal [false], comparison.calls.pluck(:render_js)
+    assert_equal "checked", result.records[:fetch_parity].status
+    assert_equal "checked", result.records[:statement_delta].status
+    assert_not_includes Array(result.records[:statement_delta].details["statement_artifacts"]).pluck("source_id"), alternative.id
+    assert_equal before, statement.reload.attributes
+  end
+
+
+  test "selected optional renderer outage retains required direct comparisons and records incomplete optional evidence" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    property = Property.create!(label: "Video Link", value_datatype: "MyString",
+      uri: "https://example.org/video", rdfs_class: page.rdfs_class)
+    optional = website.sources.create!(property: property, language: "en", selected: true,
+      render_js: true, algorithm_value: "xpath=//video/@src")
+    statement = page.statements.create!(source: optional, cache: "https://example.org/last-good-video",
+      status: "ok", selected_individual: true)
+    before = statement.reload.attributes
+    assert Statements::OperationalRequirement.optional?(page, optional)
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    successful = fetch_result_for(cache: cache)
+    failed = Distillator::FetchCacheStore::Result.new(cache: cache, cache_hit: false,
+      signals: { "transport_success" => false, "content_success" => false },
+      fetch_error: { error_type: "RendererUnavailable", error: "Renderer unavailable" })
+    fetcher = Object.new
+    profiles = []
+    fetcher.define_singleton_method(:fetch) do |uri:, **options|
+      profiles << options[:render_js]
+      options[:render_js] ? failed : successful
+    end
+
+    result = Distillator::TransitionCheckRunner.call(website: website, fetch_cache_store: fetcher,
+      cache_compare: fake_cache_compare_for(website),
+      export_service: FakeExportService.new(actual: '[{"@id":"event:1"}]', expected: '[{"@id":"event:1"}]'),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache))
+    details = result.records.fetch(:statement_delta).details
+    assert_includes profiles, false, "Required direct fetch must be attempted independently"
+    assert_includes profiles, true, "Selected optional renderer must be tested, not silently dropped"
+    assert_equal 3, details.fetch("statements_compared_count")
+    assert_equal 0, details.fetch("critical_statements_failed_count")
+    assert_equal "pending", result.records.fetch(:statement_delta).status, "Incomplete optional parity is not a complete migration pass"
+    artifact = Array(details["statement_artifacts"]).find { |entry| entry["source_id"] == optional.id }
+    assert artifact, "Retain Source-level acquisition failure evidence"
+    assert_equal "unverified", artifact["severity"]
+    assert_equal "ACQUISITION_UNVERIFIED", artifact["verdict"]
+    fetch = result.records.fetch(:fetch_parity)
+    row = fetch.details.fetch("representative_url_results").sole
+    assert_equal "passed", row.fetch("fetch_status")
+    assert_equal false, row.fetch("render_js")
+    extra = row.fetch("optional_fetch")
+    assert_equal "failed", extra.fetch("fetch_status")
+    assert_equal [optional.id], extra.fetch("source_ids")
+    assert_equal "optional_acquisition_inconclusive", fetch.details.fetch("reason")
+    refute_includes extra.keys, "html_pair"
+    refute_includes extra.keys, "cache"
+    assert_equal 1, details.fetch("partially_compared_webpage_count")
+    assert_equal 0, details.fetch("compared_webpage_count")
+    summary = Distillator::TransitionFetchSummary.call(fetch_details: fetch.details, statement_details: details)
+    assert_equal 0, summary.paired
+    assert summary.issues.any? { |issue| issue[:profile_role] == "optional_rendered" && issue[:source_ids] == [optional.id] }
+    readiness = Distillator::TransitionStatus.for_completed_run(website: website, run: website.latest_transition_run)
+    assert_equal :inconclusive, readiness.statements
+    refute_equal :ready, readiness.status
+    assert_equal before, statement.reload.attributes
+  end
+
   test "one rendered source requests one rendered snapshot from each backend for all selected sources" do
     website = build_website
     create_selected_statement(website.webpages.first, status: "ok")
@@ -839,7 +1148,13 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     assert_equal [{ "webpage_id" => list.id, "warning" => "duplicate_discovery_class_declarations" }],
       result.records[:fetch_parity].details.dig("event_inventory", "warnings")
     assert_empty owner.webpages.event_pages
-    assert_equal [existing.url, new_url].sort, result.records[:fetch_parity].details["representative_webpages"].sort
+    details = result.records[:fetch_parity].details
+    assert_equal [existing.url, new_url].sort, details["representative_webpages"].sort
+    persisted_pages = website.webpages.where(id: details.fetch("representative_webpage_ids")).to_a
+    assert_equal 2, persisted_pages.size
+    assert_equal Distillator::TransitionFingerprint.event_pages(persisted_pages), details.dig("validation_coverage", "pages"),
+      "Discovery's persisted archive dates and page identities must be recorded, not stale instances"
+    assert_equal Distillator::TransitionFingerprint.configuration(website.reload), details.dig("validation_coverage", "configuration")
     assert_equal "confirmed_discovery", Distillator::WebsiteInventoryFreshness.for_websites([website.id]).dig(website.id, :status)
   end
 
@@ -1106,6 +1421,84 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
     assert_not_requested :get, "https://legacy.example/websites.json"
   end
 
+
+  test "summary HTTP codes report the two independent fresh publisher responses" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    cache.update!(http_response_code: 200)
+    native = fetch_result_for(cache: cache)
+    native.http_response_code = 201
+    endpoint = Distillator::WringerEndpoint::Result.new(legacy_lookup_base_url: "https://legacy.example")
+    Distillator::WringerEndpoint.stubs(:current).returns(endpoint)
+    Distillator::FreshWringerSnapshot.any_instance.stubs(:sleep)
+    stub_request(:get, "https://legacy.example/websites/wring.json")
+      .with(query: { uri: page.url, force_scrape: "true" })
+      .to_return(status: 200, body: { html: cache.html, http_code: 503 }.to_json)
+
+    result = Distillator::TransitionCheckRunner.call(website: website,
+      fetch_cache_store: FakeFetchCacheStore.new(page.url => native),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache),
+      export_service: FakeExportService.new(actual: '{}', expected: '{}'))
+    evidence = result.records.fetch(:fetch_parity)
+    row = evidence.details.fetch("representative_url_results").sole
+    assert_equal 503, row.dig("legacy_fetch", "upstream_http_code")
+    assert_equal 200, row.dig("legacy_fetch", "response_http_code")
+    assert_equal 201, row.fetch("http_response_code")
+    assert_equal [503, 201], [evidence.wringer_http_code, evidence.distillator_http_code]
+  end
+
+  test "Wringer service HTTP failure does not manufacture an upstream publisher response" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    cache.update!(http_response_code: 200)
+    native = fetch_result_for(cache: cache)
+    native.http_response_code = 200
+    endpoint = Distillator::WringerEndpoint::Result.new(legacy_lookup_base_url: "https://legacy.example")
+    Distillator::WringerEndpoint.stubs(:current).returns(endpoint)
+    Distillator::FreshWringerSnapshot.any_instance.stubs(:sleep)
+    stub_request(:get, "https://legacy.example/websites/wring.json")
+      .with(query: { uri: page.url, force_scrape: "true" })
+      .to_return(status: 503, body: "")
+
+    result = Distillator::TransitionCheckRunner.call(website: website,
+      fetch_cache_store: FakeFetchCacheStore.new(page.url => native),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache),
+      export_service: FakeExportService.new(actual: '{}', expected: '{}'))
+    evidence = result.records.fetch(:fetch_parity)
+    row = evidence.details.fetch("representative_url_results").sole
+    assert_equal 503, row.dig("legacy_fetch", "response_http_code")
+    assert_nil row.dig("legacy_fetch", "upstream_http_code")
+    assert_equal 200, evidence.distillator_http_code
+    assert_nil evidence.wringer_http_code, "Wringer endpoint HTTP status is not publisher HTTP status"
+  end
+
+  test "unobserved Condenser HTTP code stays unknown despite retained cache metadata" do
+    website = build_website
+    page = website.webpages.sole
+    mark_publishable(page)
+    cache = Distillator::FetchCache.find_by!(normalized_url: page.url)
+    cache.update!(http_response_code: 404)
+    native = fetch_result_for(cache: cache, transport_success: false, content_success: false)
+    native.http_response_code = nil
+    native.cache_hit = false
+    result = Distillator::TransitionCheckRunner.call(website: website,
+      fetch_cache_store: FakeFetchCacheStore.new(page.url => native),
+      cache_compare: fake_cache_compare_for(website),
+      transition_check_service: fake_transition_check_service(website: website, cache: cache),
+      export_service: FakeExportService.new(actual: '{}', expected: '{}'))
+    evidence = result.records.fetch(:fetch_parity)
+    row = evidence.details.fetch("representative_url_results").sole
+    assert_nil row["http_response_code"]
+    assert_equal 404, row.fetch("cached_http_response_code")
+    assert_nil evidence.distillator_http_code
+    assert_nil evidence.wringer_http_code
+    assert_equal "first_primary_recorded_response_v1", evidence.details.fetch("http_code_basis")
+  end
+
   test "runner cannot silently substitute a different scope for a recorded job" do
     website = build_website
     run = Distillator::TransitionRun.request!(website: website, options: { sample_mode: "all", strictness: "strict" }).run
@@ -1247,7 +1640,8 @@ class Distillator::TransitionCheckRunnerTest < ActiveSupport::TestCase
       cache: cache,
       transport_success_value: transport_success,
       content_success_value: content_success,
-      blocking_issue_key: blocking_issue_key
+      blocking_issue_key: blocking_issue_key,
+      http_response_code: cache.http_response_code
     )
   end
 

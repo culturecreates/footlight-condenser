@@ -9,7 +9,7 @@
           <% action = central[:primary][site.id]; rank = Health::RankingProjection.for_action(site, action) %>
           <tr data-central-rank-website-id="<%= site.id %>" data-central-rank-position="<%= index + 1 if rank %>">
             <td data-sort-value="<%= index + 1 if rank %>"><%= index + 1 if rank %></td><td><%= link_to site.name, website_health_map_path(site) %></td>
-            <td><%= action&.title || "No recommendation recorded" %></td>
+            <td><%= action&.title || "No recommendation recorded" %><%= render "health/resource_list_observation", observation: central.dig(:resource_lists, site.id) %></td>
             <td><%= rank ? ranking_hint(rank) : ranking_business_hint(site) %></td>
             <td>
               <% candidates = central[:actions].fetch(site.id, []).filter_map { |item| Health::RankingProjection.for_action(site, item) } %>

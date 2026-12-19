@@ -21,11 +21,17 @@ module Health
     def call
       return { status: "unverified", reason: "Delivery evidence is not applicable to this QA copy or missing artifact.", stages: {} } if @website.test_copy_of_website_id.present? || @website.seedurl.blank?
 
-      scope = Message.where(artifact: @website.seedurl)
+      publication = Distillator::Publication.latest_for_websites([@website]).fetch(@website.id, nil)
+      scope = Message.where(artifact: @website.seedurl, publication_id: publication&.id)
       marker = scope.where("message LIKE ?", "DataID created:%").order(id: :desc).first
-      return { status: "unverified", reason: "No recorded Artsdata dataset registration for this website.", stages: {} } unless marker
+      if !publication && !marker
+        return { status: "unverified", reason: "No recorded Artsdata dataset registration for this website.", stages: {} }
+      end
 
-      messages = scope.where("id >= ?", marker.id).order(id: :asc).limit(MAX_MESSAGES + 1).to_a
+      # A version-scoped callback can arrive before its registration marker;
+      # never merge callbacks from competing versions, and keep legacy
+      # chronological intervals explicitly unverified.
+      messages = (publication ? scope : scope.where("id >= ?", marker.id)).order(id: :asc).limit(MAX_MESSAGES + 1).to_a
       truncated = messages.size > MAX_MESSAGES
       messages = messages.first(MAX_MESSAGES)
       stages = %i[shacl import post_import].index_with { { status: "unverified" } }
@@ -48,7 +54,7 @@ module Health
         end
       end
 
-      status = if %i[import post_import].any? { |key| stages[key][:status] == "failed" }
+      status = if publication&.failure_stage.present? || %i[import post_import].any? { |key| stages[key][:status] == "failed" }
         "danger"
       elsif stages[:shacl][:status] == "failed"
         "caution"
@@ -59,17 +65,18 @@ module Health
       end
 
       inventory_time = inventory_observed_at
-      latest_stage_time = stages.values.filter_map { |stage| stage[:at] }.max || marker.created_at
+      latest_stage_time = stages.values.filter_map { |stage| stage[:at] }.max || marker&.created_at || publication&.created_at
       evidence_relation = if inventory_time && latest_stage_time < inventory_time
         "predates_inventory"
       else
         "unverified_lineage"
       end
 
-      { status: status, data_id: marker.message.to_s.sub(/\ADataID created:\s*/, "").strip,
-        registered_at: marker.created_at, last_stage_at: latest_stage_time,
+      { status: status, data_id: marker&.message.to_s.sub(/\ADataID created:\s*/, "").strip.presence,
+        publication: publication&.evidence, dataset_lineage: publication ? "publication_scoped_callbacks" : "unverified",
+        registered_at: marker&.created_at || publication&.registration_confirmed_at, last_stage_at: latest_stage_time,
         inventory_observed_at: inventory_time, evidence_relation: evidence_relation,
-        registration_message_id: marker.id, truncated: truncated, stages: stages }
+        registration_message_id: marker&.id, truncated: truncated, stages: stages }
     end
 
     private

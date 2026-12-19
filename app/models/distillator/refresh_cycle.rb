@@ -4,6 +4,8 @@ module Distillator
     OPEN = %w[building running blocked ready exporting failed].freeze
     belongs_to :website
     has_many :tasks, class_name: "Distillator::RefreshTask", foreign_key: :cycle_id, dependent: :delete_all
+    has_many :acquisition_receipts, class_name: "Distillator::AcquisitionReceipt", foreign_key: :refresh_cycle_id
+    has_one :acquisition_execution, class_name: "Distillator::AcquisitionExecution", foreign_key: :refresh_cycle_id
     RefreshFailed = Class.new(StandardError)
     validates :operation_kind, inclusion: { in: %w[publish refresh_only] }
     attr_readonly :operation_kind

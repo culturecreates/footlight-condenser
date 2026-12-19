@@ -262,7 +262,7 @@ module Distillator
 
     def fetch_fresh_pair(representative_webpage)
       # Both sides must fetch now; cached snapshots are inspection-only.
-      render_js = Statements::RefreshWebpageStatementsService.sources_for_webpage(representative_webpage,
+      render_js = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(representative_webpage,
         default_language: website.default_language).any?(&:render_js?)
       fetch_result = fetch_cache_store.fetch(
         uri: representative_webpage.url,

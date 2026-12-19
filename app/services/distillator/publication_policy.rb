@@ -12,7 +12,7 @@ module Distillator
     end
 
     def self.production_environment?
-      Rails.env.production?
+      Rails.env.production? && !TransitionRuntime.staging?
     end
 
     def self.authorize_environment_and_site!(website)

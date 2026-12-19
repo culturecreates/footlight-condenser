@@ -19,6 +19,7 @@ module Health
       tasks = Distillator::RefreshTask.where(cycle_id: cycles.values.map(&:id))
       counts = tasks.group(:cycle_id, :status).count.group_by { |(cycle_id, _), _| cycle_id }
       completions = tasks.where(status: Distillator::RefreshTask::COMPLETED).group(:cycle_id).maximum(:completed_at)
+      discovery_patterns = DiscoveryFailurePattern.for_cycles(cycles.values, as_of: as_of)
       sites.to_h do |site|
         cycle = cycles[site.id]
         states = counts.fetch(cycle&.id, []).to_h { |(_, state), count| [state, count] }
@@ -66,6 +67,7 @@ module Health
           task_counts: states, freshness_target_seconds: target,
           processing_currency: completed_at && target ? stale ? "stale" : "within_target" : "unverified",
           operational_activity: site.operational_status, source_currency: "unverified",
+          discovery_failure_pattern: discovery_patterns[cycle&.id],
           issue: issue, basis: "retained_refresh_cycle_and_task_receipts" }]
       end
     end

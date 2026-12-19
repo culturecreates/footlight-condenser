@@ -107,7 +107,8 @@ module Distillator
         end
         guidance = guidance(reason)
         guidance[:message] = "#{missing} new event #{missing == 1 ? 'URL requires' : 'URLs require'} reconciliation." if reason == :pending_reconciliation
-        list.slice(:webpage_id, :website_id, :url, :warning, :status, :contents_digest).merge(
+        list.slice(:webpage_id, :website_id, :url, :warning, :status, :contents_digest, :configured_class,
+          :refreshed_at, :refresh_completed_at).merge(
           health: health, fetch: fetch, extraction: extraction.merge(state: extraction_state, reason: extraction_reason),
           pagination: list[:pagination],
           reconciliation: { state: reconciliation_state, discovered: list[:discovered_count] || list[:count], already_known: list[:known_count],

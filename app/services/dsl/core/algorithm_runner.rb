@@ -51,7 +51,7 @@ module Dsl
         obj.last.is_a?(Hash)
     end
 
-    def run(algorithm, snapshot_html: nil, shared_document: nil)
+    def run(algorithm, snapshot_html: nil, shared_document: nil, snapshot_json: nil)
       results = []
       previous_locals = snapshot_thread_locals
 
@@ -78,7 +78,11 @@ module Dsl
       end
       @page_fetch&.observation&.record_execution(algorithm: algorithm, expansion: expansion, contract: CONTRACT_VERSION,
         source_id: @scrape_opts.dig(:log_context, :source_id), render_js: @render_js)
-      if snapshot_html
+      if !snapshot_json.nil?
+        raise ArgumentError, "Conflicting document snapshots" if snapshot_html || shared_document
+        raise ArgumentError, "Expected JSON snapshot bytes" unless snapshot_json.is_a?(String)
+        apply_json_text_result(snapshot_json.dup)
+      elsif snapshot_html
         # Classify after expanding library tokens. Ruby and any unknown step
         # get their own HTML and DOM, since a DSL step can change runner state.
         if shared_document && steps.all? { |step| SNAPSHOT_READ_ONLY_STEPS.include?(step.partition("=").first) }

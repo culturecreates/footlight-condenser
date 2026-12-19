@@ -140,6 +140,7 @@ module Distillator
         website_id: page.website_id, class_names: class_names)
       return metadata.merge(reason: discovery.reason) if discovery.reason
 
+      metadata[:configured_class] = discovery.class_name
       metadata[:warning] = discovery.warning if discovery.warning
       return metadata.merge(status: "other_class") unless discovery.class_name == "Event"
 

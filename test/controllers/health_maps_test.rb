@@ -17,6 +17,7 @@ class HealthMapsTest < ActionDispatch::IntegrationTest
     assert_select "svg [data-map-connector=refresh][d^='M560 400 L']"
     assert_select "svg [data-map-node=artsdata] polygon.health-map-disc"
     assert_select "svg .health-map-hub-ring"
+    assert_select "[data-resource-list-website-id='#{@site.id}']", count: 1
     assert_select "details.operator-context-disclosure", count: 1
     assert_select "[data-map-detail=refresh] a[href=?]", website_refresh_diagnostics_path(@site, cycle_id: cycle.id), text: "Inspect evidence"
     assert_select "[data-map-detail=refresh] form", count: 0

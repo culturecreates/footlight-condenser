@@ -18,11 +18,13 @@ class HealthDashboardController < ApplicationController
         sites = @rank_sites.select { |site| site.id.to_s == @rank_website_id }
       end
       as_of = Time.current
-      @operations = Health::PortfolioOperations.call(websites: sites, days: @days, as_of: as_of)
       if @tab.in?(%w[ranks map])
         scoped = Health::PortfolioScope.select(sites)
         @central = Health::CentralActionRanks.capture(scoped, as_of: as_of)
+        @operations = Health::PortfolioOperations.call(websites: sites, days: @days, as_of: as_of, resource_lists: @central[:resource_lists])
         @reconciliation = Health::RankingReconciliation.call(sites: scoped, central: @central, report: @operations)
+      else
+        @operations = Health::PortfolioOperations.call(websites: sites, days: @days, as_of: as_of)
       end
     else
       @accounting = Health::ArtsdataAccounting.call(websites: sites, days: @days)

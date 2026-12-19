@@ -144,6 +144,8 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     row = "tr[data-website-id='#{site.id}']"
     assert_select "#{row} [data-action-code=missing_event_fields]", text: /Missing Location\s+· 1 event/
     assert_select "#{row} [data-action-code=missing_event_fields] p", count: 0
+    assert_select "#{row} th.website-index-name [data-resource-list-website-id='#{site.id}']", text: "No RLs configured"
+    assert_select "#{row} .website-action-issue .resource-list-health", count: 0
     assert_select "#website-details-#{site.id} [aria-label='Action evidence'] li", text: /Location unavailable/
     assert_select "#{row} a[href=?]", statements_path(seedurl: site.seedurl, rdf_uri: webpage.rdf_uri), text: "Review event statements"
     assert_select "#{row} button[data-website-details][aria-controls='website-details-#{site.id}'][aria-expanded=false]"
@@ -213,6 +215,8 @@ class WebsiteDashboardTest < ActionDispatch::IntegrationTest
     assert_match(/websites are invalid on staging/, response.body)
     assert_select "tr[data-website-id='#{resource_list.id}']" do
       assert_select "[data-action-code=staging_mode]", text: "Review staging rollout mode"
+      assert_select "th.website-index-name [data-resource-list-website-id='#{resource_list.id}']", text: "No RLs configured"
+      assert_select ".website-action-issue .resource-list-health", count: 0
       assert_select "a[href=?]", website_path(resource_list), text: "Review website"
       assert_select "input[data-transition-site]", count: 0
     end

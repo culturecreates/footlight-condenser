@@ -57,6 +57,7 @@
             </div>
             <% if action_view %>
               <div class="muted" data-business-importance="<%= website.business_importance %>" data-business-client="<%= website.business_client? %>"><%= ranking_business_link(website) %></div>
+              <%= render "health/resource_list_observation", observation: @dashboard_resource_lists&.dig(website.id) %>
             <% end %>
             <% refresh_issue = @dashboard_refreshes&.dig(website.id, :issue) %>
             <% if refresh_issue && Health::PortfolioScope.eligible?(website) && (!action_view || @primary_actions[website.id]&.code != refresh_issue[:code].to_sym) %>
@@ -88,6 +89,7 @@
             <td class="website-index-activity"><%= website_metric_hint(number_with_delimiter(@statements_refreshed_24hr[website.seedurl] || 0), website_statement_activity_explanation(:refreshed)) %> / <%= website_metric_hint(number_with_delimiter(@statements_updated_24hr[website.seedurl] || 0), website_statement_activity_explanation(:changed)) %></td>
             <td>
               <%= render "inventory_freshness", inventory: @inventory_freshness.fetch(website.id) %>
+              <%= render "health/resource_list_observation", observation: @dashboard_resource_lists&.dig(website.id) %>
               <% if (missed = @missed_event_counts[website.seedurl]) %>
                 <div><%= link_to pluralize(missed, "possible missed event"), monitoring_path(seedurl: website.seedurl),
                       class: "operator-status operator-status--review" %></div>

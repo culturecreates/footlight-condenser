@@ -29,7 +29,7 @@ class Distillator::ProductionPreflightTest < ActiveSupport::TestCase
 
     assert_not_nil entry
     assert_equal false, entry.ok
-    assert_includes entry.value, "Staging requires every website to be Shadow or Active."
+    assert_includes entry.value, "Staging requires operational Websites to be Shadow or Active."
     assert_includes entry.value, "1 invalid websites"
   end
 
@@ -55,8 +55,28 @@ class Distillator::ProductionPreflightTest < ActiveSupport::TestCase
 
     assert_not_nil entry
     assert_equal true, entry.ok
-    assert_includes entry.value, "Staging requires every website to be Shadow or Active."
+    assert_includes entry.value, "Staging requires operational Websites to be Shadow or Active."
     assert_includes entry.value, "OK"
+  end
+
+  test "excluded legacy Websites do not fail preflight but active supporting Websites do" do
+    ENV["DISTILLATOR_RUNTIME"] = "staging"
+    inactive = Website.create!(name: "Dormant publisher", seedurl: "dormant-publisher", default_language: "en",
+      graph_name: "https://dormant.example/graph", distillator_mode: "legacy", operational_status: "inactive")
+    template = Website.create!(name: "Example template", seedurl: "example-template", default_language: "en",
+      graph_name: "https://template.example/graph", distillator_mode: "legacy")
+    entry = Distillator::ProductionPreflight.call.entries.find { |item| item.label == "Staging rollout modes" }
+    assert entry.ok
+    assert_includes entry.value, "0 invalid websites"
+    assert_includes entry.value, "excluded"
+    support = Website.create!(name: "Supporting Resource List", seedurl: "supporting-RList", default_language: "en",
+      graph_name: "https://supporting.example/graph", distillator_mode: "legacy", operational_status: "active")
+    entry = Distillator::ProductionPreflight.call.entries.find { |item| item.label == "Staging rollout modes" }
+    assert_not entry.ok
+    assert_includes entry.value, "1 invalid websites"
+    assert_equal [support.id], Distillator::StagingRolloutRepair.call.websites.map(&:id)
+    assert_equal "legacy", inactive.reload.distillator_mode
+    assert_equal "legacy", template.reload.distillator_mode
   end
 
   test "preflight fails when no worker consumes the transition queue" do

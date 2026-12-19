@@ -63,6 +63,43 @@ class Distillator::StagingRolloutRepairTest < ActiveSupport::TestCase
     assert_equal 1, replay.rollout_events.where(to_mode: "shadow").count
   end
 
+  test "repair excludes inactive templates and QA copies and retains active non-Event dependencies" do
+    ENV["DISTILLATOR_RUNTIME"] = "staging"
+    inactive = create_website_with_mode("dormant-publisher", "legacy")
+    inactive.update!(operational_status: "inactive")
+    template = create_website_with_mode("publisher-template", "legacy")
+    template.update!(name: "Publisher template")
+    qa = create_website_with_mode("publisher-copy", "legacy")
+    qa.update!(test_copy_of_website: websites(:one))
+    support = create_website_with_mode("publisher-RList", "legacy")
+    entity = create_website_with_mode("publisher-places", "legacy")
+    preview = Distillator::StagingRolloutRepair.call
+    assert_equal [support.id, entity.id].sort, preview.websites.map(&:id).sort
+    assert_equal Health::PortfolioScope.select(Website.all.to_a).size, preview.inspected_count
+    assert_equal Website.count - preview.inspected_count, preview.excluded_counts.values.sum
+    result = Distillator::StagingRolloutRepair.call(apply: true)
+    assert result.success?
+    assert_equal 2, result.repaired_count
+    [inactive, template, qa].each do |site|
+      assert_equal "legacy", site.reload.distillator_mode
+      assert_equal 0, site.rollout_events.count
+    end
+    [support, entity].each { |site| assert_equal "shadow", site.reload.distillator_mode }
+  end
+
+  test "repair rechecks eligibility under lock before changing mode" do
+    ENV["DISTILLATOR_RUNTIME"] = "staging"
+    site = create_website_with_mode("stale-preview-publisher", "legacy")
+    inventory = Distillator::TransitionRuntime.staging_rollout_inventory
+    site.update!(operational_status: "inactive")
+    Distillator::TransitionRuntime.stubs(:staging_rollout_inventory).returns(inventory)
+    result = Distillator::StagingRolloutRepair.call(apply: true)
+    assert_not result.success?
+    assert_equal 0, result.repaired_count
+    assert_equal "legacy", site.reload.distillator_mode
+    assert_equal 0, site.rollout_events.count
+  end
+
   test "apply refuses outside staging and changes nothing" do
     ENV["DISTILLATOR_RUNTIME"] = "production"
     legacy = create_website_with_mode("repair-production-legacy", "legacy")

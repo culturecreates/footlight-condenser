@@ -77,20 +77,14 @@ module Distillator
       return [] unless record
 
       details = record.details.to_h
-      issues = TransitionFetchSummary.call(fetch_details: details, statement_details: {}).issues.map do |issue|
+      summary = TransitionFetchSummary.call(fetch_details: details, statement_details: {})
+      issues = summary.issues.map do |issue|
         { kind: "fetch", code: issue[:code], url: issue[:url], backend: issue[:backend],
           http_code: issue[:http_code], condenser_http_code: issue[:condenser_http_code], wringer_http_code: issue[:wringer_http_code],
           message: message(issue[:reason]) }
       end
-      Array(details["representative_url_results"]).each do |row|
-        status = row["comparison_status"]
-        next unless status.in?(%w[failed review unknown missing]) && row["fetch_status"] != "failed"
-        next if row["legacy_lookup_status"].present? && row["legacy_lookup_status"] != "ok"
-
-        summary = row["compare_summary"].to_h
-        fields = summary.values_at("blocking_regressions", "review_needed_diffs", "unknown_diffs", "operational_failures").flatten.compact.uniq
-        issues << { kind: "cache_comparison", code: "cache_comparison_#{status}",
-          url: row["url"], status: status, fields: fields.presence, message: message(summary["primary_reason"]) }
+      summary.cache_comparison_issues.each do |issue|
+        issues << issue.except(:reason).merge(kind: "cache_comparison", message: message(issue[:reason]))
       end
       issues.presence || phase_issue(record, "fetch")
     end

@@ -34,7 +34,7 @@ class InactivePublicationOverrideTest < ActiveSupport::TestCase
       Distillator::PublicationPolicy.authorize_delivery!(@site, publication_cycle_id: cycle.id, publication_job_id: job.job_id)
     end
     ExportGraphToDatabus.expects(:export_events).once.with(@site.seedurl, cycle.root_url,
-      publication_cycle_id: cycle.id, publication_job_id: job.job_id).returns(stub(code: "201"))
+      refresh_cycle_id: cycle.id, publication_cycle_id: cycle.id, publication_job_id: job.job_id).returns(stub(code: "201"))
     job.perform_now
     job.perform_now
     assert_equal "exported", cycle.reload.status

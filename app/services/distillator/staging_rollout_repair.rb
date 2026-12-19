@@ -6,6 +6,8 @@ module Distillator
       :dry_run,
       :applied,
       :invalid_count,
+      :inspected_count,
+      :excluded_counts,
       :repaired_count,
       :websites,
       :changed_websites,
@@ -29,7 +31,8 @@ module Distillator
     end
 
     def call
-      invalid_websites = scoped_invalid_websites
+      @inventory = Distillator::TransitionRuntime.staging_rollout_inventory
+      invalid_websites = @inventory.fetch(:invalid)
       summaries = invalid_websites.map { |website| website_summary(website) }
 
       return dry_run_result(summaries) unless apply?
@@ -41,19 +44,28 @@ module Distillator
       unchanged_websites = []
 
       invalid_websites.each do |website|
-        result = Distillator::RolloutTransition.call(
-          website: website,
-          to_mode: "shadow",
-          actor: actor,
-          reason: reason
-        )
+        website.with_lock do
+          # Recheck current eligibility and mode under the same row lock as the
+          # transition. A stale preview must not change a now-excluded Website.
+          unless Health::PortfolioScope.eligible?(website) && Distillator::TransitionRuntime.staging_rollout_mode_invalid?(website.distillator_mode)
+            errors << "#{website.id} #{website.name}: eligibility or mode changed; inspect again"
+            unchanged_websites << website_summary(website)
+            next
+          end
+          result = Distillator::RolloutTransition.call(
+            website: website,
+            to_mode: "shadow",
+            actor: actor,
+            reason: reason
+          )
 
-        if result.success?
-          repaired_count += 1
-          changed_websites << website_summary(website.reload)
-        else
-          errors << "#{website.id} #{website.name}: #{result.errors.join(', ')}"
-          unchanged_websites << website_summary(website)
+          if result.success?
+            repaired_count += 1
+            changed_websites << website_summary(website.reload)
+          else
+            errors << "#{website.id} #{website.name}: #{result.errors.join(', ')}"
+            unchanged_websites << website_summary(website)
+          end
         end
       end
 
@@ -61,6 +73,8 @@ module Distillator
         dry_run: false,
         applied: true,
         invalid_count: summaries.length,
+        inspected_count: @inventory.fetch(:inspected).size,
+        excluded_counts: @inventory.fetch(:excluded_counts),
         repaired_count: repaired_count,
         websites: summaries,
         changed_websites: changed_websites,
@@ -77,10 +91,6 @@ module Distillator
       @apply == true
     end
 
-    def scoped_invalid_websites
-      Distillator::TransitionRuntime.staging_invalid_rollout_mode_scope.order(:id).to_a
-    end
-
     def website_summary(website)
       WebsiteSummary.new(
         id: website.id,
@@ -95,6 +105,8 @@ module Distillator
         dry_run: true,
         applied: false,
         invalid_count: summaries.length,
+        inspected_count: @inventory.fetch(:inspected).size,
+        excluded_counts: @inventory.fetch(:excluded_counts),
         repaired_count: 0,
         websites: summaries,
         changed_websites: [],
@@ -108,6 +120,8 @@ module Distillator
         dry_run: false,
         applied: false,
         invalid_count: summaries.length,
+        inspected_count: @inventory.fetch(:inspected).size,
+        excluded_counts: @inventory.fetch(:excluded_counts),
         repaired_count: 0,
         websites: summaries,
         changed_websites: [],

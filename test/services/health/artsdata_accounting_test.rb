@@ -58,4 +58,22 @@ class Health::ArtsdataAccountingTest < ActiveSupport::TestCase
     assert_equal 0, report[:rows].last[:messages]
     refute report[:complete_history]
   end
+  test "historical totals retain old callbacks without replacing current version findings" do
+    site = Website.create!(name: "Versioned accounting", seedurl: "versioned-accounting", default_language: "en")
+    old, current = %w[old new].map do |version|
+      Distillator::Publication.create!(website: site, artifact: site.seedurl, version: version,
+        dataset_uri: "http://kg.artsdata.ca/databus/culture-creates/footlight/#{site.seedurl}/#{version}#Dataset",
+        download_url: "https://example.org/#{version}.json", sha256: "a" * 64, byte_size: 2, eligible_event_count: 0,
+        conversion_exclusion_count: 0, emitted_event_node_count: 0, submission_attempted_at: Time.current)
+    end
+    failed = Message.create!(artifact: site.seedurl, publication: current, message: "Artsdata import result: {:code=>422}")
+    Message.create!(artifact: site.seedurl, publication: old, message: "Artsdata import result: {:code=>204}")
+    report = Health::ArtsdataAccounting.call(websites: [site])
+    row = report[:rows].sole
+    assert_equal 2, row[:messages]
+    assert_equal 1, row[:outcomes]["import_callback:passed"]
+    assert_equal failed.id, row[:latest]["import_callback"][:id]
+    assert_equal current.dataset_uri, row.dig(:publication, :dataset_uri)
+  end
+
 end

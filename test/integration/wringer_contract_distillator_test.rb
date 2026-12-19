@@ -109,11 +109,16 @@ class WringerContractDistillatorTest < ActionDispatch::IntegrationTest
       native_fetch_result(body: "<html>after zero</html>")
     )
 
-    get wring_websites_url, params: { uri: "http://example.org/zero-threshold", format: "raw" }
-    get wring_websites_url, params: { uri: "http://example.org/zero-threshold", format: "raw", force_scrape_every_hrs: "0" }
+    freeze_time do
+      get wring_websites_url, params: { uri: "http://example.org/zero-threshold", format: "raw" }
+      assert_response :success
+      assert_equal "<html>before zero</html>", @response.body
 
-    assert_response :success
-    assert_equal "<html>after zero</html>", @response.body
+      get wring_websites_url, params: { uri: "http://example.org/zero-threshold", format: "raw", force_scrape_every_hrs: "0" }
+      assert_response :success
+      assert_equal "<html>after zero</html>", @response.body
+      assert_equal "<html>after zero</html>", Distillator::FetchCache.find_by!(uri_key: CGI.escape("http://example.org/zero-threshold")).html
+    end
   end
 
   test "force_scrape_every_hrs large value uses fresh cache" do

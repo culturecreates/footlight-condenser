@@ -37,7 +37,7 @@ module Distillator
       checks.merge(workflows)
     end
 
-    def self.for_websites(websites, inventories:, validations:, eligible_ids:, running:, deliveries: nil, refreshes: nil, as_of: Time.current)
+    def self.for_websites(websites, inventories:, validations:, eligible_ids:, running:, deliveries: nil, refreshes: nil, resource_lists: nil, as_of: Time.current)
       ids = websites.map(&:id)
       seeds = websites.map(&:seedurl)
       issues = MonitoringIssue.open_issues.where(seedurl: seeds).select(:id, :seedurl, :kind, :property_name, :message, :last_seen_at)
@@ -48,19 +48,19 @@ module Distillator
       eligible = eligible_ids.to_set
       staging = TransitionRuntime.staging?
       deliveries ||= Health::DeliveryExpectation.for_websites(websites)
-      refreshes ||= Health::RefreshObservation.for_websites(websites)
+      refreshes ||= Health::RefreshObservation.for_websites(websites, as_of: as_of)
 
       adjustments = Health::PriorityAdjustments.for_websites(websites, as_of: as_of)
       websites.to_h do |website|
         actions = new(website, inventory: inventories.fetch(website.id), validation: validations.fetch(website.id),
           eligible: eligible.include?(website.id), running: running[website.id], issues: issues.fetch(website.seedurl, []),
           requirements: requirements.fetch(website.id, []), staging: staging, delivery: deliveries.fetch(website.id),
-          refresh: refreshes.fetch(website.id)).call
+          refresh: refreshes.fetch(website.id), resource_lists: resource_lists&.fetch(website.id)).call
         [website.id, Health::PriorityAdjustments.apply_actions(website, actions, adjustments)]
       end
     end
 
-    def initialize(website, inventory:, validation:, eligible:, running:, issues: [], requirements: [], staging: false, delivery: nil, refresh: nil)
+    def initialize(website, inventory:, validation:, eligible:, running:, issues: [], requirements: [], staging: false, delivery: nil, refresh: nil, resource_lists: nil)
       @website = website
       @inventory = inventory
       @validation = validation
@@ -71,10 +71,11 @@ module Distillator
       @staging = staging
       @delivery = delivery || Health::DeliveryExpectation.call(website: website)
       @refresh = refresh || Health::RefreshObservation.call(website: website)
+      @resource_lists = resource_lists
     end
 
     def call
-      candidates = [recovery, refresh_attention, delivery_attention, running, *discovery, data_quality, comparison_attention, monitoring, staging_mode].compact
+      candidates = [recovery, refresh_attention, delivery_attention, widespread_discovery_attention, running, *discovery, data_quality, comparison_attention, monitoring, staging_mode].compact
       if candidates.none? { |item| item.priority.in?(%i[p0 p1]) || item.code == :staging_mode ||
           (item.category == :discovery && !item.evidence[:verified_discovery]) }
         candidates << progression
@@ -195,6 +196,22 @@ module Distillator
       action(issue.fetch(:code).to_sym, :operations, :p0, "Refresh #{issue[:code].delete_prefix('refresh_').humanize.downcase}",
         issue[:summary], "Current processing completion needs review.", :refresh_health,
         evidence: issue.merge(cycle_id: @refresh[:cycle_id]))
+    end
+
+    def widespread_discovery_attention
+      return unless Health::PortfolioScope.eligible?(@website)
+      issue = @resource_lists ? @resource_lists[:issue] : @refresh.dig(:discovery_failure_pattern, :issue)
+      return unless issue
+
+      priority = issue.fetch(:priority) == 1 ? :p1 : :p2
+      title = case (@resource_lists ? @resource_lists.dig(:ordinary_roots, :state) : @refresh.dig(:discovery_failure_pattern, :state))
+      when "suspected_pagination_change" then "Investigate suspected pagination change"
+      when "pagination_coverage_attention" then "Review pagination coverage"
+      else "Investigate widespread calendar extraction failure"
+      end
+      action(issue.fetch(:code).to_sym, :discovery, priority, title,
+        issue[:summary], "Discovery coverage is unverified; unrelated processing continues.", :refresh_health,
+        evidence: issue.merge(cycle_id: @refresh[:cycle_id], verified_discovery: false))
     end
 
     def delivery_attention

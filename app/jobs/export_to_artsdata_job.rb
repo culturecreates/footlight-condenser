@@ -14,7 +14,7 @@ class ExportToArtsdataJob < ApplicationJob
     return unless claimed
     authorization = cycle.inactive_override? ? { publication_cycle_id: cycle.id, publication_job_id: job_id } : {}
     exclusions = []
-    result = ExportGraphToDatabus.export_events(seedurl, root_url, **authorization) { |receipt| exclusions << receipt }
+    result = ExportGraphToDatabus.export_events(seedurl, root_url, refresh_cycle_id: cycle.id, **authorization) { |receipt| exclusions << receipt }
     if cycle
       unless result.respond_to?(:code) && result.code.to_i.between?(200, 299)
         raise Distillator::RefreshCycle::RefreshFailed, "Export was not confirmed successful"
@@ -24,7 +24,7 @@ class ExportToArtsdataJob < ApplicationJob
       end
       cycle.update!(status: "exported", completed_at: Time.current, error_message: receipt)
     end
-    Rails.logger.info("Artsdata Export #{seedurl} Result: #{result.inspect}")
+    Rails.logger.info(event: "publication.submission_completed", seedurl: seedurl, cycle_id: cycle.id, http_code: result.code.to_i)
   rescue Distillator::PublicationPolicy::Denied => error
     if claimed && cycle&.status == "exporting" && error.reason == :environment
       cycle.update!(status: "completed_without_publication", completed_at: Time.current, error_message: error.message)

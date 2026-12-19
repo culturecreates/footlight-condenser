@@ -39,6 +39,7 @@ class HealthPortfolioReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "form#health-portfolio-request[method='post'][action='#{health_portfolio_reports_path}']" do
       assert_select "select[name='cohort'] option[value='client_sites'][selected]"
       assert_select "select[name='cohort'] option[value='all']"
+      assert_select "select[name='cohort'] option[value='all_operational']", text: "All active operational sites"
       assert_select "input[type='submit'][value='Run or follow comprehensive report']"
     end
     assert_difference("HealthPortfolioReport.count", 1) do

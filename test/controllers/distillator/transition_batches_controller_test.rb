@@ -452,10 +452,12 @@ class Distillator::TransitionBatchesControllerTest < ActionDispatch::Integration
     unrelated = diagnostic_run(@one)
     failure = ->(url, code) { { url: url, fetch_status: "failed", http_response_code: code, fetch_reason: "http_#{code}" } }
     urls = (1..4).map { |i| "https://example.org/event-#{i}" }
-    rows = urls.map { |url| failure.call(url, 404) } + [failure.call(urls.first, 410)]
-    rows << { url: urls.last, fetch_status: "passed", legacy_lookup_status: "unreachable",
+    # Each selected page has one authoritative acquisition receipt. Exercise
+    # occurrence and example caps without contradictory duplicate page outcomes.
+    rows = urls.map { |url| failure.call(url, 404) } + [failure.call("https://example.org/event-5", 410)]
+    rows << { url: "https://example.org/event-6", fetch_status: "passed", legacy_lookup_status: "unreachable",
       legacy_fetch: { upstream_http_code: 429 }, legacy_lookup_error: "Wringer scrape was rate limited" }
-    rows << { url: urls[2], fetch_status: "passed", legacy_lookup_status: "ok", comparison_status: "failed",
+    rows << { url: "https://example.org/event-7", fetch_status: "passed", legacy_lookup_status: "ok", comparison_status: "failed",
       compare_summary: { blocking_regressions: ["final_url"] } }
     retired = (1..3).map { |i| { url: "https://example.org/past-#{i}", last_occurrence: 1.week.ago.iso8601 } }
     diagnostic_evidence(pre, "fetch_parity", representative_url_results: rows,
@@ -501,6 +503,33 @@ class Distillator::TransitionBatchesControllerTest < ActionDispatch::Integration
     assert_equal ["Ambiguous venues"], issues.fetch("export_generation_failed").fetch("examples").pluck("message")
     assert_equal ["postcheck"], issues.fetch("run_failed").fetch("examples").pluck("phase")
     assert_equal 1, beta.fetch("issues").first.fetch("recorded_occurrences")
+  end
+
+  test "group diagnostics preserve independent issues without certifying contradictory page receipts" do
+    post distillator_transition_batches_path, params: params_for([@one.id, @two.id]).merge(check_profile: "light")
+    batch = Distillator::TransitionBatch.last
+    first, second = batch.site_transitions.order(:position).to_a
+    run = diagnostic_run(@one)
+    ambiguous = "https://example.org/ambiguous"
+    observed = "https://example.org/observed"
+    diagnostic_evidence(run, "fetch_parity", representative_webpage_count: 2,
+      representative_webpages: [ambiguous, observed], representative_url_results: [
+        { url: ambiguous, fetch_status: "failed", fetch_reason: "http_404", http_response_code: 404 },
+        { url: ambiguous, fetch_status: "passed", legacy_lookup_status: "ok", comparison_status: "failed",
+          compare_summary: { blocking_regressions: ["final_url"] } },
+        { url: observed, fetch_status: "failed", fetch_reason: "http_503", http_response_code: 503 }
+      ])
+    first.update!(status: "attention", phase: "finished", pre_run: run, completed_at: Time.current)
+    second.update!(status: "attention", phase: "finished", completed_at: Time.current)
+
+    get diagnostics_distillator_transition_batch_path(batch, format: :json)
+    assert_response :success
+    issues = response.parsed_body.fetch("sites").first.fetch("issues").index_by { |issue| issue["code"] }
+    assert_equal 1, issues.fetch("http_503").fetch("recorded_occurrences")
+    assert_equal [observed], issues.fetch("http_503").fetch("examples").pluck("url")
+    assert_equal 1, issues.fetch("receipt_coverage_unverified").fetch("recorded_occurrences")
+    refute issues.key?("http_404"), "Ambiguous receipts cannot establish a publisher failure"
+    refute issues.key?("cache_comparison_failed"), "Ambiguous receipts cannot establish a cache comparison failure"
   end
 
   test "empty selection and forged excluded sites never queue a workflow" do

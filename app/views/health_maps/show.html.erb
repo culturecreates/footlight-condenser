@@ -8,6 +8,7 @@
       <%= link_to "Overview", website_health_map_path(@website), class: "operator-editor__button" if @map.focus != "health" %>
     </nav>
   </header>
+  <%= render "health/resource_list_observation", observation: @assessment[:resource_list_observation] %>
   <% if @assessment.dig(:confidence, :complete_sample) == false %><p>Assessment incomplete. Unknown evidence is not a pass.</p><% end %>
   <% if @website.operational_status == "inactive" %><p>Autonomous processing suspended; retained findings are for readiness review.</p><% end %>
   <div class="health-map-layout">

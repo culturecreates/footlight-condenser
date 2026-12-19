@@ -167,7 +167,20 @@ class Distillator::TransitionExclusionsControllerTest < ActionDispatch::Integrat
       assert_equal [review.id], evidence.details["transition_exclusions"].map { |entry| entry["id"] }
     end
     assert_nil @website.transition_run_blocker
-    assert_equal :ready, Distillator::TransitionStatus.for_completed_run(website: @website, run: new_run).status
+    # Distinguish the newly executed check from an older completed report.
+    # A wall-clock regression could change completed_at ordering.
+    executed_run_id = checked.records.fetch(:fetch_parity).transition_run_id
+    assert_equal executed_run_id, new_run.id, -> {
+      @website.transition_runs.order(:id).pluck(:id, :status, :requested_at, :completed_at).inspect
+    }
+    readiness = Distillator::TransitionStatus.for_completed_run(website: @website, run: new_run)
+    assert_equal :ready, readiness.status, -> {
+      { run_id: new_run.id, blockers: readiness.blockers, warnings: readiness.warnings,
+        checks: readiness.evidence_statuses, completed_at: new_run.completed_at,
+        phases: new_run.transition_evidences.order(:id).map { |e|
+          [e.id, e.check_kind, e.status, e.detail_reason, e.checked_at]
+        } }.inspect
+    }
     get distillator_shadow_report_site_path(@website, run_id: new_run.id)
     assert_response :success
     assert_select '.transition-decision h2', text: "Ready to activate — with reviewed exclusions"

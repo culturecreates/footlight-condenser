@@ -40,10 +40,12 @@ module Health
         schedule_observation: @evidence.schedule_observation,
         operational_activity: site.operational_status,
         refresh_observation: @evidence.webpage ? nil : refresh_observation,
+        resource_list_observation: @evidence.webpage ? nil : resource_list_observation,
         delivery_expectation: @evidence.webpage ? nil : delivery_expectation,
         pipeline: source_to_event_pipeline,
         measurements: measurements,
-        transition_observation: @evidence.webpage ? nil : TransitionObservation.call(website: site, as_of: @evidence.as_of),
+        transition_observation: transition_observation,
+        transition_findings: transition_findings,
         acquisition_observation: acquisition_observation,
         statement_findings: statement_findings,
         date_evidence_findings: date_evidence_findings,
@@ -73,6 +75,24 @@ module Health
 
     private
 
+    def transition_observation
+      return if @evidence.webpage
+
+      @transition_observation ||= TransitionObservation.call(website: site, as_of: @evidence.as_of)
+    end
+
+    # Supplemental diagnostics must not invalidate independently assessed Health.
+    # An unavailable projection is not evidence that no findings exist.
+    def transition_findings
+      return if @evidence.webpage
+
+      TransitionFindings.call(website: site, evidence: @evidence, observation: transition_observation)
+    rescue StandardError => error
+      Rails.logger.warn(event: "health.transition_findings_unavailable", website_id: site.id, error_class: error.class.name)
+      { schema_version: TransitionFindings::VERSION, website_id: site.id, basis: "qualified_transition_diagnostics",
+        state: "unavailable", current_serving_health: "unverified", total_findings: nil, findings_truncated: nil, findings: [] }
+    end
+
     def acquisition_observation
       @acquisition_observation ||= AcquisitionObservation.call(evidence: @evidence)
     end
@@ -90,6 +110,10 @@ module Health
       @refresh_observation ||= RefreshObservation.call(website: site, as_of: @evidence.as_of)
     end
 
+    def resource_list_observation
+      @resource_list_observation ||= ResourceListObservation.call(website: site, as_of: @evidence.as_of, refresh: refresh_observation)
+    end
+
     def operational_issues
       return [] if @evidence.webpage
       @operational_issues ||= build_operational_issues
@@ -98,6 +122,10 @@ module Health
     def build_operational_issues
       issues = []
       if (issue = refresh_observation[:issue])
+        issues << issue.merge(path: routes.website_refresh_diagnostics_path(site, cycle_id: refresh_observation[:cycle_id]),
+          cycle_id: refresh_observation[:cycle_id])
+      end
+      if (issue = resource_list_observation[:issue])
         issues << issue.merge(path: routes.website_refresh_diagnostics_path(site, cycle_id: refresh_observation[:cycle_id]),
           cycle_id: refresh_observation[:cycle_id])
       end
@@ -145,7 +173,7 @@ module Health
       publication_cycle = site.refresh_cycles.where(operation_kind: "publish").order(id: :desc).first
       if (count = refresh_observation[:task_counts].fetch("completed_with_issues", 0)).positive?
         issues << operational_issue("event_extraction_completed_with_issues", 4, "caution",
-          "#{count} Event webpage refresh tasks completed with extraction issues; other publishable Events remain eligible.",
+          "#{count} Webpage refresh tasks completed with extraction issues; unrelated processing and eligible publication may proceed. Review the affected pages; failed discovery is not verified inventory.",
           routes.website_refresh_diagnostics_path(site, cycle_id: refresh_observation[:cycle_id]), affected_count: count, affected_unit: "webpage refresh tasks")
       end
       if publication_cycle&.status == "failed" && publication_cycle.error_message.to_s.start_with?("Export requires review")
