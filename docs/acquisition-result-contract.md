@@ -46,3 +46,7 @@ verification may be added once, but it cannot establish inventory or RDF
 validity. The receipt does not update the refresh cycle or grant publication
 authority. Future adapters must authenticate repository/workflow/run identity
 before calling this service; the uniqueness scope here is local to a cycle.
+
+## Raw JSON snapshot increment
+
+The additive payload format json denotes a complete raw array of received source records, not JSON-LD. For this format only, converted counts records packaged for transfer, not RDF Events or successful Statements. All received records, including malformed entries and duplicate source identifiers, remain in the array; excluded and unresolved must be zero at this transport stage. The receiver checks exact bytes, valid JSON array and array length. Catalogue completeness remains independently unverified. Record-level identity and extraction accounting belongs to the next processing stage. The existing DSL runner accepts an explicit snapshot_json string instead of snapshot_html; it initializes the JSON text representation without HTML parsing (which can corrupt embedded markup and entities). This is trusted DSL execution, not a sandbox or a network prohibition. No automatic invocation, mapping, storage, or publication is added. Existing RDF formats remain unchanged.

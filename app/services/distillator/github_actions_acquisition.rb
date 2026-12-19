@@ -94,7 +94,7 @@ module Distillator
       raise Error, "Successful workflow reported failed acquisition" if document["status"] == "failed"
       payload = document.fetch("payload")
       bytes = files[payload.fetch("file")]
-      raise Error, "Missing RDF payload" unless bytes.is_a?(String)
+      raise Error, "Missing acquisition payload" unless bytes.is_a?(String)
       # A rerun during collection cannot certify the earlier attempt as current.
       raise Error, "Workflow changed during collection" unless observe!(handle) == run
       AcquisitionReceipt.record!(cycle: cycle, provider: "github_actions", execution_id: execution_id,

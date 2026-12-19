@@ -84,4 +84,26 @@ class Distillator::AcquisitionResultTest < ActiveSupport::TestCase
     value.evidence["inventory"]["converted"] = 0
     assert_equal 61, value.evidence.dig("inventory", "converted")
   end
+  test "raw JSON acquisition preserves every received record without implying RDF extraction" do
+    bytes = '[{"id":1},null,{"id":1}]'
+    @document["inventory"] = { "received" => 3, "converted" => 3, "excluded" => 0, "unresolved" => 0, "complete" => nil }
+    @document["payload"] = { "format" => "json", "file" => "source.json",
+      "sha256" => Digest::SHA256.hexdigest(bytes), "byte_size" => bytes.bytesize }
+    assert result.verify_payload!(bytes)
+    assert_equal "unverified", result.evidence.dig("validation", "status")
+    @document["inventory"]["received"] = 4
+    @document["inventory"]["converted"] = 4
+    assert_raises(Distillator::AcquisitionResult::Invalid) { result.verify_payload!(bytes) }
+    @document["inventory"].merge!("received" => 3, "converted" => 2, "excluded" => 1)
+    assert_raises(Distillator::AcquisitionResult::Invalid) { result }
+  end
+
+  test "JSON bytes must parse as an array even with a valid checksum" do
+    @document["inventory"] = { "received" => 1, "converted" => 1, "excluded" => 0, "unresolved" => 0, "complete" => nil }
+    ["not JSON", '{"id":1}'].each do |bytes|
+      @document["payload"] = { "format" => "json", "file" => "source.json",
+        "sha256" => Digest::SHA256.hexdigest(bytes), "byte_size" => bytes.bytesize }
+      assert_raises(Distillator::AcquisitionResult::Invalid) { result.verify_payload!(bytes) }
+    end
+  end
 end

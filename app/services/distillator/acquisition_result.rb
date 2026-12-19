@@ -11,7 +11,7 @@ module Distillator
     Invalid = Class.new(ArgumentError)
     PROVIDERS = %w[native github_actions].freeze
     STATUSES = %w[completed completed_with_issues failed].freeze
-    FORMATS = %w[turtle jsonld].freeze
+    FORMATS = %w[turtle jsonld json].freeze
 
     def initialize(document, refresh_cycle_id:, provider:, execution_id:)
       @data = JSON.parse(JSON.generate(document))
@@ -37,7 +37,13 @@ module Distillator
       check(bytes.is_a?(String), "Expected payload bytes")
       check(bytes.bytesize == @data["payload"]["byte_size"], "Payload size mismatch")
       check(Digest::SHA256.hexdigest(bytes) == @data["payload"]["sha256"], "Payload checksum mismatch")
+      if @data["payload"]["format"] == "json"
+        records = JSON.parse(bytes)
+        check(records.is_a?(Array) && records.size == @data["inventory"]["received"], "JSON source inventory mismatch")
+      end
       true
+    rescue JSON::ParserError
+      raise Invalid, "Invalid JSON source inventory"
     end
 
     def evidence
@@ -86,6 +92,11 @@ module Distillator
       end
       check(payload.is_a?(Hash), "Invalid payload")
       check(FORMATS.include?(payload["format"]), "Unsupported payload format")
+      if payload["format"] == "json"
+        inv = @data["inventory"]
+        check(inv["converted"] == inv["received"] && inv["excluded"].zero? && inv["unresolved"].zero?,
+          "JSON snapshot must retain every received record")
+      end
       file = payload["file"]
       check(file.is_a?(String) && file.match?(/\A[a-zA-Z0-9][a-zA-Z0-9_.-]*\z/) &&
         !file.include?(".."), "Invalid payload filename")
