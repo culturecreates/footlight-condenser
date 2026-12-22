@@ -178,6 +178,32 @@ the normal scheduled-observation and verified-import path; query-string
 and fragment normalization in transition inventory preserves configured
 virtual fragment identities.
 
+## Shared inventory and Health observation
+
+For enabled collections, ordinary ResourceList readiness now requires the
+selected URL list to carry the current physical generation ID and raw content
+hash, the exact present fragment inventory, and paired statements refreshed
+after that generation was activated. Reusing a previous URL list after a new
+generation (even if its IDs are identical) cannot authorize discovery or
+appear current in the fleet inventory. A retained generation exposes separate
+physical verification and paired inventory states; the generation's latest
+new/changed/unchanged/missing/reappeared counts are not newly added Webpage
+counts or Event publication eligibility.
+
+These facts flow through the same WebsiteInventoryFreshness, ResourceListReadiness
+and Health::ResourceListObservation used by portfolio consumers. Compact
+observations retain aggregate generation counts; unknown generation counts
+remain null rather than zero. The Discovery map describes verified virtual
+inventories separately from document changes. Scheduled Monitoring continues
+to validate the shared inventory snapshot before recording completion.
+No document bodies are read to construct these observations.
+
+This increment does not yet persist an independent receipt for every failed
+physical acquisition or unscheduled root attempt; the accepted generation
+counts alone are not proof of the latest attempt. Per-Event virtual freshness
+in Webpage tables, detailed incident history, and all individual dashboard and
+report presentations still need explicit acceptance.
+
 ## Remaining operational integration
 
 - Explicitly configure a collection on a ResourceList, including stable identity

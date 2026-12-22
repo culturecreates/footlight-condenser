@@ -131,6 +131,9 @@ module Health
       discovery_detail = "Acquired configured URLs / assessed configured URLs: #{ratio(coverage)}. Not a certification of the whole publisher catalogue."
       if lists
         discovery_detail = "#{lists[:configured_list_count]} configured RLs; #{lists[:failed_list_count]} recorded extraction failures. " + discovery_detail
+        if (virtual = lists[:virtual_collections])
+          discovery_detail += " Virtual collections: #{virtual[:inventory_verified_count]}/#{virtual[:configured_count]} inventories verified; #{virtual[:present_count] || "unknown"} present, #{virtual[:changed_count] || "unknown"} changed, #{virtual[:unchanged_count] || "unknown"} unchanged in latest generations."
+        end
       end
       event_share = fraction(events[:numerator], events[:denominator])
       pending = @report.dig(:cohorts, :pending_identity_pages)

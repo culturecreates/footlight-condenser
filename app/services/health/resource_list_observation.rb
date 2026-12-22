@@ -39,7 +39,7 @@ module Health
       roots = Array(pattern&.fetch(:root_outcomes, nil)).index_by { |row| row[:webpage_id] }
       lists = Array(inventory[:lists]).map do |list|
         list.slice(:webpage_id, :website_id, :configured_class, :status, :reason, :health,
-          :refreshed_at, :refresh_completed_at, :contents_digest, :pagination).merge(
+          :refreshed_at, :refresh_completed_at, :contents_digest, :pagination, :virtual_collection).merge(
           fetch: list.fetch(:fetch, {}).slice(:state, :last_success_at, :last_attempt_at, :backend, :attempt_backend),
           extraction: list.fetch(:extraction, {}).slice(:state, :reason, :last_attempt_at,
             :last_success_at, :latest_attempt_failed, :failed_primary_fetch),
@@ -53,10 +53,20 @@ module Health
       failed_fetches = lists.count { |list| list.dig(:fetch, :state).to_s == "failed" }
       stale_fetches = lists.count { |list| list.dig(:fetch, :state).to_s == "stale" }
       unknown_classes = lists.count { |list| list[:configured_class].nil? }
+      virtual_roots = lists.filter_map { |list| list[:virtual_collection] }
+      virtual_summary = virtual_collection_summary(virtual_roots)
+      virtual_unverified = virtual_roots.count { |root| root[:inventory_state] != "verified" }
+      mismatched = virtual_roots.select { |root| root[:physical_state] == "verified" && root[:inventory_state] != "verified" }
+      virtual_issue = if mismatched.any?
+        { code: "virtual_collection_inventory_unverified", priority: 2, state: "caution",
+          summary: "#{mismatched.size} virtual JSON collections have verified physical generations but no verified current discovery pair.",
+          affected_count: mismatched.size, affected_unit: "ResourceList webpages",
+          observed_at: mismatched.filter_map { |root| Time.iso8601(root[:physical_verified_at]) if root[:physical_verified_at] }.max }
+      end
       attention_state = if collection&.dig(:status) == "failed" || pattern&.dig(:issue, :state) == "danger"
         "danger"
       elsif pattern&.dig(:issue, :state) == "caution" || failures.positive? || failed_fetches.positive? || stale_fetches.positive? || unknown_classes.positive? ||
-          verified.size < event_lists.size || inventory[:pending_import] || collection&.dig(:status).in?(%w[running awaiting_dates])
+          virtual_unverified.positive? || verified.size < event_lists.size || inventory[:pending_import] || collection&.dig(:status).in?(%w[running awaiting_dates])
         "caution"
       elsif verified.any?
         "good"
@@ -88,9 +98,24 @@ module Health
         new_url_occurrences: (new_urls.sum if verified.any? && new_urls.size == verified.size),
         url_count_basis: "sum of qualified Event list counts; URLs may overlap; not Event identities",
         ordinary_roots: pattern&.slice(:state, :registered_lists, :completed_lists, :failed_lists, :unresolved_lists, :registered_scope_complete),
-        issue: pattern&.dig(:issue), collection: collection,
+        issue: pattern&.dig(:issue) || virtual_issue, collection: collection, virtual_collections: virtual_summary,
         publisher_inventory: "unverified", lists: lists }
     end
+
+    # Aggregate only observed generation counts. A configured root without
+    # a generation is unknown, not a zero-record inventory.
+    def self.virtual_collection_summary(roots)
+      return if roots.empty?
+
+      known = roots.select { |root| root[:generation_id] }
+      counts = %i[present_count new_count changed_count unchanged_count missing_count reappeared_count].to_h do |key|
+        [key, (known.sum { |root| root.fetch(key) } if known.size == roots.size)]
+      end
+      counts.merge(configured_count: roots.size, generation_count: known.size,
+        inventory_verified_count: roots.count { |root| root[:inventory_state] == "verified" },
+        latest_physical_verified_at: known.filter_map { |root| root[:physical_verified_at] }.max)
+    end
+    private_class_method :virtual_collection_summary
 
     # Never load captured URLs, documents, or reconciliation artifacts into a
     # fleet view. Retain the collection's outcome and its immutable capture counts.

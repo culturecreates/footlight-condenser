@@ -61,6 +61,10 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
       end
       snapshot = Store.current_generation(collection: @collection)
       assert_equal %w[1 2], snapshot.present_ids
+      inventory = Distillator::TransitionEventInventory.new(as_of: Time.current).snapshot_for(@root.reload)
+      assert_equal "event", inventory[:status]
+      assert_equal [snapshot.id, "verified", "verified", 2, 2], inventory[:virtual_collection].values_at(
+        :generation_id, :physical_state, :inventory_state, :present_count, :new_count)
       second = @site.webpages.find_by!(url: Input.url_for(@collection, 2))
       assert_equal "urn:existing:1", @first.reload.rdf_uri
       assert_equal "urn:virtual:2", second.rdf_uri
@@ -77,6 +81,32 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
       assert_equal "Second", stat.cache
       assert_equal snapshot.id, stat.fetch_provenance.dig("saved", "primary", "virtual_generation_id")
       assert_not @missing.statements.exists?(source: @title)
+    end
+  end
+
+  test "a newer physical generation cannot reuse the previous verified list pair even when the URLs are identical" do
+    travel_to 2.seconds.from_now.change(usec: 0) do
+      Dsl::Core::AlgorithmRunner.any_instance.expects(:refetch_source).once.returns(fresh_response)
+      RefreshWebpageJob.perform_now(@root.id, "resource_list")
+      first = Store.current_generation(collection: @collection)
+      assert_equal "event", Distillator::TransitionEventInventory.new(as_of: Time.current).snapshot_for(@root.reload)[:status]
+      original_identities = @site.webpages.event_pages.pluck(:url, :rdf_uri).sort
+      travel 1.minute
+      second = Store.activate!(collection: @collection, snapshot_json: @bytes, verified_at: Time.current,
+        complete: true, attempt_key: "unimported-generation", projection_revision: "identity-v1")
+      assert_not_equal first.id, second.id
+      assert_equal 2, @collection.bodies.count
+
+      observation = Health::ResourceListObservation.call(website: @site.reload)
+      assert_equal "discovery_unverified", observation[:event_inventory_status]
+      assert_equal 0, observation[:verified_event_list_count]
+      assert_equal "virtual_collection_inventory_unverified", observation.dig(:issue, :code)
+      assert_equal [1, 1, 0, 2, 0, 2], observation[:virtual_collections].values_at(
+        :configured_count, :generation_count, :inventory_verified_count, :present_count, :changed_count, :unchanged_count)
+      list = observation[:lists].find { |row| row[:webpage_id] == @root.id }
+      assert_equal [second.id, "verified", "unverified"], list[:virtual_collection].values_at(:generation_id, :physical_state, :inventory_state)
+      assert_equal original_identities, @site.webpages.event_pages.pluck(:url, :rdf_uri).sort
+      assert_equal observation[:virtual_collections], Health::ResourceListObservation.compact(observation)[:virtual_collections]
     end
   end
 
