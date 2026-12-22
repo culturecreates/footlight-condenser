@@ -14,7 +14,8 @@ FOOTLIGHT_QA_REDIS_PORT=6380
 FOOTLIGHT_QA_REDIS_DB=0
 FOOTLIGHT_QA_REDIS_DIR=tmp/redis-pda-qa
 
-# Optional; defaults shown. The repository root is derived from the script.
+# Optional; defaults shown. Helpers prefer the current Condenser checkout,
+# then the sourced script's checkout, unless FOOTLIGHT_CONDENSER_ROOT is set.
 FOOTLIGHT_CONSOLE_ROOT="$HOME/footlight-console"
 FOOTLIGHT_WRINGER_ROOT="$HOME/footlight-wringer"
 
