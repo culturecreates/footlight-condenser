@@ -11,6 +11,9 @@ module ResourceLists
     self.fixture_table_names = []
 
     setup do
+      # Keep the fixture's December 20 performances in the future. Host clock
+      # adjustments must not affect the evidence validity of this controlled replay.
+      travel_to Time.utc(2026, 12, 15, 12)
       @previous_adapter = ActiveJob::Base.queue_adapter
       ActiveJob::Base.queue_adapter = :test
       @source = Website.create!(name: "Danse Danse", seedurl: "dansedanse-ca",
@@ -52,6 +55,8 @@ module ResourceLists
     end
 
     def install_fetches(qa, keys: %w[existing new old])
+      # Each independent capture advances time without relying on the host clock.
+      travel 2.seconds
       qa.webpages.joins(:rdfs_class).where(rdfs_classes: { name: "ResourceList" }).each do |list|
         next unless qa.active_resource_list_language?(list.language)
         urls = keys.map { |key| event_url(list.language, key) }
