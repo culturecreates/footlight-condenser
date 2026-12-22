@@ -81,6 +81,39 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
       assert_equal "Second", stat.cache
       assert_equal snapshot.id, stat.fetch_provenance.dig("saved", "primary", "virtual_generation_id")
       assert_not @missing.statements.exists?(source: @title)
+      evidence = Distillator::WebpageOperationEvidence.for_pages([@first, second, @missing])
+      assert_equal :not_applicable, evidence.fetch(@first.id).dig(:fetch, :state)
+      assert_equal [:fresh, snapshot.id, 1], evidence.fetch(second.id).dig(:virtual_document).values_at(:state, :generation_id, :current_generation_statement_count)
+      assert_equal :unknown, evidence.fetch(@missing.id).dig(:virtual_document, :state)
+    end
+  end
+
+  test "virtual document freshness changes independently of saved Statement and database timestamps" do
+    travel_to 2.seconds.from_now.change(usec: 0) do
+      Dsl::Core::AlgorithmRunner.any_instance.expects(:refetch_source).once.returns(fresh_response)
+      RefreshWebpageJob.perform_now(@root.id, "resource_list")
+      first = Store.current_generation(collection: @collection)
+      other = @site.webpages.find_by!(url: Input.url_for(@collection, 2))
+      RefreshWebpageJob.perform_now(other.id, { virtual_collection_id: @collection.id, virtual_generation_id: first.id })
+      before = Distillator::WebpageOperationEvidence.for_pages([other]).fetch(other.id)
+      assert_equal 1, before.dig(:virtual_document, :current_generation_statement_count)
+      saved_at = other.statements.find_by!(source: @title).cache_refreshed
+      record_updated_at = other.reload.updated_at
+
+      travel 1.minute
+      newest = Store.activate!(collection: @collection, snapshot_json: JSON.generate([{ id: 2, title: "Second" }]),
+        verified_at: Time.current, complete: true, attempt_key: "missing-first", projection_revision: "identity-v1")
+      Distillator::FetchService.expects(:fetch_result).never
+      assert_no_difference ["Statement.count", "Distillator::VirtualDocumentSnapshot.count"] do
+        rows = Distillator::WebpageOperationEvidence.for_pages([@first, other])
+        retained = rows.fetch(@first.id).fetch(:virtual_document)
+        current = rows.fetch(other.id).fetch(:virtual_document)
+        assert_equal [:missing, false, first.verified_at], retained.values_at(:state, :present, :verified_at)
+        assert_equal [:fresh, "unchanged", newest.id, newest.verified_at, first.verified_at, 0],
+          current.values_at(:state, :change_kind, :generation_id, :verified_at, :changed_at, :current_generation_statement_count)
+        assert_equal saved_at, rows.fetch(other.id).dig(:extraction, :last_success_at)
+        assert_equal record_updated_at, other.reload.updated_at
+      end
     end
   end
 

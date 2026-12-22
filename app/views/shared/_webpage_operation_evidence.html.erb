@@ -1,6 +1,19 @@
 <% fetch = operations.fetch(:fetch) %>
 <% extraction = operations.fetch(:extraction) %>
+<% virtual = operations[:virtual_document] %>
 <dl>
+  <% if virtual %>
+    <dt>Virtual document</dt>
+    <dd data-virtual-document-state="<%= virtual[:state] %>"><%= virtual[:state].to_s.humanize %> · <%= link_to "JSON collection", webpage_path(virtual[:resource_list_id]) %><%= " · generation ##{virtual[:generation_id]}" if virtual[:generation_id] %></dd>
+    <dt>Collection last verified</dt>
+    <dd><%= render "shared/operation_timestamp", stamp: virtual[:collection_verified_at] %></dd>
+    <dt><%= virtual[:state] == :missing ? "Last seen in collection (retained)" : "Document last verified" %></dt>
+    <dd><%= render "shared/operation_timestamp", stamp: virtual[:verified_at] %></dd>
+    <dt>Document content last changed</dt>
+    <dd><%= render "shared/operation_timestamp", stamp: virtual[:changed_at] %><%= " · #{virtual[:change_kind].humanize}" if virtual[:change_kind] %></dd>
+    <dt>Selected automatic Statement saves using this generation</dt>
+    <dd><%= virtual[:current_generation_statement_count] || "Unknown" %><% if virtual[:latest_current_generation_save_at] %> · latest <%= render "shared/operation_timestamp", stamp: virtual[:latest_current_generation_save_at] %><% end %></dd>
+  <% else %>
   <dt>Last successful source fetch</dt>
   <dd data-fetch-state="<%= fetch[:state] %>">
     <%= render "shared/operation_timestamp", stamp: fetch[:last_success_at] %>
@@ -14,6 +27,7 @@
       <% if fetch[:http_status] %> · HTTP <%= fetch[:http_status] %><% end %>
       <% if fetch[:attempt_backend] %> · <%= fetch[:attempt_backend] %><% end %>
     </dd>
+  <% end %>
   <% end %>
   <dt>Last successful statement refresh</dt>
   <dd>
@@ -40,7 +54,8 @@
         <ul>
           <% if primary["cache_id"] %><li>Primary cache record #<%= primary["cache_id"] %></li><% end %>
           <% if primary["fingerprint"] %><li>Primary content SHA-256 <code><%= primary["fingerprint"] %></code></li><% end %>
-          <% if primary["source_fetched_at"] %><li>Response stored <%= render "shared/operation_timestamp", stamp: Time.iso8601(primary["source_fetched_at"]) %></li><% end %>
+          <% if primary["virtual_generation_id"] %><li>Virtual generation #<%= primary["virtual_generation_id"] %></li><% end %>
+          <% if primary["source_fetched_at"] %><li><%= primary["usage"] == "derived" ? "Document verified" : "Response stored" %> <%= render "shared/operation_timestamp", stamp: Time.iso8601(primary["source_fetched_at"]) %></li><% end %>
         </ul>
       <% else %>
         <p>No primary source response recorded for this extraction.</p>

@@ -1,3 +1,4 @@
+<% virtual = @operation_evidence&.dig(:virtual_document) %>
 <section class="webpage-show-section">
   <h1>
     <%= render "shared/source_page_view_link", webpage: @webpage, label: @webpage.url,
@@ -17,8 +18,9 @@
 
 <%= render "health/summary", assessment: @health_assessment, website: @webpage.website, webpage: @webpage if @health_assessment %>
 
-<%= render "shared/source_page_preview" if external_http_url?(@webpage.url) %>
+<%= render "shared/source_page_preview" if external_http_url?(@webpage.url) && !virtual %>
 
+<% unless virtual %>
 <% cache_links = webpage_cache_panel_links(@webpage) %>
 <section class="webpage-rollout-panel webpage-show-section">
   <h2>Production transition</h2>
@@ -34,6 +36,7 @@
     <%= render "shared/cache_link_panel", cache_links: cache_links, diagnose_url: distillator_refresh_preview_url_for(@webpage.url) %>
   </details>
 </section>
+<% end %>
 
 <section class="webpage-show-section" id="webpage-source-extraction">
   <h2>Source and extraction</h2>
@@ -44,6 +47,10 @@
   <% end %>
   <% if @webpage.archived_event? %>
     <p>Archived Event — kept for inspection. Source and Statement refresh are disabled.</p>
+  <% elsif virtual %>
+    <p>This document is derived from a verified JSON collection, not independently fetched. <%= link_to "Inspect collection refresh", webpage_path(virtual[:resource_list_id]) %>.</p>
+  <% elsif @list_readiness&.dig(:virtual_collection) %>
+    <%= button_to "Refresh JSON collection", refresh_statements_webpage_path(@webpage), params: { return_to: @return_to } %>
   <% else %>
   <ul class="webpage-show-link-list">
     <% if external_http_url?(@webpage.url) %>

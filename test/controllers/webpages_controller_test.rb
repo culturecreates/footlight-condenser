@@ -146,6 +146,52 @@ class WebpagesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".webpages-table a[data-source-page-view]", count: 0
   end
 
+  test "virtual Event rows show generation evidence and collection refresh replaces independent fetching" do
+    site = Website.create!(name: "Virtual UI test", seedurl: "virtual-ui-test",
+      graph_name: "https://example.org/virtual-ui", default_language: "en")
+    root = site.webpages.create!(url: "https://example.org/virtual-ui/calendar.json", language: "en",
+      rdf_uri: "footlight:virtual-ui-root", rdfs_class: RdfsClass.find_or_create_by!(name: "ResourceList"))
+    collection = Distillator::VirtualDocumentCollection.create!(website: site, resource_list: root,
+      source_url: root.url, scheduled_single_array: true)
+    event = site.webpages.create!(url: Distillator::VirtualDocumentInput.url_for(collection, 1), language: "en",
+      rdf_uri: "footlight:virtual-ui-1", rdfs_class: RdfsClass.find_or_create_by!(name: "Event"))
+    Distillator::VirtualDocumentStore.activate!(collection: collection, snapshot_json: '[{"id":1}]',
+      verified_at: Time.current, complete: true, attempt_key: "ui", projection_revision: "identity-v1")
+    Distillator::FetchService.expects(:fetch_result).never
+
+    get webpages_url, params: { seedurl: site.seedurl, scope: "all" }
+    assert_response :success
+    assert_select "[data-virtual-document-state='fresh']", text: /Document verified/
+    assert_select ".webpages-table a[href=?]", webpage_path(root), text: "JSON collection", count: 1
+    assert_select ".webpages-table a[href=?]", event.url, text: "Preview", count: 0
+    get webpage_url(event)
+    assert_response :success
+    assert_select "dt", text: "Document content last changed"
+    assert_select "form[action=?]", refetch_source_webpage_path(event), count: 0
+    assert_select "form[action=?]", refresh_statements_webpage_path(event), count: 0
+
+    post refetch_source_webpage_path(event)
+    assert_response :see_other
+    assert_match(/no independent source fetch/, flash[:alert])
+    post refresh_statements_webpage_path(event)
+    assert_response :see_other
+    assert_match(/instead of an individual virtual document/, flash[:alert])
+    get webpage_url(root)
+    assert_response :success
+    assert_select "form[action=?]", refresh_statements_webpage_path(root), count: 1
+    assert_select "form[action=?]", refetch_source_webpage_path(root), count: 0
+    post refetch_source_webpage_path(root)
+    assert_response :see_other
+    assert_match(/no independent source fetch/, flash[:alert])
+    post reconcile_urls_webpage_path(root)
+    assert_response :see_other
+    assert_match(/verified together/, flash[:alert])
+    RefreshWebpageJob.expects(:perform_later).with(root.id, "resource_list").returns(stub)
+    post refresh_statements_webpage_path(root)
+    assert_response :see_other
+    assert_match(/JSON collection refresh queued/, flash[:notice])
+  end
+
   test "webpages json index preserves existing contract" do
     website, publishable_page, = build_transition_inspection_website
 

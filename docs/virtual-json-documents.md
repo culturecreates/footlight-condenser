@@ -200,9 +200,16 @@ No document bodies are read to construct these observations.
 
 This increment does not yet persist an independent receipt for every failed
 physical acquisition or unscheduled root attempt; the accepted generation
-counts alone are not proof of the latest attempt. Per-Event virtual freshness
-in Webpage tables, detailed incident history, and all individual dashboard and
-report presentations still need explicit acceptance.
+counts alone are not proof of the latest attempt. Per-Event virtual freshness in Webpage tables now reads the same immutable
+manifest, without loading bodies or treating fragment cache entries as physical
+observations. Verification and content-change timestamps appear separately from
+database record updates and Statement saves. Missing records show retained
+last-seen evidence, and selected automatic saves with exactly matching current
+generation provenance are counted separately (not a publishability decision).
+The Webpage-specific operation endpoints refuse independent member downloads and
+ordinary root reconciliation; the root refresh action queues the collection job.
+Other direct Statement/trace tools, detailed incident history, and all individual
+dashboard and report presentations still need explicit acceptance.
 
 ## Remaining operational integration
 
