@@ -2,19 +2,13 @@
 
 require "json"
 require "digest"
+require "strscan"
 
 module Distillator
   # Pure generation: no fetch, cache write, Webpage mutation, extraction or
   # publication. A caller must supply a verified complete collection snapshot.
   class VirtualDocumentGeneration
     Invalid = Class.new(ArgumentError)
-
-    class UniqueObject < Hash
-      def []=(key, value)
-        raise Invalid, "Duplicate JSON member: #{key}" if key?(key)
-        super
-      end
-    end
 
     Document = Struct.new(:id, :body, :sha256, :verified_at, :changed_at, keyword_init: true)
 
@@ -44,7 +38,8 @@ module Distillator
       end
 
       snapshot_json = snapshot_json.dup.freeze
-      records = JSON.parse(snapshot_json, object_class: UniqueObject)
+      records = JSON.parse(snapshot_json)
+      reject_duplicate_members!(snapshot_json)
       check(records.is_a?(Array), "Expected a collection array")
       check(!records.empty? || allow_empty == true, "Empty collection requires explicit verification")
       indexed = {}
@@ -91,7 +86,7 @@ module Distillator
       @changed_ids.freeze
       @unchanged_ids.freeze
       freeze
-    rescue JSON::ParserError, JSON::GeneratorError => error
+    rescue JSON::ParserError, JSON::GeneratorError, EncodingError => error
       raise Invalid, error.class.name
     end
 
@@ -105,6 +100,46 @@ module Distillator
 
     def check(condition, message)
       raise Invalid, message unless condition
+    end
+
+    # json 2.12.x builds its Hash before invoking object_class, losing
+    # duplicate members. Let JSON.parse validate the grammar, then check the
+    # original tokens for member uniqueness without replacing the JSON parser.
+    # Only tokens in the same object scope compete; decode escaped keys with
+    # JSON.parse so "id" and "\u0069d" cannot evade the check.
+    def reject_duplicate_members!(bytes)
+      # Match JSON's interpretation of binary input and explicitly encoded
+      # strings, while retaining the original bytes for the acquisition hash.
+      text = if bytes.encoding == Encoding::BINARY
+        bytes.dup.force_encoding(Encoding::UTF_8)
+      elsif bytes.encoding == Encoding::UTF_8
+        bytes
+      else
+        bytes.encode(Encoding::UTF_8)
+      end
+      check(text.valid_encoding?, "Invalid JSON encoding")
+      scanner = StringScanner.new(text)
+      scopes = []
+      until scanner.eos?
+        if scanner.skip(/[ \t\r\n]+/)
+          next
+        elsif scanner.skip(/\{/)
+          scopes << {}
+        elsif scanner.skip(/\[/)
+          scopes << nil
+        elsif scanner.skip(/[\]}]/)
+          scopes.pop
+        elsif (token = scanner.scan(/"(?:[^"\\]|\\.)*"/m))
+          next unless scopes.last.is_a?(Hash) && scanner.check(/[ \t\r\n]*:/)
+          key = JSON.parse(token)
+          check(!scopes.last.key?(key), "Duplicate JSON member: #{key.inspect[0, 120]}")
+          scopes.last[key] = true
+        elsif scanner.skip(/[,:]/) || scanner.skip(/true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/)
+          next
+        else
+          raise Invalid, "Expected strict JSON tokens"
+        end
+      end
     end
 
     def record_id(record)

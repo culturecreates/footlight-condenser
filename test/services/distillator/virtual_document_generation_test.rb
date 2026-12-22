@@ -125,6 +125,32 @@ class Distillator::VirtualDocumentGenerationTest < ActiveSupport::TestCase
     assert_equal prior_documents, empty.documents
   end
 
+  test "JSON duplicate member detection is decoded and scoped to each object" do
+    invalid = [
+      %q([{"id":1,"\u0069d":2}]),
+      %q([{"id":1,"location":{"city":"A","city":"B"}}]),
+      %q([{"id":1,"locations":[{"city":"A","\u0063ity":"B"}]}])
+    ]
+    invalid.each { |bytes| assert_raises(Invalid) { generate(bytes) } }
+    escaped = %q([{"id":1,"é":1,"\u00e9":2}])
+    assert_raises(Invalid) { generate(escaped.b) }
+    assert_raises(Invalid) { generate(escaped.encode(Encoding::UTF_16LE)) }
+
+    # Keys in different objects are independent. JSON-looking text in a
+    # description (including quotes and backslashes) is not a member.
+    description = %q({"id":1,"id":2} \ path)
+    records = [
+      { "id" => 1, "description" => description, "locations" => [{ "city" => "A" }, { "city" => "B" }], "number" => -1.25e-8 },
+      { "id" => 2, "location" => { "city" => "C" }, "description" => description, "nothing" => nil, "available" => true }
+    ]
+    result = generate(records)
+    assert_equal %w[1 2], result.present_ids
+    assert_equal records.first, JSON.parse(result.current_document(1).body)
+    assert_equal records.last, JSON.parse(result.current_document(2).body)
+    assert_equal result.collection_sha256, generate(JSON.generate(records).b).collection_sha256
+    assert_equal result.collection_sha256, generate(JSON.generate(records).encode(Encoding::UTF_16LE)).collection_sha256
+  end
+
   test "generations cannot inherit another collection or move verification backwards" do
     first = generate(sample)
     assert_raises(Invalid) { generate(sample, previous: first, collection_key: "another", verified_at: T1) }
