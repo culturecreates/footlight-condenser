@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_22_020000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -415,6 +415,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_020000) do
     t.string "id_key", default: "id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "scheduled_single_array", default: false, null: false
     t.index ["resource_list_id"], name: "virtual_collections_root", unique: true
     t.index ["website_id"], name: "virtual_collections_website"
   end

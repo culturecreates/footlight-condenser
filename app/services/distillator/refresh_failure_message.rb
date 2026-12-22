@@ -8,6 +8,9 @@ module Distillator
   module RefreshFailureMessage
     MAX_LENGTH = 500
     REASONS = {
+      "Virtual collection acquisition or generation could not be verified" => "Virtual collection acquisition or generation could not be verified",
+      "Virtual collection inventory could not be verified" => "Virtual collection inventory could not be verified",
+      "Virtual Event requires a current generation pin" => "Virtual Event requires a current generation pin",
       "DSL returned blank result (possible parsing failure)" => "DSL returned blank result (possible parsing failure)",
       "DSL returned blank result without verified acquisition or explicit empty literal" => "Blank result without verified acquisition",
       "DSL returned blank formatted result (last-good value retained)" => "Blank formatted result; last-good retained",

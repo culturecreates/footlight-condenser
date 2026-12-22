@@ -148,7 +148,37 @@ and preserves normal selection, optional failures and manual overrides.
 Historical pins remain readable for diagnostics. No automatic job, import,
 publication or Health certification is performed by these entry points.
 
-## Operational integration still to implement
+## Opt-in scheduled integration
+
+After migrating, an operator can enable one established ResourceList collection
+with `collection.update!(scheduled_single_array: true)`. This declares that
+the publisher returns one complete, unpaginated JSON array. Empty arrays and
+unverified fetches fail closed; no site is enabled by the migration. Active
+sites using ordinary non-coordinated discovery only are supported. Strict
+pairing, historical/coordinated discovery, inactive-site virtual refresh and
+custom scheduled preprocessing/projection are not supported in this increment.
+
+The normal ResourceList job acquires once, activates a complete identity-v1
+generation, refreshes its selected discovery Statements and verifies the exact
+present fragment URL inventory, distinct proposed URIs and current extraction
+timestamps before importing. Discovery Statement changes and import share the
+collection lock and transaction; a failed import cannot leave a partial list
+or queue Event work. A valid generation can exist even if subsequent discovery
+DSL fails; that does not certify successful ResourceList import. Existing Event
+identities remain unchanged. All present active Events are then queued with
+the generation pin, regardless of content change. Missing and archived records
+are retained, not fetched, and not automatically unarchived.
+
+Both publication scheduling and refresh-only stage two exclude virtual
+members from independent webpage scans. Unpinned direct Event jobs and direct
+AddWebpages imports fail closed. An overlapping newer generation invalidates
+older write pins; it never silently substitutes newer bytes in an old job.
+Ordinary HTML sites keep their existing path. ResourceList monitoring uses
+the normal scheduled-observation and verified-import path; query-string
+and fragment normalization in transition inventory preserves configured
+virtual fragment identities.
+
+## Remaining operational integration
 
 - Explicitly configure a collection on a ResourceList, including stable identity
   selection, completeness/empty verification policy and projection revision.
@@ -187,6 +217,7 @@ projection revision changes, missing/reappearing IDs, malformed/incomplete/
 duplicate/empty inputs, immutable previous generations, and use of the existing
 DSL on one slice without a fetch. Persistence tests add transaction rollback, deduplication, pinned reads,
 last-good retention, stale/replayed attempt handling, ownership scope and
-checksum failure. The scheduler, Health, Monitoring, retention, mixed-outcome
-delivery and live Maskinongé acceptance remain separate requirements before
-enabling in staging/production.
+checksum failure. Scheduled root and pinned Event integration now has separate regression coverage.
+Shared Health projection, operator trace/direct Statement refresh integration,
+retention, mixed-outcome delivery and live Maskinongé acceptance remain separate
+requirements before enabling in staging/production.

@@ -16,6 +16,7 @@ module Distillator
     validates :source_url, :id_key, presence: true
     validates :resource_list_id, uniqueness: true
     validate :validate_root_identity
+    validate :validate_scheduled_mode, if: :scheduled_single_array?
 
     def collection_key
       "virtual-collection:#{id}"
@@ -32,6 +33,13 @@ module Distillator
     end
 
     private
+
+    def validate_scheduled_mode
+      return unless website
+      VirtualDocumentScheduling.supported!(website)
+    rescue VirtualDocumentScheduling::Invalid => error
+      errors.add(:scheduled_single_array, error.message)
+    end
 
     def validate_root_identity
       errors.add(:resource_list, "must be a ResourceList on the configured Website and URL, without a cross-site target") unless root_matches?(resource_list)

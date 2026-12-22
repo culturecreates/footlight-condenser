@@ -92,7 +92,7 @@ module Distillator
       inventories.each do |website_id, lists|
         inventory = results.fetch(website_id)
         urls = lists.flat_map { |list| list[:url_keys] }.to_set
-        imported = urls_by_site.fetch(website_id, []).filter_map { |_, url| public_url_key(url) }.to_set
+        imported = urls_by_site.fetch(website_id, []).filter_map { |_, url| public_url_key(url, website_id: website_id) }.to_set
         inventory.pending_import = !urls.subset?(imported)
         if diagnostics
           exact_urls = existing_records.fetch(website_id, []).map(&:last).to_set
@@ -111,7 +111,7 @@ module Distillator
         rows = candidates.fetch(website_id, [])
         eligible_ids = rows.map { |_, id, _, _| id }.to_set
         inventory.unpublishable_listed_pages = active_pages.fetch(website_id, []).filter_map do |_, id, url, uri|
-          { webpage_id: id, url: url, rdf_uri: uri } if !eligible_ids.include?(id) && urls.include?(public_url_key(url))
+          { webpage_id: id, url: url, rdf_uri: uri } if !eligible_ids.include?(id) && urls.include?(public_url_key(url, website_id: website_id))
         end
         inventory.unpublishable_urls_count = inventory.unpublishable_listed_pages.size
 
@@ -122,7 +122,7 @@ module Distillator
         end
         uris = lists.flat_map { |list| list[:rdf_uris] }.to_set
         inventory.selected_event_urls_missing = rows.count do |_, _, url, rdf_uri|
-          key = public_url_key(url)
+          key = public_url_key(url, website_id: website_id)
           key && !urls.include?(key) && !uris.include?(rdf_uri)
         end
       end
@@ -169,7 +169,7 @@ module Distillator
       end
 
       urls = string_array(url_list.cache)
-      url_keys = urls&.map { |url| public_url_key(url) }
+      url_keys = urls&.map { |url| public_url_key(url, website_id: page.website_id) }
       rdf_uris = string_array(uri_list.cache)
       # Two saved empty arrays are a valid extraction, not missing evidence.
       # Missing/malformed arrays remain nil and must not pass this check.
@@ -218,11 +218,15 @@ module Distillator
       nil
     end
 
-    def public_url_key(value)
+    def public_url_key(value, website_id:)
       uri = Addressable::URI.parse(value.to_s).normalize
       return unless uri.scheme.in?(%w[http https]) && uri.host.present? && uri.userinfo.nil?
 
-      [uri.host.delete_prefix("www."), uri.port, uri.path.delete_suffix("/"), uri.query]
+      key = [uri.host.delete_prefix("www."), uri.port, uri.path.delete_suffix("/"), uri.query]
+      @virtual_collections_by_website ||= {}
+      collections = @virtual_collections_by_website[website_id] ||= VirtualDocumentScheduling.collections_for(website_id)
+      key << uri.fragment if collections.any? { |collection| value.to_s.start_with?("#{collection.source_url}#") }
+      key
     rescue Addressable::URI::InvalidURIError, ArgumentError
       nil
     end

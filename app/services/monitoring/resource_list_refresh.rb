@@ -45,7 +45,7 @@ module Monitoring
       end
     end
 
-    def self.imported(page, observation, contents_digest:)
+    def self.imported(page, observation, contents_digest:, probe_archived: true)
       probe_args = with_current_attempt(page, Time.iso8601(observation.fetch(:scheduled_at))) do |state, website|
         next unless state.verified_at == Time.iso8601(observation.fetch(:verified_at))
         next if state.completed_at && state.completed_at >= state.verified_at
@@ -68,7 +68,7 @@ module Monitoring
         ResourceListIssue.resolve(IMPORT_ISSUE, website: website, page: page, at: now)
         [state.id, observation.fetch(:verified_at)] if state.pending_probe_urls.any?
       end
-      enqueue_probe(probe_args) if probe_args
+      enqueue_probe(probe_args) if probe_args && probe_archived
     end
 
     # A completed extraction attempt with local defects is not a verified
