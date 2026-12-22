@@ -76,6 +76,20 @@ databases or code. Stop the first stack from its own checkout before launching
 another if the configured service ports overlap. The helper does not assign
 alternate ports or create databases.
 
+For development-only Artsdata reconciliation, optionally add this to the
+gitignored `.condenser.local`:
+
+```bash
+export CONDENSER_ARTSDATA_RECON_URL=https://api.artsdata.ca/recon
+```
+
+Restart the Condenser server and Sidekiq after their current work completes.
+This redirects only reconciliation lookups (read-only GET requests); it does
+not change Databus, export, Place matching, or publication policies. Unset the
+variable to restore the localhost:3003 default. A complete HTTPS URL or a
+loopback HTTP URL is required, without credentials, query or fragment. Test
+and production ignore this override, including when inherited from the shell.
+
 Shell-only regression checks (no real services or databases):
 
 ```bash

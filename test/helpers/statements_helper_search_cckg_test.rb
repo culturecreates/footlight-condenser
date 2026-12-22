@@ -5,6 +5,63 @@ class StatementsHelperSearchCckgTest < ActionView::TestCase
   tests StatementsHelper
   include DslRunnerTestHelper
 
+  test "development reconciliation can opt into an HTTPS endpoint without changing Place matching" do
+    Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("development"))
+    with_recon_override("https://recon.example.org/recon") do
+      HTTParty.expects(:get).with("https://recon.example.org/recon?query=Place%20des%20Arts&type=Place").returns(
+        { "result" => [
+          { "id" => "K11-3", "name" => "Place des Arts", "match" => true },
+          { "id" => "K11-OTHER", "name" => "Place des Arts", "match" => false, "score" => 100 }
+        ] }
+      )
+      assert_equal({ data: [["Place des Arts", "http://kg.artsdata.ca/resource/K11-3"]] }, search_cckg("Place des Arts", "Place"))
+    end
+  end
+
+  test "development uses its default without an override and allows another local port" do
+    Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("development"))
+    with_recon_override(nil) { assert_equal "http://localhost:#{ARTSDATA_API_PORT}/recon", artsdata_recon_url }
+    with_recon_override("  ") { assert_equal "http://localhost:#{ARTSDATA_API_PORT}/recon", artsdata_recon_url }
+    with_recon_override("http://127.0.0.1:3005/recon") do
+      assert_equal "http://127.0.0.1:3005/recon", artsdata_recon_url
+    end
+  end
+
+  test "test environment ignores the development reconciliation override" do
+    with_recon_override("https://recon.example.org/recon") do
+      assert_equal "http://localhost:#{ARTSDATA_API_PORT}/recon", artsdata_recon_url
+    end
+  end
+
+  test "production ignores the development reconciliation override" do
+    Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("production"))
+    with_recon_override("https://recon.example.org/recon") do
+      assert_equal "http://api.artsdata.ca/recon", artsdata_recon_url
+    end
+  end
+
+  test "an invalid development override fails as a reconciliation error without an HTTP request" do
+    Rails.stubs(:env).returns(ActiveSupport::StringInquirer.new("development"))
+    HTTParty.expects(:get).never
+    ["not a URL", "ftp://recon.example.org/recon", "http://recon.example.org/recon", "https://user:secret@recon.example.org/recon",
+      "https://recon.example.org/recon?query=old", "https://recon.example.org/recon#fragment"].each do |url|
+      with_recon_override(url) do
+        result = search_cckg("Place des Arts", "Place")
+        assert_match(/Invalid CONDENSER_ARTSDATA_RECON_URL/, result.fetch(:error))
+        refute result.key?(:data)
+        refute_includes result[:error], url
+      end
+    end
+  end
+
+  def with_recon_override(value)
+    previous = ENV["CONDENSER_ARTSDATA_RECON_URL"]
+    ENV["CONDENSER_ARTSDATA_RECON_URL"] = value
+    yield
+  ensure
+    ENV["CONDENSER_ARTSDATA_RECON_URL"] = previous
+  end
+
   test "Partytime's unconfirmed venue stays unlinked while retained reviewed locations preserve six performances" do
     # Names and identities are from the recorded replay; no scores or automatic
     # match flags were supplied. D2 therefore cannot authorize an Artsdata link.

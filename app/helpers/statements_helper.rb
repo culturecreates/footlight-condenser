@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 require "delegate"
+require "uri"
 
 module StatementsHelper
   include ApplicationHelper
   include CcKgHelper
   include CcWringerHelper
+  InvalidReconciliationEndpoint = Class.new(ArgumentError)
   Page = Struct.new(:text) # Used to simulate Nokogiri object's text method
 
   class RefreshProxy < SimpleDelegator
@@ -1236,6 +1238,8 @@ module StatementsHelper
     begin
       hits = fetch_cckg_hits(str, rdfs_class, webpage, use_structured_query)
       raise TypeError, "Invalid reconciliation result list" unless hits.is_a?(Array) && hits.all? { |hit| hit.is_a?(Hash) }
+    rescue InvalidReconciliationEndpoint => e
+      return { error: e.message, method: 'search_cckg', message: e.message }
     rescue StandardError => e
       return {
         error: "No server running at #{artsdata_recon_url}",
@@ -1484,11 +1488,29 @@ module StatementsHelper
   end
 
   def artsdata_recon_url
-    if Rails.env.development?  || Rails.env.test?
+    if Rails.env.development?
+      override = ENV["CONDENSER_ARTSDATA_RECON_URL"].to_s.strip
+      return validate_development_recon_url!(override) if override.present?
+    end
+    if Rails.env.development? || Rails.env.test?
       "http://localhost:#{ARTSDATA_API_PORT}/recon"
     else
       'http://api.artsdata.ca/recon'
     end
+  end
+
+  def validate_development_recon_url!(url)
+    uri = URI.parse(url)
+    # Only the operator's complete lookup URL, never embedded credentials or
+    # parameters. Remote reconciliation must use HTTPS; local HTTP is supported.
+    if uri.is_a?(URI::HTTP) && uri.host.present? && uri.path.present? &&
+        (uri.scheme == "https" || %w[localhost 127.0.0.1 ::1].include?(uri.hostname)) &&
+        uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil?
+      return url
+    end
+    raise InvalidReconciliationEndpoint, "Invalid CONDENSER_ARTSDATA_RECON_URL (use a complete HTTPS or loopback HTTP lookup URL without credentials, query or fragment)"
+  rescue URI::Error
+    raise InvalidReconciliationEndpoint, "Invalid CONDENSER_ARTSDATA_RECON_URL"
   end
 
 
