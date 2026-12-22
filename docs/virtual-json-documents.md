@@ -8,9 +8,10 @@ stable source-ID-addressed records, not separately downloaded resources. They
 will use the existing DSL, Statements, identity/selection rules and export
 pipeline rather than creating another publishing system.
 
-This first increment implements the **pure generation boundary**, not its
-operational scheduling, persistence or UI. It makes no network requests, changes
-no database records, and cannot publish. The existing HTML path is untouched.
+The pure generation boundary and explicit persistence boundary are implemented.
+Neither makes network requests, changes Webpages or Statements, schedules work,
+or publishes. No existing site is automatically opted in. The existing HTML
+path is untouched.
 
 ## A generation
 
@@ -71,6 +72,54 @@ The current_document result is intentionally nil for a missing or unknown ID.
 A retained historical document is available only through the documents map;
 do not report that record newly verified.
 
+## Persistence boundary
+
+An explicitly created `Distillator::VirtualDocumentCollection` belongs to one
+existing ResourceList and Website, with an immutable source URL and ID field.
+Cross-site discovery targets are not supported in this increment. Activation
+and reads recheck the ResourceList's ownership, class and source URL; a changed
+root must not silently inherit another inventory.
+
+```ruby
+# Explicit QA configuration for an existing ResourceList only.
+collection = Distillator::VirtualDocumentCollection.create!(
+  website: resource_list.website, resource_list: resource_list,
+  source_url: resource_list.url, id_key: "id"
+)
+snapshot = Distillator::VirtualDocumentStore.activate!(
+  collection: collection, snapshot_json: verified_bytes,
+  verified_at: verified_at, complete: true,
+  attempt_key: trusted_attempt_key, projection_revision: "v1"
+)
+doc = Distillator::VirtualDocumentStore.current_document(
+  collection: collection, generation_id: snapshot.id, record_id: 7482
+)
+```
+
+The caller must supply independently verified bytes, acquisition attempt and
+time, and completeness. A persisted generation does not constitute independent
+acquisition verification. Empty inventories require explicit `allow_empty: true`.
+Each new attempt requires a strictly newer verification timestamp; a retry
+of the current attempt is idempotent only if its bytes, timestamp and projection
+revision match. Replays of superseded attempts and conflicting or ambiguously
+ordered attempts fail closed. Projection rules may change between verified
+attempts even if physical bytes are identical.
+
+A database transaction with ResourceList and collection row locks writes
+content-addressed slices and activates the new immutable manifest in a single
+commit. Unchanged projected bodies are reused, within the collection only;
+the manifest stores membership, per-ID change and verification timestamps, and
+generation-level inventory outcomes. Full physical JSON is not stored here.
+The previous generation remains the latest if preparation or a database write
+fails. The metadata-only current-generation lookup does not itself certify
+body integrity. Access to a pinned generation checks the body hash and never
+substitutes a later generation. A missing member returns nil from
+`current_document`; explicit `last_good_document` is for diagnosis, not
+freshness. Retained bodies and historical generations are not pruned yet;
+establish retention once task pins and audit lifetimes are defined. Explicit
+ResourceList or Website deletion cascades to its stored generations, but
+inventory absence never does.
+
 ## Operational integration still to implement
 
 - Explicitly configure a collection on a ResourceList, including stable identity
@@ -78,13 +127,10 @@ do not report that record newly verified.
   Acquire the physical collection via the existing fetch/cache/pacing path
   once; record authoritative receipt lineage. Do not change ordinary
   `json_url` semantics or treat a failed fetch as a successful verification.
-- Persist/activate the generation transactionally. Protect it from concurrent
-  or out-of-order attempts/retries. Store raw document once in the established
-  acquisition cache; store slices (or references) separately. An interrupted
-  regeneration must leave the preceding generation intact. Bind each
-  dispatched task to an immutable generation and protected Website/ResourceList
-  identity. Avoid indefinitely retaining obsolete bodies and do not archive,
-  delete or withdraw from a mere absence observation.
+- Bind each dispatched task to an immutable persisted generation and protected
+  Website/ResourceList identity. Define the cleanup/retention policy for
+  historical generations and unreferenced bodies only after task pins exist.
+  Do not archive, delete or withdraw from a mere absence observation.
 - Import/reuse virtual Webpages by existing stable identity rules (e.g.
   collection URL + ID fragment), not by hash or position. Supply the slice
   through the existing DSL's `snapshot_json` input; a projected Source
@@ -111,6 +157,8 @@ The focused generation tests exercise key-order normalization, array ordering,
 per-record change/verification, whole-collection preprocessing dependencies,
 projection revision changes, missing/reappearing IDs, malformed/incomplete/
 duplicate/empty inputs, immutable previous generations, and use of the existing
-DSL on one slice without a fetch. Operational persistence, scheduler, Health,
-Monitoring, mixed-outcome delivery and live Maskinongé acceptance remain
-separate requirements before enabling in staging/production.
+DSL on one slice without a fetch. Persistence tests add transaction rollback, deduplication, pinned reads,
+last-good retention, stale/replayed attempt handling, ownership scope and
+checksum failure. The scheduler, Health, Monitoring, retention, mixed-outcome
+delivery and live Maskinongé acceptance remain separate requirements before
+enabling in staging/production.

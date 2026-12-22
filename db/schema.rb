@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_18_070100) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_020000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -397,6 +397,41 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_18_070100) do
     t.jsonb "progress", default: {}, null: false
     t.index ["website_id"], name: "index_distillator_transition_runs_on_website_id"
     t.index ["website_id"], name: "one_active_transition_run_per_website", unique: true, where: "((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))"
+  end
+
+  create_table "distillator_virtual_document_bodies", force: :cascade do |t|
+    t.bigint "collection_id", null: false
+    t.string "sha256", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["collection_id", "sha256"], name: "virtual_bodies_collection_hash", unique: true
+  end
+
+  create_table "distillator_virtual_document_collections", force: :cascade do |t|
+    t.bigint "website_id", null: false
+    t.bigint "resource_list_id", null: false
+    t.string "source_url", null: false
+    t.string "id_key", default: "id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["resource_list_id"], name: "virtual_collections_root", unique: true
+    t.index ["website_id"], name: "virtual_collections_website"
+  end
+
+  create_table "distillator_virtual_document_generations", force: :cascade do |t|
+    t.bigint "collection_id", null: false
+    t.string "attempt_key", null: false
+    t.string "projection_revision", null: false
+    t.string "raw_sha256", null: false
+    t.string "collection_sha256", null: false
+    t.datetime "verified_at", null: false
+    t.jsonb "manifest", null: false
+    t.jsonb "inventory_changes", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["collection_id", "attempt_key"], name: "virtual_generations_attempt", unique: true
+    t.index ["collection_id", "id"], name: "virtual_generations_latest"
   end
 
   create_table "dsl_library_entries", force: :cascade do |t|
@@ -971,6 +1006,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_18_070100) do
   add_foreign_key "distillator_transition_exclusions", "distillator_transition_runs", column: "source_run_id"
   add_foreign_key "distillator_transition_exclusions", "websites"
   add_foreign_key "distillator_transition_runs", "websites"
+  add_foreign_key "distillator_virtual_document_bodies", "distillator_virtual_document_collections", column: "collection_id", on_delete: :cascade
+  add_foreign_key "distillator_virtual_document_collections", "webpages", column: "resource_list_id", on_delete: :cascade
+  add_foreign_key "distillator_virtual_document_collections", "websites", on_delete: :cascade
+  add_foreign_key "distillator_virtual_document_generations", "distillator_virtual_document_collections", column: "collection_id", on_delete: :cascade
   add_foreign_key "dsl_library_versions", "dsl_library_entries"
   add_foreign_key "entity_review_operations", "statements", on_delete: :nullify
   add_foreign_key "entity_review_operations", "websites", on_delete: :nullify

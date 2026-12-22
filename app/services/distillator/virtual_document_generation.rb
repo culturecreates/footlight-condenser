@@ -11,6 +11,8 @@ module Distillator
     Invalid = Class.new(ArgumentError)
 
     Document = Struct.new(:id, :body, :sha256, :verified_at, :changed_at, keyword_init: true)
+    # The persistence boundary restores this minimal immutable last-good state.
+    Previous = Struct.new(:collection_key, :id_key, :verified_at, :documents, :missing_ids, keyword_init: true)
 
     attr_reader :collection_key, :id_key, :raw_sha256, :collection_sha256, :verified_at,
                 :documents, :present_ids, :missing_ids, :new_ids, :changed_ids, :unchanged_ids, :reappeared_ids
@@ -32,7 +34,7 @@ module Distillator
       @id_key = id_key.dup.freeze
       @verified_at = verified_at.getutc.freeze
       if previous
-        check(previous.is_a?(self.class) && previous.collection_key == @collection_key &&
+        check((previous.is_a?(self.class) || previous.is_a?(Previous)) && previous.collection_key == @collection_key &&
           previous.id_key == @id_key, "Previous generation belongs to another collection")
         check(@verified_at >= previous.verified_at, "Out-of-order collection verification")
       end
