@@ -1,7 +1,12 @@
 require "test_helper"
 
 class HealthMapsTest < ActionDispatch::IntegrationTest
-  setup { @site = websites(:one) }
+  setup do
+    # Receipt creation and request as_of must share a stable clock. A wall-clock
+    # correction can otherwise make the just-created cycle appear future-dated.
+    freeze_time
+    @site = websites(:one)
+  end
 
   test "connected map is read only and blocked refresh opens the exact diagnostics" do
     cycle = @site.refresh_cycles.create!(root_url: "https://example.org", status: "blocked", queue_completed_at: 1.hour.ago)
