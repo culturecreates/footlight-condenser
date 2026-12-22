@@ -88,6 +88,36 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
     end
   end
 
+  test "nested Location extraction is isolated and a sibling virtual Event reconciles normally" do
+    location = source(@event_class, "Location",
+      "json=$json.fetch('location');ruby=$url.end_with?('#1') ? [$array.flatten] : $array.flatten")
+    location.property.update!(value_datatype: "xsd:anyURI", expected_class: "Place", uri: "http://schema.org/location")
+    second = event(2, "urn:virtual:2")
+    saved = @first.statements.create!(source: location, selected_individual: true, status: "ok",
+      cache: '["Retained venue","Place",["Retained venue","http://kg.artsdata.ca/resource/K5-1"]]')
+    before = saved.reload.attributes.slice("cache", "cache_changed", "cache_refreshed", "status")
+    travel_to 2.seconds.from_now.change(usec: 0) do
+      bytes = JSON.generate([{ id: 1, title: "First", location: "Nested venue" },
+        { id: 2, title: "Second", location: "Good venue" }])
+      snapshot = Store.activate!(collection: @collection, snapshot_json: bytes, verified_at: Time.current,
+        complete: true, attempt_key: "mixed-location", projection_revision: "identity-v1")
+      helper = ApplicationController.helpers
+      helper.expects(:search_for_uri).with("Good venue", location.property, second).once.returns(
+        ["Good venue", "Place", ["Good venue", "http://kg.artsdata.ca/resource/K5-2"]])
+      Dsl::Core::AlgorithmRunner.any_instance.expects(:refetch_source).never
+      Dsl::Core::AlgorithmRunner.any_instance.expects(:fetch_result_for_without_pacing).never
+
+      errors = Distillator::VirtualDocumentExtraction.call(webpage: @first, collection: @collection, generation_id: snapshot.id)
+      assert_includes errors.to_s, "InvalidLinkedDataInput"
+      assert_equal before, saved.reload.attributes.slice(*before.keys)
+      assert_equal "First", @first.statements.find_by!(source: @title).cache
+      assert_empty Distillator::VirtualDocumentExtraction.call(webpage: second, collection: @collection, generation_id: snapshot.id)
+      assert_equal "Second", second.statements.find_by!(source: @title).cache
+      assert_equal ["http://kg.artsdata.ca/resource/K5-2"],
+        JsonUriWrapper.extract_uris_from_cache(second.statements.find_by!(source: location).cache)
+    end
+  end
+
   test "virtual document freshness changes independently of saved Statement and database timestamps" do
     travel_to 2.seconds.from_now.change(usec: 0) do
       Dsl::Core::AlgorithmRunner.any_instance.expects(:refetch_source).once.returns(fresh_response)

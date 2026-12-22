@@ -978,6 +978,14 @@ module StatementsHelper
           data << reconcile_attendance_mode(scraped_data)
         else
           if scraped_data.class == Array
+            # The linked-data row starts with a scalar search name. Passing a
+            # nested array through reconciliation produces an ambiguous cache
+            # shape and can raise during Statement callbacks. Reject before
+            # any lookup or save, rather than silently flatten structured data.
+            if scraped_data.any? { |value| value.present? && !value.is_a?(String) }
+              return ["abort_update", { error: "Linked-data Source must return a flat array of names (strings)",
+                error_type: "InvalidLinkedDataInput", source: "format_datatype" }]
+            end
             # Always reconcile when the state is "initial","missing","problem"
             # If the state is "ok", "update" then reconcile except performer and organizer.
             # Example: Performer that has been reviewed (ok) will not be reconciled.

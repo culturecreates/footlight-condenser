@@ -139,6 +139,20 @@ test "refresh_statement_helper keeps existing good uri links when linked-data re
   assert_equal original_cache, @statement.reload.cache
 end
 
+test "refresh_statement_helper retains a good Location when a Source returns nested names" do
+  statement = statements(:four)
+  original_cache = '["Existing venue","Place",["Good Venue","http://kg.artsdata.ca/resource/K11-3"]]'
+  statement.update!(status: "ok", cache: original_cache)
+  before = statement.reload.attributes.slice("cache", "cache_changed", "cache_refreshed", "status")
+  stubs(:run_dsl).returns([["Resto-Bistro Le Prince Élie"]])
+  expects(:search_for_uri).never
+
+  result = refresh_statement_helper(statement)
+
+  assert_includes result[:errors].join(" "), "Scrape aborted (InvalidLinkedDataInput)"
+  assert_equal before, statement.reload.attributes.slice(*before.keys)
+end
+
   # french_to_english_month
   test "french_to_english_month: should covert french month mai to english" do
     expected_output = "7 MAY 2019 - 20 h"
