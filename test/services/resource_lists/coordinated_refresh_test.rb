@@ -8,7 +8,9 @@ class ResourceLists::CoordinatedRefreshTest < ActiveSupport::TestCase
     # Keep independent Date-evidence writes and the final in-transaction
     # admission check on the same clock. Expiry/retry boundaries are exercised
     # through explicit checked_at/retry_at fixture values, not elapsed wall time.
-    freeze_time
+    # Anchor the clock before the fixed future Event Dates in this suite.
+    # Freezing today's clock alone lets those fixtures become historical.
+    travel_to Time.zone.local(2026, 12, 10, 12)
     @original_queue_adapter = ActiveJob::Base.queue_adapter
     ActiveJob::Base.queue_adapter = :test
     @website = Website.create!(name: "Sitemap calendar", seedurl: "sitemap-calendar", default_language: "fr",
