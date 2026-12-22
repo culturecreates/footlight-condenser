@@ -1,0 +1,116 @@
+# Virtual JSON documents — generation contract (Phase III)
+
+## Intent
+
+A physical JSON collection (for example, Maskinongé's calendar API) is fetched
+and verified once per scheduled collection attempt. Its virtual Webpages are
+stable source-ID-addressed records, not separately downloaded resources. They
+will use the existing DSL, Statements, identity/selection rules and export
+pipeline rather than creating another publishing system.
+
+This first increment implements the **pure generation boundary**, not its
+operational scheduling, persistence or UI. It makes no network requests, changes
+no database records, and cannot publish. The existing HTML path is untouched.
+
+## A generation
+
+1. The acquisition/ResourceList owner supplies the exact JSON bytes, explicit
+   collection identity, identity field (default `id`), verified acquisition
+   timestamp and an explicit completeness decision. A successfully parsed
+   JSON array alone does not establish completeness. An empty array also
+   requires explicit empty-inventory verification. This service trusts these
+   supplied facts; it does not certify them.
+2. Validate the collection envelope, record objects and unique stable IDs.
+   Reject ambiguous IDs, including integer/string collisions, before producing
+   a generation. Malformed or unverified collections cannot replace a previous
+   generation. Duplicate JSON members are rejected.
+3. Recursively order JSON object keys and index the collection by source ID.
+   Collection record order is not meaningful for this keyed inventory. Arrays
+   *inside* records remain in publisher order (e.g. coupled dates/offers).
+   Whitespace inside strings, null, zero, false and scalar types remain
+   meaningful. Keep both the exact raw-byte SHA-256 and canonical collection
+   SHA-256; neither is an RDF identity.
+4. Optionally preprocess the entire immutable collection once, then project
+   every record independently of iteration order using that immutable context.
+   Default projection is the record itself; do not retain a full collection
+   copy in every virtual document. A projection must retain the original ID.
+   E.g. a Facebook account frequency can inform whether a link is an
+   Event-specific *candidate*, but uniqueness alone never establishes Event
+   ownership or authorizes `sameAs`.
+5. Fully regenerate the projected JSON for every present ID. Compare its
+   canonical SHA-256 with that ID's last-good projected body. Changed/new IDs
+   receive the new change timestamp; unchanged IDs preserve it but obtain the
+   new verification timestamp. Re-run even if collection bytes are identical,
+   since a preprocessing or projection rule can change. A missing ID retains
+   its last-good body and timestamps, is not returned as a current document,
+   and is exposed as a review candidate. Reappearance is separate from content
+   change. No data withdrawal is implied.
+6. Expose the immutable generation to the caller. This is all-or-nothing
+   *structural preparation*; an unexpected preprocessing/projection exception
+   cannot partially activate a generation. Do not put required/optional Event
+   data checks or extraction into this structural preparation boundary.
+   Local extraction failures are handled independently after activation.
+
+Example dry run, using a locally saved complete JSON body and a known verified
+timestamp (no HTTP or database writes):
+
+```ruby
+generation = Distillator::VirtualDocumentGeneration.new(
+  snapshot_json: File.read("data.json"),
+  collection_key: "site:418:calendar",
+  verified_at: verified_at,
+  complete: true
+)
+generation.present_ids.size
+doc = generation.current_document(7482)
+# DSL already supports this form:
+# runner.run("json=$json.fetch('title')", snapshot_json: doc.body)
+```
+
+The current_document result is intentionally nil for a missing or unknown ID.
+A retained historical document is available only through the documents map;
+do not report that record newly verified.
+
+## Operational integration still to implement
+
+- Explicitly configure a collection on a ResourceList, including stable identity
+  selection, completeness/empty verification policy and projection revision.
+  Acquire the physical collection via the existing fetch/cache/pacing path
+  once; record authoritative receipt lineage. Do not change ordinary
+  `json_url` semantics or treat a failed fetch as a successful verification.
+- Persist/activate the generation transactionally. Protect it from concurrent
+  or out-of-order attempts/retries. Store raw document once in the established
+  acquisition cache; store slices (or references) separately. An interrupted
+  regeneration must leave the preceding generation intact. Bind each
+  dispatched task to an immutable generation and protected Website/ResourceList
+  identity. Avoid indefinitely retaining obsolete bodies and do not archive,
+  delete or withdraw from a mere absence observation.
+- Import/reuse virtual Webpages by existing stable identity rules (e.g.
+  collection URL + ID fragment), not by hash or position. Supply the slice
+  through the existing DSL's `snapshot_json` input; a projected Source
+  starts with `json=`, not `json_url=$url`. Ensure the operational and
+  trace entry points select the same generation, and a virtual self-fetch never
+  makes an extra network/cache request. Preserve the current DSL paths for all
+  non-configured sites.
+- Health/Monitoring evidence must distinguish physical acquisition freshness,
+  collection verification, each virtual document's verified/changed timestamps,
+  each Statement extraction outcome, inventory differences, Event eligibility,
+  export/acknowledgement and failure scope. A failed collection attempt is a
+  collection-level issue; a missing/reordered record must not be a false
+  Webpage update. All maps, rankings, dashboards and reports should consume
+  consistent shared evidence, not infer freshness from a database updated_at.
+- Keep normal Event and optional/unselected Source independence, last-good and
+  manual value protection, existing identity/selection/pairing, SHACL/export,
+  graph replacement and environment/publication safeguards. No new export
+  path. In particular, individual bad Event data must not be a generation-wide
+  publication veto.
+
+## Initial acceptance
+
+The focused generation tests exercise key-order normalization, array ordering,
+per-record change/verification, whole-collection preprocessing dependencies,
+projection revision changes, missing/reappearing IDs, malformed/incomplete/
+duplicate/empty inputs, immutable previous generations, and use of the existing
+DSL on one slice without a fetch. Operational persistence, scheduler, Health,
+Monitoring, mixed-outcome delivery and live Maskinongé acceptance remain
+separate requirements before enabling in staging/production.
