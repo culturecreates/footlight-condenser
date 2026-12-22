@@ -4,7 +4,7 @@ module RdfsClasses
     DEFAULT_SORT = "name".freeze
     DEFAULT_DIRECTION = "asc".freeze
     DEFAULT_PER_PAGE = 25
-    MAX_PER_PAGE = 100
+    MAX_PER_PAGE = 250
 
     SORT_COLUMNS = {
       "id" => :id,
@@ -27,7 +27,7 @@ module RdfsClasses
     def call
       scope = RdfsClass.all
       scope = filter_term(scope)
-      scope.order(SORT_COLUMNS.fetch(sort) => direction.to_sym).paginate(page: page, per_page: per_page)
+      scope.order(SORT_COLUMNS.fetch(sort) => direction.to_sym).order(:id).paginate(page: page, per_page: per_page)
     end
 
     private

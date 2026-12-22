@@ -32,7 +32,6 @@
   </div>
 <% end %>
 
-<%= will_paginate @statements %>
 
 <% if @filters[:event_state] != "archived" %>
 <details class="statements-batch-actions harmonized-operator-section">
@@ -82,5 +81,4 @@
            render_filters: true,
            empty_message: "No statements match the current filters." %>
 
-<%= will_paginate @statements %>
 </main>
