@@ -25,6 +25,8 @@
     <%= submit_tag "Apply filters", class: "operator-editor__button operator-editor__button--small" %>
   <% end %>
 
+  <%= render "health/resource_list_portfolio", observations: @resource_lists, as_of: @resource_lists_as_of.iso8601 %>
+  <h2>Recorded monitoring incidents</h2>
   <% if @issues.empty? %>
     <%= render "shared/tables/empty_state", message: "No monitored issues match these filters." %>
   <% else %>

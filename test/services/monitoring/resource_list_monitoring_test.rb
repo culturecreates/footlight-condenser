@@ -39,9 +39,17 @@ class ResourceListMonitoringTest < ActiveJob::TestCase
 
     travel 1.day
     stamp = scheduled
+    verified_before = state.verified_at
+    completed_before = state.completed_at
     Distillator::RefreshRunner.expects(:call).returns([{ "Webpage URL List" => ["parse failed"] }])
-    RefreshWebpageJob.perform_now(@list.id, "resource_list", stamp.iso8601(6))
-    assert_includes issues("resource_list_refresh").sole.message, "could not be verified"
+    assert_no_enqueued_jobs only: AddWebpagesJob do
+      RefreshWebpageJob.perform_now(@list.id, "resource_list", stamp.iso8601(6))
+    end
+    issue = issues("resource_list_refresh").sole
+    assert_includes issue.message, "could not be verified"
+    assert_equal "completed_with_issues", issue.evidence.fetch("extraction_outcome")
+    assert_equal verified_before, state.verified_at
+    assert_equal completed_before, state.completed_at
     assert_operator state.completed_at, :<, Time.current
 
     travel 1.day
@@ -50,6 +58,18 @@ class ResourceListMonitoringTest < ActiveJob::TestCase
     RefreshWebpageJob.perform_now(@list.id, "resource_list", stamp.iso8601(6))
     perform_enqueued_jobs(only: AddWebpagesJob)
     assert_empty issues("resource_list_refresh")
+  end
+
+  test "recent saved list values cannot certify an extraction attempt that reports issues" do
+    stamp = scheduled
+    save_snapshot(["https://example.org/event-new"])
+    Distillator::RefreshRunner.expects(:call).returns([{ "Webpage URL List" => ["parse failed"] }])
+    assert_no_enqueued_jobs only: AddWebpagesJob do
+      RefreshWebpageJob.perform_now(@list.id, "resource_list", stamp.iso8601(6))
+    end
+    assert_nil state.verified_at
+    assert_nil state.completed_at
+    assert_includes issues("resource_list_refresh").sole.message, "could not be verified"
   end
 
   test "audit distinguishes overdue refresh, overdue import and unpublishable listed events" do

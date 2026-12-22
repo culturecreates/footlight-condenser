@@ -3,6 +3,9 @@ class WebpageOperationsController < ApplicationController
   before_action :reject_archived_event_refresh, only: [:refetch_source, :refresh_statements]
 
   def refetch_source
+    if virtual_collection
+      return finish(alert: "Virtual JSON documents are refreshed through their collection; no independent source fetch was made.")
+    end
     result = refetch
     if usable_source?(result)
       finish(notice: "Source refetched. Statement results were kept.")
@@ -12,6 +15,14 @@ class WebpageOperationsController < ApplicationController
   end
 
   def refresh_statements
+    if (collection = virtual_collection)
+      unless collection.resource_list_id == @webpage.id && @webpage.website.operational_status == "active"
+        return finish(alert: "Refresh the active JSON collection instead of an individual virtual document.")
+      end
+      job = RefreshWebpageJob.perform_later(@webpage.id, "resource_list")
+      return finish(alert: "JSON collection refresh could not be queued.") unless job
+      return finish(notice: "JSON collection refresh queued; its verified generation will supply Event refreshes.")
+    end
     forced = params[:refetch] == "true"
     if forced
       result = refetch
@@ -43,6 +54,9 @@ class WebpageOperationsController < ApplicationController
   end
 
   def reconcile_urls
+    if virtual_collection
+      return finish(alert: "Virtual JSON discovery and import are verified together during collection refresh.")
+    end
     created = @webpage.with_lock do
       snapshot = Distillator::TransitionEventInventory.new(as_of: Time.current).snapshot_for(@webpage)
       unless @webpage.rdfs_class&.name == "ResourceList" && snapshot[:status] == "event"
@@ -70,6 +84,10 @@ class WebpageOperationsController < ApplicationController
 
   def set_webpage
     @webpage = Webpage.find(params[:id])
+  end
+
+  def virtual_collection
+    Distillator::VirtualDocumentScheduling.root_for(@webpage) || Distillator::VirtualDocumentScheduling.member_for(@webpage)
   end
 
   def refresh_service

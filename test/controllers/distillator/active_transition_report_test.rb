@@ -184,7 +184,32 @@ class Distillator::ActiveTransitionReportTest < ActionDispatch::IntegrationTest
     assert_equal "shadow", @website.reload.distillator_mode
     accepted = Distillator::RolloutTransition.call(website: @website, to_mode: "active", review: true, reason: "Reviewed again after rollback")
     assert accepted.success?, accepted.errors.inspect
+    @website.reload
+    operation = Distillator::WebsiteOperationStatus.new(website: @website)
+    events = @website.rollout_events.order(:id).to_a
+    reactivation = events.last
+    snapshot = reactivation.readiness_snapshot
+    comparison = operation.completed_comparison
+    diagnostic = -> {
+      {
+        now: Time.current.iso8601(6), mode: @website.distillator_mode,
+        events: events.map { |event| [event.id, event.created_at.iso8601(6), event.from_mode, event.to_mode, event.reason] },
+        selected_activation_id: operation.activation&.id, latest_run_id: operation.latest_run&.id,
+        completed_run_id: operation.completed_run&.id, expected_run_id: @completed.id,
+        snapshot_run_id: snapshot["transition_run_id"],
+        snapshot_digest: snapshot["configuration_digest"], completed_digest: operation.completed_run&.configuration_digest,
+        reviewed: Distillator::WebsiteOperationStatus.reviewed?(reactivation),
+        snapshot_warnings: snapshot["warnings"], comparison_warnings: comparison&.warnings,
+        comparison_blockers: comparison&.blockers,
+        comparison_states: comparison && [comparison.fetch, comparison.statements, comparison.export]
+      }.inspect
+    }
+    assert_equal "Reviewed again after rollback", reactivation.reason, diagnostic
+    assert_equal reactivation.id, operation.activation&.id, diagnostic
+    assert_equal @completed.id, operation.completed_run&.id, diagnostic
+    assert operation.reviewed_completed_comparison?, diagnostic
     get distillator_shadow_report_site_path(@website)
+    assert_response :success
     assert_select '#transition-report-summary', text: /Reviewed again after rollback/
     assert_select 'strong', text: "Reviewed and accepted for this activation."
     assert_equal :condenser, Distillator::FetchMode.rollout_resolution_object(website: @website.reload).active_backend

@@ -1,0 +1,38 @@
+<% row = observation&.with_indifferent_access %>
+<% if row %>
+  <div class="resource-list-health" data-resource-list-website-id="<%= row[:website_id] %>" data-resource-list-inventory-status="<%= row[:event_inventory_status] %>" data-resource-list-attention="<%= row[:attention_state] %>">
+    <small>
+      <% if row[:configured_list_count].zero? %>No RLs configured<% else %>
+        <% if row[:event_list_count].positive? %>
+          <span title="Verified paired Event-list evidence / configured Event ResourceLists; not publisher completeness"><strong><%= row[:verified_event_list_count] %>/<%= row[:event_list_count] %></strong> Event RLs verified</span>
+        <% else %>No declared Event RLs<% end %>
+        · <%= pluralize(row[:configured_list_count], "configured RL") %>
+        <% if row[:unknown_class_count].positive? %> · <%= row[:unknown_class_count] %> unknown class<% end %>
+        <% if row[:event_lists_not_verified].positive? %> · <span title="<%= row[:readiness_reasons].map { |reason, count| "#{reason.humanize}: #{count}" }.join(" · ") %>"><%= row[:event_lists_not_verified] %> unverified</span><% end %>
+        <% if row[:verified_empty_event_list_count].positive? %> · <%= row[:verified_empty_event_list_count] %> verified empty<% end %>
+      <% end %>
+      <% if row[:failed_list_count].positive? %> · <span class="health-traffic--danger"><%= pluralize(row[:failed_list_count], "extraction failure") %></span><% end %>
+      <% if row[:failed_fetch_list_count].to_i.positive? %> · <%= pluralize(row[:failed_fetch_list_count], "failed fetch") %><% end %>
+      <% if row[:stale_fetch_list_count].to_i.positive? %> · <%= pluralize(row[:stale_fetch_list_count], "stale fetch") %><% end %>
+      <% if row[:ordinary_roots] && row[:ordinary_roots][:registered_lists].positive? %>
+        <% roots = row[:ordinary_roots] %>
+        <br><span title="Latest cycle's registered ordinary ResourceList task receipts; success is not verified discovery">RL tasks (#<%= row[:cycle_id] %>): <%= roots[:completed_lists] %> succeeded · <%= roots[:failed_lists] %> with issues · <%= roots[:unresolved_lists] %> unresolved<% unless roots[:registered_scope_complete] %> · scope incomplete<% end %></span>
+      <% end %>
+      <% if row[:latest_verified_pair_at] %>
+        <% latest = Time.iso8601(row[:latest_verified_pair_at]).in_time_zone %>
+        <br><span title="Latest verified paired Event-list extraction, not the freshness of every list">Verified pair <%= time_tag latest, latest.strftime("%b %-d %H:%M") %></span>
+        <% if row[:qualified_url_occurrences] %> · <span title="<%= row[:url_count_basis] %>"><%= row[:qualified_url_occurrences] %> URL occurrences</span><% end %>
+        <% if row[:known_url_occurrences] && row[:new_url_occurrences] %> · <%= row[:known_url_occurrences] %> known · <%= row[:new_url_occurrences] %> not yet known<% end %>
+      <% end %>
+      <% if row[:collection] %>
+        <% capture = row[:collection] %>
+        <br>Collection #<%= capture[:id] %>: <%= capture[:status].humanize %>
+        <% if capture[:snapshot_status] %> · <%= capture[:snapshot_status].humanize %><% end %>
+        <% unless capture[:candidate_count].nil? %> · <%= capture[:candidate_count] %> captured candidates (not current Events)<% end %>
+      <% end %>
+      <% if row[:issue] %>
+        <br><span class="health-traffic--<%= row[:issue][:state] %>" data-resource-list-pattern="<%= row[:issue][:code] %>"><%= "Retained " if row[:operational_activity] == "inactive" %>P<%= row[:issue][:priority] %> · <%= row.dig(:ordinary_roots, :state).to_s.humanize %></span>
+      <% end %>
+    </small>
+  </div>
+<% end %>

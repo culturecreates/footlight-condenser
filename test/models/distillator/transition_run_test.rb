@@ -115,6 +115,50 @@ class Distillator::TransitionRunTest < ActiveSupport::TestCase
     assert_match "configuration changed", @website.transition_run_blocker
   end
 
+
+  { selected_individual: false, manual: true }.each do |attribute, value|
+    test "changing #{attribute} invalidates completed comparison and page coverage" do
+      page = @website.webpages.create!(url: "https://example.org/run-selection", rdf_uri: "rdf:run-selection",
+        language: "en", rdfs_class: rdfs_classes(:one))
+      source = @website.sources.create!(property: properties(:four), language: "en", selected: true, algorithm_value: "manual=Title")
+      statement = page.statements.create!(source: source, cache: "Title", status: "ok", selected_individual: true, manual: false)
+      run = Distillator::TransitionRun.request!(website: @website).run
+      run.execute { record_all(run) }
+      before = Distillator::TransitionFingerprint.event_page(page)
+      statement.update_columns(attribute => value)
+
+      assert_match "configuration changed", @website.reload.transition_run_blocker
+      assert_not_equal before, Distillator::TransitionFingerprint.event_page(page.reload)
+    end
+  end
+
+  test "creating a default-equivalent automatic statement does not invalidate selection coverage" do
+    page = @website.webpages.create!(url: "https://example.org/run-default", rdf_uri: "rdf:run-default",
+      language: "en", rdfs_class: rdfs_classes(:one))
+    source = @website.sources.create!(property: properties(:four), language: "en", selected: true, algorithm_value: "manual=Title")
+    run = Distillator::TransitionRun.request!(website: @website).run
+    run.execute { record_all(run) }
+    before = Distillator::TransitionFingerprint.event_page(page)
+    Statement.create!(webpage: page, source: source, cache: "Title", status: "ok", selected_individual: true, manual: false)
+
+    assert_nil @website.reload.transition_run_blocker
+    assert_equal before, Distillator::TransitionFingerprint.event_page(page.reload)
+  end
+
+  test "editing a selected manual value invalidates prior protected coverage" do
+    page = @website.webpages.create!(url: "https://example.org/run-protected-value", rdf_uri: "rdf:run-protected-value",
+      language: "en", rdfs_class: rdfs_classes(:one))
+    source = @website.sources.create!(property: properties(:four), language: "en", selected: true, algorithm_value: "manual=Title")
+    statement = Statement.create!(webpage: page, source: source, cache: "Title", status: "ok", selected_individual: true, manual: true)
+    run = Distillator::TransitionRun.request!(website: @website).run
+    run.execute { record_all(run) }
+    before = Distillator::TransitionFingerprint.event_page(page)
+    statement.update_columns(cache: "Reviewed title")
+
+    assert_match "configuration changed", @website.reload.transition_run_blocker
+    assert_not_equal before, Distillator::TransitionFingerprint.event_page(page.reload)
+  end
+
   test "incomplete phase coverage cannot complete a run" do
     run = Distillator::TransitionRun.request!(website: @website).run
     assert_raises(Distillator::TransitionRun::ConfigurationChanged) { run.execute { record(run, "fetch_parity") } }

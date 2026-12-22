@@ -42,11 +42,28 @@ module Health
         measurements: assessment.fetch(:measurements).transform_values { |measure| measure.slice(*MEASUREMENT_FIELDS) },
         acquisition: acquisition.slice(:basis, :current_origin_health, :events, :resource_lists, :blocked_fetches)
           .transform_values { |value| value.is_a?(Hash) ? value.except(:failed_attempt_breakdown) : value },
-        transition: assessment[:transition_observation]&.except(:issue_groups),
+        transition: transition_summary(assessment[:transition_observation]),
         delivery: delivery.slice(:status, :registration_message_id, :registered_at, :last_stage_at, :evidence_relation, :truncated)
           .merge(stages: delivery.fetch(:stages).transform_values { |stage| stage.slice(:status, :message_id, :at, :violations) }),
         finding_counts: assessment.fetch(:findings).group_by { |finding| finding.fetch(:sign) }.transform_values(&:size),
         operational_issue_codes: assessment.fetch(:operational_issues).map { |issue| issue.fetch(:code) }.uniq.sort }
+    end
+
+    # Keep only aggregate Transition evidence in saved baselines. The live
+    # diagnostic projection owns detailed Source/page examples and failures.
+    def self.transition_summary(observation)
+      return unless observation
+
+      observation.slice(:basis, :latest_run_id, :latest_run_status, :completed_run_id, :completed_at,
+        :current_serving_health, :state, :observed_at, :evidence_ref, :run_scope_comparable,
+        :comparability, :fresh_both, :selected_webpages, :receipt_coverage_complete,
+        :receipt_coverage_basis, :condenser_attempted, :condenser_results_available,
+        :wringer_results_available, :paired_results_available).tap do |summary|
+        if (attempt = observation[:latest_failed_attempt])
+          summary[:latest_failed_attempt] = attempt.slice(:run_id, :status, :phase, :requested_at, :failed_at,
+            :comparison_complete, :run_scope_comparable, :newer_than_completed, :latest_requested_run)
+        end
+      end
     end
   end
 end

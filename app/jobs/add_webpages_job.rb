@@ -21,7 +21,33 @@ class AddWebpagesJob < ApplicationJob
       matches.first
     end
     return unless webpage
+    if Distillator::VirtualDocumentScheduling.root_for(webpage)
+      raise InvalidResourceListError, "Virtual ResourceList import requires a verified generation"
+    end
 
+    import_webpage(webpage, selected_only: selected_only, refresh_new: refresh_new,
+      expected_discovery: expected_discovery, monitoring_observation: monitoring_observation)
+  end
+
+  # Explicit in-process import boundary; the scheduled root owns its task.
+  # No ordinary AddWebpagesJob may import stale virtual list caches.
+  def import_verified_virtual!(collection:, generation_id:, expected_discovery:)
+    Distillator::VirtualDocumentStore.with_current_generation(collection: collection, generation_id: generation_id) do |locked|
+      raise InvalidResourceListError, "Virtual ResourceList is not enabled" unless locked.scheduled_single_array?
+      snapshot = locked.generations.find(generation_id)
+      inventory = Distillator::VirtualDocumentScheduling.verify_inventory!(locked, snapshot)
+      unless expected_discovery[:website_id] == locked.website_id &&
+          expected_discovery[:contents_digest] == inventory[:contents_digest]
+        raise InvalidResourceListError, "Virtual ResourceList import inventory changed"
+      end
+      import_webpage(locked.resource_list, selected_only: true, refresh_new: false,
+        expected_discovery: expected_discovery, monitoring_observation: nil)
+    end
+  end
+
+  private
+
+  def import_webpage(webpage, selected_only:, refresh_new:, expected_discovery:, monitoring_observation:)
     class_statements = webpage.statements.joins(source: :property).where(properties: { label: RDF_CLASS_LABEL })
       .includes(source: :property)
     discovery = ResourceLists::DiscoveryClass.resolve(class_statements, website_id: webpage.website_id, class_names: RdfsClass.pluck(:name))

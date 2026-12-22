@@ -15,6 +15,8 @@ module Distillator
       extraction_configuration_changed: ["The list or its extraction configuration changed after the statements were saved.", :refresh_statements],
       extraction_predates_source: ["List statements were last saved before the latest source fetch.", :refresh_statements],
       stale_list: ["The discovery statements are stale.", :refresh_statements],
+      virtual_collection_generation_missing: ["No verified physical JSON generation is retained. Refresh the collection.", :refetch_source],
+      virtual_collection_inventory_unverified: ["The selected discovery pair does not verify the latest JSON generation. Refresh the collection and inspect its inventory.", :refresh_statements],
       stale_or_unpaired_list: ["The required list statements have no verified paired extraction within 10 minutes.", :refresh_statements],
       extraction_failed: ["Extraction failed. Inspect the DSL result and refetch if the source content is the cause.", :inspect_extraction],
       invalid_or_empty_list: ["The URL and RDF URI arrays are malformed or unmatched.", :inspect_extraction],
@@ -107,7 +109,8 @@ module Distillator
         end
         guidance = guidance(reason)
         guidance[:message] = "#{missing} new event #{missing == 1 ? 'URL requires' : 'URLs require'} reconciliation." if reason == :pending_reconciliation
-        list.slice(:webpage_id, :website_id, :url, :warning, :status, :contents_digest).merge(
+        list.slice(:webpage_id, :website_id, :url, :warning, :status, :contents_digest, :configured_class,
+          :refreshed_at, :refresh_completed_at, :virtual_collection).merge(
           health: health, fetch: fetch, extraction: extraction.merge(state: extraction_state, reason: extraction_reason),
           pagination: list[:pagination],
           reconciliation: { state: reconciliation_state, discovered: list[:discovered_count] || list[:count], already_known: list[:known_count],

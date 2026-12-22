@@ -98,7 +98,7 @@ class AdaptiveRefreshTest < ActiveSupport::TestCase
     Distillator::WebpageRemovalCandidate.stubs(:call).returns(stub(delete?: false))
     2.times { @job.perform_now }
     assert_equal "ready", @cycle.reload.status
-    ExportGraphToDatabus.expects(:export_events).once.with(@site.seedurl, @cycle.root_url).returns(stub(code: "200"))
+    ExportGraphToDatabus.expects(:export_events).once.with(@site.seedurl, @cycle.root_url, refresh_cycle_id: @cycle.id).returns(stub(code: "200"))
     2.times { ExportToArtsdataJob.perform_now(@site.seedurl, @cycle.root_url, @cycle.id) }
     assert_equal "exported", @cycle.reload.status
   end

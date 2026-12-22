@@ -45,7 +45,7 @@ module Health
       case code.to_s
       when /\Arefresh_/, "event_extraction_completed_with_issues" then "refresh"
       when /\A(artsdata_|scheduled_export)/ then "artsdata"
-      when /resource_list|collection|source_diagnostic|blocked_fetch/ then "discovery"
+      when DiscoveryFailurePattern::CODE, /resource_list|collection|source_diagnostic|blocked_fetch/ then "discovery"
       when /\A(all_current_events_|individual_event_)/ then "events"
       when /\A(critical_|other_|selected_extraction)/ then "statements"
       when /historical|identity|date_evidence/ then "identity"
@@ -117,8 +117,25 @@ module Health
       age = metric("extraction.outside_age_target")
       age_share = fraction(age[:numerator], age[:denominator])
       coverage_share = fraction(coverage[:numerator], coverage[:denominator])
-      event_share = fraction(events[:numerator], events[:denominator])
       signals = @report[:traffic_signals] || {}
+      lists = @report[:resource_list_observation]
+      discovery_value = if lists
+        lists[:event_list_count].positive? ? "#{lists[:verified_event_list_count]}/#{lists[:event_list_count]} RL verified" : "No Event RLs"
+      else
+        ratio(coverage)
+      end
+      discovery_sign = signals[:existence]
+      if lists && %w[danger caution].include?(lists[:attention_state])
+        discovery_sign = [discovery_sign, lists[:attention_state]].max_by { |sign| STATES.fetch(severity(sign)) }
+      end
+      discovery_detail = "Acquired configured URLs / assessed configured URLs: #{ratio(coverage)}. Not a certification of the whole publisher catalogue."
+      if lists
+        discovery_detail = "#{lists[:configured_list_count]} configured RLs; #{lists[:failed_list_count]} recorded extraction failures. " + discovery_detail
+        if (virtual = lists[:virtual_collections])
+          discovery_detail += " Virtual collections: #{virtual[:inventory_verified_count]}/#{virtual[:configured_count]} inventories verified; #{virtual[:present_count] || "unknown"} present, #{virtual[:changed_count] || "unknown"} changed, #{virtual[:unchanged_count] || "unknown"} unchanged in latest generations."
+        end
+      end
+      event_share = fraction(events[:numerator], events[:denominator])
       pending = @report.dig(:cohorts, :pending_identity_pages)
       unresolved = @report.dig(:cohorts, :temporally_unresolved_resources)
       refresh_value = failed.positive? ? "#{failed} failed" : r.fetch(:state, "unverified").humanize
@@ -129,7 +146,7 @@ module Health
           important: true, exposure: fraction(total - done, total)),
         node("artsdata", "Artsdata", d.fetch(:state, "unverified").humanize, d[:state], delivery_detail, @routes.website_health_path(@site, tab: "artsdata"),
           important: true, exposure: (1.0 if d[:state] == "overdue")),
-        node("discovery", "Discovery", ratio(coverage), signals[:existence], "Acquired configured URLs / assessed configured URLs. Not a certification of the whole publisher catalogue.",
+        node("discovery", "Discovery", discovery_value, discovery_sign, discovery_detail,
           @routes.website_health_path(@site), important: true, exposure: (1 - coverage_share if coverage_share)),
         node("events", "Events", ratio(events), signals[:validity], "Current resolved Events meeting saved requirements; live accuracy not established.",
           @routes.website_health_path(@site, population: "current_requirements"), important: true, exposure: (1 - event_share if event_share)),

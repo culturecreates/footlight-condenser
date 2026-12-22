@@ -94,6 +94,7 @@
 <section aria-label="ResourceList operations">
   <h2>ResourceList operations</h2>
   <%= render "inventory_freshness", inventory: inventory %>
+  <%= render "health/resource_list_observation", observation: @dashboard_resource_lists&.dig(website.id) %>
   <% if (missed = @missed_event_counts[website.seedurl]) %>
     <p><%= link_to pluralize(missed, "possible missed event"), monitoring_path(seedurl: website.seedurl) %></p>
   <% end %>

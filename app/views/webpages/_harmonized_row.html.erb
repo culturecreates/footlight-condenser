@@ -1,4 +1,6 @@
 <% cache_links = @webpage_cache_link_rows.fetch(webpage.id) %>
+<% operations = @operation_evidence.fetch(webpage.id) %>
+<% virtual = operations[:virtual_document] %>
 <tr>
   <td><%= webpage.id %></td>
   <td><%= webpage.rdfs_class&.name %></td>
@@ -9,13 +11,26 @@
     "This column checks Event publishability only. A No for a non-Event webpage does not mean that its own data is invalid.") %></td>
   <td><%= webpage.rdf_uri %></td>
   <td><%= webpage.archive_date.present? ? operator_status_hint(webpage.archive_date, "Archive boundary for this webpage. Past-dated Event pages are retained for history and excluded from routine refresh. Archive state is separate from extraction validity and pairing status.") : nil %></td>
-  <td><%= l(webpage.updated_at, format: :short) %></td>
-  <% operations = @operation_evidence.fetch(webpage.id) %>
-  <td><%= render "shared/operation_timestamp", stamp: operations.dig(:fetch, :last_success_at) %></td>
-  <td><%= render "shared/operation_timestamp", stamp: operations.dig(:extraction, :last_success_at) %></td>
+  <td title="Database record updated, not document content change"><%= l(webpage.updated_at, format: :short) %></td>
+  <td>
+    <% if virtual %>
+      <div data-virtual-document-state="<%= virtual[:state] %>"><%= virtual[:state] == :missing ? "Absent · last seen" : "Document verified" %> <%= render "shared/operation_timestamp", stamp: virtual[:verified_at] %></div>
+      <div class="rollout-note">Content changed <%= render "shared/operation_timestamp", stamp: virtual[:changed_at] %></div>
+      <div class="rollout-note"><%= (virtual[:change_kind] || virtual[:state]).to_s.humanize %></div>
+    <% else %>
+      <%= render "shared/operation_timestamp", stamp: operations.dig(:fetch, :last_success_at) %>
+    <% end %>
+  </td>
+  <td>
+    <%= render "shared/operation_timestamp", stamp: operations.dig(:extraction, :last_success_at) %>
+    <% if virtual %><div class="rollout-note"><%= virtual[:current_generation_statement_count] || "Unknown number of" %> selected saves in generation</div><% end %>
+  </td>
   <td><%= webpage.jsonld_output&.name %></td>
   <td>
-    <% if cache_links[:disabled] %>
+    <% if virtual %>
+      <%= link_to "JSON collection", webpage_path(virtual[:resource_list_id]) %>
+      <div class="rollout-note">Virtual document<%= " · generation ##{virtual[:generation_id]}" if virtual[:generation_id] %></div>
+    <% elsif cache_links[:disabled] %>
       <span><%= cache_links[:warning] %></span>
     <% elsif cache_links[:active_cache_url].present? %>
       <%= link_to cache_links[:label], cache_links[:active_cache_url] %>
@@ -24,7 +39,7 @@
     <% end %>
   </td>
   <td>
-    <%= render "shared/source_page_view_link", webpage: webpage, label: "Preview", direct_link: true %>
+    <%= render "shared/source_page_view_link", webpage: webpage, label: "Preview", direct_link: true unless virtual %>
     <% if (resource_url = public_resource_url(webpage.rdf_uri)) %>
       <%= link_to "Resource", resource_url, target: "_blank", rel: "noopener noreferrer" %>
     <% end %>

@@ -19,6 +19,20 @@ class Health::RankingIntegrityAuditTest < ActiveSupport::TestCase
     assert_includes Health::RankingIntegrityAudit.evaluate(sites: [site], report: report)[:violations].pluck(:code), "score_mismatch"
   end
 
+  test "shared ResourceList observations are compared for sites even with no ranked finding" do
+    site = Website.new(id: 1, name: "RL publisher", seedurl: "rl-publisher", business_importance: 20)
+    observation = { configured_list_count: 8, verified_event_list_count: 1, failed_list_count: 7 }
+    report = { websites: 1, findings: [], resource_lists: { 1 => observation } }
+    central = { sites: [site], actions: { 1 => [] }, primary: {}, resource_lists: { 1 => observation.dup } }
+    result = Health::RankingIntegrityAudit.evaluate(sites: [site], report: report, central: central)
+    assert_equal "consistent", result[:resource_list_comparisons].sole[:status]
+    assert_empty result[:violations]
+    central[:resource_lists][1][:verified_event_list_count] = 8
+    result = Health::RankingIntegrityAudit.evaluate(sites: [site], report: report, central: central)
+    assert_equal "discrepancy", result[:resource_list_comparisons].sole[:status]
+    assert_includes result[:violations].pluck(:code), "resource_list_evidence_discrepancy"
+  end
+
   test "historical comparison normalizes persisted JSONB and fresh Ruby values without false changes" do
     at = Time.zone.iso8601("2026-11-26T04:20:27.219493-05:00")
     current = { websites: [{ id: 177, business_importance: 70, client: false }],

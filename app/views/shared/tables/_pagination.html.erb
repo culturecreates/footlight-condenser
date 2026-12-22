@@ -1,0 +1,47 @@
+<%
+total = collection.total_entries
+page = collection.current_page
+per_page = collection.per_page
+shown = collection.length
+first = (page - 1) * per_page + 1
+catalog = [:properties, :rdfs_classes].include?(table_key)
+limit = case table_key
+        when :properties then ::Properties::IndexQuery::MAX_PER_PAGE
+        when :rdfs_classes then ::RdfsClasses::IndexQuery::MAX_PER_PAGE
+        when :sources then ::Sources::IndexQuery::MAX_PER_PAGE
+        when :events then ::Events::IndexQuery::MAX_PER_PAGE
+        when :statements then ::Statements::IndexQuery::MAX_PER_PAGE
+        when :reports then ::Reports::IndexQuery::MAX_PER_PAGE
+        end
+%>
+<div class="harmonized-table-pagination" data-position="<%= position %>">
+  <p class="harmonized-table-pagination-summary">
+    <% if shown.positive? %>
+      Showing <%= number_with_delimiter(first) %>–<%= number_with_delimiter(first + shown - 1) %> of <%= number_with_delimiter(total) %> matching records
+    <% elsif total.positive? %>
+      No records on page <%= page %> · <%= number_with_delimiter(total) %> matching records
+      <%= link_to "Return to first page", request.path + "?" + request.query_parameters.except("page").to_query %>
+    <% else %>
+      Showing 0 of 0 matching records
+    <% end %>
+  </p>
+  <% if position == :top && limit %>
+    <div class="harmonized-table-page-sizes" role="group" aria-label="Rows per page">
+      <strong>Rows per page:</strong>
+      <% page_sizes = ([25, 50, 100, 200, limit, per_page].uniq.sort).select { |size| size <= limit } %>
+      <% page_sizes.each do |size| %>
+        <% if size == per_page %>
+          <span class="harmonized-table-current-size" aria-current="true"><%= size %></span>
+        <% else %>
+          <%= link_to size, request.path + "?" + request.query_parameters.except("page").merge("per_page" => size).to_query, data: { page_size: size } %>
+        <% end %>
+      <% end %>
+      <% if catalog && total > per_page && total <= limit %>
+        <%= link_to "Show all", request.path + "?" + request.query_parameters.except("page").merge("per_page" => limit).to_query, data: { show_all: true } %>
+      <% end %>
+    </div>
+  <% end %>
+  <% if collection.total_pages > 1 && shown.positive? %>
+    <%= will_paginate collection, previous_label: "Previous page", next_label: "Next page" %>
+  <% end %>
+</div>

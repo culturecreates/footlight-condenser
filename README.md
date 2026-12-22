@@ -61,6 +61,41 @@ test-bootstrap workflow for PR #14; it delegates its Rails calls to
 dedicated disposable test database. Neither command automatically creates a
 different database for each test.
 
+## Local Footlight tmux stack
+
+Source `script/footlight-dev-shell.sh` from one Condenser checkout in
+`~/.bashrc`. After updating the helper, source the updated version again.
+From any Condenser Git checkout (or a subdirectory), `flup`, `cui`,
+`flrestart` and `flstop` use that checkout's `.condenser.local`.
+Outside Condenser, the sourced helper's repository is the fallback.
+An explicit `FOOTLIGHT_CONDENSER_ROOT` overrides both.
+
+A tmux session is bound to its original checkout; starting another checkout
+with the same session name refuses to attach rather than silently switching
+databases or code. Stop the first stack from its own checkout before launching
+another if the configured service ports overlap. The helper does not assign
+alternate ports or create databases.
+
+For development-only Artsdata reconciliation, optionally add this to the
+gitignored `.condenser.local`:
+
+```bash
+export CONDENSER_ARTSDATA_RECON_URL=https://api.artsdata.ca/recon
+```
+
+Restart the Condenser server and Sidekiq after their current work completes.
+This redirects only reconciliation lookups (read-only GET requests); it does
+not change Databus, export, Place matching, or publication policies. Unset the
+variable to restore the localhost:3003 default. A complete HTTPS URL or a
+loopback HTTP URL is required, without credentials, query or fragment. Test
+and production ignore this override, including when inherited from the shell.
+
+Shell-only regression checks (no real services or databases):
+
+```bash
+bash script/test_footlight_dev_shell.sh
+```
+
 To setup for local development clone this repo.
 
 > `yarn intalll`

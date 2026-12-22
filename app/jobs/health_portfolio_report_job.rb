@@ -33,7 +33,8 @@ class HealthPortfolioReportJob < ApplicationJob
     # Persist canonical evidence, plus a compact projection for polling.
     summary = { as_of: result[:as_of], confidence: result[:confidence]&.slice(:inspected_webpages, :scope_webpages, :complete_sample),
       cohorts: result[:cohorts], operational_issues: result[:operational_issues],
-      summary_state: result.dig(:summary, :state) }
+      summary_state: result.dig(:summary, :state),
+      resource_list_observation: Health::ResourceListObservation.compact(result[:resource_list_observation]) }
     item.update!(status: "completed", configuration_digest: digest, summary: summary, result: result, completed_at: Time.current)
   rescue StandardError => error
     Rails.logger.warn(event: "health.portfolio_item_failed", item_id: item.id, error_class: error.class.name)

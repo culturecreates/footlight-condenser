@@ -84,6 +84,9 @@ class ResourceListCacheReentrancyTest < ActionDispatch::IntegrationTest
   end
 
   test "two controlled XML documents complete discovery through the normal native cache and existing DSL" do
+    # Fresh-fetch receipt checks use wall-clock timestamps. The controlled
+    # native responses are instantaneous; keep acquisition and validation aligned.
+    freeze_time
     site = Website.create!(name: "Controlled XML capture", seedurl: "xml-cache-fixture", default_language: "fr")
     list_class = RdfsClass.create!(name: "ResourceList")
     RdfsClass.create!(name: "Event")

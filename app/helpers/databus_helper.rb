@@ -1,10 +1,12 @@
+require "securerandom"
+
 module DatabusHelper
   def make_databus_artifact(seedurl)
     seedurl
   end
 
   def make_databus_version
-    Time.zone.today.iso8601
+    "#{Time.current.utc.strftime('%Y-%m-%dT%H-%M-%S.%6NZ')}-#{SecureRandom.hex(12)}"
   end
 
   def make_databus_file(seedurl)

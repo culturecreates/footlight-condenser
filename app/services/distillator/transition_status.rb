@@ -169,6 +169,7 @@ module Distillator
         reasons << "No active publishable event pages with public URLs are available."
       end
       reasons << fetch_failure_blocker if fetch_status == :failed
+      reasons << "Cannot activate yet: optional acquisition comparison is incomplete." if optional_acquisition_inconclusive?(fetch_parity_evidence)
       reasons << "Cannot activate yet: fetch check is stale." if fetch_status == :stale && lavitrine_pipeline?
       reasons << "Cannot activate yet: statements check failed." if statements_status == :failed
       reasons << "Cannot activate yet: statements could not be evaluated until fetch/cache is fixed." if statements_status == :not_evaluated && fetch_status != :failed
@@ -234,7 +235,7 @@ module Distillator
       return :inconclusive if partial_fetch_prevented_statement_refresh?(evidence)
       return :inconclusive if incomplete_reconciliation?(evidence)
       return :inconclusive if no_selected_statements?(evidence)
-      return :inconclusive if evidence.status == "pending" && shared_extraction_failure?(evidence)
+      return :inconclusive if evidence.status == "pending" && (shared_extraction_failure?(evidence) || optional_acquisition_inconclusive?(evidence))
       return :missing if evidence.status.to_s == "pending"
       return :warning if evidence.status.to_s == "warning" || optional_statement_warning_evidence?(evidence)
       return :failed if evidence.status.to_s.in?(%w[failed blocked rejected]) || evidence.acceptable_statement_delta? == false
@@ -268,6 +269,7 @@ module Distillator
     end
 
     def fetch_status_from_evidence(evidence)
+      return :inconclusive if evidence.status == "pending" && optional_acquisition_inconclusive?(evidence)
       return :missing if evidence.status.to_s == "pending"
       return :failed if evidence.status.to_s.in?(%w[failed blocked rejected])
       return :stale if evidence.checked_at < now - evidence_stale_after
@@ -417,7 +419,7 @@ module Distillator
       return :not_evaluated if fetch_prevented_statement_refresh?(evidence)
       return :blocked_by_fetch if fetch_prevented_export_comparison?(evidence)
       return :inconclusive if partial_fetch_prevented_statement_refresh?(evidence) || partial_fetch_prevented_export_comparison?(evidence)
-      return :inconclusive if no_selected_statements?(evidence) || export_diff_not_available?(evidence) || incomplete_reconciliation?(evidence)
+      return :inconclusive if no_selected_statements?(evidence) || export_diff_not_available?(evidence) || incomplete_reconciliation?(evidence) || optional_acquisition_inconclusive?(evidence)
       return :missing if evidence.status.to_s == "pending"
       return :warning if evidence.status.to_s == "warning"
       return :failed if evidence.status.to_s.in?(%w[failed blocked rejected])
@@ -577,9 +579,14 @@ module Distillator
       evidence_reason(evidence) == "shared_extraction_failure"
     end
 
+    def optional_acquisition_inconclusive?(evidence)
+      evidence_reason(evidence) == "optional_acquisition_inconclusive"
+    end
+
     def inconclusive_statement_reason
       return "statements check is inconclusive because Artsdata reconciliation did not complete." if incomplete_reconciliation?(statement_delta_evidence)
       return "statements check is inconclusive due to shared extraction failures." if shared_extraction_failure?(statement_delta_evidence)
+      return "statements check is incomplete because an optional acquisition profile was unavailable." if optional_acquisition_inconclusive?(statement_delta_evidence)
 
       "statements check is inconclusive."
     end

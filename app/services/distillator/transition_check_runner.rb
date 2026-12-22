@@ -35,6 +35,7 @@ module Distillator
           partial_fetch_failed_before_statement_refresh
           partial_fetch_failed_before_export_comparison
           transition_check_timeout_budget_exceeded
+          optional_acquisition_inconclusive
         ].include?(reason)
 
         case record.status.to_s
@@ -154,7 +155,8 @@ module Distillator
       end
       record_page_progress("fetch", 0, representative_webpages.length)
       representative_url_results = @representative_url_results = timed_phase("fetch") do
-        collect_representative_url_results(representative_webpages, transition_check.comparison_policy)
+        account_fetch_receipts(representative_webpages,
+          collect_representative_url_results(representative_webpages, transition_check.comparison_policy))
       end
       @snapshot_file.flush
       @memory.record(run_id: transition_run.id, phase: "after_fetch",
@@ -190,7 +192,8 @@ module Distillator
       batch = webpages.slice(offset, batch_size)
       record_page_progress("fetch", offset, webpages.length)
       inputs = timed_phase("fetch") do
-        collect_representative_url_results(batch, check.comparison_policy, offset: offset, total: webpages.length)
+        account_fetch_receipts(batch,
+          collect_representative_url_results(batch, check.comparison_policy, offset: offset, total: webpages.length))
       end
       @snapshot_file.flush
       record_page_progress("statements", offset, webpages.length)
@@ -230,14 +233,16 @@ module Distillator
         fetch = payload.fetch("fetch")
         batch_rows = payload.fetch("rows")
         expected_pages = webpages.slice(inputs.length, checkpoint.page_count)
-        if expected_pages.nil? || payload.fetch("scope") != checkpoints_scope || checkpoint.offset != inputs.length ||
-            fetch.map { |row| row.fetch("webpage_id") } != expected_pages.map(&:id) ||
-            batch_rows.map { |row| row.fetch("url") } != expected_pages.map(&:url)
+        expected_identity = expected_pages&.map { |page| [page.id, page.url] }
+        if expected_pages.nil? || expected_pages.length != checkpoint.page_count ||
+            payload.fetch("scope") != checkpoints_scope || checkpoint.offset != inputs.length ||
+            fetch.map { |row| row.values_at("webpage_id", "url") } != expected_identity ||
+            batch_rows.map { |row| row.values_at("webpage_id", "url") } != expected_identity
           raise TransitionRun::ConfigurationChanged, "Checkpoint coverage could not be verified. Run a new check."
         end
 
         inputs.concat(fetch.map do |row|
-          restored = row.symbolize_keys
+          restored = row.deep_symbolize_keys
           restored[:cache] = CacheMetadata.new(*row["cache"].values_at("normalized_url", "primary_issue_key", "http_response_code")) if row["cache"]
           restored
         end)
@@ -249,6 +254,9 @@ module Distillator
           %i[executions extraction_ms formatting_ms].each { |key| timing[key] += data.fetch(key.to_s) }
         end
         payload.fetch("phases_ms").each { |phase, time| @phase_timings[phase] = @phase_timings.fetch(phase, 0) + time }
+      end
+      unless inputs.length == webpages.length
+        raise TransitionRun::ConfigurationChanged, "Checkpoint coverage could not be verified. Run a new check."
       end
       parity = StatementParityCheck.summarize(rows: rows, artifacts: artifacts, comparison_count: count,
         timings: timings, strict: @check_options.strict?)
@@ -302,8 +310,13 @@ module Distillator
     end
 
     def record_fetch_check(transition_check, representative_url_results)
-      latest_cache = representative_url_results.first&.dig(:cache) || transition_check.cache
+      representative = representative_url_results.first
+      latest_cache = representative&.dig(:cache) || transition_check.cache
       status, details = fetch_check_payload(transition_check, representative_url_results)
+      # These scalar fields describe the same first primary URL as the receipt,
+      # not a site-wide HTTP status. A Wringer service response is not a
+      # publisher response, and an old cache is not a fresh observation.
+      details[:http_code_basis] = "first_primary_recorded_response_v1"
 
       Distillator::TransitionEvidenceRecorder.call(
         website: website,
@@ -312,8 +325,8 @@ module Distillator
         check_kind: :fetch_parity,
         status: status,
         primary_issue_key: latest_cache&.primary_issue_key,
-        wringer_http_code: latest_cache&.http_response_code,
-        distillator_http_code: latest_cache&.http_response_code,
+        wringer_http_code: representative&.dig(:legacy_fetch, :upstream_http_code),
+        distillator_http_code: representative&.dig(:http_response_code),
         details: details
       )
     end
@@ -343,6 +356,7 @@ module Distillator
           statements_compared_count: parity.comparison_count, statements_refreshed_count: 0,
           slowest_sources: parity.slowest_sources,
           compared_webpage_count: parity.url_results.count { |row| row[:status].in?(%w[passed warning failed unverified]) },
+          partially_compared_webpage_count: parity.url_results.count { |row| row[:status] == "inconclusive" && row[:compared_source_count].to_i.positive? },
           shared_extraction_failure_count: parity.artifacts.count { |entry| MigrationComparator.shared_extraction_failure?(entry) },
           statements_failed_count: critical.length + optional.length, failing_statements: critical + optional,
           critical_statements_failed_count: critical.length,
@@ -382,7 +396,7 @@ module Distillator
         return pending_export_timeout_record(latest_cache, transition_check, representative_webpages, fetched_webpages, failed_fetch_results)
       end
 
-      if representative_url_results.all? { |result| result[:fetch_status] == "failed" }
+      if fetched_webpages.empty?
         return Distillator::TransitionEvidenceRecorder.call(
           website: website,
           transition_run: transition_run,
@@ -394,13 +408,7 @@ module Distillator
             source: "export_comparison",
             export_compared: false,
             export_basis: "current export vs production-equivalent export",
-            representative_url_export_results: representative_url_results.map do |result|
-              {
-                url: result[:url],
-                status: "blocked_by_fetch",
-                reason: result[:fetch_reason]
-              }
-            end,
+            representative_url_export_results: representative_export_results(representative_webpages, failed_fetch_results, "inconclusive", "fetch_failed_before_export_comparison"),
             reason: "fetch_failed_before_export_comparison"
           )
         )
@@ -453,6 +461,8 @@ module Distillator
           source: "export_comparison",
           export_compared: !partial_fetch_coverage,
           graph_diff_performed: true,
+          graph_diff_scope: "website",
+          webpage_export_verification: false,
           export_basis: "current export vs production-equivalent export",
           representative_url_export_results: representative_export_results(representative_webpages, failed_fetch_results, status.to_s, status == :checked ? "ok" : "export_diff_detected"),
           reason: partial_fetch_coverage ? "partial_fetch_failed_before_export_comparison" : nil,
@@ -472,7 +482,9 @@ module Distillator
         export_diff_status: "failed",
         details: scope_details(transition_check, representative_webpages).merge(
           export_compared: false,
-          export_basis: "current export vs production-equivalent export"
+          export_basis: "current export vs production-equivalent export",
+          representative_url_export_results: representative_export_results(representative_webpages,
+            failed_fetch_results || [], "inconclusive", "export_generation_failed")
         ).merge(failure_details("export_generation_failed", error))
       )
     end
@@ -508,7 +520,7 @@ module Distillator
       if details.dig(:event_inventory, :status) == "active_event_scope" && representative_webpages.any?
         details[:validation_coverage] = {
           configuration: TransitionFingerprint.configuration(website),
-          pages: representative_webpages.to_h { |page| [page.id.to_s, TransitionFingerprint.event_page(page)] }
+          pages: TransitionFingerprint.event_pages(representative_webpages)
         }
       end
 
@@ -541,6 +553,14 @@ module Distillator
         if representative_url_results.any? { |result| result[:legacy_lookup_status] == lookup_status }
           return [:checked, details.merge(reason: "legacy_lookup_#{lookup_status}", comparison_performed: false)]
         end
+      end
+      # Primary acquisition succeeded, but complete migration parity requires
+      # every selected profile. Preserve the localized optional failure rather
+      # than relabel the primary row as a failed publisher fetch.
+      optional_rows = representative_url_results.filter_map { |row| row[:optional_fetch] }
+      if optional_rows.any? { |row| row[:fetch_status] != "passed" || !%w[passed metadata_only].include?(row[:comparison_status]) }
+        return [:pending, details.merge(reason: "optional_acquisition_inconclusive", failed_layer: "optional_acquisition",
+          affected_url_count: optional_rows.count { |row| row[:fetch_status] != "passed" || !%w[passed metadata_only].include?(row[:comparison_status]) })]
       end
       if representative_url_results.any? { |result| result[:comparison_status] == "review" }
         return [:checked, details.merge(reason: "review_needed_difference")]
@@ -624,6 +644,8 @@ module Distillator
       publishable_event_page_count = transition_check.publishable_event_page_count.to_i
       {
         representative_webpages: representative_webpages.map(&:url),
+        representative_webpage_ids: representative_webpages.map(&:id),
+        receipt_identity_basis: "webpage_id_and_url_v1",
         representative_webpage_count: representative_webpages.count,
         candidate_webpage_count: transition_check.candidate_webpage_count,
         publishable_event_page_count: publishable_event_page_count,
@@ -634,6 +656,8 @@ module Distillator
         event_resource_scope: !@required_event_fields.nil?,
         check_options: @check_options.to_h,
         dsl_contract_version: Dsl::Core::AlgorithmRunner::CONTRACT_VERSION,
+        source_selection_basis: "effective_operational_nonmanual_v1",
+        acquisition_profile_basis: "required_first_optional_rendered_v1",
         fetch_basis: "fresh_both",
         active_path_verification: @verify_active_path,
         fetch_attempted_webpage_count: Array(@representative_url_results).count { |row| row[:attempted_condenser_fetch] },
@@ -648,18 +672,43 @@ module Distillator
     end
 
     def representative_url_result_for(webpage, comparison_policy)
-      cached = @representative_result_cache[webpage.url]
-      return cached.merge(url: webpage.url, webpage_id: webpage.id) if cached.present?
+      sources = Statements::RefreshWebpageStatementsService.operational_sources_for_webpage(webpage,
+        default_language: website.default_language, sources: applicable_sources_for(webpage))
+      required = Statements::RefreshWebpageStatementsService.required_sources_for_webpage(webpage, sources)
+      optional = sources - required
+      separate = required.any? && required.none?(&:render_js?) && optional.any?(&:render_js?)
+      primary = separate ? required : sources
+      secondary = separate ? optional : []
+      # Reuse only equivalent acquisition/selection scopes, not merely the URL.
+      key = [webpage.url, primary.map(&:id), secondary.map(&:id), primary.any?(&:render_js?)]
+      cached = @representative_result_cache[key]
+      if cached
+        result = cached.merge(url: webpage.url, webpage_id: webpage.id)
+        result[:optional_fetch] = cached[:optional_fetch].merge(webpage_id: webpage.id) if cached[:optional_fetch]
+        return result
+      end
 
       result = TransitionFetchSlot.call(uri: webpage.url, wait_allowed: -> { !comparison_stop_requested? }) do |wait_ms|
-        fetch_page_pair(webpage, comparison_policy).merge(source_fetch_wait_ms: wait_ms)
+        first = fetch_page_pair(webpage, comparison_policy, render_js: primary.any?(&:render_js?))
+          .merge(source_fetch_wait_ms: wait_ms, source_ids: primary.map(&:id), profile_role: "primary")
+        if secondary.any?
+          # Store the primary snapshots before making the second request: it
+          # may replace cache state. Respect cancellation and the runtime budget.
+          extra = if first[:fetch_status] == "passed" && !comparison_stop_requested?
+            fetch_page_pair(webpage, comparison_policy, render_js: true)
+          else
+            timed_out_representative_url_result(webpage).merge(fetch_reason: first[:fetch_status] == "failed" ?
+              "primary_fetch_prevented_optional_fetch" : "transition_check_timeout_budget_exceeded")
+          end
+          first[:optional_fetch] = extra.merge(source_ids: secondary.map(&:id), profile_role: "optional_rendered", render_js: true)
+        end
+        first
       end
-      @representative_result_cache[webpage.url] = result if result
+      @representative_result_cache[key] = result if result
       result || timed_out_representative_url_result(webpage)
     end
 
-    def fetch_page_pair(webpage, comparison_policy)
-      render_js = applicable_sources_for(webpage).any?(&:render_js?)
+    def fetch_page_pair(webpage, comparison_policy, render_js:)
       if @verify_active_path
         resolution = FetchMode.rollout_resolution_object(website: website.reload)
         raise "Active serving path is not Condenser" unless website.distillator_mode == "active" && resolution.active_backend == :condenser
@@ -686,12 +735,12 @@ module Distillator
         legacy_retry_budget: method(:remaining_fetch_budget)
       )
 
-      build_representative_url_result(webpage, fetch_result, comparison)
+      build_representative_url_result(webpage, fetch_result, comparison).merge(render_js: render_js)
     end
 
     def applicable_sources_for(webpage)
       language = website.default_language
-      key = [webpage.website_id, webpage.rdfs_class.name, webpage.language, language]
+      key = [webpage.website_id, webpage.rdfs_class.name, webpage.language, language, webpage.resource_list_identity_pending?]
       @applicable_sources[key] ||= Statements::RefreshWebpageStatementsService.sources_for_webpage(webpage,
         default_language: language)
     end
@@ -708,7 +757,8 @@ module Distillator
         html_pair: (store_html_pair(comparison&.dig(:legacy_cache, :html), cache&.html) if fetch_status == "passed"),
         attempted_condenser_fetch: true,
         condenser_fetch_success: fetch_status == "passed",
-        http_response_code: fetch_result.http_response_code.presence || fetch_result.cache&.http_response_code,
+        http_response_code: (fetch_result.http_response_code unless fetch_result.cache_hit == true),
+        cached_http_response_code: cache&.http_response_code,
         cache_health_status: fetch_result.cache&.health_status,
         stored_html: fetch_result.cache&.html.present?,
         stored_body_bytes: fetch_result.cache&.body.to_s.bytesize,
@@ -791,7 +841,9 @@ module Distillator
     end
 
     def serializable_representative_url_result(result)
-      result.except(:cache, :html_pair)
+      row = result.except(:cache, :html_pair)
+      row[:optional_fetch] = serializable_representative_url_result(result[:optional_fetch]) if result[:optional_fetch]
+      row
     end
 
     def representative_failed_layer(results)
@@ -811,19 +863,44 @@ module Distillator
       0
     end
 
+    # Each selected identity receives exactly one receipt. Missing, ambiguous,
+    # or mismatched receipts are coverage problems, not publisher observations.
+    def account_fetch_receipts(webpages, results)
+      expected_ids = webpages.map(&:id)
+      if expected_ids.uniq.length != expected_ids.length || results.any? { |row| !expected_ids.include?(row[:webpage_id]) }
+        raise TransitionRun::ConfigurationChanged, "Fetch receipt scope could not be verified. Run a new check."
+      end
+      grouped = results.group_by { |row| row[:webpage_id] }
+      webpages.map do |page|
+        candidates = grouped.fetch(page.id, [])
+        row = candidates.first
+        reason = if candidates.empty?
+          "missing_fetch_evidence"
+        elsif candidates.length != 1
+          "duplicate_fetch_evidence"
+        elsif row[:url] != page.url
+          "fetch_evidence_identity_mismatch"
+        elsif !%w[passed failed].include?(row[:fetch_status])
+          "invalid_fetch_evidence"
+        end
+        reason ? timed_out_representative_url_result(page).merge(fetch_reason: reason) : row
+      end
+    end
+
     def representative_export_results(representative_webpages, failed_fetch_results, status, reason)
-      representative_webpages.map do |webpage|
-        { url: webpage.url, status: status, reason: reason }
-      end + failed_fetch_results.map do |result|
-        { url: result[:url], status: "blocked_by_fetch", reason: result[:fetch_reason] }
+      failed_by_id = failed_fetch_results.index_by { |result| result[:webpage_id] }
+      representative_webpages.map do |page|
+        failed = failed_by_id[page.id]
+        { webpage_id: page.id, url: page.url, status: failed ? "blocked_by_fetch" : status,
+          reason: failed ? failed[:fetch_reason] : reason }
       end
     end
 
     def partition_representative_webpages(representative_webpages, representative_url_results)
-      results_by_url = representative_url_results.index_by { |result| result[:url] }
-      fetched_webpages = representative_webpages.select { |webpage| results_by_url.fetch(webpage.url, {})[:fetch_status] != "failed" }
-      failed_fetch_results = representative_url_results.select { |result| result[:fetch_status] == "failed" }
-      [fetched_webpages, failed_fetch_results]
+      receipts = account_fetch_receipts(representative_webpages, representative_url_results)
+      failed_fetch_results = receipts.reject { |result| result[:fetch_status] == "passed" }
+      failed_ids = failed_fetch_results.pluck(:webpage_id).to_set
+      [representative_webpages.reject { |page| failed_ids.include?(page.id) }, failed_fetch_results]
     end
 
     def pending_statement_timeout_record(latest_cache, transition_check, representative_webpages, fetched_webpages, failed_fetch_results)
@@ -837,7 +914,7 @@ module Distillator
         statement_count_delta_acceptable: nil,
         details: scope_details(transition_check, representative_webpages).merge(
           source: "paired_extraction",
-          representative_url_statement_results: representative_statement_timeout_results(fetched_webpages, failed_fetch_results),
+          representative_url_statement_results: representative_export_results(representative_webpages, failed_fetch_results, "inconclusive", "transition_check_timeout_budget_exceeded"),
           statements_refreshed_count: 0,
           compared_webpage_count: 0,
           statements_failed_count: 0,
@@ -861,42 +938,10 @@ module Distillator
           source: "export_comparison",
           export_compared: false,
           export_basis: "current export vs production-equivalent export",
-          representative_url_export_results: representative_export_timeout_results(fetched_webpages, failed_fetch_results),
+          representative_url_export_results: representative_export_results(representative_webpages, failed_fetch_results, "inconclusive", "transition_check_timeout_budget_exceeded"),
           reason: "transition_check_timeout_budget_exceeded"
         )
       )
-    end
-
-    def representative_statement_timeout_results(fetched_webpages, failed_fetch_results)
-      fetched_webpages.map do |webpage|
-        {
-          url: webpage.url,
-          status: "inconclusive",
-          reason: "transition_check_timeout_budget_exceeded"
-        }
-      end + failed_fetch_results.map do |result|
-        {
-          url: result[:url],
-          status: "blocked_by_fetch",
-          reason: result[:fetch_reason]
-        }
-      end
-    end
-
-    def representative_export_timeout_results(fetched_webpages, failed_fetch_results)
-      fetched_webpages.map do |webpage|
-        {
-          url: webpage.url,
-          status: "inconclusive",
-          reason: "transition_check_timeout_budget_exceeded"
-        }
-      end + failed_fetch_results.map do |result|
-        {
-          url: result[:url],
-          status: "blocked_by_fetch",
-          reason: result[:fetch_reason]
-        }
-      end
     end
 
     def timed_out_representative_url_result(webpage)

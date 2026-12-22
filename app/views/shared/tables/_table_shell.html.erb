@@ -7,7 +7,9 @@ sort = local_assigns[:sort]
 direction = local_assigns[:direction]
 sortable_filters = local_assigns[:sortable_filters] || {}
 headers = Array(local_assigns[:headers])
-records = Array(local_assigns[:records])
+paged_records = local_assigns[:records]
+records = Array(paged_records)
+paginated = table_key.present? && pagination.present? && paged_records.respond_to?(:total_entries) && paged_records.respond_to?(:total_pages)
 caches = Array(local_assigns[:caches])
 row_partial = local_assigns[:row_partial]
 row_name = local_assigns[:row_name]
@@ -28,6 +30,7 @@ end
                sort: sort,
                direction: direction,
                seedurl: local_assigns[:seedurl] %>
+    <%= render "shared/tables/pagination", collection: paged_records, table_key: table_key, position: :top if paginated %>
     <table class="<%= local_assigns[:table_css_class] || "cache-table" %>">
       <thead>
         <tr>
@@ -61,6 +64,7 @@ end
                  seedurl: local_assigns[:seedurl],
                  source_id: local_assigns[:source_id] %>
     <% end %>
+    <%= render "shared/tables/pagination", collection: paged_records, table_key: table_key, position: :top if paginated %>
     <% if table_key == :statements %>
       <div class="operator-table-scroll" tabindex="0" role="region" aria-label="Statement results">
     <% end %>
@@ -199,4 +203,5 @@ end
       </tbody>
     </table>
   <% end %>
+  <%= render "shared/tables/pagination", collection: paged_records, table_key: table_key, position: :bottom if paginated %>
 </section>

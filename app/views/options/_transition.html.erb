@@ -11,10 +11,18 @@
   </ul>
 <% end %>
 <% if @staging_rollout_repair_preview.present? %>
-  <p>
-    <strong>Invalid staging websites:</strong>
-    <%= @staging_rollout_repair_preview.invalid_count %>
-  </p>
+  <% preview = @staging_rollout_repair_preview %>
+  <p><strong>Operational scope:</strong> <%= preview.inspected_count %> inspected · <%= preview.inspected_count - preview.invalid_count %> compliant ·
+    <strong>Invalid staging websites:</strong> <%= preview.invalid_count %> · <%= preview.excluded_counts.values.sum %> excluded</p>
+  <details>
+    <summary>Excluded Websites</summary>
+    <p>Excluded Websites are outside the operational portfolio, not rollout failures. Active supporting ResourceLists and entity Websites are included.</p>
+    <ul>
+      <% preview.excluded_counts.sort.each do |reason, count| %>
+        <li><%= reason %>: <%= count %></li>
+      <% end %>
+    </ul>
+  </details>
   <details>
     <summary>Dry run</summary>
     <% if @staging_rollout_repair_preview.websites.any? %>
@@ -30,7 +38,7 @@
   <% if Distillator::TransitionRuntime.staging? && @staging_rollout_repair_preview.invalid_count.positive? %>
     <p>This action only runs on staging.</p>
     <p>It records rollout events.</p>
-    <p>It changes only invalid modes to Shadow; Active and Shadow are unchanged.</p>
+    <p>It changes only invalid modes to Shadow; Active and Shadow are unchanged. Excluded Websites are unchanged.</p>
     <div class="option-row">
       <%= button_to "Move invalid staging websites to Shadow",
                     repair_staging_rollout_options_path,

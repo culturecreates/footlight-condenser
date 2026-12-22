@@ -6,6 +6,54 @@ class Health::AssessmentTest < ActiveSupport::TestCase
   setup { build_health_site }
   def assess(**options) = Health::Assessment.call(website: @site, **options)
 
+  test "Website Health exposes Transition findings with existing exposure scope without changing operational decisions" do
+    page = health_event(1).reload
+    health_event(2)
+    source = @sources.fetch(@title_property)
+    original = assess
+    run = @site.transition_runs.create!(requested_at: 5.minutes.ago, completed_at: 3.minutes.ago,
+      status: "completed", configuration_digest: Distillator::TransitionFingerprint.call(@site))
+    run.transition_evidences.create!(website: @site, url: page.url, check_kind: "statement_delta", status: "failed",
+      checked_at: run.completed_at, details: { comparison_basis: "paired_dsl", value_stage: "before_reconciliation",
+        representative_webpage_count: 1, representative_webpage_ids: [page.id], representative_webpages: [page.url],
+        receipt_identity_basis: "webpage_id_and_url_v1", compared_webpage_count: 1,
+        representative_url_statement_results: [{ webpage_id: page.id, url: page.url, status: "failed" }],
+        statement_artifacts: [{ webpage_id: page.id, webpage_url: page.url, source_id: source.id,
+          property_id: source.property_id, severity: "blocker", verdict: "DIFFERENT_VALUE" }] })
+
+    report = nil
+    assert_no_difference ["Distillator::TransitionRun.count", "Distillator::TransitionEvidence.count", "Statement.count"] do
+      report = assess
+    end
+    finding = report.fetch(:transition_findings).fetch(:findings).sole
+    assert_equal run.id, finding[:run_id]
+    assert_equal 2, finding.dig(:potential_exposure, :current_event_identities)
+    assert_equal 1, finding[:observed_webpages]
+    assert_nil finding[:priority]
+    assert_nil finding[:affected_rdf_resources]
+    assert_equal original[:dimensions], report[:dimensions]
+    assert_equal original[:findings], report[:findings]
+    assert_equal original[:operational_issues], report[:operational_issues]
+    assert_equal original[:summary], report[:summary]
+    assert_nil assess(webpage: page)[:transition_findings]
+    assert_equal false, assess(limit: 1).dig(:transition_findings, :findings, 0, :potential_exposure, :complete_scope)
+    baseline = Health::BaselinePayload.call(website: @site, assessment: report, settings: Health::BaselinePayload.settings(@site))
+    refute baseline.key?(:transition_findings)
+    refute baseline.fetch(:transition).key?(:statement_observation)
+  end
+
+  test "unavailable Transition findings do not suppress existing saved Health assessment" do
+    health_event(1)
+    expected = assess
+    Health::TransitionFindings.expects(:call).once.raises(StandardError, "private diagnostic detail")
+    report = assess
+    assert_equal "unavailable", report.dig(:transition_findings, :state)
+    assert_nil report.dig(:transition_findings, :total_findings)
+    assert_equal expected[:dimensions], report[:dimensions]
+    assert_equal expected[:operational_issues], report[:operational_issues]
+    refute_includes report.to_json, "private diagnostic detail"
+  end
+
   test "saved readiness alone does not establish overall health" do
     health_event(1)
     report = assess

@@ -121,8 +121,10 @@ class DistillatorTransitionTaskTest < ActiveSupport::TestCase
     assert_includes stdout, "Wringer inspection base: configured"
   end
 
-  test "preflight task prints staging rollout mode failure when staging has invalid websites" do
+  test "preflight task prints staging rollout mode failure when staging has invalid operational websites" do
+    previous_runtime = ENV["DISTILLATOR_RUNTIME"]
     ENV["DISTILLATOR_RUNTIME"] = "staging"
+    Website.update_all(distillator_mode: "shadow")
     ApplicationController.helpers.stubs(:get_wringer_url_per_environment).returns("http://wringer.example")
     Website.create!(
       name: "Task preflight legacy",
@@ -139,11 +141,37 @@ class DistillatorTransitionTaskTest < ActiveSupport::TestCase
       end
     end
 
-    assert_includes stdout, "Staging rollout modes: Staging requires every website to be Shadow or Active."
+    assert_includes stdout, "Staging rollout modes: Staging requires operational Websites to be Shadow or Active. FAILED"
+    assert_match(/\(\d+ inspected; \d+ compliant; 1 invalid websites; \d+ excluded\)/, stdout)
     assert_includes stdout, "Preflight: FAILED"
     assert_equal "Second-production preflight failed", error.message
   ensure
-    ENV["DISTILLATOR_RUNTIME"] = nil
+    ENV["DISTILLATOR_RUNTIME"] = previous_runtime
+  end
+
+  test "preflight task passes with excluded legacy websites" do
+    previous_runtime = ENV["DISTILLATOR_RUNTIME"]
+    ENV["DISTILLATOR_RUNTIME"] = "staging"
+    Website.update_all(distillator_mode: "shadow")
+    ApplicationController.helpers.stubs(:get_wringer_url_per_environment).returns("http://wringer.example")
+    inactive = Website.create!(name: "Dormant publisher", seedurl: "task-dormant-publisher",
+      graph_name: "https://example.org/task-dormant-publisher", default_language: "en",
+      operational_status: "inactive", distillator_mode: "legacy")
+    template = Website.create!(name: "Example template", seedurl: "task-publisher-template",
+      graph_name: "https://example.org/task-publisher-template", default_language: "en",
+      distillator_mode: "legacy")
+
+    stdout, = capture_io { @preflight_task.invoke }
+
+    assert_includes stdout, "Staging rollout modes: Staging requires operational Websites to be Shadow or Active. OK"
+    counts = stdout.match(/\((\d+) inspected; (\d+) compliant; 0 invalid websites; (\d+) excluded\)/)
+    assert_not_nil counts
+    assert_equal counts[1], counts[2]
+    assert_operator counts[3].to_i, :>=, 2
+    assert_equal "legacy", inactive.reload.distillator_mode
+    assert_equal "legacy", template.reload.distillator_mode
+  ensure
+    ENV["DISTILLATOR_RUNTIME"] = previous_runtime
   end
 
   test "preflight task raises with clear failure output" do

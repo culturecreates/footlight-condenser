@@ -1,7 +1,7 @@
 <% content_for :compact_operator_context, "true" %>
 <main class="operator-workspace">
   <h1>Health</h1>
-  <p><%= link_to "Websites", websites_path %> · <%= link_to "All Messages", messages_path(seedurl: "all") %> · <%= link_to "Comprehensive reports", health_portfolio_reports_path(cohort: @cohort) %></p>
+  <p><%= link_to "Websites", websites_path %> · <%= link_to "All Messages", messages_path(seedurl: "all") %> · <%= link_to "Comprehensive reports", health_portfolio_reports_path(cohort: @cohort == "all" ? HealthPortfolioReport::OPERATIONAL_COHORT : @cohort) %></p>
   <%= form_with url: health_dashboard_path, method: :get, local: true, class: "harmonized-table-filters" do %>
     <%= hidden_field_tag :tab, @tab %>
     <%= label_tag :cohort, "Cohort" %>

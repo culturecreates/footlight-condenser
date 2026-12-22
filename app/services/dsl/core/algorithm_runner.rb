@@ -28,6 +28,13 @@ module Dsl
       @render_js   = ctx[:render_js]
       @scrape_opts = ctx[:scrape_options] || {}
       @page_fetch  = @scrape_opts[:page_fetch]
+      @virtual_input = @scrape_opts[:virtual_document_input]
+      if @virtual_input
+        unless @virtual_input.is_a?(Distillator::VirtualDocumentInput) && @virtual_input.url == @initial_url
+          raise ArgumentError, "Virtual document input does not match starting URL"
+        end
+        @scrape_opts = @scrape_opts.except(:virtual_document_input)
+      end
       @raw_url_order_capture = @scrape_opts[:raw_url_order_capture]
       @scrape_opts = @scrape_opts.except(:page_fetch) if @page_fetch
       @tracer      = ctx[:tracer]
@@ -51,7 +58,7 @@ module Dsl
         obj.last.is_a?(Hash)
     end
 
-    def run(algorithm, snapshot_html: nil, shared_document: nil)
+    def run(algorithm, snapshot_html: nil, shared_document: nil, snapshot_json: nil)
       results = []
       previous_locals = snapshot_thread_locals
 
@@ -78,7 +85,15 @@ module Dsl
       end
       @page_fetch&.observation&.record_execution(algorithm: algorithm, expansion: expansion, contract: CONTRACT_VERSION,
         source_id: @scrape_opts.dig(:log_context, :source_id), render_js: @render_js)
-      if snapshot_html
+      if @virtual_input
+        raise ArgumentError, "Conflicting virtual document snapshot" if snapshot_json || snapshot_html || shared_document
+        snapshot_json = @virtual_input.body
+      end
+      if !snapshot_json.nil?
+        raise ArgumentError, "Conflicting document snapshots" if snapshot_html || shared_document
+        raise ArgumentError, "Expected JSON snapshot bytes" unless snapshot_json.is_a?(String)
+        apply_json_text_result(snapshot_json.dup)
+      elsif snapshot_html
         # Classify after expanding library tokens. Ruby and any unknown step
         # get their own HTML and DOM, since a DSL step can change runner state.
         if shared_document && steps.all? { |step| SNAPSHOT_READ_ONLY_STEPS.include?(step.partition("=").first) }
@@ -314,6 +329,9 @@ module Dsl
         new_url = resolve_url_only(code, arr, step: 'api')
         return new_url if abort_structure?(new_url)
 
+        if @virtual_input&.protected_url?(new_url)
+          return abort_update(error: "Use pinned JSON rather than api for a virtual collection URL", error_type: "VirtualDocumentInput", step: 'api')
+        end
         @page_fetch&.before_fetch&.call(new_url)
         begin
           data = HTTParty.get(new_url)
@@ -409,6 +427,7 @@ module Dsl
         append_results(arr, @page.css(code).map(&:text))
 
       when 'json'
+        observe_virtual_input if @virtual_input && @url == @initial_url
         page_status = ensure_page!(step: 'json')
         return page_status if abort_structure?(page_status)
 
@@ -508,6 +527,9 @@ module Dsl
 
       Rails.logger.debug { "[DSL] #{code} → #{new_url}" }
 
+      if @virtual_input&.protected_url?(new_url) && step != 'json_url'
+        return abort_update(error: "Virtual collection input requires json or json_url", error_type: "VirtualDocumentInput", step: step)
+      end
       @url = new_url
 
       fetch_result = if %w[url json_url].include?(step) && @page_fetch && @url == @initial_url
@@ -791,7 +813,24 @@ module Dsl
       ["abort_update", built.merge(normalized.except(:error, :error_type, :step, :source))]
     end
 
+    def observe_virtual_input
+      result = @virtual_input.response
+      @page_fetch&.record_response(@initial_url, result)
+      @page_fetch&.observation&.observe(result.fetch(:fetch_provenance), primary: true)
+      result
+    end
+
+    def virtual_input_result(url)
+      return unless @virtual_input&.protected_url?(url)
+      return observe_virtual_input if url == @initial_url
+
+      { status: :abort, body: abort_update(error: "Cannot fetch another member or physical collection from pinned input",
+        error_type: "VirtualDocumentInput", step: "json_url") }
+    end
+
     def fetch_document_result
+      pinned = virtual_input_result(@url)
+      return pinned if pinned
       return fetch_result_for(url: @url, render_js: @render_js, scrape_options: @scrape_opts) unless @page_fetch && @url == @initial_url
 
       result = @page_fetch.call do
@@ -803,6 +842,8 @@ module Dsl
     end
 
     def fetch_result_for(url:, render_js:, scrape_options:, observe: true)
+      pinned = virtual_input_result(url)
+      return pinned if pinned
       @page_fetch&.before_fetch&.call(url)
       _, fetch_context = sanitized_scrape_options(scrape_options)
       result = Distillator::Pacing::Context.with_website(scrape_options[:website] || scrape_options[:website_id] || fetch_context[:website_id]) do

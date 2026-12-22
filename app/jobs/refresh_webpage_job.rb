@@ -5,7 +5,7 @@ class RefreshWebpageJob < ApplicationJob
   AmbiguousWebpageUrlError = Class.new(ArgumentError)
 
   after_perform do |job|
-    if job.arguments[1] == "resource_list" && !@coordinated_refresh
+    if job.arguments[1] == "resource_list" && !@coordinated_refresh && !@webpage_extraction_issue
       identifier = job.arguments.first
       page = if identifier.is_a?(Integer)
         Webpage.includes(:website).find_by(id: identifier)
@@ -39,6 +39,9 @@ class RefreshWebpageJob < ApplicationJob
   end
 
   def perform(webpage_id_or_url, options = nil, schedule_stamp = nil)
+    @webpage_extraction_issue = nil
+    @coordinated_refresh = false
+    @resource_list_observation = nil
     scope = Webpage.includes(:website)
     # A URL may belong to the original website and one or more QA copies.
     # Refuse unscoped ambiguous refreshes rather than refreshing every match.
@@ -71,31 +74,37 @@ class RefreshWebpageJob < ApplicationJob
         end
       end
       target = webpage.discovery_target_website || webpage.website
-      if target.coordinated_resource_list_refresh? &&
+      virtual_root = Distillator::VirtualDocumentScheduling.root_for(webpage)
+      virtual_member = virtual_root ? nil : Distillator::VirtualDocumentScheduling.member_for(webpage)
+      scrape_options = extract_scrape_options(options)
+      virtual_work = virtual_root || virtual_member || scrape_options.key?(:virtual_generation_id) || scrape_options.key?(:virtual_collection_id)
+      if !virtual_work && target.coordinated_resource_list_refresh? &&
           Distillator::TransitionEventInventory.list_pages(target.id).where(id: webpage.id).exists? && ResourceLists::DiscoveryClass.coordinated_event_list?(webpage)
         @coordinated_refresh = true
         ResourceLists::CoordinatedRefresh.call(website: target, scheduled_at: scheduled_at)
         next
       end
       started_at = Time.current.floor(6)
-      errors = Distillator::RefreshRunner.call(
-        webpage: webpage,
-        refresh_helper: ApplicationController.helpers,
-        scrape_options: extract_scrape_options(options)
-      )
+      errors = if virtual_work
+        @coordinated_refresh = true # The virtual root already owns import.
+        refresh_virtual(webpage, virtual_root, virtual_member, scrape_options, scheduled_at)
+      else
+        Distillator::RefreshRunner.call(webpage: webpage, refresh_helper: ApplicationController.helpers,
+          scrape_options: scrape_options)
+      end
       raise Distillator::Pacing::Context.current.deferral if Distillator::Pacing::Context.current&.deferral
-      if refresh_cycle_id && errors.present?
-        unless webpage.rdfs_class.name == "Event"
-          raise Distillator::RefreshCycle::RefreshFailed, "Webpage refresh reported extraction errors"
-        end
-        # This Event's extraction is finished with defects, not a successful
-        # refresh. Publication eligibility remains an independent RDF-identity
-        # decision over saved, reviewed values. Other Events may proceed.
-        self.refresh_task_issue = Distillator::RefreshCycle::RefreshFailed.new(
-          "Event webpage #{webpage.id}: #{errors.to_json}".first(500))
-        Rails.logger.warn(event: "event.extraction_completed_with_issues", webpage_id: webpage.id,
-          website_id: webpage.website_id, cycle_id: refresh_cycle_id, errors: errors)
-        if webpage.resource_list_refresh_requested_at
+      if errors.present?
+        # Ordinary Webpage extraction is independent, including ResourceLists.
+        # Account for this attempt without retrying it forever or blocking
+        # unrelated pages. Never import a failed list as a fresh discovery
+        # result. Exceptions and operation-level failures still propagate.
+        @webpage_extraction_issue = Distillator::RefreshCycle::RefreshFailed.new(
+          Distillator::RefreshFailureMessage.call(webpage: webpage, errors: errors))
+        self.refresh_task_issue = @webpage_extraction_issue if refresh_cycle_id
+        Rails.logger.warn(event: webpage.rdfs_class.name == "Event" ? "event.extraction_completed_with_issues" : "webpage.extraction_completed_with_issues",
+          webpage_id: webpage.id, website_id: webpage.website_id, cycle_id: refresh_cycle_id, summary: @webpage_extraction_issue.message)
+        Monitoring::ResourceListRefresh.extraction_unverified(webpage, scheduled_at: scheduled_at) if scheduled_at
+        if !virtual_work && webpage.resource_list_refresh_requested_at
           webpage.update!(resource_list_refreshed_at: nil)
           run = webpage.website.resource_list_refresh_runs.order(id: :desc).first
           CoordinatedResourceListRefreshJob.perform_later(webpage.website_id, nil, run.id) if
@@ -105,6 +114,9 @@ class RefreshWebpageJob < ApplicationJob
         # deletion from this attempt. Retain the page and last-good data.
         next
       end
+
+      # Virtual absence is inventory evidence, never a physical removal candidate.
+      next if virtual_work
 
       if webpage.resource_list_refresh_requested_at
         requested_at, digest = webpage.resource_list_refresh_requested_at, webpage.resource_list_extraction_digest
@@ -129,7 +141,7 @@ class RefreshWebpageJob < ApplicationJob
         @resource_list_observation = Monitoring::ResourceListRefresh.refreshed(webpage, scheduled_at: scheduled_at, started_at: started_at)
       end
     rescue StandardError => error
-      if webpage&.persisted? && webpage.resource_list_refresh_requested_at
+      if !virtual_work && webpage&.persisted? && webpage.resource_list_refresh_requested_at
         webpage.update!(resource_list_refreshed_at: nil)
         run = webpage.website.resource_list_refresh_runs.order(id: :desc).first
         # Historical classification has already been completed independently
@@ -146,6 +158,27 @@ class RefreshWebpageJob < ApplicationJob
   end
   
   private
+
+  def refresh_virtual(webpage, root, member, options, scheduled_at)
+    if root
+      result = Distillator::VirtualDocumentScheduledRefresh.call(collection: root, scheduled_at: scheduled_at)
+      if result.errors.empty?
+        result.page_ids.each do |id|
+          child = self.class.perform_later(id, { virtual_collection_id: root.id, virtual_generation_id: result.snapshot.id })
+          raise Distillator::RefreshCycle::RefreshFailed, "Queue did not accept virtual Event refresh" unless child
+        end
+      end
+      return result.errors
+    end
+    unless member && options[:virtual_collection_id] == member.id && options[:virtual_generation_id].is_a?(Integer)
+      return ["Virtual Event requires a current generation pin"]
+    end
+
+    Distillator::VirtualDocumentExtraction.call(webpage: webpage, collection: member,
+      generation_id: options[:virtual_generation_id])
+  rescue Distillator::VirtualDocumentGeneration::Invalid
+    ["Virtual Event requires a current generation pin"]
+  end
 
   def extract_scrape_options(options)
     return {} if options.blank? || options == "resource_list"

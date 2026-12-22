@@ -4,7 +4,7 @@ module Properties
     DEFAULT_SORT = "label".freeze
     DEFAULT_DIRECTION = "asc".freeze
     DEFAULT_PER_PAGE = 25
-    MAX_PER_PAGE = 100
+    MAX_PER_PAGE = 250
 
     SORT_COLUMNS = {
       "id" => :id,
@@ -31,7 +31,7 @@ module Properties
     def call
       scope = Property.includes(:rdfs_class)
       scope = filter_term(scope)
-      scope.order(SORT_COLUMNS.fetch(sort) => direction.to_sym).paginate(page: page, per_page: per_page)
+      scope.order(SORT_COLUMNS.fetch(sort) => direction.to_sym).order(:id).paginate(page: page, per_page: per_page)
     end
 
     private

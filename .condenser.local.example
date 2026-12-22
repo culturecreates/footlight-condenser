@@ -8,13 +8,19 @@ CONDENSER_RAILS_ENV=development
 CONDENSER_PGHOST=/var/run/postgresql
 CONDENSER_PGPORT=5432
 
+# Optional development-only Artsdata reconciliation lookup. The default is
+# http://localhost:3003/recon. This does not configure exports or Databus.
+# Use a complete HTTPS (or loopback HTTP) URL with no credentials or parameters.
+# export CONDENSER_ARTSDATA_RECON_URL=https://api.artsdata.ca/recon
+
 # Condenser and its Sidekiq worker share an isolated, persistent Redis.
 FOOTLIGHT_TMUX_SESSION=footlight
 FOOTLIGHT_QA_REDIS_PORT=6380
 FOOTLIGHT_QA_REDIS_DB=0
 FOOTLIGHT_QA_REDIS_DIR=tmp/redis-pda-qa
 
-# Optional; defaults shown. The repository root is derived from the script.
+# Optional; defaults shown. Helpers prefer the current Condenser checkout,
+# then the sourced script's checkout, unless FOOTLIGHT_CONDENSER_ROOT is set.
 FOOTLIGHT_CONSOLE_ROOT="$HOME/footlight-console"
 FOOTLIGHT_WRINGER_ROOT="$HOME/footlight-wringer"
 

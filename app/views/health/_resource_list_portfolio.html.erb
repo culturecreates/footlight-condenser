@@ -1,0 +1,16 @@
+<section aria-label="ResourceList operational evidence" id="resource-list-health-portfolio">
+  <h2>ResourceList operational evidence</h2>
+  <p>Latest retained task and inventory evidence as of <%= as_of %>. Includes active sites without Event lists. Publisher completeness is unverified; scheduled monitoring incidents are separate.</p>
+  <% if observations.empty? %><p>No Websites in this scope.</p><% else %>
+    <div class="operator-table-scroll" role="region" aria-label="ResourceList evidence by Website" tabindex="0">
+      <table class="cache-table cache-table-compact" data-health-sortable>
+        <thead><tr><%= health_sort_header "Website" %><%= health_sort_header "Saved inventory status" %><th>ResourceList evidence</th></tr></thead>
+        <tbody><% observations.values.sort_by { |row| [row.dig(:issue, :priority) || 99, -row[:failed_list_count], row[:website_name].to_s.downcase, row[:website_id]] }.each do |row| %>
+          <tr><td><%= link_to row[:website_name].presence || row[:seedurl], website_health_path(row[:website_id]) %></td>
+            <td><%= row[:event_inventory_status].to_s.humanize %></td>
+            <td><%= render "health/resource_list_observation", observation: row %></td></tr>
+        <% end %></tbody>
+      </table>
+    </div>
+  <% end %>
+</section>

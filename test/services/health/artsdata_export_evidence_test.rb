@@ -63,6 +63,24 @@ class ArtsdataExportEvidenceTest < ActiveSupport::TestCase
     assert_equal "unverified", result[:status]
   end
 
+  test "latest version never absorbs delayed callback from a previous publication" do
+    publications = %w[old new].map do |version|
+      Distillator::Publication.create!(website: @site, artifact: @site.seedurl, version: version,
+        dataset_uri: "http://kg.artsdata.ca/databus/culture-creates/footlight/#{@site.seedurl}/#{version}#Dataset",
+        download_url: "https://example.org/#{version}.json", sha256: "a" * 64, byte_size: 2, eligible_event_count: 0,
+        conversion_exclusion_count: 0, emitted_event_node_count: 0, submission_attempted_at: Time.current)
+    end
+    old, current = publications
+    Message.create!(publication: current, artifact: @site.seedurl, message: "DataID created: #{current.data_id}")
+    Message.create!(publication: current, artifact: @site.seedurl, message: "Passed SHACL")
+    Message.create!(publication: old, artifact: @site.seedurl, message: "Artsdata import result: {:code=>204}")
+    result = Health::ArtsdataExportEvidence.call(website: @site)
+    assert_equal current.dataset_uri, result.dig(:publication, :dataset_uri)
+    assert_equal "unverified", result.dig(:stages, :import, :status)
+    assert_equal "passed", result.dig(:stages, :shacl, :status)
+    assert_equal "publication_scoped_callbacks", result[:dataset_lineage]
+  end
+
   test "post import errors remain separate from SHACL conformance" do
     record("DataID created: http://example.org/run#DataId")
     record("Passed SHACL https://example.org/shapes.ttl")

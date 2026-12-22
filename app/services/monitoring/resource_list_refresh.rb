@@ -45,7 +45,7 @@ module Monitoring
       end
     end
 
-    def self.imported(page, observation, contents_digest:)
+    def self.imported(page, observation, contents_digest:, probe_archived: true)
       probe_args = with_current_attempt(page, Time.iso8601(observation.fetch(:scheduled_at))) do |state, website|
         next unless state.verified_at == Time.iso8601(observation.fetch(:verified_at))
         next if state.completed_at && state.completed_at >= state.verified_at
@@ -68,7 +68,20 @@ module Monitoring
         ResourceListIssue.resolve(IMPORT_ISSUE, website: website, page: page, at: now)
         [state.id, observation.fetch(:verified_at)] if state.pending_probe_urls.any?
       end
-      enqueue_probe(probe_args) if probe_args
+      enqueue_probe(probe_args) if probe_args && probe_archived
+    end
+
+    # A completed extraction attempt with local defects is not a verified
+    # refresh, even if some saved Statements are recent. Do not inspect those
+    # values to certify this attempt or advance its monitoring timestamps.
+    def self.extraction_unverified(page, scheduled_at:)
+      with_current_attempt(page, scheduled_at) do |state, _website|
+        next if state.verified_at && state.verified_at >= scheduled_at
+
+        record(REFRESH_ISSUE, state, at: scheduled_at,
+          message: "Scheduled ResourceList refresh could not be verified (extraction reported issues).",
+          evidence: { extraction_outcome: "completed_with_issues" })
+      end
     end
 
     def self.failed(page, scheduled_at:, phase:, error:)

@@ -1,7 +1,12 @@
 require "test_helper"
 
 class HealthMapsTest < ActionDispatch::IntegrationTest
-  setup { @site = websites(:one) }
+  setup do
+    # Receipt creation and request as_of must share a stable clock. A wall-clock
+    # correction can otherwise make the just-created cycle appear future-dated.
+    freeze_time
+    @site = websites(:one)
+  end
 
   test "connected map is read only and blocked refresh opens the exact diagnostics" do
     cycle = @site.refresh_cycles.create!(root_url: "https://example.org", status: "blocked", queue_completed_at: 1.hour.ago)
@@ -17,6 +22,7 @@ class HealthMapsTest < ActionDispatch::IntegrationTest
     assert_select "svg [data-map-connector=refresh][d^='M560 400 L']"
     assert_select "svg [data-map-node=artsdata] polygon.health-map-disc"
     assert_select "svg .health-map-hub-ring"
+    assert_select "[data-resource-list-website-id='#{@site.id}']", count: 1
     assert_select "details.operator-context-disclosure", count: 1
     assert_select "[data-map-detail=refresh] a[href=?]", website_refresh_diagnostics_path(@site, cycle_id: cycle.id), text: "Inspect evidence"
     assert_select "[data-map-detail=refresh] form", count: 0

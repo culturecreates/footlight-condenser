@@ -46,6 +46,40 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to messages_url
   end
 
+  test "signed publication callback associates only the matching dataset and cannot be edited" do
+    site = websites(:one)
+    publication = Distillator::Publication.create!(website: site, artifact: site.seedurl, version: "v1",
+      dataset_uri: "http://kg.artsdata.ca/databus/culture-creates/footlight/#{site.seedurl}/v1#Dataset",
+      download_url: "https://example.org/v1.json", sha256: "a" * 64, byte_size: 2, eligible_event_count: 0,
+      conversion_exclusion_count: 0, emitted_event_node_count: 0, submission_attempted_at: Time.current)
+    token = publication.signed_id(purpose: Distillator::Publication::CALLBACK_PURPOSE)
+    params = { artifact: site.seedurl, publication_token: token, message: "Artsdata import result: {:code=>204}" }
+    assert_difference("Message.count", 1) do
+      post webhook_messages_url(format: :json), params: params
+      assert_response :created
+    end
+    message = publication.messages.sole
+    assert_equal params[:message], message.message
+    assert_no_difference("Message.count") do
+      post webhook_messages_url(format: :json), params: params.merge(artifact: websites(:two).seedurl)
+      assert_response :forbidden
+      post webhook_messages_url(format: :json), params: params.merge(publication_token: "invalid")
+      assert_response :forbidden
+      post webhook_messages_url(format: :json), params: params.merge(message: "DataID created: other")
+      assert_response :unprocessable_entity
+    end
+    patch message_url(message), params: { message: { message: "changed" } }
+    assert_response :forbidden
+    delete message_url(message)
+    assert_response :forbidden
+    assert_equal params[:message], message.reload.message
+
+    # Legacy callers continue to work but cannot manufacture version evidence.
+    post webhook_messages_url(format: :json), params: params.except(:publication_token)
+    assert_response :created
+    assert_nil Message.order(:id).last.publication_id
+  end
+
   test "site filtered messages paginate at 100 with stable ordering and preserve the site" do
     site = websites(:two)
     Message.insert_all!(103.times.map { |i| { artifact: site.seedurl, message: "Paged message #{i}", created_at: Time.current, updated_at: Time.current } })

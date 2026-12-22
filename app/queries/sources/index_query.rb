@@ -75,7 +75,9 @@ module Sources
       if sort == DEFAULT_SORT && direction == DEFAULT_DIRECTION
         scope.order(property_id: :asc, language: :asc, selected: :desc, id: :asc)
       else
-        scope.order(SORT_COLUMNS.fetch(sort) => direction.to_sym, id: :asc)
+        columns = { SORT_COLUMNS.fetch(sort) => direction.to_sym }
+        columns[:id] ||= :asc
+        scope.order(columns)
       end
     end
   end

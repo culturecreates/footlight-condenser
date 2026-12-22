@@ -10,5 +10,10 @@
   <%= @message.artifact %>
 </p>
 
-<%= link_to 'Edit', edit_message_path(@message) %> |
+<% if @message.publication %>
+  <p><strong>Publication:</strong> <code><%= @message.publication.dataset_uri %></code></p>
+  <p>This callback is scoped to its publication and cannot be edited.</p>
+<% else %>
+  <%= link_to 'Edit', edit_message_path(@message) %> |
+<% end %>
 <%= link_to 'Back', messages_path %>

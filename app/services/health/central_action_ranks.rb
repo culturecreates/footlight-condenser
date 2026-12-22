@@ -4,16 +4,19 @@ module Health
   # Same candidate, primary selection and ordering policy as Central Action.
   # This read-only snapshot does not run a fleet-wide Health assessment.
   module CentralActionRanks
-    def self.capture(sites, as_of: Time.current)
+    def self.capture(sites, as_of: Time.current, resource_lists: nil)
       ids = sites.map(&:id)
       inventories = Distillator::WebsiteInventoryFreshness.for_websites(ids, as_of: as_of, diagnostics: true)
       validations = Distillator::WebsiteValidationHistory.for_websites(sites, inventories: inventories)
+      refreshes = RefreshObservation.for_websites(sites, as_of: as_of)
+      resource_lists ||= ResourceListObservation.for_websites(sites, as_of: as_of, inventories: inventories, refreshes: refreshes)
+        .transform_values { |row| ResourceListObservation.compact(row) }
       actions = Distillator::WebsiteActionSummary.for_websites(sites, inventories: inventories, validations: validations,
         eligible_ids: Distillator::EventSiteSelection.eligible_ids(sites),
         running: Distillator::WebsiteActionSummary.running_for(ids),
-        deliveries: DeliveryExpectation.for_websites(sites, as_of: as_of), refreshes: RefreshObservation.for_websites(sites, as_of: as_of), as_of: as_of)
+        deliveries: DeliveryExpectation.for_websites(sites, as_of: as_of), refreshes: refreshes, resource_lists: resource_lists, as_of: as_of)
       primary = primary_actions(actions, "all")
-      { actions: actions, primary: primary, sites: ordered_sites(sites.sort_by { |site| [site.name.to_s.downcase, site.id] }, primary) }
+      { actions: actions, primary: primary, resource_lists: resource_lists, sites: ordered_sites(sites.sort_by { |site| [site.name.to_s.downcase, site.id] }, primary) }
     end
 
     def self.primary_actions(actions, filter)

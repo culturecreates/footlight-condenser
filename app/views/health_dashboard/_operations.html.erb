@@ -10,7 +10,7 @@
           <% report[:findings].each do |row| %>
             <tr data-portfolio-finding="<%= row[:code] %>" data-risk-priority="<%= row[:priority] %>">
               <td><%= link_to row[:website_name], website_health_path(row[:website_id]) %><br><small><%= row[:client] ? "C" : "NC" %> · BI <%= row[:business_importance] %></small></td>
-              <td data-sort-value="<%= row[:priority] %>">P<%= row[:priority] %> · <%= Health::PortfolioOperations::LEVELS.fetch(row[:priority]) %><br><%= ranking_hint(Health::RankingProjection.for_portfolio(row), label: "#{Health::RankingProjection.for_portfolio(row).priority_label + ' · ' if row[:priority_adjustment]}T#{row[:intervention_tier]}", css: "muted") %></td>
+              <td data-sort-value="<%= row[:priority] %>">P<%= row[:priority] %> · <%= row[:code] == Health::DiscoveryFailurePattern::CODE ? "ResourceList discovery" : Health::PortfolioOperations::LEVELS.fetch(row[:priority]) %><br><%= ranking_hint(Health::RankingProjection.for_portfolio(row), label: "#{Health::RankingProjection.for_portfolio(row).priority_label + ' · ' if row[:priority_adjustment]}T#{row[:intervention_tier]}", css: "muted") %></td>
               <td class="health-traffic--<%= row[:state] %>"><%= row[:summary] %></td>
               <td data-sort-value="<%= row[:observed_at]&.iso8601(6) %>"><% if row[:observed_at] %><time datetime="<%= row[:observed_at].iso8601(6) %>"><%= row[:observed_at].strftime("%d %b %Y %H:%M:%S %z") %></time><% else %>Open recorded incidents<% end %></td>
               <td><%= link_to "Evidence", row[:path] %></td>
@@ -20,6 +20,7 @@
       </table>
     </div>
   <% end %>
+  <%= render "health/resource_list_portfolio", observations: report.fetch(:resource_lists, {}), as_of: report[:as_of].iso8601 %>
   <details><summary>Scope and limitations</summary>
     <p>Priorities: system disruption, delivery, discovery, Event identity/lifecycle, publication-critical Statements, other Statements, other findings. This first projection covers only recorded delivery, collection, lifecycle, schedule and fetch-block evidence. The absence of a row does not establish recovery or a missing publication obligation. Full Website assessments remain on their respective pages; historical and migration evidence are separate.</p>
   </details>

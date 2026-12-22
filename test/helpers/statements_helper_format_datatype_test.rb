@@ -47,6 +47,18 @@ class StatementsHelperTest < ActionView::TestCase
   #   assert_equal expected, actual
   #  end
 
+  test "nested or non-string linked-data values abort before any reconciliation" do
+    property = properties(:seven)
+    webpage = webpages(:one)
+    expects(:search_for_uri).never
+    [[["Resto-Bistro Le Prince Élie"]], ["Valid venue", ["Nested venue"]], [123], [{"name" => "Venue"}]].each do |input|
+      result = format_datatype(input, property, webpage)
+      assert_equal "abort_update", result.first
+      assert_equal "InvalidLinkedDataInput", result.second[:error_type]
+      assert_includes result.second[:error], "flat array"
+    end
+  end
+
   test "EMPTY string input for any:URI" do
     property = properties(:nine)
     scraped_data = []

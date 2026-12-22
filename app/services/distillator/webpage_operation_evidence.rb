@@ -3,7 +3,15 @@ module Distillator
     FETCH_COLUMNS = %i[id uri_key scrape_date successful_refresh http_response_code health_status signals].freeze
 
     def self.for_pages(pages, as_of: Time.current, discovery_only: false, details: discovery_only)
-      for_urls(pages.to_h { |page| [page.id, page.url] }, as_of: as_of, discovery_only: discovery_only, details: details)
+      pages = pages.to_a
+      result = for_urls(pages.to_h { |page| [page.id, page.url] }, as_of: as_of, discovery_only: discovery_only, details: details)
+      unless discovery_only
+        VirtualDocumentOperationEvidence.for_pages(pages, as_of: as_of).each do |id, document|
+          # A fragment is a derived document, not a physical fetch cache row.
+          result[id] = result.fetch(id).merge(virtual_document: document, fetch: { state: :not_applicable })
+        end
+      end
+      result
     end
 
     def self.for_urls(urls, as_of: Time.current, discovery_only: false, details: discovery_only)

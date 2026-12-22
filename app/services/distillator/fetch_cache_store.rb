@@ -107,7 +107,9 @@ module Distillator
       return { refresh: false, reason: :fresh_cache } if force_scrape_every_hrs.blank?
 
       threshold_hours = force_scrape_every_hrs.to_i
-      refresh = cache.scrape_date < clock.now - threshold_hours.hours
+      # Zero means an unconditional fresh attempt, even when the stored
+      # timestamp equals (or is ahead of) the current clock.
+      refresh = threshold_hours.zero? || cache.scrape_date < clock.now - threshold_hours.hours
       reason = refresh ? :stale_by_force_scrape_every_hrs : :fresh_cache
 
       { refresh: refresh, reason: reason }
