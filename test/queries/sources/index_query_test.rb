@@ -166,6 +166,25 @@ class Sources::IndexQueryTest < ActiveSupport::TestCase
     assert_equal @source_a.id, records.first.id
   end
 
+  test "ID sorting preserves the requested direction across page boundaries" do
+    ids = [@source_a, @source_b, @source_c, @source_d].map(&:id).sort
+
+    %w[asc desc].each do |direction|
+      pages = (1..2).flat_map do |page|
+        Sources::IndexQuery.call(filters: { term: "query" }, sort: "id", direction: direction, page: page, per_page: 2).map(&:id)
+      end
+      assert_equal direction == "asc" ? ids : ids.reverse, pages
+    end
+  end
+
+  test "nonunique sort columns retain an ascending ID tie-breaker" do
+    expected = [@source_b.id, @source_d.id].sort + [@source_a.id, @source_c.id].sort
+    pages = (1..4).flat_map do |page|
+      Sources::IndexQuery.call(filters: { term: "query" }, sort: "selected", direction: "asc", page: page, per_page: 1).map(&:id)
+    end
+    assert_equal expected, pages
+  end
+
   test "paginates" do
     page_one = Sources::IndexQuery.call(filters: { term: "query" }, sort: "property_id", direction: "asc", page: 1, per_page: 1)
     page_two = Sources::IndexQuery.call(filters: { term: "query" }, sort: "property_id", direction: "asc", page: 2, per_page: 1)
