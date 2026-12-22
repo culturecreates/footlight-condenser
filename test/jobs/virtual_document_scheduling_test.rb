@@ -8,6 +8,8 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
   Store = Distillator::VirtualDocumentStore
 
   setup do
+    @previous_queue_adapter = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
     @site = Website.create!(seedurl: "virtual-scheduler-test", graph_name: "https://example.org/virtual-scheduler",
       default_language: "en")
     @list_class = RdfsClass.find_or_create_by!(name: "ResourceList")
@@ -25,6 +27,10 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
     @title = source(@event_class, "Title", "json=$json.fetch('title')")
     @bytes = JSON.generate([{ id: 1, title: "First" }, { id: 2, title: "Second" }])
     ApplicationController.stubs(:helpers).returns(StatementsHelper.build_refresh_proxy(cookies: {}))
+  end
+
+  teardown do
+    ActiveJob::Base.queue_adapter = @previous_queue_adapter
   end
 
   def event(id, uri)
