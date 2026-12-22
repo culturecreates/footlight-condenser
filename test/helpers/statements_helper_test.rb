@@ -140,7 +140,10 @@ test "refresh_statement_helper keeps existing good uri links when linked-data re
 end
 
 test "refresh_statement_helper retains a good Location when a Source returns nested names" do
-  statement = statements(:four)
+  statement = statements(:distillator_event_location_statement)
+  assert_equal "http://schema.org/location", statement.source.property.uri
+  assert_equal "xsd:anyURI", statement.source.property.value_datatype
+  refute statement.manual?
   original_cache = '["Existing venue","Place",["Good Venue","http://kg.artsdata.ca/resource/K11-3"]]'
   statement.update!(status: "ok", cache: original_cache)
   before = statement.reload.attributes.slice("cache", "cache_changed", "cache_refreshed", "status")

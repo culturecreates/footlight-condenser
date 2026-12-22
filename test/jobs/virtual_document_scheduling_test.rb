@@ -89,6 +89,7 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
   end
 
   test "nested Location extraction is isolated and a sibling virtual Event reconciles normally" do
+    @site.update!(province: nil)
     location = source(@event_class, "Location",
       "json=$json.fetch('location');ruby=$url.end_with?('#1') ? [$array.flatten] : $array.flatten")
     location.property.update!(value_datatype: "xsd:anyURI", expected_class: "Place", uri: "http://schema.org/location")
@@ -101,9 +102,8 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
         { id: 2, title: "Second", location: "Good venue" }])
       snapshot = Store.activate!(collection: @collection, snapshot_json: bytes, verified_at: Time.current,
         complete: true, attempt_key: "mixed-location", projection_revision: "identity-v1")
-      helper = ApplicationController.helpers
-      helper.expects(:search_for_uri).with("Good venue", location.property, second).once.returns(
-        ["Good venue", "Place", ["Good venue", "http://kg.artsdata.ca/resource/K5-2"]])
+      HTTParty.expects(:get).with("http://localhost:#{ARTSDATA_API_PORT}/recon?query=Good%20venue&type=Place").once.returns(
+        { "result" => [{ "id" => "K5-2", "name" => "Good venue", "match" => true }] })
       Dsl::Core::AlgorithmRunner.any_instance.expects(:refetch_source).never
       Dsl::Core::AlgorithmRunner.any_instance.expects(:fetch_result_for_without_pacing).never
 
