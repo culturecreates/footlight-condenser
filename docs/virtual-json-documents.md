@@ -120,6 +120,34 @@ establish retention once task pins and audit lifetimes are defined. Explicit
 ResourceList or Website deletion cascades to its stored generations, but
 inventory absence never does.
 
+## Explicit acquisition and extraction bridge
+
+`VirtualDocumentAcquisition.call(collection:, attempt_key:, projection_revision:,
+complete:, allow_empty: false)` uses the existing DSL runner's paced fetch/cache
+path and forces a physical GET. Activation requires a successful fresh native
+observation (or explicit fresh Wringer upstream success), not a cache hit or
+last-good-on-error response. The completeness decision is still supplied by the
+caller; this is not an automatic completeness policy. Use a new trusted attempt
+key for a new physical acquisition. The result contains the persisted snapshot
+and an in-process input for the physical root DSL.
+
+`VirtualDocumentInput.for_event!` resolves an existing Event Webpage whose
+canonical URL is the collection URL plus its encoded ID fragment. The input
+carries that pinned slice and explicit derived provenance, without fabricating
+an HTTP result for the Event. The normal DSL accepts the input via
+`scrape_options[:virtual_document_input]`; both `json=` and a self
+`json_url=$url` consume the pinned bytes, not the network. Direct DSL requests
+for the same collection or its other members are refused. Explicit unrelated
+dependencies retain their existing fetch behavior; arbitrary Ruby is not a
+network sandbox.
+
+`VirtualDocumentExtraction.call(webpage:, collection:, generation_id:)` is an
+explicit existing-Event refresh using the ordinary Statement service. It holds
+the collection activation lock during the write, rejects a superseded pin,
+and preserves normal selection, optional failures and manual overrides.
+Historical pins remain readable for diagnostics. No automatic job, import,
+publication or Health certification is performed by these entry points.
+
 ## Operational integration still to implement
 
 - Explicitly configure a collection on a ResourceList, including stable identity

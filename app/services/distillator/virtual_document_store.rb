@@ -61,6 +61,15 @@ module Distillator
       end
     end
 
+    # Serializes explicit Statement writes against collection activation. Older
+    # generations remain readable, but cannot overwrite current Statements.
+    def self.with_current_generation(collection:, generation_id:)
+      with_collection_lock(collection) do |locked|
+        raise Stale, "Virtual generation is no longer current" unless locked.latest_generation&.id == generation_id
+        yield locked
+      end
+    end
+
     def self.current_generation(collection:)
       with_collection_lock(collection) { |locked| locked.latest_generation }
     end
