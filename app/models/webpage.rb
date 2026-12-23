@@ -11,7 +11,10 @@ class Webpage < ApplicationRecord
   belongs_to :jsonld_output, optional: true
   has_many :statements, dependent: :destroy
   has_many :resource_list_historical_checks, dependent: :delete_all
-  scope :resolved_identity, -> { where(resource_list_identity_pending: false) }
+  belongs_to :virtual_replaced_by, class_name: "Webpage", optional: true
+  scope :not_superseded, -> { where(virtual_replaced_by_id: nil) }
+  scope :resolved_identity, -> { not_superseded.where(resource_list_identity_pending: false, virtual_canonical_identity_pending: false) }
+  validate :validate_active_virtual_identity, if: :virtual_member_identity_changed?
   scope :public_source_urls, -> { where(PUBLIC_SOURCE_URL_SQL) }
   scope :internal_uris, -> { where.not(id: public_source_urls.select(:id)) }
   scope :active, ->(at = Time.zone.now) { where("archive_date IS NULL OR archive_date > ?", at) }
@@ -63,6 +66,21 @@ class Webpage < ApplicationRecord
     return unless collection && !collection.root_matches?(self)
 
     errors.add(:base, "A registered JSON collection must retain its ResourceList URL, Website, class and discovery target")
+  end
+
+  def virtual_member_identity_changed?
+    persisted? && (will_save_change_to_url? || will_save_change_to_rdf_uri? || will_save_change_to_website_id? ||
+      will_save_change_to_rdfs_class_id? || will_save_change_to_language? || will_save_change_to_resource_list_identity_pending? || will_save_change_to_virtual_canonical_identity_pending?)
+  end
+
+  def validate_active_virtual_identity
+    binding = Distillator::VirtualEventIdentity.where(webpage_id: id).where.not(activated_at: nil).first
+    return unless binding
+    if website_id != binding.website_id || rdf_uri != binding.rdf_uri ||
+        url != Distillator::VirtualDocumentInput.url_for(binding.collection, binding.record_id) ||
+        rdfs_class&.name != "Event" || language != binding.collection.resource_list.language || resource_list_identity_pending? || virtual_canonical_identity_pending?
+      errors.add(:base, "An activated virtual Event must retain its established identity")
+    end
   end
 
   def init

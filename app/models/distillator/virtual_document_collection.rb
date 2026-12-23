@@ -10,6 +10,7 @@ module Distillator
     belongs_to :resource_list, class_name: "Webpage"
     has_many :generations, class_name: "Distillator::VirtualDocumentSnapshot", foreign_key: :collection_id
     has_many :bodies, class_name: "Distillator::VirtualDocumentBody", foreign_key: :collection_id
+    has_many :event_identities, class_name: "Distillator::VirtualEventIdentity", foreign_key: :collection_id
 
     attr_readonly :website_id, :resource_list_id, :source_url, :id_key
 
@@ -17,6 +18,7 @@ module Distillator
     validates :resource_list_id, uniqueness: true
     validate :validate_root_identity
     validate :validate_scheduled_mode, if: :scheduled_single_array?
+    validate :validate_canonical_identity_settings
 
     def collection_key
       "virtual-collection:#{id}"
@@ -32,7 +34,53 @@ module Distillator
       generations.order(id: :desc).first
     end
 
+    def canonical_identity?
+      canonical_head_template.present?
+    end
+
+    def member_pages
+      website.webpages.event_pages.where("webpages.url LIKE ?", "#{Webpage.sanitize_sql_like(source_url)}#%")
+    end
+
+    # Explicit opt-in for an already acquired but never published JSON
+    # population. Do not silently rekey a previously published virtual Event.
+    # Called inside the root configuration transaction.
+    def configure_canonical_identity!(head_template:, path_prefix:, adopt_existing: false)
+      with_lock do
+        if canonical_identity?
+          return if [canonical_head_template, canonical_path_prefix] == [head_template, path_prefix]
+          raise ArgumentError, "Canonical identity settings are fixed; pause the collection for review"
+        end
+        VirtualCanonicalHead.validate_settings!(source_url: source_url, template: head_template, path_prefix: path_prefix)
+        members = member_pages
+        if members.exists? && (!adopt_existing || Rails.env.production? || Publication.where(website_id: website_id).where("created_at >= ?", created_at).exists?)
+          raise ArgumentError, "Existing virtual identities require explicit unpublished-population adoption; publication evidence requires separate review"
+        end
+        @configuring_canonical_identity = true
+        update!(canonical_head_template: head_template, canonical_path_prefix: path_prefix)
+        members.update_all(virtual_canonical_identity_pending: true, updated_at: Time.current)
+      ensure
+        @configuring_canonical_identity = false
+      end
+    end
+
     private
+
+    def validate_canonical_identity_settings
+      if !canonical_identity? && canonical_path_prefix.blank?
+        if persisted? && canonical_head_template_in_database.present?
+          errors.add(:base, "Canonical identity settings cannot be removed")
+        end
+        return
+      end
+      VirtualCanonicalHead.validate_settings!(source_url: source_url, template: canonical_head_template, path_prefix: canonical_path_prefix)
+      if (will_save_change_to_canonical_head_template? || will_save_change_to_canonical_path_prefix?) &&
+          !@configuring_canonical_identity
+        errors.add(:base, "Configure canonical identity through the collection identity operation")
+      end
+    rescue VirtualCanonicalHead::Invalid => error
+      errors.add(:base, error.message)
+    end
 
     def validate_scheduled_mode
       return unless website

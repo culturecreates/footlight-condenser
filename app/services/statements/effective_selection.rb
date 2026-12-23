@@ -8,6 +8,7 @@ module Statements
     Conflict = Class.new(StandardError)
 
     def self.apply(scope, strict: false, &on_conflict)
+      scope = scope.where.not(webpage_id: Webpage.where.not(virtual_replaced_by_id: nil).or(Webpage.where(virtual_canonical_identity_pending: true)).select(:id))
       rows = scope.includes(source: :property, webpage: :website).to_a
       kept = rows.group_by { |row| [row.webpage.website_id, row.webpage.rdf_uri, row.source_id] }.flat_map do |_, group|
         next group unless group.size > 1 && group.first.source.language.blank? &&

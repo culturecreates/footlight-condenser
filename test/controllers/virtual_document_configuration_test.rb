@@ -16,6 +16,25 @@ class VirtualDocumentConfigurationTest < ActionDispatch::IntegrationTest
     @url = "https://example.org/calendar.json"
   end
 
+  test "canonical HEAD identity is optional and configured without fetching or publishing" do
+    root = @site.webpages.create!(url: @url, rdf_uri: "urn:virtual:calendar", rdfs_class: @list_class, language: "en")
+    get edit_webpage_path(root)
+    assert_select "input[name=canonical_head_template]"
+    assert_select "input[name=canonical_path_prefix]"
+    Distillator::VirtualCanonicalHead.expects(:resolve!).never
+    assert_no_enqueued_jobs do
+      patch configure_virtual_collection_webpage_path(root), params: { collection_mode: "enabled", record_id_key: "id",
+        canonical_head_template: "https://example.org/?p={id}", canonical_path_prefix: "/events/" }
+    end
+    assert_response :see_other
+    collection = Distillator::VirtualDocumentCollection.find_by!(resource_list_id: root.id)
+    assert collection.canonical_identity?
+    assert_equal "https://example.org/?p={id}", collection.canonical_head_template
+    assert_equal "/events/", collection.canonical_path_prefix
+    get webpage_path(root)
+    assert_select "#virtual-collection-status", text: /Canonical identity enabled/
+  end
+
   teardown do
     ActiveJob::Base.queue_adapter = @previous_queue_adapter
   end

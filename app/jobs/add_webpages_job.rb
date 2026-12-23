@@ -41,13 +41,13 @@ class AddWebpagesJob < ApplicationJob
         raise InvalidResourceListError, "Virtual ResourceList import inventory changed"
       end
       import_webpage(locked.resource_list, selected_only: true, refresh_new: false,
-        expected_discovery: expected_discovery, monitoring_observation: nil)
+        expected_discovery: expected_discovery, monitoring_observation: nil, virtual_collection: locked)
     end
   end
 
   private
 
-  def import_webpage(webpage, selected_only:, refresh_new:, expected_discovery:, monitoring_observation:)
+  def import_webpage(webpage, selected_only:, refresh_new:, expected_discovery:, monitoring_observation:, virtual_collection: nil)
     class_statements = webpage.statements.joins(source: :property).where(properties: { label: RDF_CLASS_LABEL })
       .includes(source: :property)
     discovery = ResourceLists::DiscoveryClass.resolve(class_statements, website_id: webpage.website_id, class_names: RdfsClass.pluck(:name))
@@ -143,6 +143,7 @@ class AddWebpagesJob < ApplicationJob
           rdf_uri: rdf_uris[index],
           language: webpage.language,
           rdfs_class: rdfs_class,
+          virtual_canonical_identity_pending: virtual_collection&.canonical_identity? || false,
           website: target
         )
       end

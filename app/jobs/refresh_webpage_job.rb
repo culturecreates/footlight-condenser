@@ -56,6 +56,7 @@ class RefreshWebpageJob < ApplicationJob
     end
     scheduled_at = Time.iso8601(schedule_stamp) if schedule_stamp
     webpages.each do |webpage|
+      next if webpage.virtual_replaced_by_id.present? # Preserve the retired HTML representation.
       EventLifecycle::RefreshGuard.call(webpage)
       # Historic Event data is retained but no longer part of routine fetches.
       # A stale queued job must not refresh or remove it after archiving.

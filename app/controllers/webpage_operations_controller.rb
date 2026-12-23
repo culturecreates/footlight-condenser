@@ -22,9 +22,17 @@ class WebpageOperationsController < ApplicationController
           unless key.is_a?(String) && key.present?
             raise ArgumentError, "Enter the JSON record identity field"
           end
-          Distillator::VirtualDocumentCollection.create!(website: @webpage.website, resource_list: @webpage,
+          collection = Distillator::VirtualDocumentCollection.create!(website: @webpage.website, resource_list: @webpage,
             source_url: @webpage.url, id_key: key, scheduled_single_array: true)
         end
+        if params[:canonical_head_template].present? || params[:canonical_path_prefix].present?
+          collection.configure_canonical_identity!(head_template: params[:canonical_head_template],
+            path_prefix: params[:canonical_path_prefix], adopt_existing: params[:adopt_existing_virtual_identities] == "1")
+        end
+      when "canonical_identity"
+        raise ArgumentError, "No JSON collection is configured" unless collection
+        collection.configure_canonical_identity!(head_template: params[:canonical_head_template],
+          path_prefix: params[:canonical_path_prefix], adopt_existing: params[:adopt_existing_virtual_identities] == "1")
       when "paused"
         raise ArgumentError, "No JSON collection is configured" unless collection
         collection.update!(scheduled_single_array: false)
@@ -32,8 +40,12 @@ class WebpageOperationsController < ApplicationController
         raise ArgumentError, "Choose whether to enable or pause JSON collection refresh"
       end
     end
-    finish(notice: params[:collection_mode] == "enabled" ? "JSON collection enabled. Refresh the collection to acquire its records." :
-      "JSON collection paused. Existing records, Statements and generations are retained.")
+    message = case params[:collection_mode]
+    when "enabled" then "JSON collection enabled. Refresh the collection to acquire its records."
+    when "canonical_identity" then "Canonical identity resolution configured. Refresh to resolve records independently."
+    else "JSON collection paused. Existing records, Statements and generations are retained."
+    end
+    finish(notice: message)
   rescue ActiveRecord::RecordInvalid, ArgumentError => error
     redirect_to edit_webpage_path(@webpage, return_to: safe_return_to_param, anchor: "virtual-collection-configuration"),
       status: :see_other, alert: error.message
@@ -117,6 +129,9 @@ class WebpageOperationsController < ApplicationController
   private
 
   def reject_archived_event_refresh
+    if @webpage.virtual_replaced_by_id.present?
+      return finish(alert: "Superseded HTML Event retained for inspection; refresh its virtual collection instead.")
+    end
     return unless @webpage.archived_event?
 
     finish(alert: "Archived Event Webpage retained for inspection; refresh is disabled.")

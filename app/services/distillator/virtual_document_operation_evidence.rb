@@ -36,9 +36,16 @@ module Distillator
           Arel.sql("fetch_provenance #>> '{saved,primary,virtual_record_id}'"),
           Arel.sql("fetch_provenance #>> '{saved,primary,fingerprint}'")).group_by(&:first)
 
+      bindings = VirtualEventIdentity.where(collection_id: members.filter_map { |_, collection| collection.id if collection.canonical_identity? }).index_by { |row| [row.collection_id, row.record_id] }
       members.to_h do |page, collection|
         generation = generations[collection.id]
-        [page.id, document_evidence(page, collection, generation, saved_inputs.fetch(page.id, []), as_of)]
+        facts = document_evidence(page, collection, generation, saved_inputs.fetch(page.id, []), as_of)
+        if collection.canonical_identity?
+          binding = bindings[[collection.id, facts[:record_id]]]
+          facts[:canonical_identity] = { state: binding&.activated_at ? :activated : :pending, canonical_url: binding&.canonical_url,
+            rdf_uri: binding&.rdf_uri, issue: binding&.last_issue, legacy_webpage_id: binding&.legacy_webpage_id }
+        end
+        [page.id, facts]
       end
     end
 

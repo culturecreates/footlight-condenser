@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_23_090000) do
   create_schema "heroku_ext"
 
   # These are extensions that must be enabled in order to support this database
@@ -416,6 +416,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "scheduled_single_array", default: false, null: false
+    t.string "canonical_head_template"
+    t.string "canonical_path_prefix"
     t.index ["resource_list_id"], name: "virtual_collections_root", unique: true
     t.index ["website_id"], name: "virtual_collections_website"
   end
@@ -433,6 +435,28 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
     t.datetime "updated_at", null: false
     t.index ["collection_id", "attempt_key"], name: "virtual_generations_attempt", unique: true
     t.index ["collection_id", "id"], name: "virtual_generations_latest"
+  end
+
+  create_table "distillator_virtual_event_identities", force: :cascade do |t|
+    t.bigint "collection_id", null: false
+    t.bigint "website_id", null: false
+    t.bigint "webpage_id"
+    t.bigint "legacy_webpage_id"
+    t.string "record_id", null: false
+    t.string "canonical_url"
+    t.string "rdf_uri"
+    t.string "resolution_method"
+    t.datetime "resolved_at"
+    t.datetime "activated_at"
+    t.datetime "last_attempt_at"
+    t.string "last_issue"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["website_id", "canonical_url"], name: "virtual_event_identity_canonical"
+    t.index ["website_id", "rdf_uri"], name: "virtual_event_identity_rdf", unique: true
+    t.index ["collection_id", "record_id"], name: "virtual_event_identity_record", unique: true
+    t.index ["legacy_webpage_id"], name: "virtual_identity_legacy_webpage"
+    t.index ["webpage_id"], name: "virtual_identity_webpage"
   end
 
   create_table "dsl_library_entries", force: :cascade do |t|
@@ -943,12 +967,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
     t.datetime "resource_list_refreshed_at"
     t.string "resource_list_extraction_digest"
     t.jsonb "resource_list_fetch_evidence", default: {}, null: false
+    t.boolean "virtual_canonical_identity_pending", default: false, null: false
+    t.bigint "virtual_replaced_by_id"
     t.index ["discovery_target_website_id"], name: "index_webpages_on_discovery_target_website_id"
     t.index ["jsonld_output_id"], name: "index_webpages_on_jsonld_output_id"
     t.index ["rdfs_class_id"], name: "index_webpages_on_rdfs_class_id"
     t.index ["url", "website_id"], name: "index_webpages_on_url_and_website_id", unique: true
     t.index ["url"], name: "index_webpages_on_url"
     t.index ["website_id"], name: "index_webpages_on_website_id"
+    t.index ["virtual_replaced_by_id"], name: "webpages_virtual_replaced_by"
   end
 
   create_table "websites", force: :cascade do |t|
@@ -1011,6 +1038,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
   add_foreign_key "distillator_virtual_document_collections", "webpages", column: "resource_list_id", on_delete: :cascade
   add_foreign_key "distillator_virtual_document_collections", "websites", on_delete: :cascade
   add_foreign_key "distillator_virtual_document_generations", "distillator_virtual_document_collections", column: "collection_id", on_delete: :cascade
+  add_foreign_key "distillator_virtual_event_identities", "distillator_virtual_document_collections", column: "collection_id", on_delete: :cascade
+  add_foreign_key "distillator_virtual_event_identities", "webpages", on_delete: :nullify
+  add_foreign_key "distillator_virtual_event_identities", "webpages", column: "legacy_webpage_id", on_delete: :nullify
+  add_foreign_key "distillator_virtual_event_identities", "websites", on_delete: :cascade
   add_foreign_key "dsl_library_versions", "dsl_library_entries"
   add_foreign_key "entity_review_operations", "statements", on_delete: :nullify
   add_foreign_key "entity_review_operations", "websites", on_delete: :nullify
@@ -1045,6 +1076,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_030000) do
   add_foreign_key "statements", "webpages"
   add_foreign_key "webpages", "jsonld_outputs"
   add_foreign_key "webpages", "rdfs_classes"
+  add_foreign_key "webpages", "webpages", column: "virtual_replaced_by_id", on_delete: :nullify
   add_foreign_key "webpages", "websites"
   add_foreign_key "webpages", "websites", column: "discovery_target_website_id"
   add_foreign_key "websites", "websites", column: "test_copy_of_website_id"
