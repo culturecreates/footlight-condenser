@@ -2,6 +2,43 @@ class WebpageOperationsController < ApplicationController
   before_action :set_webpage
   before_action :reject_archived_event_refresh, only: [:refetch_source, :refresh_statements]
 
+  # Configuration is separate from the legacy Webpage API.
+  # Saving this form never fetches, imports, or publishes.
+  def configure_virtual_collection
+    @webpage.with_lock do
+      unless @webpage.rdfs_class&.name == "ResourceList"
+        raise ArgumentError, "JSON collections require a ResourceList"
+      end
+      collection = Distillator::VirtualDocumentCollection.lock.find_by(resource_list_id: @webpage.id)
+      case params[:collection_mode]
+      when "enabled"
+        if collection
+          if params.key?(:record_id_key) && params[:record_id_key] != collection.id_key
+            raise ArgumentError, "The record identity field cannot be changed for a registered JSON collection"
+          end
+          collection.update!(scheduled_single_array: true)
+        else
+          key = params[:record_id_key]
+          unless key.is_a?(String) && key.present?
+            raise ArgumentError, "Enter the JSON record identity field"
+          end
+          Distillator::VirtualDocumentCollection.create!(website: @webpage.website, resource_list: @webpage,
+            source_url: @webpage.url, id_key: key, scheduled_single_array: true)
+        end
+      when "paused"
+        raise ArgumentError, "No JSON collection is configured" unless collection
+        collection.update!(scheduled_single_array: false)
+      else
+        raise ArgumentError, "Choose whether to enable or pause JSON collection refresh"
+      end
+    end
+    finish(notice: params[:collection_mode] == "enabled" ? "JSON collection enabled. Refresh the collection to acquire its records." :
+      "JSON collection paused. Existing records, Statements and generations are retained.")
+  rescue ActiveRecord::RecordInvalid, ArgumentError => error
+    redirect_to edit_webpage_path(@webpage, return_to: safe_return_to_param, anchor: "virtual-collection-configuration"),
+      status: :see_other, alert: error.message
+  end
+
   def refetch_source
     if virtual_collection
       return finish(alert: "Virtual JSON documents are refreshed through their collection; no independent source fetch was made.")
@@ -16,6 +53,9 @@ class WebpageOperationsController < ApplicationController
 
   def refresh_statements
     if (collection = virtual_collection)
+      unless collection.scheduled_single_array?
+        return finish(alert: "JSON collection refresh is paused. Enable it in ResourceList settings.")
+      end
       unless collection.resource_list_id == @webpage.id && @webpage.website.operational_status == "active"
         return finish(alert: "Refresh the active JSON collection instead of an individual virtual document.")
       end

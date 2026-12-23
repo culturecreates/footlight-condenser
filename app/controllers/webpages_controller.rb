@@ -180,7 +180,7 @@ class WebpagesController < ApplicationController
       params[:webpage][:jsonld_output_id] = nil
     end
     respond_to do |format|
-      if @webpage.update(webpage_params)
+      if @webpage.with_lock { @webpage.update(webpage_params) }
         format.html { redirect_to(safe_return_to_param || @webpage, notice: "Webpage was successfully updated.") }
         format.json { render :show, status: :ok, location: @webpage }
       else

@@ -18,5 +18,20 @@
     <% end %>
     <p class="website-settings__hint">0 = unranked; higher numbers rank first within the same business class. Clients receive a two-level SLA advantage in intervention order. Equal tiers are ordered by raw technical severity, then importance within the class. This setting does not change processing, publication, monitoring or migration.</p>
   </section>
+  <section class="website-settings__section" id="website-virtual-collections">
+    <h2>JSON collections</h2>
+    <p>Acquisition mode is configured on each ResourceList. <%= link_to "ResourceLists", webpages_path(seedurl: @website.seedurl, rdfs_class: "ResourceList", scope: "all") %></p>
+    <% collections = Distillator::VirtualDocumentCollection.where(website_id: @website.id).includes(:resource_list).order(:id) %>
+    <% if collections.empty? %>
+      <p>No virtual JSON collections configured.</p>
+    <% else %>
+      <ul>
+        <% collections.each do |collection| %>
+          <li><%= link_to collection.source_url, edit_webpage_path(collection.resource_list, anchor: "virtual-collection-configuration", return_to: edit_website_path(@website)) %>
+            · <%= collection.scheduled_single_array? ? "Enabled" : "Paused" %> · ID field: <%= collection.id_key %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
   <%= render "form", website: @website %>
 </main>

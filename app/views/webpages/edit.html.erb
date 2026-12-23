@@ -2,5 +2,10 @@
 
 <%= render 'form', webpage: @webpage %>
 
+<% if @webpage.rdfs_class&.name == "ResourceList" %>
+  <%= render "virtual_collection_configuration", webpage: @webpage,
+        collection: Distillator::VirtualDocumentCollection.find_by(resource_list_id: @webpage.id) %>
+<% end %>
+
 <%= link_to "Show", webpage_path(@webpage, return_to: @return_to) %> |
 <%= link_to "Back", @return_to %>

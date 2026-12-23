@@ -150,8 +150,27 @@ publication or Health certification is performed by these entry points.
 
 ## Opt-in scheduled integration
 
-After migrating, an operator can enable one established ResourceList collection
-with `collection.update!(scheduled_single_array: true)`. This declares that
+Create the physical ResourceList from the Webpages interface, then open Edit
+→ Acquisition mode. Enter the record identity field (default `id`) and choose
+Enable complete JSON collection. Website Settings lists registered collections
+with links back to their configuration. Saving does not fetch or change
+Statements. From the saved ResourceList, use Refresh JSON collection to queue
+the normal verified acquisition and pinned Event jobs. Existing ordinary Event
+Webpages can be retained during this scoped refresh.
+
+Operators may pause and resume refresh from the same settings form.
+Registration reserves the root and member namespace while paused; normal
+scheduling skips those records, and queued virtual refresh jobs cannot fall
+back to independent fetches. Saved Statements, identities, and generations
+are retained. An already running physical acquisition may finish storing a
+generation; a paused collection cannot import it. After resume, fresh
+verification is required before the new configuration qualifies discovery.
+Root URL, owner, class and cross-site target cannot be repointed.
+A configuration change does not authorize publication or withdraw data.
+
+For explicit developer/QA use, an operator can also enable an established
+ResourceList collection with `collection.update!(scheduled_single_array: true)`.
+This declares that
 the publisher returns one complete, unpaginated JSON array. Empty arrays and
 unverified fetches fail closed; no site is enabled by the migration. Active
 sites using ordinary non-coordinated discovery only are supported. Strict

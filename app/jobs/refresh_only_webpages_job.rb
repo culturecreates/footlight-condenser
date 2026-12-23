@@ -20,7 +20,7 @@ class RefreshOnlyWebpagesJob < ApplicationJob
     end.to_set
     pages = cycle.website.webpages.without_old_event_pages
       .where.not(rdfs_class_id: RdfsClass.where(name: "ResourceList").select(:id))
-    collections = Distillator::VirtualDocumentScheduling.collections_for(cycle.website_id)
+    collections = Distillator::VirtualDocumentScheduling.registered_collections_for(cycle.website_id)
     pages.find_each do |page|
       next if reserved.include?(page.id) || Distillator::VirtualDocumentScheduling.member_for(page, collections: collections)
       job = RefreshWebpageJob.new(page.id)

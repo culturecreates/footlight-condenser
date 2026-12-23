@@ -56,7 +56,7 @@ module Health
       virtual_roots = lists.filter_map { |list| list[:virtual_collection] }
       virtual_summary = virtual_collection_summary(virtual_roots)
       virtual_unverified = virtual_roots.count { |root| root[:inventory_state] != "verified" }
-      mismatched = virtual_roots.select { |root| root[:physical_state] == "verified" && root[:inventory_state] != "verified" }
+      mismatched = virtual_roots.select { |root| root[:physical_state] == "verified" && root[:inventory_state] == "unverified" }
       virtual_issue = if mismatched.any?
         { code: "virtual_collection_inventory_unverified", priority: 2, state: "caution",
           summary: "#{mismatched.size} virtual JSON collections have verified physical generations but no verified current discovery pair.",

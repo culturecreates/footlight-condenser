@@ -15,6 +15,7 @@ module Distillator
       extraction_configuration_changed: ["The list or its extraction configuration changed after the statements were saved.", :refresh_statements],
       extraction_predates_source: ["List statements were last saved before the latest source fetch.", :refresh_statements],
       stale_list: ["The discovery statements are stale.", :refresh_statements],
+      virtual_collection_paused: ["JSON collection refresh is paused. Review its configuration to resume; saved data is retained.", :review_list_configuration],
       virtual_collection_generation_missing: ["No verified physical JSON generation is retained. Refresh the collection.", :refetch_source],
       virtual_collection_inventory_unverified: ["The selected discovery pair does not verify the latest JSON generation. Refresh the collection and inspect its inventory.", :refresh_statements],
       stale_or_unpaired_list: ["The required list statements have no verified paired extraction within 10 minutes.", :refresh_statements],
@@ -85,7 +86,9 @@ module Distillator
         reconciliation_reason = { pending: :pending_reconciliation, complete: :discovery_complete }[reconciliation_state]
         reconciliation_reason = :empty_list if reconciliation_state == :complete && list[:status] == "event" && list[:count] == 0
         # Valid legacy list evidence is retained even when its source fetch was never recorded locally.
-        reason = if list[:status] == "other_class"
+        reason = if list[:reason] == "virtual_collection_paused"
+          :virtual_collection_paused
+        elsif list[:status] == "other_class"
           :other_class
         elsif fetch[:state].in?(%i[failed stale]) && (extraction_reason != :extraction_failed || extraction[:failed_primary_fetch])
           fetch[:state] == :failed ? :source_fetch_failed : :source_fetch_stale
@@ -97,7 +100,9 @@ module Distillator
         else
           extraction_reason || reconciliation_reason
         end
-        health = if list[:status] == "other_class"
+        health = if list[:reason] == "virtual_collection_paused"
+          :unknown
+        elsif list[:status] == "other_class"
           :not_applicable
         elsif fetch[:state] == :failed || extraction[:latest_attempt_failed] ||
             extraction_reason == :extraction_failed || list[:reason].to_s.in?(%w[invalid_list invalid_or_empty_list])

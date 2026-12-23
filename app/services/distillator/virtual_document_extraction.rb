@@ -4,8 +4,11 @@ module Distillator
   # Explicit QA/operator entry point. Existing Statement selection, conversion,
   # manual values and optional failure semantics remain authoritative.
   class VirtualDocumentExtraction
-    def self.call(webpage:, collection:, generation_id:, refresh_helper: ApplicationController.helpers)
+    def self.call(webpage:, collection:, generation_id:, refresh_helper: ApplicationController.helpers, require_scheduled: false)
       VirtualDocumentStore.with_current_generation(collection: collection, generation_id: generation_id) do |locked|
+        if require_scheduled && !locked.scheduled_single_array?
+          raise VirtualDocumentGeneration::Invalid, "Virtual JSON collection is paused"
+        end
         webpage.lock!
         raise VirtualDocumentGeneration::Invalid, "Archived or inactive Event" if
           webpage.archived_event? || webpage.website.operational_status != "active"

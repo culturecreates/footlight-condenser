@@ -35,7 +35,11 @@ module Distillator
         .order(:id).pluck(*Source.column_names.map { |column| Source.arel_table[column] })
       properties = Property.where(id: sources.map { |row| row[Source.column_names.index("property_id")] })
         .order(:id).pluck(*Property.column_names)
-      Digest::SHA256.hexdigest(JSON.generate([lists, owners, sources, properties]))
+      collections = VirtualDocumentCollection.where(resource_list_id: lists.map(&:first))
+        .order(:id).pluck(:id, :resource_list_id, :source_url, :id_key, :scheduled_single_array, :updated_at)
+      definition = [lists, owners, sources, properties]
+      definition << collections if collections.any?
+      Digest::SHA256.hexdigest(JSON.generate(definition))
     end
 
     def self.list_digest(urls, rdf_uris)
@@ -141,6 +145,9 @@ module Distillator
       by_label = selected.group_by { |statement| statement.source.property.label }
       discovery = ResourceLists::DiscoveryClass.resolve(by_label.fetch(AddWebpagesJob::RDF_CLASS_LABEL, []),
         website_id: page.website_id, class_names: class_names)
+      if collection && !collection.scheduled_single_array?
+        return metadata.merge(reason: "virtual_collection_paused", configured_class: discovery.class_name)
+      end
       return metadata.merge(reason: discovery.reason) if discovery.reason
 
       metadata[:configured_class] = discovery.class_name
@@ -196,7 +203,8 @@ module Distillator
         return metadata.merge(reason: "virtual_collection_generation_missing") unless generation
         expected_urls = generation.present_ids.map { |id| VirtualDocumentInput.url_for(collection, id) }
         generation_proof = url_list.fetch_provenance.dig("saved", "primary") || {}
-        unless collection.root_matches?(page) && expected_urls.present? && urls.sort == expected_urls.sort &&
+        unless collection.root_matches?(page) && generation.verified_at >= collection.updated_at &&
+            expected_urls.present? && urls.sort == expected_urls.sort &&
             rdf_uris.uniq.size == expected_urls.size && refreshed_at >= [generation.created_at, generation.verified_at].max &&
             generation_proof.values_at("virtual_collection_id", "virtual_generation_id", "fingerprint") == [collection.id, generation.id, generation.raw_sha256]
           return metadata.merge(reason: "virtual_collection_inventory_unverified")
@@ -215,7 +223,8 @@ module Distillator
     # Report only an accepted generation, never infer an acquisition attempt
     # or import from its presence. No virtual document bodies are loaded here.
     def virtual_observation(collection, generation)
-      facts = { collection_id: collection.id, inventory_state: "unverified", physical_state: "unknown" }
+      facts = { collection_id: collection.id, inventory_state: collection.scheduled_single_array? ? "unverified" : "paused",
+        physical_state: "unknown" }
       return facts unless generation
 
       counts = %w[new_ids changed_ids unchanged_ids missing_ids reappeared_ids].to_h do |key|
@@ -227,7 +236,7 @@ module Distillator
 
     def virtual_collections(website_id)
       @virtual_collections_by_website ||= {}
-      @virtual_collections_by_website[website_id] ||= VirtualDocumentScheduling.collections_for(website_id)
+      @virtual_collections_by_website[website_id] ||= VirtualDocumentScheduling.registered_collections_for(website_id)
     end
 
     def only_statement(by_label, label)

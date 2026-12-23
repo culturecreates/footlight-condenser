@@ -46,9 +46,10 @@ class BatchJobsController < ApplicationController
     website = Website.where(seedurl: params[:seedurl]).first
     # 'Refresh all' is an operational action, not a historical audit.
     webpages = website.webpages.without_old_event_pages
-    collections = Distillator::VirtualDocumentScheduling.collections_for(website.id)
+    collections = Distillator::VirtualDocumentScheduling.registered_collections_for(website.id)
+    paused_roots = collections.reject(&:scheduled_single_array?).map(&:resource_list_id).to_set
     webpages.each do |wp|
-      next if Distillator::VirtualDocumentScheduling.member_for(wp, collections: collections)
+      next if paused_roots.include?(wp.id) || Distillator::VirtualDocumentScheduling.member_for(wp, collections: collections)
       RefreshWebpageJob.perform_later(wp.id)
     end
     redirect_to website_path(website), notice: "Created batch jobs for #{webpages.count} webpages. "
@@ -72,7 +73,8 @@ class BatchJobsController < ApplicationController
     return if website&.exclude_past_events? && !website.auto_pair_events? && website.resource_list_language_mode == "all" &&
       website.resource_list_refresh_plan.keys.excluding("__language_mode", "__pairing_mode").empty? &&
       Distillator::TransitionEventInventory.list_pages(website.id).none?
-    if website && Distillator::VirtualDocumentScheduling.collections_for(website.id).any?
+    collections = website ? Distillator::VirtualDocumentScheduling.registered_collections_for(website.id) : []
+    if collections.any?
       Distillator::VirtualDocumentScheduling.supported!(website)
     end
     if website&.coordinated_resource_list_refresh?
@@ -88,7 +90,9 @@ class BatchJobsController < ApplicationController
     resource_list_webpages = Distillator::TransitionEventInventory.list_pages(website_ids)
     resource_list_webpages = resource_list_webpages.includes(:website, :discovery_target_website) if scheduled
     # Refresh the statements for each resource_list Webpages
+    paused_roots = collections.reject(&:scheduled_single_array?).map(&:resource_list_id).to_set
     resource_list_webpages.each do |wp|
+      next if paused_roots.include?(wp.id)
       if scheduled && Monitoring::ResourceListRefresh.target_for(wp).monitorable?
         scheduled_at = Time.current.floor(6)
         Monitoring::ResourceListRefresh.scheduled(wp, at: scheduled_at)
@@ -106,7 +110,7 @@ class BatchJobsController < ApplicationController
     end_date = start_date + 5.years
     webpages = Webpage.includes(:website).where(websites: { seedurl: seedurl }, rdfs_class: event_class, archive_date: [start_date..end_date])
     website = Website.find_by(seedurl: seedurl)
-    collections = website ? Distillator::VirtualDocumentScheduling.collections_for(website.id) : []
+    collections = website ? Distillator::VirtualDocumentScheduling.registered_collections_for(website.id) : []
     Distillator::VirtualDocumentScheduling.supported!(website) if collections.any?
     count = 0
     webpages.each do |wp|
@@ -117,7 +121,7 @@ class BatchJobsController < ApplicationController
     # A standalone upcoming-Events action has no separate discovery stage.
     # Normal publication cycles queue the roots via check_for_new_webpages_jobs.
     unless Distillator::Pacing::Context.current&.cycle_id
-      collections.each do |collection|
+      collections.select(&:scheduled_single_array?).each do |collection|
         queue_refresh(collection.resource_list_id, "resource_list")
         count += 1
       end

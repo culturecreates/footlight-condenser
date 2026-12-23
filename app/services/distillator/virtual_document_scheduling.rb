@@ -8,14 +8,19 @@ module Distillator
       VirtualDocumentCollection.where(website_id: website_id, scheduled_single_array: true).to_a
     end
 
+    # Registration reserves the namespace even when scheduled refresh is paused.
+    def self.registered_collections_for(website_id)
+      VirtualDocumentCollection.where(website_id: website_id).to_a
+    end
+
     def self.root_for(page)
-      VirtualDocumentCollection.find_by(resource_list_id: page.id, scheduled_single_array: true)
+      VirtualDocumentCollection.find_by(resource_list_id: page.id)
     end
 
     # Reserve the entire fragment namespace, including absent/malformed IDs.
     # They must never fall back to separate physical downloads.
     def self.member_for(page, collections: nil)
-      collections ||= collections_for(page.website_id)
+      collections ||= registered_collections_for(page.website_id)
       return if collections.empty? || page.rdfs_class&.name != "Event"
 
       collections.find { |collection| collection.website_id == page.website_id && page.url.to_s.start_with?("#{collection.source_url}#") }

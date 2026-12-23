@@ -7,6 +7,7 @@ class Webpage < ApplicationRecord
   belongs_to :website
   belongs_to :discovery_target_website, class_name: "Website", optional: true
   validate :validate_discovery_target
+  validate :validate_registered_virtual_root_identity, if: :virtual_root_identity_changed?
   belongs_to :jsonld_output, optional: true
   has_many :statements, dependent: :destroy
   has_many :resource_list_historical_checks, dependent: :delete_all
@@ -50,6 +51,18 @@ class Webpage < ApplicationRecord
     return if rdfs_class&.name == "ResourceList" && discovery_target_website && discovery_target_website_id != website_id
 
     errors.add(:discovery_target_website, "must be another website and can only be set on a ResourceList")
+  end
+
+  def virtual_root_identity_changed?
+    persisted? && (will_save_change_to_website_id? || will_save_change_to_url? ||
+      will_save_change_to_rdfs_class_id? || will_save_change_to_discovery_target_website_id?)
+  end
+
+  def validate_registered_virtual_root_identity
+    collection = Distillator::VirtualDocumentCollection.find_by(resource_list_id: id)
+    return unless collection && !collection.root_matches?(self)
+
+    errors.add(:base, "A registered JSON collection must retain its ResourceList URL, Website, class and discovery target")
   end
 
   def init

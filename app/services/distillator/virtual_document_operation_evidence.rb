@@ -12,8 +12,8 @@ module Distillator
       events = pages.select { |page| event_class_ids.include?(page.rdfs_class_id) }
       return {} if events.empty?
 
-      collections = VirtualDocumentCollection.where(website_id: events.map(&:website_id).uniq,
-        scheduled_single_array: true).includes(:resource_list).group_by(&:website_id)
+      collections = VirtualDocumentCollection.where(website_id: events.map(&:website_id).uniq)
+        .includes(:resource_list).group_by(&:website_id)
       members = events.filter_map do |page|
         collection = collections.fetch(page.website_id, []).find { |item| page.url.to_s.start_with?("#{item.source_url}#") }
         [page, collection] if collection
@@ -45,6 +45,7 @@ module Distillator
     def self.document_evidence(page, collection, generation, saves, as_of)
       facts = { collection_id: collection.id, resource_list_id: collection.resource_list_id,
         generation_id: generation&.id, collection_verified_at: generation&.verified_at,
+        scheduled: collection.scheduled_single_array?,
         state: :unknown, present: nil, current_generation_statement_count: nil }
       return facts unless generation && collection.root_matches?(collection.resource_list)
 

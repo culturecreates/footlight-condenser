@@ -197,6 +197,38 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
     assert_raises(AddWebpagesJob::InvalidResourceListError) { AddWebpagesJob.perform_now(@root.id) }
   end
 
+  test "paused collection reserves root and member URLs and preserves independent ordinary scheduling" do
+    ordinary = @site.webpages.create!(url: "https://example.org/ordinary", rdf_uri: "urn:ordinary",
+      rdfs_class: @event_class, language: "en")
+    snapshot = Store.activate!(collection: @collection, snapshot_json: @bytes, verified_at: Time.current,
+      complete: true, attempt_key: "before-pause", projection_revision: "identity-v1")
+    @collection.update!(scheduled_single_array: false)
+    Dsl::Core::AlgorithmRunner.any_instance.expects(:refetch_source).never
+    Distillator::RefreshRunner.expects(:call).never
+    Distillator::WebpageRemovalCandidate.expects(:call).never
+    assert_no_enqueued_jobs do
+      RefreshWebpageJob.perform_now(@root.id, "resource_list")
+      RefreshWebpageJob.perform_now(@first.id)
+      RefreshWebpageJob.perform_now(@first.id, { virtual_collection_id: @collection.id, virtual_generation_id: snapshot.id })
+    end
+    assert_raises(AddWebpagesJob::InvalidResourceListError) { AddWebpagesJob.perform_now(@root.id) }
+    assert_not @first.statements.exists?
+    assert_equal snapshot.id, Store.current_generation(collection: @collection).id
+    inventory = Distillator::TransitionEventInventory.new(as_of: Time.current).snapshot_for(@root)
+    assert_equal "virtual_collection_paused", inventory[:reason]
+    assert_equal "paused", inventory.dig(:virtual_collection, :inventory_state)
+    assert_equal false, Distillator::WebpageOperationEvidence.for_pages([@first]).fetch(@first.id).dig(:virtual_document, :scheduled)
+    assert_equal 1, BatchJobsController.new.refresh_upcoming_events_jobs(@site.seedurl)
+    assert_enqueued_with(job: RefreshWebpageJob, args: [ordinary.id])
+    assert_enqueued_jobs 1, only: RefreshWebpageJob
+    clear_enqueued_jobs
+    sibling_root = @site.webpages.create!(url: "https://example.org/ordinary-list", rdf_uri: "urn:ordinary:list",
+      rdfs_class: @list_class, language: "en")
+    BatchJobsController.new.check_for_new_webpages_jobs(@site.seedurl)
+    assert_enqueued_with(job: RefreshWebpageJob, args: [sibling_root.id, "resource_list"])
+    assert_enqueued_jobs 1, only: RefreshWebpageJob
+  end
+
   test "standalone scheduler queues physical roots instead of virtual members including absent IDs" do
     ordinary = @site.webpages.create!(url: "https://example.org/ordinary", rdf_uri: "urn:ordinary",
       rdfs_class: @event_class, language: "en")

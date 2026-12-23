@@ -48,6 +48,10 @@
     <%= form.collection_select(:rdfs_class_id, @rdfs_classes, :id, :name, {:prompt => false}) %>
   </div>
 
+  <% if webpage.new_record? %>
+    <p>For a virtual JSON collection, create a ResourceList and then configure its acquisition mode on the saved Webpage.</p>
+  <% end %>
+
   <% if webpage.rdfs_class&.name == "ResourceList" %>
     <div class="field">
       <%= form.label :discovery_target_website_id, "Event discovery target" %>

@@ -291,6 +291,7 @@ Rails.application.routes.draw do
       post :refetch_source, to: "webpage_operations#refetch_source"
       post :refresh_statements, to: "webpage_operations#refresh_statements"
       post :reconcile_urls, to: "webpage_operations#reconcile_urls"
+      patch :configure_virtual_collection, to: "webpage_operations#configure_virtual_collection"
     end
     collection do
       post 'create_api' # Internal Webpages Only 

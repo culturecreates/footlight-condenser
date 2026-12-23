@@ -1,0 +1,28 @@
+<section class="webpage-show-section" id="virtual-collection-configuration">
+  <h2>Acquisition mode</h2>
+  <p><strong><%= collection ? (collection.scheduled_single_array? ? "Virtual JSON collection · Enabled" : "Virtual JSON collection · Paused") : "Conventional ResourceList" %></strong></p>
+  <% if collection %>
+    <p>Record identity field: <code><%= collection.id_key %></code>. The physical URL, owner and record identity field are fixed for this collection.</p>
+    <% if collection.scheduled_single_array? %>
+      <p>Pausing stops scheduled and independent refresh of its virtual documents. Existing records, Statements and generations are kept.</p>
+      <%= button_to "Pause JSON collection", configure_virtual_collection_webpage_path(webpage), method: :patch,
+            params: { collection_mode: "paused", return_to: @return_to } %>
+    <% else %>
+      <p>Enable only if this endpoint returns one complete, unpaginated JSON array.</p>
+      <%= button_to "Resume complete JSON collection", configure_virtual_collection_webpage_path(webpage), method: :patch,
+            params: { collection_mode: "enabled", return_to: @return_to } %>
+    <% end %>
+  <% else %>
+    <p>Use virtual acquisition when the ResourceList URL returns one complete, unpaginated JSON array with stable record IDs. Configure the discovery and Event DSL Sources separately.</p>
+    <%= form_with url: configure_virtual_collection_webpage_path(webpage), method: :patch, local: true do %>
+      <%= hidden_field_tag :return_to, @return_to if @return_to.present? %>
+      <%= hidden_field_tag :collection_mode, "enabled" %>
+      <div class="field">
+        <%= label_tag :record_id_key, "JSON record identity field" %>
+        <%= text_field_tag :record_id_key, "id", required: true %>
+      </div>
+      <%= submit_tag "Enable complete JSON collection" %>
+    <% end %>
+  <% end %>
+  <p>Saving acquisition settings does not fetch data, change Statements, or publish. Use Refresh JSON collection on the ResourceList to acquire and import records.</p>
+</section>

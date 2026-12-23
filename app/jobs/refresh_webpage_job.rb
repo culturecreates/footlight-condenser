@@ -174,8 +174,10 @@ class RefreshWebpageJob < ApplicationJob
       return ["Virtual Event requires a current generation pin"]
     end
 
+    return ["Virtual JSON collection is paused"] unless member.scheduled_single_array?
+
     Distillator::VirtualDocumentExtraction.call(webpage: webpage, collection: member,
-      generation_id: options[:virtual_generation_id])
+      generation_id: options[:virtual_generation_id], require_scheduled: true)
   rescue Distillator::VirtualDocumentGeneration::Invalid
     ["Virtual Event requires a current generation pin"]
   end

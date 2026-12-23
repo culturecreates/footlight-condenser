@@ -1,4 +1,5 @@
 <% virtual = @operation_evidence&.dig(:virtual_document) %>
+<% collection = Distillator::VirtualDocumentScheduling.root_for(@webpage) if @webpage.rdfs_class&.name == "ResourceList" %>
 <section class="webpage-show-section">
   <h1>
     <%= render "shared/source_page_view_link", webpage: @webpage, label: @webpage.url,
@@ -15,6 +16,27 @@
 
   <p class="webpage-debug-id"><%= webpage_debug_id_label(@webpage) %></p>
 </section>
+
+<% if @webpage.rdfs_class&.name == "ResourceList" %>
+  <section class="webpage-show-section" id="virtual-collection-status">
+    <h2>Acquisition mode</h2>
+    <p><strong><%= collection ? (collection.scheduled_single_array? ? "Virtual JSON collection · Enabled" : "Virtual JSON collection · Paused") : "Conventional ResourceList" %></strong>
+      · <%= link_to "Configure acquisition", edit_webpage_path(@webpage, return_to: @return_to, anchor: "virtual-collection-configuration") %></p>
+    <% if collection %>
+      <% generation = collection.latest_generation %>
+      <p>Record identity field: <code><%= collection.id_key %></code></p>
+      <% if generation %>
+        <p>Latest retained generation #<%= generation.id %> · <%= render "shared/operation_timestamp", stamp: generation.verified_at %></p>
+        <p><%= generation.present_ids.size %> present · <%= generation.inventory_changes.fetch("missing_ids").size %> missing ·
+          <%= generation.inventory_changes.fetch("new_ids").size %> new · <%= generation.inventory_changes.fetch("changed_ids").size %> changed ·
+          <%= generation.inventory_changes.fetch("unchanged_ids").size %> unchanged · <%= generation.inventory_changes.fetch("reappeared_ids").size %> reappeared</p>
+        <p>Physical verification and discovery/import evidence are separate.</p>
+      <% else %>
+        <p>No verified generation retained yet.</p>
+      <% end %>
+    <% end %>
+  </section>
+<% end %>
 
 <%= render "health/summary", assessment: @health_assessment, website: @webpage.website, webpage: @webpage if @health_assessment %>
 
@@ -49,8 +71,12 @@
     <p>Archived Event — kept for inspection. Source and Statement refresh are disabled.</p>
   <% elsif virtual %>
     <p>This document is derived from a verified JSON collection, not independently fetched. <%= link_to "Inspect collection refresh", webpage_path(virtual[:resource_list_id]) %>.</p>
-  <% elsif @list_readiness&.dig(:virtual_collection) %>
-    <%= button_to "Refresh JSON collection", refresh_statements_webpage_path(@webpage), params: { return_to: @return_to } %>
+  <% elsif collection %>
+    <% if collection.scheduled_single_array? && @webpage.website.operational_status == "active" %>
+      <%= button_to "Refresh JSON collection", refresh_statements_webpage_path(@webpage), params: { return_to: @return_to } %>
+    <% else %>
+      <p>Collection refresh is unavailable while the collection is paused or its Website is inactive.</p>
+    <% end %>
   <% else %>
   <ul class="webpage-show-link-list">
     <% if external_http_url?(@webpage.url) %>
