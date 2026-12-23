@@ -88,6 +88,33 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
     end
   end
 
+  test "canonical mode resolves each new record once through scheduled refresh and retains the verified mappings" do
+    @collection.configure_canonical_identity!(head_template: "https://example.org/?p={id}", path_prefix: "/events/", adopt_existing: true)
+    Distillator::VirtualCanonicalHead.expects(:resolve!).with(@collection, "1").once.returns("https://example.org/events/first/")
+    Distillator::VirtualCanonicalHead.expects(:resolve!).with(@collection, "2").once.returns("https://example.org/events/second/")
+    Dsl::Core::AlgorithmRunner.any_instance.expects(:fetch_result_for_without_pacing).never
+    travel_to 2.seconds.from_now.change(usec: 0) do
+      2.times do
+        Dsl::Core::AlgorithmRunner.any_instance.expects(:refetch_source).once.returns(fresh_response)
+        RefreshWebpageJob.perform_now(@root.id, "resource_list")
+        snapshot = Store.current_generation(collection: @collection)
+        [1, 2].each do |id|
+          page = @site.webpages.find_by!(url: Input.url_for(@collection, id))
+          RefreshWebpageJob.perform_now(page.id, { virtual_collection_id: @collection.id, virtual_generation_id: snapshot.id })
+        end
+        assert_equal "footlight:virtual-scheduler-test_first", @first.reload.rdf_uri
+        second = @site.webpages.find_by!(url: Input.url_for(@collection, 2))
+        assert_equal "footlight:virtual-scheduler-test_second", second.rdf_uri
+        assert_not second.virtual_canonical_identity_pending?
+        assert_equal 2, @collection.event_identities.where.not(activated_at: nil).count
+        assert_equal 2, @collection.event_identities.where.not(canonical_url: nil).count
+        travel 1.minute
+      end
+    end
+    assert @missing.reload.virtual_canonical_identity_pending?
+    assert_nil @collection.event_identities.find_by(record_id: "9")
+  end
+
   test "nested Location extraction is isolated and a sibling virtual Event reconciles normally" do
     @site.update!(province: nil)
     location = source(@event_class, "Location",

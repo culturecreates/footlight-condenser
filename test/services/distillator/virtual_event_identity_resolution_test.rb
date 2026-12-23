@@ -91,6 +91,22 @@ class VirtualEventIdentityResolutionTest < ActiveSupport::TestCase
     assert_equal binding.id, resolve(@first, "7").id
   end
 
+  test "conversion without the established root rolls back the entire legacy handover" do
+    configure
+    Head.expects(:resolve!).with(@collection, "7").once.returns(@old.url)
+    binding = resolve(@first, "7")
+    ready(@first, "New title")
+    old = @old.statements.order(:id).map(&:attributes)
+    JsonldGenerator.expects(:dump_events).with([@old.rdf_uri]).returns("[]")
+    assert_match(/does not emit/, Resolver.activate!(binding: binding, webpage: @first))
+    assert @first.reload.virtual_canonical_identity_pending?
+    assert_nil @old.reload.virtual_replaced_by_id
+    assert_equal old, @old.statements.order(:id).map(&:attributes)
+    assert_equal "New title", @first.statements.find_by!(source: @title).cache
+    assert_equal @old.url, binding.reload.canonical_url
+    assert_nil binding.activated_at
+  end
+
   test "failed HEAD is retryable and a sibling activates independently" do
     configure
     Head.expects(:resolve!).with(@collection, "7").raises(Head::Invalid, "HEAD returned HTTP 403").then.returns(@old.url)
