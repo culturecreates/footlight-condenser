@@ -155,7 +155,14 @@ class Distillator::VirtualDocumentStoreTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::RecordInvalid) do
       Distillator::VirtualDocumentCollection.create!(website: @site, resource_list: other_root, source_url: other_root.url)
     end
-    @root.update!(url: "https://example.org/virtual-test/changed")
+    changed_url = "https://example.org/virtual-test/changed"
+    assert_raises(ActiveRecord::RecordInvalid) { @root.update!(url: changed_url) }
+    assert_equal @collection.source_url, @root.reload.url
+    assert_equal first.id, Store.current_generation(collection: @collection).id
+
+    # Inject an inconsistent persisted root to exercise the independent store
+    # integrity boundary even when normal Webpage validation prevents it.
+    assert @root.update_column(:url, changed_url)
     assert_raises(Store::Conflict) { activate(records, attempt_key: "attempt-2", verified_at: T1) }
     assert_raises(Store::Conflict) { document(first, 1) }
     assert_equal 1, @collection.generations.count
