@@ -187,7 +187,7 @@ class WebpagesController < ApplicationController
         @rdfs_classes = RdfsClass.all
         @jsonld_outputs = JsonldOutput.all
         @return_to = safe_return_to_param || fallback_collection_return_path(@webpage.website)
-        format.html { render :edit }
+        format.html { render :edit, status: :unprocessable_entity }
         format.json { render json: @webpage.errors, status: :unprocessable_entity }
       end
     end
