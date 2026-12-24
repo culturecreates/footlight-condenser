@@ -94,7 +94,7 @@ class EventsController < ApplicationController
       .includes({ source: [:property, :website] }, :webpage)
       .where(
         websites: { seedurl: seedurl },
-        webpages: { resource_list_identity_pending: false, archive_date: archive_date_range, rdfs_class_id: RdfsClass.where(name: "Event") }
+        webpages: { resource_list_identity_pending: false, virtual_canonical_identity_pending: false, virtual_replaced_by_id: nil, archive_date: archive_date_range, rdfs_class_id: RdfsClass.where(name: "Event") }
       )
       .where(selected_individual: true)
     website_statements = Statements::EffectiveSelection.apply(website_statements)

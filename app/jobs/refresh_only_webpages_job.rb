@@ -18,7 +18,7 @@ class RefreshOnlyWebpagesJob < ApplicationJob
       arguments = payload["arguments"]
       arguments.first if arguments.is_a?(Array) && arguments.one? && arguments.first.is_a?(Integer)
     end.to_set
-    pages = cycle.website.webpages.without_old_event_pages
+    pages = cycle.website.webpages.not_superseded.without_old_event_pages
       .where.not(rdfs_class_id: RdfsClass.where(name: "ResourceList").select(:id))
     collections = Distillator::VirtualDocumentScheduling.registered_collections_for(cycle.website_id)
     pages.find_each do |page|

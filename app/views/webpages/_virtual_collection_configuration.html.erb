@@ -3,6 +3,20 @@
   <p><strong><%= collection ? (collection.scheduled_single_array? ? "Virtual JSON collection · Enabled" : "Virtual JSON collection · Paused") : "Conventional ResourceList" %></strong></p>
   <% if collection %>
     <p>Record identity field: <code><%= collection.id_key %></code>. The physical URL, owner and record identity field are fixed for this collection.</p>
+    <% if collection.canonical_identity? %>
+      <p>Canonical Event identity: HEAD <code><%= collection.canonical_head_template %></code> → <code><%= collection.canonical_path_prefix %></code>.
+        Resolved identities are retained across generations.</p>
+      <p>Use <code>ruby=[$public_url]</code> in public webpage link Sources. Keep <code>$url</code> for the virtual input URL.</p>
+      <p><%= collection.event_identities.where.not(activated_at: nil).count %> activated ·
+        <%= collection.event_identities.where(activated_at: nil).count %> attempted, not yet activated.</p>
+    <% else %>
+      <%= form_with url: configure_virtual_collection_webpage_path(webpage), method: :patch, local: true do %>
+        <%= hidden_field_tag :return_to, @return_to if @return_to.present? %>
+        <%= hidden_field_tag :collection_mode, "canonical_identity" %>
+        <%= render "webpages/canonical_identity_fields", adopt_existing: true %>
+        <%= submit_tag "Enable canonical Event identity" %>
+      <% end %>
+    <% end %>
     <% if collection.scheduled_single_array? %>
       <p>Pausing stops scheduled and independent refresh of its virtual documents. Existing records, Statements and generations are kept.</p>
       <%= button_to "Pause JSON collection", configure_virtual_collection_webpage_path(webpage), method: :patch,
@@ -21,6 +35,7 @@
         <%= label_tag :record_id_key, "JSON record identity field" %>
         <%= text_field_tag :record_id_key, "id", required: true %>
       </div>
+      <%= render "webpages/canonical_identity_fields", adopt_existing: true %>
       <%= submit_tag "Enable complete JSON collection" %>
     <% end %>
   <% end %>

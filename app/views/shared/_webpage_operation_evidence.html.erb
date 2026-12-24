@@ -5,6 +5,15 @@
   <% if virtual %>
     <dt>Virtual document</dt>
     <dd data-virtual-document-state="<%= virtual[:state] %>"><%= virtual[:state].to_s.humanize %><%= " · Collection paused" unless virtual[:scheduled] %> · <%= link_to "JSON collection", webpage_path(virtual[:resource_list_id]) %><%= " · generation ##{virtual[:generation_id]}" if virtual[:generation_id] %></dd>
+    <% if (identity = virtual[:canonical_identity]) %>
+      <dt>Canonical Event identity</dt>
+      <dd><%= identity[:state].to_s.humanize %>
+        <% if identity[:canonical_url] %> · <%= identity[:canonical_url] %><% end %>
+        <% if identity[:rdf_uri] %> · <code><%= identity[:rdf_uri] %></code><% end %>
+        <% if identity[:legacy_webpage_id] %> · <%= link_to "Original webpage", webpage_path(identity[:legacy_webpage_id]) %><% end %>
+        <% if identity[:issue] %> · <%= identity[:issue] %><% end %>
+      </dd>
+    <% end %>
     <dt>Collection last verified</dt>
     <dd><%= render "shared/operation_timestamp", stamp: virtual[:collection_verified_at] %></dd>
     <dt><%= virtual[:state] == :missing ? "Last seen in collection (retained)" : "Document last verified" %></dt>

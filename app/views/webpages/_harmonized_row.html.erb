@@ -27,8 +27,11 @@
   </td>
   <td><%= webpage.jsonld_output&.name %></td>
   <td>
-    <% if virtual %>
+    <% if webpage.virtual_replaced_by_id.present? %>
+      <%= link_to "Superseded · current virtual Event", webpage_path(webpage.virtual_replaced_by_id) %>
+    <% elsif virtual %>
       <%= link_to "JSON collection", webpage_path(virtual[:resource_list_id]) %>
+      <% if (identity = virtual[:canonical_identity]) %><div class="rollout-note" title="<%= identity[:issue] %>">Identity <%= identity[:state] %></div><% end %>
       <div class="rollout-note">Virtual document<%= " · Collection paused" unless virtual[:scheduled] %><%= " · generation ##{virtual[:generation_id]}" if virtual[:generation_id] %></div>
     <% elsif cache_links[:disabled] %>
       <span><%= cache_links[:warning] %></span>
@@ -46,7 +49,7 @@
     <%= link_to "statements", statements_path(rdf_uri: webpage.rdf_uri) %>
     <%= link_to "Show", webpage_path(webpage, return_to: @return_to) %>
     <%= link_to "Edit", edit_webpage_path(webpage, return_to: @return_to) %>
-    <% unless webpage.archived_event? %>
+    <% unless webpage.archived_event? || webpage.virtual_replaced_by_id.present? %>
       <%= button_to "Destroy",
                     webpage_path(webpage),
                     method: :delete,

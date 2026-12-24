@@ -68,6 +68,36 @@ class Distillator::VirtualDocumentBridgeTest < ActiveSupport::TestCase
     end
   end
 
+  test "public URL is verified identity rather than the virtual input address" do
+    @collection.configure_canonical_identity!(head_template: "https://example.org/?p={id}", path_prefix: "/events/", adopt_existing: true)
+    snapshot = activate
+    Dsl::Core::AlgorithmRunner.any_instance.expects(:fetch_result_for_without_pacing).never
+    input = Input.for_event!(collection: @collection, generation_id: snapshot.id, webpage: @first.reload)
+    assert_equal "abort_update", extract(input, "ruby=[$public_url]").first
+    assert_equal [@first.url, "First"], extract(input, "ruby=[$url];json=$json.fetch('title')")
+
+    canonical = "https://example.org/events/first/"
+    Distillator::VirtualCanonicalHead.expects(:resolve!).with(@collection, "1").once.returns(canonical)
+    binding = Distillator::VirtualEventIdentityResolution.resolve!(collection: @collection, webpage: @first, record_id: "1")
+    input = Input.for_event!(collection: @collection, generation_id: snapshot.id, webpage: @first)
+    assert_equal canonical, input.public_url
+    fetch = Statements::PageFetch.new(render_js: false, scrape_options: {})
+    fetch.observe_statement!
+    assert_equal [canonical, @first.url, "First"], extract(input, "ruby=[$public_url,$url];json=$json.fetch('title')", fetch: fetch)
+    proof = fetch.observation.snapshot(result: "saved", recorded_at: Time.current).with_indifferent_access
+    assert_equal canonical, proof.dig(:primary, :virtual_canonical_url)
+    assert_equal "head", proof.dig(:primary, :virtual_identity_resolution_method)
+    assert_equal binding.resolved_at.utc.iso8601(6), proof.dig(:primary, :virtual_identity_resolved_at)
+    assert_equal snapshot.id, proof.dig(:primary, :virtual_generation_id)
+
+    ordinary = Dsl::Core::AlgorithmRunner.new(url: canonical, render_js: false, tracer: Dsl::Tracing::NullTracer.new)
+    assert_equal [canonical], ordinary.run("ruby=[$public_url]")
+    unpinned = Dsl::Core::AlgorithmRunner.new(url: @first.url, render_js: false, tracer: Dsl::Tracing::NullTracer.new,
+      scrape_options: { website: @site })
+    assert_equal "abort_update", unpinned.run("ruby=[$public_url]").first
+    assert_equal [@first.url], unpinned.run("ruby=[$url]")
+  end
+
   test "cached stale blocked and unverified legacy responses never activate a generation" do
     travel_to Time.current.change(usec: 0) do
       first = activate(at: 1.hour.ago)

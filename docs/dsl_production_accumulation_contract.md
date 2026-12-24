@@ -30,6 +30,17 @@ Trace events copy their values at recording time, so a later append cannot alter
 an earlier step's displayed output. Empty-XPath probes inspect the new match set,
 not whether the accumulator already contains data. Probes remain diagnostic only.
 
+### Public Event link versus input URL
+
+`$url` continues to identify the current DSL input (including a virtual JSON
+fragment). `ruby=[$public_url]` instead reads the original public webpage
+address. For a pinned virtual Event, it returns only the persisted verified
+canonical URL tied to that record and representation. It never performs HEAD,
+changes the current input URL, or substitutes a JSON fragment for a missing link.
+Use it for public URL Sources, such as Official Webpage and Webpage link.
+Ordinary webpage runs return their original URL; unpinned virtual runs are
+not authorized to invent a public URL.
+
 ## Validation and rollout
 
 Regression cases cover exact whitespace/empty slots, nested groups and drop,

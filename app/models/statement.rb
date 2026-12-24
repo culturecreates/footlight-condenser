@@ -171,7 +171,7 @@ end
       last_show_date = last_show_date(cache)
       if last_show_date.present?
         # Get all webpage languages
-        webpages = Webpage.where(rdf_uri: webpage.rdf_uri)
+        webpages = Webpage.not_superseded.where(rdf_uri: webpage.rdf_uri)
         webpages.update_all(archive_date: last_show_date.to_datetime - 24.hours)
         logger.debug("*** set archive date for #{webpage.rdf_uri} to #{webpage.archive_date}")
       end

@@ -8,7 +8,7 @@ module Distillator
   # A trusted in-process input, never a job parameter or a fetched cache row.
   class VirtualDocumentInput
     Invalid = VirtualDocumentGeneration::Invalid
-    attr_reader :url, :source_url, :body
+    attr_reader :url, :source_url, :body, :public_url
 
     def self.url_for(collection, record_id)
       "#{collection.source_url}##{Addressable::URI.encode_component(record_id.to_s, Addressable::URI::CharacterClasses::UNRESERVED)}"
@@ -31,7 +31,15 @@ module Distillator
         virtual_generation_id: generation_id.to_i, virtual_record_id: id,
         virtual_changed_at: doc.changed_at.iso8601(6)
       }
-      new(url: webpage.url, source_url: collection.source_url, response: {
+      # Public navigation is independent of the pinned JSON body. Only use a
+      # confirmed binding for this record and representation; never guess a URL.
+      identity = collection.event_identities.find_by(record_id: id, webpage_id: webpage.id) if collection.canonical_identity?
+      public_url = identity&.canonical_url
+      if public_url.present?
+        provenance.merge!(virtual_canonical_url: public_url, virtual_identity_resolution_method: identity.resolution_method,
+          virtual_identity_resolved_at: identity.resolved_at&.utc&.iso8601(6))
+      end
+      new(url: webpage.url, source_url: collection.source_url, public_url: public_url, response: {
         status: :ok, body: doc.body, fetch_provenance: provenance,
         wringer: { backend: "virtual_document", source_fetched_at: provenance[:source_fetched_at],
           source_timestamp_basis: provenance[:source_timestamp_basis] }
@@ -49,9 +57,10 @@ module Distillator
         response: response.merge(fetch_provenance: provenance))
     end
 
-    def initialize(url:, source_url:, response:)
+    def initialize(url:, source_url:, response:, public_url: nil)
       @url = url.dup.freeze
       @source_url = source_url.dup.freeze
+      @public_url = public_url&.dup&.freeze
       @body = response.fetch(:body).dup.freeze
       @response = response.deep_dup
       freeze

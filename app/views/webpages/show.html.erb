@@ -24,6 +24,9 @@
       · <%= link_to "Configure acquisition", edit_webpage_path(@webpage, return_to: @return_to, anchor: "virtual-collection-configuration") %></p>
     <% if collection %>
       <% generation = collection.latest_generation %>
+      <% if collection.canonical_identity? %>
+        <p>Canonical identity enabled · <%= collection.event_identities.where.not(activated_at: nil).count %> activated · <%= collection.event_identities.where(activated_at: nil).count %> pending.</p>
+      <% end %>
       <p>Record identity field: <code><%= collection.id_key %></code></p>
       <% if generation %>
         <p>Latest retained generation #<%= generation.id %> · <%= render "shared/operation_timestamp", stamp: generation.verified_at %></p>
@@ -67,7 +70,9 @@
   <% else %>
     <%= render "shared/webpage_operation_evidence", operations: @operation_evidence %>
   <% end %>
-  <% if @webpage.archived_event? %>
+  <% if @webpage.virtual_replaced_by_id.present? %>
+    <p>Superseded HTML Event — original Statements retained. <%= link_to "Current virtual Event", webpage_path(@webpage.virtual_replaced_by_id) %>.</p>
+  <% elsif @webpage.archived_event? %>
     <p>Archived Event — kept for inspection. Source and Statement refresh are disabled.</p>
   <% elsif virtual %>
     <p>This document is derived from a verified JSON collection, not independently fetched. <%= link_to "Inspect collection refresh", webpage_path(virtual[:resource_list_id]) %>.</p>
