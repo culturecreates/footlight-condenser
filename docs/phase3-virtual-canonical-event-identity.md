@@ -34,7 +34,16 @@ unchanged. No site-specific rules are in the resolver.
    This is an operator-authorized identity assertion, not an inferred mapping.
    The ID must exist in the collection's retained manifest. Do not seed guessed
    slugs. An existing confirmed mapping cannot be replaced.
-5. Refresh the JSON collection; inspect both the identity status in the
+5. In the Event Sources for **Official Webpage** and **Webpage link**, use
+   `ruby=[$public_url]` instead of `ruby=[$url]` (Maskinongé Sources 9135 and
+   9150). The verified canonical URL is used for the public Event link and
+   WebPage URL; the internal fragment, `$url`, and pinned JSON input remain
+   unchanged. This is a Source configuration change, not an export rewrite.
+   Keep other URL-valued Sources (ticketing, images, social links) independent.
+   A conventional Webpage returns its original URL through the same expression;
+   a virtual Event without verified identity fails only that Source, never
+   substitutes the internal fragment, and does not make a HEAD request itself.
+6. Refresh the JSON collection; inspect both the identity status in the
    ResourceList and each Event. Inspect unresolved or held records:
 
    ```ruby
@@ -47,9 +56,14 @@ unchanged. No site-specific rules are in the resolver.
    refresh. Matching the existing canonical URL uses the actual stored RDF
    URI, including any legacy DSL-specific quirks. A genuinely new canonical
    URL uses the standard site namespace and confirmed last path segment.
-6. Inspect new and reused identities separately and repeat the normal export
+7. Inspect new and reused identities separately and repeat the normal export
    verification, including root/series conversion, Statement selection, and
-   absence of old/new duplicate RDF subjects. Compare with the last published
+   absence of old/new duplicate RDF subjects. Verify both Event URL and
+   mainEntityOfPage WebPage URL contain the canonical publisher HTML link,
+   not the JSON fragment. The regular Artsdata Aggregator queries the Event's
+   `schema:url` and forwards it to CMS; it does not read the Condenser DSL value
+   or use that link as `derivedFrom.uri`. The separate direct JSON-LD import
+   path must be verified independently if used. Compare with the last published
    Artsdata graph before allowing delivery. Unmatched old HTML Events remain
    untouched; retirement requires independent evidence.
 

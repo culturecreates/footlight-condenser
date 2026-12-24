@@ -89,6 +89,16 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
   end
 
   test "canonical mode resolves each new record once through scheduled refresh and retains the verified mappings" do
+    official = source(@event_class, "Official Webpage", "ruby=[$public_url]")
+    official.property.update!(uri: "http://schema.org/url", value_datatype: "xsd:string")
+    official.update!(language: "")
+    webpage_class = RdfsClass.find_or_create_by!(name: "WebPage")
+    unless @event_class.properties.exists?(value_datatype: "bnode", expected_class: "WebPage")
+      @event_class.properties.create!(label: "Main entity of page", uri: "http://schema.org/mainEntityOfPage",
+        value_datatype: "bnode", expected_class: "WebPage")
+    end
+    link = source(webpage_class, "Webpage link", "ruby=[$public_url]")
+    link.property.update!(uri: "http://schema.org/url", value_datatype: "xsd:string")
     @collection.configure_canonical_identity!(head_template: "https://example.org/?p={id}", path_prefix: "/events/", adopt_existing: true)
     Distillator::VirtualCanonicalHead.expects(:resolve!).with(@collection, "1").once.returns("https://example.org/events/first/")
     Distillator::VirtualCanonicalHead.expects(:resolve!).with(@collection, "2").once.returns("https://example.org/events/second/")
@@ -106,11 +116,27 @@ class VirtualDocumentSchedulingTest < ActiveJob::TestCase
         second = @site.webpages.find_by!(url: Input.url_for(@collection, 2))
         assert_equal "footlight:virtual-scheduler-test_second", second.rdf_uri
         assert_not second.virtual_canonical_identity_pending?
+        [@first, second].zip(%w[first second]).each do |page, slug|
+          expected = "https://example.org/events/#{slug}/"
+          assert_equal Input.url_for(@collection, slug == "first" ? 1 : 2), page.url
+          assert_equal expected, page.statements.find_by!(source: official).cache
+          assert_equal expected, page.statements.find_by!(source: link).cache
+          assert_equal expected, page.statements.find_by!(source: link).fetch_provenance.dig("saved", "primary", "virtual_canonical_url")
+        end
         assert_equal 2, @collection.event_identities.where.not(activated_at: nil).count
         assert_equal 2, @collection.event_identities.where.not(canonical_url: nil).count
         travel 1.minute
       end
     end
+    graph = JSON.parse(JsonldGenerator.dump_events([@first.rdf_uri]))
+    nodes = graph.is_a?(Array) ? graph : graph.fetch("@graph", [graph])
+    public_url = "https://example.org/events/first/"
+    event_node = nodes.find { |node| node["@id"] == JsonldGenerator.full_uri(@first.rdf_uri) }
+    assert_includes event_node.fetch("http://schema.org/url").map { |value| value["@value"] }, public_url
+    webpage_node_id = event_node.fetch("http://schema.org/mainEntityOfPage").first.fetch("@id")
+    webpage_node = nodes.find { |node| node["@id"] == webpage_node_id }
+    assert_includes webpage_node.fetch("http://schema.org/url").map { |value| value["@value"] }, public_url
+    refute_includes JSON.generate(nodes), @first.url
     assert @missing.reload.virtual_canonical_identity_pending?
     assert_nil @collection.event_identities.find_by(record_id: "9")
   end

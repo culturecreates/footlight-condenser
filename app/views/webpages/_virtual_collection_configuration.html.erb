@@ -6,6 +6,7 @@
     <% if collection.canonical_identity? %>
       <p>Canonical Event identity: HEAD <code><%= collection.canonical_head_template %></code> → <code><%= collection.canonical_path_prefix %></code>.
         Resolved identities are retained across generations.</p>
+      <p>Use <code>ruby=[$public_url]</code> in public webpage link Sources. Keep <code>$url</code> for the virtual input URL.</p>
       <p><%= collection.event_identities.where.not(activated_at: nil).count %> activated ·
         <%= collection.event_identities.where(activated_at: nil).count %> attempted, not yet activated.</p>
     <% else %>

@@ -713,10 +713,33 @@ module Dsl
     # Rewrite DSL references into thread-locals
     def sub(code, _)
       code.to_s
+          .gsub(/\$public_url\b/, 'public_webpage_url')
           .gsub('$array', 'Thread.current[:dsl_array]')
           .gsub('$url',   'Thread.current[:dsl_url]')
           .gsub('$json',  'Thread.current[:dsl_json]')
           .gsub(/\$e\b/, 'Thread.current[:dsl_item]') 
+    end
+
+    # The public link describes the original Event, not the current navigation
+    # target. Neither this accessor nor a Source using it performs another HEAD.
+    def public_webpage_url
+      if @virtual_input
+        raise ArgumentError, "No verified public Event URL for this virtual document" if @virtual_input.public_url.blank?
+
+        observe_virtual_input
+        return @virtual_input.public_url.dup
+      end
+
+      # Unpinned diagnostic runs must not mistake a reserved fragment URL for a
+      # public Event URL. Scope to the Website whenever it is known.
+      if @initial_url.to_s.include?("#")
+        website = @scrape_opts[:website] || @scrape_opts["website"]
+        website_id = @scrape_opts[:website_id] || @scrape_opts["website_id"] || (website.id if website.respond_to?(:id))
+        collections = Distillator::VirtualDocumentCollection.where(source_url: @initial_url.to_s.split("#", 2).first)
+        collections = collections.where(website_id: website_id) if website_id.present?
+        raise ArgumentError, "Public URL for a virtual Event requires verified virtual document input" if collections.exists?
+      end
+      @initial_url
     end
 
     def ensure_page!(step: nil)

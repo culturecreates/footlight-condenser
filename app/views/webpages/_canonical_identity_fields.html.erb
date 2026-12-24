@@ -3,6 +3,7 @@
   <p>For a publisher that resolves a record ID to its original Event URL, configure a single HEAD request per ID.
     Existing matching Event URIs and manual choices are retained. Failed identity resolution holds only that record.
     Leave both fields empty for ordinary JSON-ID identity.</p>
+  <p>Public webpage link Sources can use <code>ruby=[$public_url]</code> after canonical identity is configured.</p>
   <div class="field">
     <%= label_tag :canonical_head_template, "HEAD URL template ({id} is the JSON record ID)" %>
     <%= text_field_tag :canonical_head_template, nil, placeholder: "https://example.org/?p={id}" %>
