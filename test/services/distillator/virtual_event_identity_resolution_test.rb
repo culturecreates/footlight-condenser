@@ -109,14 +109,17 @@ class VirtualEventIdentityResolutionTest < ActiveSupport::TestCase
 
   test "failed HEAD is retryable and a sibling activates independently" do
     configure
-    Head.expects(:resolve!).with(@collection, "7").raises(Head::Invalid, "HEAD returned HTTP 403").then.returns(@old.url)
+    Head.expects(:resolve!).with(@collection, "7").twice.raises(Head::Invalid, "HEAD returned HTTP 403").then.returns(@old.url)
     Head.expects(:resolve!).with(@collection, "8").once.returns("https://example.org/events/new-show/")
     assert_nil resolve(@first, "7")
     assert_match(/403/, @collection.event_identities.find_by!(record_id: "7").last_issue)
     binding = resolve(@second, "8")
     assert_nil Resolver.activate!(binding: binding, webpage: @second)
     assert_equal "footlight:virtual-canonical-test_new-show", @second.reload.rdf_uri
-    assert_equal @old.rdf_uri, resolve(@first, "7").rdf_uri
+    recovered = resolve(@first, "7")
+    assert_equal @old.rdf_uri, recovered.rdf_uri
+    assert_nil recovered.last_issue
+    assert_equal recovered.id, resolve(@first, "7").id
     assert_nil @old.reload.virtual_replaced_by_id
   end
 

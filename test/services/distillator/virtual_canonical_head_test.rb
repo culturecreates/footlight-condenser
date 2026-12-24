@@ -3,13 +3,20 @@
 require "test_helper"
 
 class VirtualCanonicalHeadTest < ActiveSupport::TestCase
+  include WebMock::API
+  self.fixture_table_names = []
   Head = Distillator::VirtualCanonicalHead
   Collection = Struct.new(:source_url, :canonical_head_template, :canonical_path_prefix, :website)
 
   setup do
+    WebMock.reset!
     @collection = Collection.new("https://example.org/calendar.json", "https://example.org/?p={id}", "/events/", nil)
     Distillator::FetchGuard.stubs(:check_url).returns(stub(allowed?: true))
     Distillator::Pacing::Controller.stubs(:admit).returns(nil)
+  end
+
+  teardown do
+    WebMock.reset!
   end
 
   test "one HEAD reads a relative Location without following it" do
